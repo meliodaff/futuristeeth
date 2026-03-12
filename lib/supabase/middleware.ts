@@ -9,8 +9,8 @@ export async function updateSession(request: NextRequest) {
   });
 
   const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL || "https://zmvbqvpkxwcyslewnalq.supabase.co",
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InptdmJxdnBreHdjeXNsZXduYWxxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzMxNTIxODAsImV4cCI6MjA4ODcyODE4MH0.U20IDaRPmC3R_njmX9H2OvDl1AM24BmgQVhi7S8rY1A",
+    process.env.NEXT_PUBLIC_SUPABASE_URL || "",
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "",
     {
       cookies: {
         getAll() {
