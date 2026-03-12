@@ -3,10 +3,12 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { loginWithEmail } from "@/app/actions/auth";
+import { IoEye, IoEyeOff } from "react-icons/io5";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
   const router = useRouter();
@@ -52,22 +54,6 @@ export default function LoginPage() {
         <p className="text-emerald-700 font-medium text-lg mb-3">
           Your Smile, Our Priority
         </p>
-
-        {/* ✅ Admin Panel label (Option 3) */}
-        <div
-          aria-label="Admin Panel"
-          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-800 text-sm font-semibold mb-6"
-        >
-          <svg
-            className="h-4 w-4 text-emerald-700"
-            viewBox="0 0 20 20"
-            fill="currentColor"
-            aria-hidden="true"
-          >
-            <path d="M10 2a1 1 0 01.894.553l1.447 2.894 3.197.465a1 1 0 01.554 1.706l-2.313 2.255.546 3.183a1 1 0 01-1.451 1.054L10 13.347l-2.874 1.513a1 1 0 01-1.451-1.054l.546-3.183-2.313-2.255a1 1 0 01.554-1.706l3.197-.465L9.106 2.553A1 1 0 0110 2z" />
-          </svg>
-          Admin Panel
-        </div>
 
         {/* Message */}
         <p className="text-gray-600 text-sm leading-relaxed max-w-xs">
@@ -122,9 +108,7 @@ export default function LoginPage() {
           </div>
 
           <div className="mb-8">
-            <h2 className="text-3xl font-bold text-gray-900 mb-2">
-              Welcome 👋
-            </h2>
+            <h2 className="text-3xl font-bold text-gray-900 mb-2">Welcome!</h2>
             <p className="text-gray-600">Sign in to your account</p>
           </div>
 
@@ -158,15 +142,30 @@ export default function LoginPage() {
                   Forgot?
                 </a>
               </div>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                disabled={isLoading}
-                className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent disabled:bg-gray-50 disabled:cursor-not-allowed text-gray-900 placeholder-gray-400"
-                required
-              />
+              <div className="relative">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  disabled={isLoading}
+                  className="w-full px-4 py-2.5 pr-12 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent disabled:bg-gray-50 disabled:cursor-not-allowed text-gray-900 placeholder-gray-400"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  disabled={isLoading}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 disabled:cursor-not-allowed transition-colors"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? (
+                    <IoEyeOff className="w-5 h-5" />
+                  ) : (
+                    <IoEye className="w-5 h-5" />
+                  )}
+                </button>
+              </div>
             </div>
 
             {/* Error Message */}
