@@ -49,9 +49,25 @@ export default function LoginPage() {
 
         {/* Branding */}
         <h1 className="text-5xl font-bold text-gray-900 mb-3">Futuristeeth</h1>
-        <p className="text-emerald-700 font-medium text-lg mb-8">
+        <p className="text-emerald-700 font-medium text-lg mb-3">
           Your Smile, Our Priority
         </p>
+
+        {/* ✅ Admin Panel label (Option 3) */}
+        <div
+          aria-label="Admin Panel"
+          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-800 text-sm font-semibold mb-6"
+        >
+          <svg
+            className="h-4 w-4 text-emerald-700"
+            viewBox="0 0 20 20"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path d="M10 2a1 1 0 01.894.553l1.447 2.894 3.197.465a1 1 0 01.554 1.706l-2.313 2.255.546 3.183a1 1 0 01-1.451 1.054L10 13.347l-2.874 1.513a1 1 0 01-1.451-1.054l.546-3.183-2.313-2.255a1 1 0 01.554-1.706l3.197-.465L9.106 2.553A1 1 0 0110 2z" />
+          </svg>
+          Admin Panel
+        </div>
 
         {/* Message */}
         <p className="text-gray-600 text-sm leading-relaxed max-w-xs">
@@ -63,6 +79,48 @@ export default function LoginPage() {
       {/* Right: Login Form */}
       <div className="w-full lg:w-1/2 flex items-center justify-center px-6 py-12">
         <div className="w-full max-w-md">
+          {/* ✅ Back to landing button */}
+          <div className="mb-4">
+            <button
+              type="button"
+              onClick={() => router.push("/")}
+              aria-label="Back"
+              className="inline-flex items-center gap-2 text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors"
+            >
+              <svg
+                className="h-4 w-4"
+                viewBox="0 0 20 20"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path
+                  fillRule="evenodd"
+                  d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 11-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z"
+                  clipRule="evenodd"
+                />
+              </svg>
+              Back
+            </button>
+          </div>
+
+          {/* ✅ Mobile-only Admin Panel badge (since left side is hidden on mobile) */}
+          <div className="mb-3 lg:hidden">
+            <span
+              aria-label="Admin Panel"
+              className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-semibold"
+            >
+              <svg
+                className="h-3.5 w-3.5 text-emerald-700"
+                viewBox="0 0 20 20"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path d="M10 2a1 1 0 01.894.553l1.447 2.894 3.197.465a1 1 0 01.554 1.706l-2.313 2.255.546 3.183a1 1 0 01-1.451 1.054L10 13.347l-2.874 1.513a1 1 0 01-1.451-1.054l.546-3.183-2.313-2.255a1 1 0 01.554-1.706l3.197-.465L9.106 2.553A1 1 0 0110 2z" />
+              </svg>
+              Admin Panel
+            </span>
+          </div>
+
           <div className="mb-8">
             <h2 className="text-3xl font-bold text-gray-900 mb-2">
               Welcome 👋
