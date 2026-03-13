@@ -18,7 +18,7 @@ export default function NextAppointmentCard({
 }: NextAppointmentProps) {
   if (!appointment) {
     return (
-      <div className="bg-gradient-to-r from-emerald-50 to-emerald-100 border-2 border-emerald-300 rounded-lg p-6 sm:p-8">
+      <div className="bg-gradient-to-br from-emerald-50 to-emerald-100 border-2 border-emerald-300 rounded-lg p-6 h-full flex items-center justify-center">
         <p className="text-emerald-700 text-center font-medium">
           No upcoming appointments
         </p>
@@ -27,36 +27,39 @@ export default function NextAppointmentCard({
   }
 
   return (
-    <div className="bg-gradient-to-r from-emerald-500 to-emerald-600 rounded-lg p-6 sm:p-8 text-white shadow-lg">
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex-1">
-          <p className="text-emerald-100 text-sm font-semibold uppercase tracking-wide mb-2">
-            Up Next
-          </p>
-          <h3 className="text-2xl sm:text-3xl font-bold mb-4">
-            {appointment.patient_name}
-          </h3>
-          <div className="space-y-2 mb-6">
-            <div className="flex items-center gap-3">
-              <FaClock className="text-emerald-100" />
-              <span className="text-emerald-50">{appointment.time}</span>
-            </div>
-            <div className="flex items-center gap-3">
-              <FaTooth className="text-emerald-100" />
-              <span className="text-emerald-50">
-                {appointment.appointment_type}
-              </span>
-            </div>
-          </div>
-          <button className="bg-white text-emerald-600 px-6 py-2.5 rounded-lg font-semibold hover:bg-emerald-50 transition-colors flex items-center gap-2 group">
-            Mark as In Progress
-            <IoArrowForward className="group-hover:translate-x-1 transition-transform" />
-          </button>
+    <div className="bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-lg p-4 text-white shadow-lg h-full flex flex-col justify-between relative overflow-hidden">
+      {/* Background Tooth Icon */}
+      <div className="absolute top-6 right-8 text-emerald-200 text-6xl opacity-20">
+        <FaTooth />
+      </div>
+
+      {/* Content */}
+      <div className="relative z-10">
+        <p className="text-emerald-100 text-xs font-semibold uppercase tracking-wide mb-1">
+          Up Next
+        </p>
+        <h3 className="text-base font-bold mb-3 line-clamp-2">
+          {appointment.patient_name}
+        </h3>
+      </div>
+
+      <div className="space-y-1 mb-3 relative z-10">
+        <div className="flex items-center gap-2">
+          <FaClock className="text-emerald-100 text-xs" />
+          <span className="text-emerald-50 text-xs">{appointment.time}</span>
         </div>
-        <div className="text-emerald-200 text-5xl opacity-30 flex-shrink-0">
-          <FaTooth />
+        <div className="flex items-center gap-2">
+          <FaTooth className="text-emerald-100 text-xs" />
+          <span className="text-emerald-50 text-xs line-clamp-1">
+            {appointment.appointment_type}
+          </span>
         </div>
       </div>
+
+      <button className="bg-white text-emerald-600 px-2 py-1 rounded text-xs font-semibold hover:bg-emerald-50 transition-colors flex items-center gap-1 group w-full justify-center relative z-10">
+        In Progress
+        <IoArrowForward className="text-xs group-hover:translate-x-0.5 transition-transform" />
+      </button>
     </div>
   );
 }

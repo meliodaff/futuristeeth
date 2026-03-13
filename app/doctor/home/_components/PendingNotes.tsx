@@ -29,25 +29,24 @@ export default function PendingNotes({ appointments = [] }: PendingNotesProps) {
             {appointments.length !== 1 ? "s" : ""} Pending Clinical Notes
           </h2>
           <div className="space-y-2">
-            {appointments.map((apt) => (
-              <Link
-                key={apt.appointment_id}
-                href={`/doctor/appointment/${apt.appointment_id}`}
-              >
-                <div className="flex items-center justify-between p-3 bg-white border border-amber-200 rounded-lg hover:bg-amber-50 transition-colors duration-150">
-                  <div className="flex-1 min-w-0">
-                    <p className="font-medium text-sm text-gray-900 truncate">
-                      {apt.patient_name}
-                    </p>
-                    <p className="text-xs text-gray-600">
-                      {apt.appointment_type} • {apt.appointment_time}
-                    </p>
+            {appointments.map((apt, index) => (
+              <div key={index}>
+                <Link href={`/doctor/appointment/${apt.appointment_id}`}>
+                  <div className="flex items-center justify-between p-3 bg-white border border-amber-200 rounded-lg hover:bg-amber-50 transition-colors duration-150">
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium text-sm text-gray-900 truncate">
+                        {apt.patient_name}
+                      </p>
+                      <p className="text-xs text-gray-600">
+                        {apt.appointment_type} • {apt.appointment_time}
+                      </p>
+                    </div>
+                    <div className="shrink-0 ml-3">
+                      <FaFileAlt className="text-amber-600" />
+                    </div>
                   </div>
-                  <div className="shrink-0 ml-3">
-                    <FaFileAlt className="text-amber-600" />
-                  </div>
-                </div>
-              </Link>
+                </Link>
+              </div>
             ))}
           </div>
         </div>
