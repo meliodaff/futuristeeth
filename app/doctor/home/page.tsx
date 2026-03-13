@@ -11,6 +11,8 @@ import { getCurrentUser } from "@/app/actions/auth";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import AppointmentsTable from "./_components/AppointmentsTable";
 import NextAppointmentCard from "./_components/NextAppointmentCard";
+import PendingNotes from "./_components/PendingNotes";
+import OutstandingBills from "./_components/OutstandingBills";
 
 export default async function HomePage() {
   const user = await getCurrentUser();
@@ -30,6 +32,48 @@ export default async function HomePage() {
     .gte("appointment_date", today.toISOString())
     .lt("appointment_date", tomorrow.toISOString())
     .order("appointment_time", { ascending: true });
+
+  // Fetch pending doctor notes (completed appointments today without notes)
+  const { data: pendingNotesList = [] } = await supabase
+    .from("appointments")
+    .select("*, patients(patient_name), doctor_notes(id)")
+    .eq("doctor_id", user?.doctors?.id)
+    .eq("status", "completed")
+    .gte("appointment_date", today.toISOString())
+    .lt("appointment_date", tomorrow.toISOString());
+
+  // Filter for completed appointments without notes
+  const appointmentsNeedingNotes = (pendingNotesList || [])
+    .filter((apt: any) => !apt.doctor_notes || apt.doctor_notes.length === 0)
+    .map((apt: any) => ({
+      appointment_id: apt.id,
+      patient_name: apt.patients?.patient_name || "Unknown Patient",
+      appointment_type: apt.appointment_type,
+      appointment_time: apt.appointment_time,
+    }));
+
+  // Fetch outstanding bills
+  const { data: outstandingBillsData = [] } = await supabase
+    .from("bills")
+    .select("*, appointments(patients(patient_name), appointment_type)")
+    .in("payment_status", ["unpaid", "partial"])
+    .order("created_at", { ascending: false })
+    .limit(5);
+
+  const billsList = (outstandingBillsData || []).map((bill: any) => ({
+    bill_id: bill.id,
+    patient_name:
+      bill.appointments?.patients?.patient_name || "Unknown Patient",
+    appointment_type: bill.appointments?.appointment_type || "Appointment",
+    amount_due: bill.total_amount - (bill.amount_paid || 0),
+    total_amount: bill.total_amount,
+    amount_paid: bill.amount_paid || 0,
+    payment_status: bill.payment_status,
+    days_old: Math.floor(
+      (new Date().getTime() - new Date(bill.created_at).getTime()) /
+        (1000 * 60 * 60 * 24),
+    ),
+  }));
 
   // Mock data for testing if no appointments found
   const appointmentsData =
@@ -139,6 +183,16 @@ export default async function HomePage() {
 
   return (
     <div className="space-y-6">
+      {/* Next Appointment - Top Priority */}
+      {transformedNextAppointment && (
+        <NextAppointmentCard appointment={transformedNextAppointment} />
+      )}
+
+      {/* Pending Doctor Notes Alert */}
+      {appointmentsNeedingNotes.length > 0 && (
+        <PendingNotes appointments={appointmentsNeedingNotes} />
+      )}
+
       {/* Today's Appointment Stats */}
       <div>
         <h2 className="text-xl sm:text-2xl font-bold text-emerald-900 mb-4">
@@ -150,7 +204,7 @@ export default async function HomePage() {
             return (
               <div
                 key={stat.label}
-                className={`bg-gradient-to-br ${stat.bgColor} border ${stat.borderColor} rounded-lg p-4 sm:p-6`}
+                className={`bg-linear-to-br ${stat.bgColor} border ${stat.borderColor} rounded-lg p-4 sm:p-6`}
               >
                 <div className="flex items-start justify-between">
                   <div className="flex-1">
@@ -177,20 +231,11 @@ export default async function HomePage() {
         </div>
       </div>
 
-      {/* Appointments Section - Table and Next Appointment Side by Side */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Appointments Table - Takes 2 columns */}
-        <div className="lg:col-span-2">
-          <AppointmentsTable appointments={appointmentsData} />
-        </div>
+      {/* Outstanding Bills - Full Width */}
+      <OutstandingBills bills={billsList} />
 
-        {/* Up Next Appointment Card - Takes 1 column */}
-        {transformedNextAppointment && (
-          <div>
-            <NextAppointmentCard appointment={transformedNextAppointment} />
-          </div>
-        )}
-      </div>
+      {/* Full Appointments Table */}
+      <AppointmentsTable appointments={appointmentsData} />
     </div>
   );
 }
