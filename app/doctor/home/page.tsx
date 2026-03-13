@@ -23,33 +23,43 @@ export default async function HomePage() {
   const tomorrow = new Date(today);
   tomorrow.setDate(tomorrow.getDate() + 1);
 
+  const toDateStr = (d: Date) => d.toLocaleDateString("en-CA"); // gives YYYY-MM-DD
+
   // Fetch today's appointments
   const { data: appointments = [] } = await supabase
     .from("appointments")
     .select("*, patients(patient_name)")
-    .eq("doctor_id", user?.doctors?.id)
-    .gte("appointment_date", today.toISOString())
-    .lt("appointment_date", tomorrow.toISOString())
+    .eq("doctor_id", user?.doctors?.doctor_id)
+    .gte("appointment_date", toDateStr(today))
+    .lt("appointment_date", toDateStr(tomorrow))
     .order("appointment_time", { ascending: true });
 
   // Fetch pending doctor notes (completed appointments today without notes)
   const { data: pendingNotesList = [] } = await supabase
     .from("appointments")
-    .select("*, patients(patient_name), doctor_notes(id)")
-    .eq("doctor_id", user?.doctors?.id)
+    .select("*, patients(first_name), doctor_notes(note_text)")
+    .eq("doctor_id", user?.doctors?.doctor_id)
     .eq("status", "completed")
-    .gte("appointment_date", today.toISOString())
-    .lt("appointment_date", tomorrow.toISOString());
+    .gte("appointment_date", toDateStr(today))
+    .lt("appointment_date", toDateStr(tomorrow));
 
+  console.log(pendingNotesList);
   // Filter for completed appointments without notes
   const appointmentsNeedingNotes = (pendingNotesList || [])
-    .filter((apt: any) => !apt.doctor_notes || apt.doctor_notes.length === 0)
+    .filter(
+      (apt: any) =>
+        !apt.doctor_notes ||
+        apt.doctor_notes.length === 0 ||
+        apt.doctor_notes.some((note: any) => !note.note_text),
+    )
     .map((apt: any) => ({
-      appointment_id: apt.id,
-      patient_name: apt.patients?.patient_name || "Unknown Patient",
-      appointment_type: apt.appointment_type,
+      appointment_id: apt.appointment_id,
+      patient_name: apt.patients?.first_name || "Unknown Patient",
+      appointment_type: apt.type,
       appointment_time: apt.appointment_time,
     }));
+
+  console.log(appointmentsNeedingNotes);
 
   // Fetch outstanding bills
   const { data: outstandingBillsData = [] } = await supabase
@@ -181,12 +191,7 @@ export default async function HomePage() {
     : null;
 
   return (
-    <div className="space-y-6">
-      {/* Next Appointment - Top Priority */}
-      {transformedNextAppointment && (
-        <NextAppointmentCard appointment={transformedNextAppointment} />
-      )}
-
+    <div className="space-y-4">
       {/* Pending Doctor Notes Alert */}
       {appointmentsNeedingNotes.length > 0 && (
         <PendingNotes appointments={appointmentsNeedingNotes} />
@@ -194,33 +199,29 @@ export default async function HomePage() {
 
       {/* Today's Appointment Stats */}
       <div>
-        <h2 className="text-xl sm:text-2xl font-bold text-emerald-900 mb-4">
+        <h2 className="text-lg font-bold text-emerald-900 mb-3">
           Today's Appointments
         </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
           {stats.map((stat) => {
             const Icon = stat.icon;
             return (
               <div
                 key={stat.label}
-                className={`bg-linear-to-br ${stat.bgColor} border ${stat.borderColor} rounded-lg p-4 sm:p-6`}
+                className={`bg-linear-to-br ${stat.bgColor} border ${stat.borderColor} rounded-lg p-3`}
               >
                 <div className="flex items-start justify-between">
                   <div className="flex-1">
                     <p
-                      className={`text-xs sm:text-sm font-medium ${stat.textColor} opacity-75`}
+                      className={`text-xs font-medium ${stat.textColor} opacity-75`}
                     >
                       {stat.label}
                     </p>
-                    <p
-                      className={`text-3xl sm:text-4xl font-bold ${stat.textColor} mt-2`}
-                    >
+                    <p className={`text-2xl font-bold ${stat.textColor} mt-1`}>
                       {stat.value}
                     </p>
                   </div>
-                  <div
-                    className={`text-3xl sm:text-4xl ${stat.iconColor} opacity-20`}
-                  >
+                  <div className={`text-2xl ${stat.iconColor} opacity-20`}>
                     <Icon />
                   </div>
                 </div>
@@ -230,11 +231,21 @@ export default async function HomePage() {
         </div>
       </div>
 
-      {/* Outstanding Bills - Full Width */}
-      <OutstandingBills bills={billsList} />
+      {/* Table & Next Appointment - Side by Side */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 items-stretch">
+        {/* Full Appointments Table - Takes 2 columns */}
+        <div className="lg:col-span-2">
+          <AppointmentsTable appointments={appointmentsData} />
+        </div>
 
-      {/* Full Appointments Table */}
-      <AppointmentsTable appointments={appointmentsData} />
+        {/* Next Appointment Card - Takes 1 column */}
+        {transformedNextAppointment && (
+          <NextAppointmentCard appointment={transformedNextAppointment} />
+        )}
+      </div>
+
+      {/* Outstanding Bills - Below Table */}
+      <OutstandingBills bills={billsList} />
     </div>
   );
 }
