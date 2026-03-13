@@ -32,30 +32,31 @@ export default async function HomePage() {
     .order("appointment_time", { ascending: true });
 
   // Mock data for testing if no appointments found
-  const appointmentsData = appointments && appointments.length > 0 
-    ? appointments 
-    : [
-        {
-          id: "mock-1",
-          patient_id: "patient-1",
-          doctor_id: user?.doctors?.id,
-          appointment_date: today.toISOString().split('T')[0],
-          appointment_time: "09:00",
-          appointment_type: "Regular Checkup",
-          status: "scheduled",
-          patients: { patient_name: "John Doe" }
-        },
-        {
-          id: "mock-2",
-          patient_id: "patient-2",
-          doctor_id: user?.doctors?.id,
-          appointment_date: today.toISOString().split('T')[0],
-          appointment_time: "10:30",
-          appointment_type: "Cleaning",
-          status: "confirmed",
-          patients: { patient_name: "Jane Smith" }
-        }
-      ];
+  const appointmentsData =
+    appointments && appointments.length > 0
+      ? appointments
+      : [
+          {
+            id: "mock-1",
+            patient_id: "patient-1",
+            doctor_id: user?.doctors?.id,
+            appointment_date: today.toISOString().split("T")[0],
+            appointment_time: "09:00",
+            appointment_type: "Regular Checkup",
+            status: "scheduled",
+            patients: { patient_name: "John Doe" },
+          },
+          {
+            id: "mock-2",
+            patient_id: "patient-2",
+            doctor_id: user?.doctors?.id,
+            appointment_date: today.toISOString().split("T")[0],
+            appointment_time: "10:30",
+            appointment_type: "Cleaning",
+            status: "confirmed",
+            patients: { patient_name: "Jane Smith" },
+          },
+        ];
 
   // Calculate stats
   const totalAppointments = appointmentsData?.length || 0;
@@ -110,23 +111,23 @@ export default async function HomePage() {
   // Find next appointment (scheduled or in-progress, earliest time)
   const nextAppointment = appointmentsData
     ?.filter(
-      (apt) =>
-        apt.status === "scheduled" || apt.status === "in-progress"
+      (apt) => apt.status === "scheduled" || apt.status === "in-progress",
     )
     .sort(
       (a, b) =>
         new Date(`${a.appointment_date}T${a.appointment_time}`).getTime() -
-        new Date(`${b.appointment_date}T${b.appointment_time}`).getTime()
+        new Date(`${b.appointment_date}T${b.appointment_time}`).getTime(),
     )[0];
 
   // Transform appointment data to match component expectations
   const transformedNextAppointment = nextAppointment
     ? {
         id: nextAppointment.id,
-        patient_name: nextAppointment.patients?.patient_name || "Unknown Patient",
+        patient_name:
+          nextAppointment.patients?.patient_name || "Unknown Patient",
         appointment_type: nextAppointment.appointment_type,
         time: new Date(
-          `${nextAppointment.appointment_date}T${nextAppointment.appointment_time}`
+          `${nextAppointment.appointment_date}T${nextAppointment.appointment_time}`,
         ).toLocaleTimeString("en-US", {
           hour: "numeric",
           minute: "2-digit",
@@ -138,11 +139,6 @@ export default async function HomePage() {
 
   return (
     <div className="space-y-6">
-      {/* Up Next Appointment */}
-      {transformedNextAppointment && (
-        <NextAppointmentCard appointment={transformedNextAppointment} />
-      )}
-
       {/* Today's Appointment Stats */}
       <div>
         <h2 className="text-xl sm:text-2xl font-bold text-emerald-900 mb-4">
@@ -181,8 +177,20 @@ export default async function HomePage() {
         </div>
       </div>
 
-      {/* Appointments Table */}
-      <AppointmentsTable appointments={appointmentsData} />
+      {/* Appointments Section - Table and Next Appointment Side by Side */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Appointments Table - Takes 2 columns */}
+        <div className="lg:col-span-2">
+          <AppointmentsTable appointments={appointmentsData} />
+        </div>
+
+        {/* Up Next Appointment Card - Takes 1 column */}
+        {transformedNextAppointment && (
+          <div>
+            <NextAppointmentCard appointment={transformedNextAppointment} />
+          </div>
+        )}
+      </div>
     </div>
   );
 }
