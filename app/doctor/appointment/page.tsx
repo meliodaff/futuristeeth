@@ -112,6 +112,15 @@ export default function AppointmentsPage() {
 
   const calendarRef = useRef<FullCalendar>(null);
 
+  // ── Responsive breakpoint (safe for SSR) ──────────────────────────────────
+  const [isMobile, setIsMobile] = useState(false);
+  useEffect(() => {
+    const update = () => setIsMobile(window.innerWidth < 768);
+    update();
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, []);
+
   // ── View switch ────────────────────────────────────────────────────────────
   useEffect(() => { calendarRef.current?.getApi().changeView(currentView); }, [currentView]);
 
@@ -207,73 +216,80 @@ export default function AppointmentsPage() {
     <div className="space-y-6">
 
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-emerald-900">Appointments</h1>
-          <p className="text-sm text-emerald-600 mt-0.5">Manage your patient appointments</p>
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-emerald-900">Appointments</h1>
+            <p className="text-xs sm:text-sm text-emerald-600 mt-0.5">Manage your patient appointments</p>
+          </div>
         </div>
-        <div className="flex items-center gap-4 flex-wrap">
+        {/* Status legend — wraps gracefully on tablet */}
+        <div className="flex items-center gap-2 sm:gap-4 flex-wrap">
           {Object.entries(STATUS_STYLES).map(([status, s]) => (
-            <div key={status} className="flex items-center gap-1.5 text-sm">
-              <span className={`w-2.5 h-2.5 rounded-full ${s.dot}`} />
-              <span className="text-emerald-700">{s.label} <span className="font-semibold text-emerald-900">({statusCounts[status] ?? 0})</span></span>
+            <div key={status} className="flex items-center gap-1.5 text-xs sm:text-sm bg-white border border-emerald-100 rounded-lg px-2.5 py-1.5 shadow-sm">
+              <span className={`w-2 h-2 rounded-full flex-shrink-0 ${s.dot}`} />
+              <span className="text-emerald-700 whitespace-nowrap">{s.label} <span className="font-bold text-emerald-900">({statusCounts[status] ?? 0})</span></span>
             </div>
           ))}
-
         </div>
       </div>
 
       {error && <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 text-amber-800 text-sm">{error}</div>}
 
-      {/* Main layout */}
-      <div className="flex flex-col lg:flex-row gap-6">
+      {/* Main layout: always stacked on mobile+tablet, side-by-side on 2xl+ */}
+      <div className="flex flex-col 2xl:flex-row gap-4 2xl:gap-6">
 
-        {/* Calendar */}
-        <div className="flex-1 bg-white border border-emerald-100 rounded-xl shadow-sm overflow-hidden">
-          <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-emerald-50">
-            <div className="flex items-center gap-2">
+        {/* Calendar — full width on mobile+tablet, flex-1 on 2xl+ */}
+        <div className="w-full 2xl:flex-1 2xl:min-w-0 bg-white border border-emerald-100 rounded-xl shadow-sm overflow-hidden">
+          {/* Toolbar */}
+          <div className="flex items-center justify-between px-3 sm:px-5 pt-3 sm:pt-4 pb-2 sm:pb-3 border-b border-emerald-50">
+            <div className="flex items-center gap-1 sm:gap-2">
               {(['timeGridDay', 'timeGridWeek', 'dayGridMonth'] as const).map(view => (
                 <button key={view} onClick={() => setCurrentView(view)}
-                  className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${currentView === view ? 'bg-emerald-600 text-white' : 'text-emerald-700 hover:bg-emerald-50'}`}>
+                  className={`px-2 sm:px-3 py-1 sm:py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors ${currentView === view ? 'bg-emerald-600 text-white' : 'text-emerald-700 hover:bg-emerald-50'}`}>
                   {view === 'timeGridDay' ? 'Day' : view === 'timeGridWeek' ? 'Week' : 'Month'}
                 </button>
               ))}
             </div>
-
           </div>
 
-          <div className="p-4">
+          <div className="p-2 sm:p-4">
             <style>{`
-              .fc .fc-toolbar-title { font-size:1rem; font-weight:600; color:#065f46; }
+              .fc .fc-toolbar-title { font-size:0.9rem; font-weight:600; color:#065f46; }
               .fc .fc-button { display:none; }
               .fc .fc-prev-button, .fc .fc-next-button {
                 display:inline-flex; align-items:center; justify-content:center;
                 background:#f0fdf4; border:1px solid #bbf7d0; color:#059669;
-                border-radius:6px; padding:4px 10px; font-size:14px;
+                border-radius:6px; padding:3px 8px; font-size:13px;
               }
               .fc .fc-prev-button:hover, .fc .fc-next-button:hover { background:#dcfce7; }
               .fc .fc-daygrid-event {
-                border-radius:5px; font-size:11px; padding:2px 6px;
+                border-radius:4px; font-size:10px; padding:1px 4px;
                 cursor:pointer; font-weight:500; border:none !important;
                 white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
               }
               .fc .fc-daygrid-event:hover { filter: brightness(0.92); }
               .fc .fc-timegrid-event {
-                border-radius:5px; font-size:11px; cursor:pointer;
+                border-radius:4px; font-size:10px; cursor:pointer;
                 border:none !important; font-weight:500;
               }
               .fc .fc-timegrid-event:hover { filter: brightness(0.92); }
-              .fc .fc-event-title { font-size:11px; font-weight:500; overflow:hidden; text-overflow:ellipsis; }
-              .fc .fc-event-time { font-size:10px; opacity:0.85; }
-              .fc .fc-col-header-cell { background:#f0fdf4; font-size:12px; color:#065f46; font-weight:600; }
+              .fc .fc-event-title { font-size:10px; font-weight:500; overflow:hidden; text-overflow:ellipsis; }
+              .fc .fc-event-time { font-size:9px; opacity:0.85; }
+              .fc .fc-col-header-cell { background:#f0fdf4; font-size:11px; color:#065f46; font-weight:600; }
               .fc .fc-day-today { background:#f0fdf4 !important; }
               .fc td, .fc th { border-color:#d1fae5 !important; }
               .fc .fc-scrollgrid { border-color:#d1fae5 !important; }
-              .fc .fc-daygrid-day-number { color:#065f46; font-size:12px; }
+              .fc .fc-daygrid-day-number { color:#065f46; font-size:11px; }
               .fc .fc-daygrid-day:hover .fc-daygrid-day-frame { background:rgba(16,185,129,0.04); }
+              @media (max-width: 640px) {
+                .fc .fc-toolbar-title { font-size:0.8rem; }
+                .fc .fc-daygrid-day-number { font-size:10px; }
+                .fc .fc-col-header-cell-cushion { font-size:10px; padding:4px 2px; }
+              }
             `}</style>
             {loading ? (
-              <div className="flex items-center justify-center h-[540px] text-emerald-600 text-sm animate-pulse">Loading appointments…</div>
+              <div className="flex items-center justify-center h-64 sm:h-[480px] text-emerald-600 text-sm animate-pulse">Loading appointments…</div>
             ) : (
               <FullCalendar
                 ref={calendarRef}
@@ -281,7 +297,7 @@ export default function AppointmentsPage() {
                 initialView={currentView}
                 headerToolbar={{ left: 'prev,next', center: 'title', right: '' }}
                 events={calendarEvents}
-                height={540}
+                height="auto"
                 selectable={false}
                 eventClick={({ event }) => {
                   const apt = appointments.find(a => a.id === event.id);
@@ -293,19 +309,17 @@ export default function AppointmentsPage() {
           </div>
         </div>
 
-        {/* Sidebar */}
-        <div className="lg:w-72 xl:w-80 flex-shrink-0 flex flex-col gap-4">
+        {/* Upcoming — full width below calendar on mobile+tablet, fixed sidebar on 2xl+ */}
+        <div className="w-full 2xl:w-72 2xl:flex-shrink-0 flex flex-col gap-3">
           <div className="bg-white border border-emerald-100 rounded-xl shadow-sm overflow-hidden flex-1">
             <div className="px-4 py-3 border-b border-emerald-50 flex items-center justify-between">
               <h2 className="text-sm font-semibold text-emerald-900">{sidebarTitle}</h2>
-              <div className="flex items-center gap-2">
-                  {selectedDate && (
-                    <button onClick={() => setSelectedDate(null)} className="text-xs text-emerald-400 hover:text-emerald-700">Clear</button>
-                  )}
-              </div>
+              {selectedDate && (
+                <button onClick={() => setSelectedDate(null)} className="text-xs text-emerald-400 hover:text-emerald-700 transition-colors">Clear</button>
+              )}
             </div>
 
-            <div className="overflow-y-auto" style={{ maxHeight: 460 }}>
+            <div className="2xl:overflow-y-auto 2xl:max-h-[500px]">
               {loading ? (
                 <div className="p-4 text-sm text-emerald-600">Loading…</div>
               ) : sidebarAppointments.length === 0 ? (
@@ -313,37 +327,89 @@ export default function AppointmentsPage() {
                   <p className="text-sm text-emerald-400">{selectedDate ? 'No appointments on this day.' : 'No upcoming appointments.'}</p>
                 </div>
               ) : (
-                <ul className="divide-y divide-emerald-50">
-                  {sidebarAppointments.map(apt => {
-                    const s = getStatusStyle(apt.status);
-                    return (
-                      <li key={apt.id} className="px-4 py-3 hover:bg-emerald-50/60 cursor-pointer transition-colors" onClick={() => setSelectedAppointment(apt)}>
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <p className="text-sm font-medium text-emerald-900 truncate">{apt.patient}</p>
-                            <p className="text-xs text-emerald-600 mt-0.5">
-                              {new Date(apt.time).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
-                              {' · '}{apt.duration}
-                            </p>
-                            <p className="text-xs text-emerald-500 capitalize mt-0.5">{apt.type}</p>
+                <>
+                  {/* Mobile: horizontal scroll strip */}
+                  <div className="flex sm:hidden gap-3 p-3 overflow-x-auto pb-3">
+                    {sidebarAppointments.map(apt => {
+                      const s = getStatusStyle(apt.status);
+                      return (
+                        <div key={apt.id}
+                          className="flex-shrink-0 w-44 bg-white border border-emerald-100 rounded-xl p-3 shadow-sm cursor-pointer hover:shadow-md transition-shadow"
+                          onClick={() => setSelectedAppointment(apt)}>
+                          <div className="flex items-center justify-between mb-2">
+                            <span className={`flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${s.bg} ${s.text}`}>
+                              <span className={`w-1.5 h-1.5 rounded-full ${s.dot}`} />
+                              {s.label}
+                            </span>
                           </div>
-                          <span className={`mt-0.5 flex-shrink-0 flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${s.bg} ${s.text}`}>
-                            <span className={`w-1.5 h-1.5 rounded-full ${s.dot}`} />
-                            {s.label}
-                          </span>
+                          <p className="text-xs font-semibold text-emerald-900 truncate">{apt.patient}</p>
+                          <p className="text-xs text-emerald-600 mt-1 capitalize">{apt.type}</p>
+                          <p className="text-xs text-emerald-500 mt-0.5">
+                            {new Date(apt.time).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
+                          </p>
                         </div>
-                      </li>
-                    );
-                  })}
-                </ul>
+                      );
+                    })}
+                  </div>
+
+                  {/* Tablet/Desktop: card grid below calendar */}
+                  <div className="hidden sm:grid 2xl:hidden grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 p-4">
+                    {sidebarAppointments.map(apt => {
+                      const s = getStatusStyle(apt.status);
+                      return (
+                        <div key={apt.id}
+                          className="bg-white border border-emerald-100 rounded-xl p-4 shadow-sm cursor-pointer hover:shadow-md transition-shadow"
+                          onClick={() => setSelectedAppointment(apt)}>
+                          <div className="flex items-center justify-between mb-2">
+                            <span className={`flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${s.bg} ${s.text}`}>
+                              <span className={`w-1.5 h-1.5 rounded-full ${s.dot}`} />
+                              {s.label}
+                            </span>
+                            <span className="text-xs text-emerald-400">{apt.duration}</span>
+                          </div>
+                          <p className="text-sm font-semibold text-emerald-900 truncate">{apt.patient}</p>
+                          <p className="text-xs text-emerald-600 mt-1 capitalize">{apt.type}</p>
+                          <p className="text-xs text-emerald-500 mt-1">
+                            {new Date(apt.time).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Wide desktop: vertical list sidebar */}
+                  <ul className="hidden 2xl:block divide-y divide-emerald-50">
+                    {sidebarAppointments.map(apt => {
+                      const s = getStatusStyle(apt.status);
+                      return (
+                        <li key={apt.id} className="px-4 py-3 hover:bg-emerald-50/60 cursor-pointer transition-colors" onClick={() => setSelectedAppointment(apt)}>
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="text-sm font-medium text-emerald-900 truncate">{apt.patient}</p>
+                              <p className="text-xs text-emerald-600 mt-0.5">
+                                {new Date(apt.time).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}
+                                {' · '}{apt.duration}
+                              </p>
+                              <p className="text-xs text-emerald-500 capitalize mt-0.5">{apt.type}</p>
+                            </div>
+                            <span className={`mt-0.5 flex-shrink-0 flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${s.bg} ${s.text}`}>
+                              <span className={`w-1.5 h-1.5 rounded-full ${s.dot}`} />
+                              {s.label}
+                            </span>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </>
               )}
             </div>
           </div>
 
-          {/* Sidebar CTA button */}
+          {/* Add Appointment button */}
           <button
             onClick={() => openAddModal(selectedDate ?? undefined)}
-            className="w-full flex items-center justify-center gap-2 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl shadow-sm transition-colors"
+            className="w-full flex items-center justify-center gap-2 py-2.5 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-sm font-semibold rounded-xl shadow-sm transition-colors"
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
@@ -397,8 +463,8 @@ export default function AppointmentsPage() {
 
       {/* ── Add Appointment Modal ── */}
       {showAddModal && (
-        <div className="fixed inset-0 bg-black/30 backdrop-blur-[2px] flex items-center justify-center z-50 p-4" onClick={() => setShowAddModal(false)}>
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden" onClick={e => e.stopPropagation()}>
+        <div className="fixed inset-0 bg-black/30 backdrop-blur-[2px] flex items-end sm:items-center justify-center z-50 p-0 sm:p-4" onClick={() => setShowAddModal(false)}>
+          <div className="bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl w-full sm:max-w-lg md:max-w-xl overflow-hidden" onClick={e => e.stopPropagation()}>
 
             {/* Modal header */}
             <div className="flex items-center justify-between px-6 py-4 bg-emerald-600">
@@ -414,10 +480,10 @@ export default function AppointmentsPage() {
             </div>
 
             {/* Form body */}
-            <div className="px-6 py-5 space-y-4 overflow-y-auto max-h-[65vh]">
+            <div className="px-4 sm:px-6 py-4 sm:py-5 space-y-3 sm:space-y-4 overflow-y-auto max-h-[60vh] sm:max-h-[65vh]">
 
               {/* Patient ID + Doctor ID */}
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-emerald-700 mb-1">Patient ID <span className="text-red-400">*</span></label>
                   <input type="text" placeholder="Patient UUID" value={form.patient_id}
@@ -433,7 +499,7 @@ export default function AppointmentsPage() {
               </div>
 
               {/* Date + Time */}
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 gap-3 sm:gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-emerald-700 mb-1">Date <span className="text-red-400">*</span></label>
                   <input type="date" value={form.appointment_date}
@@ -449,7 +515,7 @@ export default function AppointmentsPage() {
               </div>
 
               {/* Type + Duration */}
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 gap-3 sm:gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-emerald-700 mb-1">Appointment Type</label>
                   <select value={form.type} onChange={e => handleFormChange('type', e.target.value)}
@@ -522,7 +588,7 @@ export default function AppointmentsPage() {
             </div>
 
             {/* Footer */}
-            <div className="px-6 py-4 bg-slate-50 border-t border-emerald-50 flex gap-3 justify-end">
+            <div className="px-4 sm:px-6 py-3 sm:py-4 bg-slate-50 border-t border-emerald-50 flex gap-3 justify-end">
               <button onClick={() => setShowAddModal(false)}
                 className="px-4 py-2 text-sm font-medium text-emerald-700 bg-white border border-emerald-200 rounded-lg hover:bg-emerald-50 transition-colors">
                 Cancel
