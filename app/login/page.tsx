@@ -53,22 +53,6 @@ export default function LoginPage() {
           Your Smile, Our Priority
         </p>
 
-        {/* ✅ Admin Panel label (Option 3) */}
-        <div
-          aria-label="Admin Panel"
-          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-800 text-sm font-semibold mb-6"
-        >
-          <svg
-            className="h-4 w-4 text-emerald-700"
-            viewBox="0 0 20 20"
-            fill="currentColor"
-            aria-hidden="true"
-          >
-            <path d="M10 2a1 1 0 01.894.553l1.447 2.894 3.197.465a1 1 0 01.554 1.706l-2.313 2.255.546 3.183a1 1 0 01-1.451 1.054L10 13.347l-2.874 1.513a1 1 0 01-1.451-1.054l.546-3.183-2.313-2.255a1 1 0 01.554-1.706l3.197-.465L9.106 2.553A1 1 0 0110 2z" />
-          </svg>
-          Admin Panel
-        </div>
-
         {/* Message */}
         <p className="text-gray-600 text-sm leading-relaxed max-w-xs">
           Schedule appointments, access your dental records, and manage your
