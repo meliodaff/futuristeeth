@@ -38,6 +38,28 @@ type ReceptionistRecord = {
   receptionist_name?: string | null;
 };
 
+type MedicalHistoryRecord = {
+  patient_id?: string | null;
+  blood_type?: string | null;
+  allergies?: string | null;
+  allergy_notes?: string | null;
+  medications?: string | null;
+  current_medications?: string | null;
+  conditions?: string | null;
+  medical_conditions?: string | null;
+  smoking_status?: string | null;
+  alcohol_use?: string | null;
+  notes?: string | null;
+  remarks?: string | null;
+  updated_at?: string | null;
+  created_at?: string | null;
+};
+
+type MedicalHistoryLoadResult = {
+  data: MedicalHistoryRecord | null;
+  errorMessage: string | null;
+};
+
 const formatName = (entity: {
   first_name?: string | null;
   middle_name?: string | null;
@@ -156,6 +178,61 @@ async function loadReceptionistName(supabase: any, patient: PatientRecord) {
   return registeredById;
 }
 
+async function loadMedicalHistory(
+  supabase: any,
+  patient: PatientRecord | null,
+): Promise<MedicalHistoryLoadResult> {
+  if (!patient) return { data: null, errorMessage: null };
+
+  const patientKeys = [patient.patient_id, patient.id].filter(Boolean);
+  if (patientKeys.length === 0) {
+    return { data: null, errorMessage: "Missing patient identifier." };
+  }
+
+  let lastErrorMessage: string | null = null;
+
+  for (const key of patientKeys as string[]) {
+    const { data, error } = await supabase
+      .from("medical_history")
+      .select("*")
+      .eq("patient_id", key)
+      .order("updated_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (data) {
+      return { data: data as MedicalHistoryRecord, errorMessage: null };
+    }
+
+    if (error) {
+      lastErrorMessage = error.message;
+    }
+  }
+
+  return { data: null, errorMessage: lastErrorMessage };
+}
+
+const normalizeMedicalValue = (value: unknown): string => {
+  if (value === null || value === undefined) return "";
+
+  if (Array.isArray(value)) {
+    return value
+      .map((item) => String(item).trim())
+      .filter(Boolean)
+      .join(", ");
+  }
+
+  if (typeof value === "object") {
+    try {
+      return JSON.stringify(value);
+    } catch {
+      return "";
+    }
+  }
+
+  return String(value);
+};
+
 export default async function PatientProfileDetailsPage({
   params,
   searchParams,
@@ -165,7 +242,6 @@ export default async function PatientProfileDetailsPage({
 }) {
   const { patientId } = await params;
   const { tab } = await searchParams;
-  const activeTab = tab || "personal";
 
   const supabase = await createServerSupabaseClient();
   const { data: patientData, error } = await loadPatient(supabase, patientId);
@@ -186,6 +262,8 @@ export default async function PatientProfileDetailsPage({
   const registeredBy = patient
     ? await loadReceptionistName(supabase, patient)
     : "-";
+  const { data: medicalHistory, errorMessage: medicalHistoryError } =
+    await loadMedicalHistory(supabase, patient);
 
   const initialTab = tab || "personal";
 
@@ -219,9 +297,16 @@ export default async function PatientProfileDetailsPage({
         </div>
       )}
 
+      {patient && medicalHistoryError && (
+        <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 text-sm text-amber-800">
+          Medical history could not be loaded: {medicalHistoryError}
+        </div>
+      )}
+
       {patient && (
         <ProfileTabs
           patientId={patientId}
+          medicalPatientId={patient.patient_id || patient.id || patientId}
           initialTab={initialTab}
           patientName={patientName}
           birthDate={formatDate(birthDate)}
@@ -233,6 +318,28 @@ export default async function PatientProfileDetailsPage({
           emergencyContactNumber={emergencyContactNumber}
           registeredDate={formatDate(patient?.created_at)}
           registeredBy={registeredBy}
+          bloodType={normalizeMedicalValue(medicalHistory?.blood_type)}
+          allergies={
+            normalizeMedicalValue(medicalHistory?.allergies) ||
+            normalizeMedicalValue(medicalHistory?.allergy_notes)
+          }
+          medications={
+            normalizeMedicalValue(medicalHistory?.medications) ||
+            normalizeMedicalValue(medicalHistory?.current_medications)
+          }
+          medicalConditions={
+            normalizeMedicalValue(medicalHistory?.conditions) ||
+            normalizeMedicalValue(medicalHistory?.medical_conditions)
+          }
+          smokingStatus={normalizeMedicalValue(medicalHistory?.smoking_status)}
+          alcoholUse={normalizeMedicalValue(medicalHistory?.alcohol_use)}
+          medicalNotes={
+            normalizeMedicalValue(medicalHistory?.notes) ||
+            normalizeMedicalValue(medicalHistory?.remarks)
+          }
+          medicalHistoryUpdatedAt={formatDate(
+            medicalHistory?.updated_at || medicalHistory?.created_at,
+          )}
         />
       )}
     </div>

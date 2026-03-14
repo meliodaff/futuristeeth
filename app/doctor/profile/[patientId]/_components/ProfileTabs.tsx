@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import MedicalHistoryTab from "./MedicalHistoryTab";
 
 type TabKey =
   | "personal"
@@ -13,6 +14,7 @@ type TabKey =
 
 type ProfileTabsProps = {
   patientId: string;
+  medicalPatientId: string;
   initialTab: string;
   patientName: string;
   birthDate: string;
@@ -24,6 +26,14 @@ type ProfileTabsProps = {
   emergencyContactNumber: string;
   registeredDate: string;
   registeredBy: string;
+  bloodType: string;
+  allergies: string;
+  medications: string;
+  medicalConditions: string;
+  smokingStatus: string;
+  alcoholUse: string;
+  medicalNotes: string;
+  medicalHistoryUpdatedAt: string;
 };
 
 const tabs: Array<{ key: TabKey; label: string }> = [
@@ -60,6 +70,7 @@ function TabContentSkeleton() {
 
 export default function ProfileTabs({
   patientId,
+  medicalPatientId,
   initialTab,
   patientName,
   birthDate,
@@ -71,6 +82,14 @@ export default function ProfileTabs({
   emergencyContactNumber,
   registeredDate,
   registeredBy,
+  bloodType,
+  allergies,
+  medications,
+  medicalConditions,
+  smokingStatus,
+  alcoholUse,
+  medicalNotes,
+  medicalHistoryUpdatedAt,
 }: ProfileTabsProps) {
   const normalizedInitialTab = useMemo<TabKey>(
     () => (isTabKey(initialTab) ? initialTab : "personal"),
@@ -233,6 +252,18 @@ export default function ProfileTabs({
               </div>
             </div>
           </div>
+        ) : activeTab === "medical" ? (
+          <MedicalHistoryTab
+            patientId={medicalPatientId}
+            bloodType={bloodType}
+            allergies={allergies}
+            medications={medications}
+            medicalConditions={medicalConditions}
+            smokingStatus={smokingStatus}
+            alcoholUse={alcoholUse}
+            medicalNotes={medicalNotes}
+            medicalHistoryUpdatedAt={medicalHistoryUpdatedAt}
+          />
         ) : (
           <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
             {tabs.find((item) => item.key === activeTab)?.label} is coming soon.
