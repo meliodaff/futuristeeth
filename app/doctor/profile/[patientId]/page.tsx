@@ -60,6 +60,24 @@ type MedicalHistoryLoadResult = {
   errorMessage: string | null;
 };
 
+type AppointmentRecord = {
+  appointment_id?: string | null;
+  patient_id?: string | null;
+  appointment_date?: string | null;
+  appointment_time?: string | null;
+  type?: string | null;
+  appointment_type?: string | null;
+  status?: string | null;
+  reason?: string | null;
+  receptionist_notes?: string | null;
+  duration_minutes?: number | null;
+};
+
+type AppointmentLoadResult = {
+  data: AppointmentRecord[];
+  errorMessage: string | null;
+};
+
 const formatName = (entity: {
   first_name?: string | null;
   middle_name?: string | null;
@@ -212,6 +230,75 @@ async function loadMedicalHistory(
   return { data: null, errorMessage: lastErrorMessage };
 }
 
+async function loadAppointments(
+  supabase: any,
+  patient: PatientRecord | null,
+): Promise<AppointmentLoadResult> {
+  if (!patient) return { data: [], errorMessage: null };
+
+  const patientKeys = [patient.patient_id, patient.id].filter(Boolean);
+  if (patientKeys.length === 0) {
+    return { data: [], errorMessage: "Missing patient identifier." };
+  }
+
+  const allRows: AppointmentRecord[] = [];
+  let lastErrorMessage: string | null = null;
+  const appointmentSelectVariants = [
+    "appointment_id,patient_id,appointment_date,appointment_time,type,status,reason,receptionist_notes,duration_minutes",
+    "appointment_id,patient_id,appointment_date,appointment_time,appointment_type,status,reason,receptionist_notes,duration_minutes",
+  ];
+
+  for (const key of patientKeys as string[]) {
+    let data: AppointmentRecord[] | null = null;
+    let errorMessage: string | null = null;
+
+    for (const selectClause of appointmentSelectVariants) {
+      const { data: variantData, error } = await supabase
+        .from("appointments")
+        .select(selectClause)
+        .eq("patient_id", key)
+        .order("appointment_date", { ascending: false })
+        .order("appointment_time", { ascending: false });
+
+      if (!error) {
+        data = (variantData as AppointmentRecord[]) || [];
+        errorMessage = null;
+        break;
+      }
+
+      errorMessage = error.message;
+    }
+
+    if (errorMessage) {
+      lastErrorMessage = errorMessage;
+      continue;
+    }
+
+    if (data && data.length > 0) {
+      allRows.push(...data);
+    }
+  }
+
+  const dedupedRows = allRows.filter((row, index, arr) => {
+    const rowId = row.appointment_id;
+    if (!rowId) return true;
+    return arr.findIndex((item) => item.appointment_id === rowId) === index;
+  });
+
+  return {
+    data: dedupedRows,
+    errorMessage: dedupedRows.length > 0 ? null : lastErrorMessage,
+  };
+}
+
+const prettifyEnumLabel = (value: string) => {
+  if (!value) return "-";
+  return value
+    .split("_")
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+};
+
 const normalizeMedicalValue = (value: unknown): string => {
   if (value === null || value === undefined) return "";
 
@@ -264,6 +351,20 @@ export default async function PatientProfileDetailsPage({
     : "-";
   const { data: medicalHistory, errorMessage: medicalHistoryError } =
     await loadMedicalHistory(supabase, patient);
+  const { data: appointmentRows, errorMessage: appointmentsError } =
+    await loadAppointments(supabase, patient);
+
+  const appointments = appointmentRows.map((row) => ({
+    appointmentId: String(row.appointment_id || ""),
+    appointmentDate: row.appointment_date || "",
+    appointmentTime: row.appointment_time || "",
+    appointmentType: row.type || row.appointment_type || "-",
+    status: prettifyEnumLabel(row.status || ""),
+    reason: normalizeMedicalValue(row.reason),
+    receptionistNotes: normalizeMedicalValue(row.receptionist_notes),
+    durationMinutes:
+      typeof row.duration_minutes === "number" ? row.duration_minutes : null,
+  }));
 
   const initialTab = tab || "personal";
 
@@ -300,6 +401,12 @@ export default async function PatientProfileDetailsPage({
       {patient && medicalHistoryError && (
         <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 text-sm text-amber-800">
           Medical history could not be loaded: {medicalHistoryError}
+        </div>
+      )}
+
+      {patient && appointmentsError && (
+        <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 text-sm text-amber-800">
+          Appointments could not be loaded: {appointmentsError}
         </div>
       )}
 
@@ -340,6 +447,7 @@ export default async function PatientProfileDetailsPage({
           medicalHistoryUpdatedAt={formatDate(
             medicalHistory?.updated_at || medicalHistory?.created_at,
           )}
+          appointments={appointments}
         />
       )}
     </div>

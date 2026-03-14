@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import MedicalHistoryTab from "./MedicalHistoryTab";
+import AppointmentsTab from "./AppointmentsTab";
 
 type TabKey =
   | "personal"
@@ -34,6 +35,16 @@ type ProfileTabsProps = {
   alcoholUse: string;
   medicalNotes: string;
   medicalHistoryUpdatedAt: string;
+  appointments: Array<{
+    appointmentId: string;
+    appointmentDate: string;
+    appointmentTime: string;
+    appointmentType: string;
+    status: string;
+    reason: string;
+    receptionistNotes: string;
+    durationMinutes: number | null;
+  }>;
 };
 
 const tabs: Array<{ key: TabKey; label: string }> = [
@@ -90,6 +101,7 @@ export default function ProfileTabs({
   alcoholUse,
   medicalNotes,
   medicalHistoryUpdatedAt,
+  appointments,
 }: ProfileTabsProps) {
   const normalizedInitialTab = useMemo<TabKey>(
     () => (isTabKey(initialTab) ? initialTab : "personal"),
@@ -264,6 +276,8 @@ export default function ProfileTabs({
             medicalNotes={medicalNotes}
             medicalHistoryUpdatedAt={medicalHistoryUpdatedAt}
           />
+        ) : activeTab === "appointments" ? (
+          <AppointmentsTab appointments={appointments} />
         ) : (
           <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
             {tabs.find((item) => item.key === activeTab)?.label} is coming soon.
