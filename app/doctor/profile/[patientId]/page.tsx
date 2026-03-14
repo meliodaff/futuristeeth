@@ -78,6 +78,29 @@ type AppointmentLoadResult = {
   errorMessage: string | null;
 };
 
+type PrescriptionRecord = {
+  prescription_id?: string | null;
+  id?: string | null;
+  patient_id?: string | null;
+  appointment_id?: string | null;
+  medication_name?: string | null;
+  drug_name?: string | null;
+  medicine?: string | null;
+  dosage?: string | null;
+  dose?: string | null;
+  frequency?: string | null;
+  instructions?: string | null;
+  notes?: string | null;
+  status?: string | null;
+  prescribed_at?: string | null;
+  created_at?: string | null;
+};
+
+type PrescriptionLoadResult = {
+  data: PrescriptionRecord[];
+  errorMessage: string | null;
+};
+
 const formatName = (entity: {
   first_name?: string | null;
   middle_name?: string | null;
@@ -291,6 +314,75 @@ async function loadAppointments(
   };
 }
 
+async function loadPrescriptions(
+  supabase: any,
+  patient: PatientRecord | null,
+): Promise<PrescriptionLoadResult> {
+  if (!patient) return { data: [], errorMessage: null };
+
+  const patientKeys = [patient.patient_id, patient.id].filter(
+    Boolean,
+  ) as string[];
+  if (patientKeys.length === 0) {
+    return { data: [], errorMessage: "Missing patient identifier." };
+  }
+
+  const allRows: PrescriptionRecord[] = [];
+  let lastErrorMessage: string | null = null;
+
+  for (const key of patientKeys) {
+    const { data, error } = await supabase
+      .from("prescriptions")
+      .select("*")
+      .eq("patient_id", key)
+      .order("prescribed_at", { ascending: false });
+
+    if (error) {
+      lastErrorMessage = error.message;
+      continue;
+    }
+
+    if (data && data.length > 0) {
+      allRows.push(...(data as PrescriptionRecord[]));
+    }
+  }
+
+  // Fallback path: some schemas store appointment_id but not patient_id on prescriptions.
+  if (allRows.length === 0) {
+    const appointmentIds = (await loadAppointments(supabase, patient)).data
+      .map((appointment) => appointment.appointment_id)
+      .filter(Boolean) as string[];
+
+    if (appointmentIds.length > 0) {
+      const { data, error } = await supabase
+        .from("prescriptions")
+        .select("*")
+        .in("appointment_id", appointmentIds)
+        .order("prescribed_at", { ascending: false });
+
+      if (error) {
+        lastErrorMessage = error.message;
+      } else if (data && data.length > 0) {
+        allRows.push(...(data as PrescriptionRecord[]));
+      }
+    }
+  }
+
+  const dedupedRows = allRows.filter((row, index, arr) => {
+    const rowId = row.prescription_id || row.id;
+    if (!rowId) return true;
+    return (
+      arr.findIndex((item) => (item.prescription_id || item.id) === rowId) ===
+      index
+    );
+  });
+
+  return {
+    data: dedupedRows,
+    errorMessage: dedupedRows.length > 0 ? null : lastErrorMessage,
+  };
+}
+
 const prettifyEnumLabel = (value: string) => {
   if (!value) return "-";
   return value
@@ -353,6 +445,8 @@ export default async function PatientProfileDetailsPage({
     await loadMedicalHistory(supabase, patient);
   const { data: appointmentRows, errorMessage: appointmentsError } =
     await loadAppointments(supabase, patient);
+  const { data: prescriptionRows, errorMessage: prescriptionsError } =
+    await loadPrescriptions(supabase, patient);
 
   const appointments = appointmentRows.map((row) => ({
     appointmentId: String(row.appointment_id || ""),
@@ -364,6 +458,24 @@ export default async function PatientProfileDetailsPage({
     receptionistNotes: normalizeMedicalValue(row.receptionist_notes),
     durationMinutes:
       typeof row.duration_minutes === "number" ? row.duration_minutes : null,
+  }));
+
+  const prescriptions = prescriptionRows.map((row) => ({
+    prescriptionId: String(row.prescription_id || row.id || ""),
+    medication:
+      normalizeMedicalValue(row.medication_name) ||
+      normalizeMedicalValue(row.drug_name) ||
+      normalizeMedicalValue(row.medicine) ||
+      "-",
+    dosage:
+      normalizeMedicalValue(row.dosage) ||
+      normalizeMedicalValue(row.dose) ||
+      "-",
+    frequency: normalizeMedicalValue(row.frequency) || "-",
+    instructions: normalizeMedicalValue(row.instructions) || "-",
+    notes: normalizeMedicalValue(row.notes) || "-",
+    status: prettifyEnumLabel(normalizeMedicalValue(row.status)),
+    prescribedDate: row.prescribed_at || row.created_at || "",
   }));
 
   const initialTab = tab || "personal";
@@ -410,6 +522,12 @@ export default async function PatientProfileDetailsPage({
         </div>
       )}
 
+      {patient && prescriptionsError && (
+        <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 text-sm text-amber-800">
+          Prescriptions could not be loaded: {prescriptionsError}
+        </div>
+      )}
+
       {patient && (
         <ProfileTabs
           patientId={patientId}
@@ -448,6 +566,7 @@ export default async function PatientProfileDetailsPage({
             medicalHistory?.updated_at || medicalHistory?.created_at,
           )}
           appointments={appointments}
+          prescriptions={prescriptions}
         />
       )}
     </div>
