@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import MedicalHistoryTab from "./MedicalHistoryTab";
 import AppointmentsTab from "./AppointmentsTab";
 import PrescriptionsTab from "./PrescriptionsTab";
+import BillingTab from "./BillingTab";
 
 type TabKey =
   | "personal"
@@ -55,6 +56,16 @@ type ProfileTabsProps = {
     notes: string;
     status: string;
     prescribedDate: string;
+  }>;
+  billing: Array<{
+    billId: string;
+    appointmentId: string;
+    totalAmount: number;
+    amountPaid: number;
+    balance: number;
+    paymentStatus: string;
+    issuedDate: string;
+    dueDate: string;
   }>;
 };
 
@@ -114,6 +125,7 @@ export default function ProfileTabs({
   medicalHistoryUpdatedAt,
   appointments,
   prescriptions,
+  billing,
 }: ProfileTabsProps) {
   const normalizedInitialTab = useMemo<TabKey>(
     () => (isTabKey(initialTab) ? initialTab : "personal"),
@@ -295,6 +307,8 @@ export default function ProfileTabs({
             patientId={medicalPatientId}
             prescriptions={prescriptions}
           />
+        ) : activeTab === "billing" ? (
+          <BillingTab billing={billing} />
         ) : (
           <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
             {tabs.find((item) => item.key === activeTab)?.label} is coming soon.

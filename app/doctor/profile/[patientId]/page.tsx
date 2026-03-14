@@ -101,6 +101,22 @@ type PrescriptionLoadResult = {
   errorMessage: string | null;
 };
 
+type BillingRecord = {
+  bill_id?: string | null;
+  id?: string | null;
+  appointment_id?: string | null;
+  total_amount?: number | null;
+  amount_paid?: number | null;
+  payment_status?: string | null;
+  issued_at?: string | null;
+  due_date?: string | null;
+};
+
+type BillingLoadResult = {
+  data: BillingRecord[];
+  errorMessage: string | null;
+};
+
 const formatName = (entity: {
   first_name?: string | null;
   middle_name?: string | null;
@@ -383,6 +399,40 @@ async function loadPrescriptions(
   };
 }
 
+async function loadBilling(
+  supabase: any,
+  patient: PatientRecord | null,
+): Promise<BillingLoadResult> {
+  if (!patient) return { data: [], errorMessage: null };
+
+  const appointmentsResult = await loadAppointments(supabase, patient);
+  const appointmentIds = appointmentsResult.data
+    .map((appointment) => appointment.appointment_id)
+    .filter(Boolean) as string[];
+
+  if (appointmentIds.length === 0) {
+    return {
+      data: [],
+      errorMessage: appointmentsResult.errorMessage,
+    };
+  }
+
+  const { data, error } = await supabase
+    .from("bills")
+    .select("*")
+    .in("appointment_id", appointmentIds)
+    .order("issued_at", { ascending: false });
+
+  if (error) {
+    return { data: [], errorMessage: error.message };
+  }
+
+  return {
+    data: (data as BillingRecord[] | null) ?? [],
+    errorMessage: null,
+  };
+}
+
 const prettifyEnumLabel = (value: string) => {
   if (!value) return "-";
   return value
@@ -447,6 +497,10 @@ export default async function PatientProfileDetailsPage({
     await loadAppointments(supabase, patient);
   const { data: prescriptionRows, errorMessage: prescriptionsError } =
     await loadPrescriptions(supabase, patient);
+  const { data: billingRows, errorMessage: billingError } = await loadBilling(
+    supabase,
+    patient,
+  );
 
   const appointments = appointmentRows.map((row) => ({
     appointmentId: String(row.appointment_id || ""),
@@ -477,6 +531,26 @@ export default async function PatientProfileDetailsPage({
     status: prettifyEnumLabel(normalizeMedicalValue(row.status)),
     prescribedDate: row.prescribed_at || row.created_at || "",
   }));
+
+  const billing = billingRows.map((row) => {
+    const totalAmount =
+      typeof row.total_amount === "number" ? row.total_amount : 0;
+    const amountPaid =
+      typeof row.amount_paid === "number" ? row.amount_paid : 0;
+
+    return {
+      billId: String(row.bill_id || row.id || ""),
+      appointmentId: String(row.appointment_id || ""),
+      totalAmount,
+      amountPaid,
+      balance: Math.max(totalAmount - amountPaid, 0),
+      paymentStatus: prettifyEnumLabel(
+        normalizeMedicalValue(row.payment_status),
+      ),
+      issuedDate: row.issued_at || "",
+      dueDate: row.due_date || "",
+    };
+  });
 
   const initialTab = tab || "personal";
 
@@ -528,6 +602,12 @@ export default async function PatientProfileDetailsPage({
         </div>
       )}
 
+      {patient && billingError && (
+        <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 text-sm text-amber-800">
+          Billing could not be loaded: {billingError}
+        </div>
+      )}
+
       {patient && (
         <ProfileTabs
           patientId={patientId}
@@ -567,6 +647,7 @@ export default async function PatientProfileDetailsPage({
           )}
           appointments={appointments}
           prescriptions={prescriptions}
+          billing={billing}
         />
       )}
     </div>
