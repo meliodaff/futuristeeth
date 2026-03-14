@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import ProfileTabs from "./_components/ProfileTabs";
+import { FaArrowLeft } from "react-icons/fa";
 
 type PatientRecord = {
   patient_id?: string;
@@ -193,8 +194,9 @@ export default async function PatientProfileDetailsPage({
       <div>
         <Link
           href="/doctor/profile"
-          className="inline-flex items-center text-sm text-slate-700 hover:text-slate-900"
+          className="inline-flex items-center gap-2 text-sm text-slate-700 hover:text-slate-900"
         >
+          <FaArrowLeft className="text-xs" aria-hidden="true" />
           Back to Patient List
         </Link>
         <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-slate-900 mt-2">
