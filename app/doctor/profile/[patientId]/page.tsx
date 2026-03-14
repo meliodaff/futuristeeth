@@ -117,6 +117,36 @@ type BillingLoadResult = {
   errorMessage: string | null;
 };
 
+type TreatmentRecord = {
+  treatment_id?: string | null;
+  id?: string | null;
+  appointment_id?: string | null;
+  treatment_date?: string | null;
+  performed_at?: string | null;
+  created_at?: string | null;
+  tooth_codes?: string[] | string | null;
+  teeth_treated?: string[] | string | null;
+  tooth_code?: string | null;
+  procedure_name?: string | null;
+  procedure?: string | null;
+  treatment_type?: string | null;
+  type?: string | null;
+  doctor_id?: string | null;
+  doctor_name?: string | null;
+  cost?: number | null;
+  amount?: number | null;
+  fee?: number | null;
+  price?: number | null;
+  notes?: string | null;
+  treatment_notes?: string | null;
+  description?: string | null;
+};
+
+type TreatmentLoadResult = {
+  data: TreatmentRecord[];
+  errorMessage: string | null;
+};
+
 const formatName = (entity: {
   first_name?: string | null;
   middle_name?: string | null;
@@ -433,6 +463,39 @@ async function loadBilling(
   };
 }
 
+async function loadTreatments(
+  supabase: any,
+  patient: PatientRecord | null,
+): Promise<TreatmentLoadResult> {
+  if (!patient) return { data: [], errorMessage: null };
+
+  const appointmentsResult = await loadAppointments(supabase, patient);
+  const appointmentIds = appointmentsResult.data
+    .map((appointment) => appointment.appointment_id)
+    .filter(Boolean) as string[];
+
+  if (appointmentIds.length === 0) {
+    return {
+      data: [],
+      errorMessage: appointmentsResult.errorMessage,
+    };
+  }
+
+  const { data, error } = await supabase
+    .from("treatments")
+    .select("*")
+    .in("appointment_id", appointmentIds);
+
+  if (error) {
+    return { data: [], errorMessage: error.message };
+  }
+
+  return {
+    data: (data as TreatmentRecord[] | null) ?? [],
+    errorMessage: null,
+  };
+}
+
 const prettifyEnumLabel = (value: string) => {
   if (!value) return "-";
   return value
@@ -501,6 +564,8 @@ export default async function PatientProfileDetailsPage({
     supabase,
     patient,
   );
+  const { data: treatmentRows, errorMessage: treatmentsError } =
+    await loadTreatments(supabase, patient);
 
   const appointments = appointmentRows.map((row) => ({
     appointmentId: String(row.appointment_id || ""),
@@ -551,6 +616,52 @@ export default async function PatientProfileDetailsPage({
       dueDate: row.due_date || "",
     };
   });
+
+  const treatments = treatmentRows
+    .map((row) => {
+      const costCandidates = [row.cost, row.amount, row.fee, row.price];
+      const costValue = costCandidates.find(
+        (value) => typeof value === "number",
+      );
+
+      const teethRaw =
+        row.tooth_codes || row.teeth_treated || row.tooth_code || "";
+
+      const teethTreated = Array.isArray(teethRaw)
+        ? teethRaw.join(", ")
+        : normalizeMedicalValue(teethRaw);
+
+      const treatmentDate =
+        row.treatment_date || row.performed_at || row.created_at || "";
+
+      return {
+        treatmentId: String(row.treatment_id || row.id || ""),
+        treatmentDate,
+        appointmentId: String(row.appointment_id || ""),
+        teethTreated: teethTreated || "-",
+        procedure:
+          normalizeMedicalValue(row.procedure_name) ||
+          normalizeMedicalValue(row.procedure) ||
+          normalizeMedicalValue(row.treatment_type) ||
+          normalizeMedicalValue(row.type) ||
+          "-",
+        doctor:
+          normalizeMedicalValue(row.doctor_name) ||
+          normalizeMedicalValue(row.doctor_id) ||
+          "-",
+        cost: typeof costValue === "number" ? costValue : 0,
+        notes:
+          normalizeMedicalValue(row.treatment_notes) ||
+          normalizeMedicalValue(row.notes) ||
+          normalizeMedicalValue(row.description) ||
+          "-",
+      };
+    })
+    .sort(
+      (a, b) =>
+        new Date(b.treatmentDate).getTime() -
+        new Date(a.treatmentDate).getTime(),
+    );
 
   const initialTab = tab || "personal";
 
@@ -608,6 +719,12 @@ export default async function PatientProfileDetailsPage({
         </div>
       )}
 
+      {patient && treatmentsError && (
+        <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 text-sm text-amber-800">
+          Treatments could not be loaded: {treatmentsError}
+        </div>
+      )}
+
       {patient && (
         <ProfileTabs
           patientId={patientId}
@@ -648,6 +765,7 @@ export default async function PatientProfileDetailsPage({
           appointments={appointments}
           prescriptions={prescriptions}
           billing={billing}
+          treatments={treatments}
         />
       )}
     </div>

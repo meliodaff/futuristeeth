@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
 
 type MedicalHistoryTabProps = {
@@ -13,6 +13,16 @@ type MedicalHistoryTabProps = {
   alcoholUse: string;
   medicalNotes: string;
   medicalHistoryUpdatedAt: string;
+  treatments: Array<{
+    treatmentId: string;
+    treatmentDate: string;
+    appointmentId: string;
+    teethTreated: string;
+    procedure: string;
+    doctor: string;
+    cost: number;
+    notes: string;
+  }>;
 };
 
 type MedicalFieldCardProps = {
@@ -102,6 +112,7 @@ export default function MedicalHistoryTab({
   alcoholUse,
   medicalNotes,
   medicalHistoryUpdatedAt,
+  treatments,
 }: MedicalHistoryTabProps) {
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -134,6 +145,47 @@ export default function MedicalHistoryTab({
   const [lastUpdated, setLastUpdated] = useState(
     medicalHistoryUpdatedAt || "-",
   );
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+  const [treatmentType, setTreatmentType] = useState("all");
+  const [expandedTreatmentIds, setExpandedTreatmentIds] = useState<
+    Record<string, boolean>
+  >({});
+
+  const treatmentTypeOptions = useMemo(() => {
+    const unique = Array.from(
+      new Set(
+        treatments
+          .map((item) => item.procedure)
+          .filter((value) => value && value !== "-"),
+      ),
+    );
+
+    return unique.sort((a, b) => a.localeCompare(b));
+  }, [treatments]);
+
+  const filteredTreatments = useMemo(() => {
+    return treatments.filter((item) => {
+      const itemDate = new Date(item.treatmentDate);
+      const fromOk =
+        !fromDate ||
+        (Number.isFinite(itemDate.getTime()) &&
+          itemDate >= new Date(`${fromDate}T00:00:00`));
+      const toOk =
+        !toDate ||
+        (Number.isFinite(itemDate.getTime()) &&
+          itemDate <= new Date(`${toDate}T23:59:59`));
+      const typeOk =
+        treatmentType === "all" ||
+        item.procedure.toLowerCase() === treatmentType.toLowerCase();
+
+      return fromOk && toOk && typeOk;
+    });
+  }, [treatments, fromDate, toDate, treatmentType]);
+
+  const toggleTreatmentRow = (id: string) => {
+    setExpandedTreatmentIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
 
   const openEdit = () => {
     setForm(displayData);
@@ -251,6 +303,24 @@ export default function MedicalHistoryTab({
     }, 700);
   };
 
+  const formatDate = (value: string) => {
+    if (!value) return "-";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return value;
+    return date.toLocaleDateString("en-US", {
+      month: "short",
+      day: "2-digit",
+      year: "numeric",
+    });
+  };
+
+  const formatAmount = (value: number) =>
+    new Intl.NumberFormat("en-PH", {
+      style: "currency",
+      currency: "PHP",
+      minimumFractionDigits: 2,
+    }).format(value || 0);
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
@@ -303,6 +373,163 @@ export default function MedicalHistoryTab({
         />
 
         <MedicalFieldCard label="Last Updated" value={lastUpdated} longText />
+      </div>
+
+      <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-4">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-base font-semibold text-slate-900">
+            Treatments History
+          </h3>
+          <span className="text-xs text-slate-500">
+            Chronological list of all treatments done
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <div>
+            <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+              From Date
+            </label>
+            <input
+              type="date"
+              value={fromDate}
+              onChange={(e) => setFromDate(e.target.value)}
+              className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-500 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+              To Date
+            </label>
+            <input
+              type="date"
+              value={toDate}
+              onChange={(e) => setToDate(e.target.value)}
+              className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-500 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Treatment Type
+            </label>
+            <select
+              value={treatmentType}
+              onChange={(e) => setTreatmentType(e.target.value)}
+              className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-500 focus:outline-none"
+            >
+              <option value="all">All</option>
+              {treatmentTypeOptions.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="rounded-lg border border-slate-200 overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-220">
+              <thead className="bg-slate-50 border-b border-slate-200">
+                <tr>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Date
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Appointment ID
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Tooth/s Treated
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Procedure
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Doctor
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Cost
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Details
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredTreatments.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={7}
+                      className="px-4 py-8 text-center text-sm text-slate-600"
+                    >
+                      No treatments found for the selected filter.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredTreatments.map((item) => {
+                    const toggleId = item.treatmentId || item.appointmentId;
+                    const isExpanded = expandedTreatmentIds[toggleId];
+
+                    return (
+                      <Fragment key={`treatment-${toggleId}`}>
+                        <tr
+                          key={`row-${toggleId}`}
+                          className="border-b border-slate-100"
+                        >
+                          <td className="px-4 py-3 text-sm text-slate-800">
+                            {formatDate(item.treatmentDate)}
+                          </td>
+                          <td className="px-4 py-3 text-sm text-slate-800">
+                            {item.appointmentId || "-"}
+                          </td>
+                          <td className="px-4 py-3 text-sm text-slate-800">
+                            {item.teethTreated || "-"}
+                          </td>
+                          <td className="px-4 py-3 text-sm text-slate-800">
+                            {item.procedure || "-"}
+                          </td>
+                          <td className="px-4 py-3 text-sm text-slate-800">
+                            {item.doctor || "-"}
+                          </td>
+                          <td className="px-4 py-3 text-sm text-slate-800">
+                            {formatAmount(item.cost)}
+                          </td>
+                          <td className="px-4 py-3 text-sm">
+                            <button
+                              type="button"
+                              onClick={() => toggleTreatmentRow(toggleId)}
+                              className="rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-700 hover:bg-slate-100"
+                            >
+                              {isExpanded ? "Hide Notes" : "View Notes"}
+                            </button>
+                          </td>
+                        </tr>
+                        {isExpanded && (
+                          <tr
+                            key={`notes-${toggleId}`}
+                            className="border-b border-slate-100"
+                          >
+                            <td
+                              colSpan={7}
+                              className="bg-slate-50/60 px-4 py-3 text-sm text-slate-700"
+                            >
+                              <span className="font-medium text-slate-800">
+                                Treatment Notes:
+                              </span>{" "}
+                              {item.notes || "-"}
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
 
       {isEditOpen && (

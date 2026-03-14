@@ -67,6 +67,16 @@ type ProfileTabsProps = {
     issuedDate: string;
     dueDate: string;
   }>;
+  treatments: Array<{
+    treatmentId: string;
+    treatmentDate: string;
+    appointmentId: string;
+    teethTreated: string;
+    procedure: string;
+    doctor: string;
+    cost: number;
+    notes: string;
+  }>;
 };
 
 const tabs: Array<{ key: TabKey; label: string }> = [
@@ -126,6 +136,7 @@ export default function ProfileTabs({
   appointments,
   prescriptions,
   billing,
+  treatments,
 }: ProfileTabsProps) {
   const normalizedInitialTab = useMemo<TabKey>(
     () => (isTabKey(initialTab) ? initialTab : "personal"),
@@ -299,6 +310,7 @@ export default function ProfileTabs({
             alcoholUse={alcoholUse}
             medicalNotes={medicalNotes}
             medicalHistoryUpdatedAt={medicalHistoryUpdatedAt}
+            treatments={treatments}
           />
         ) : activeTab === "appointments" ? (
           <AppointmentsTab appointments={appointments} />

@@ -1,3 +1,5 @@
+"use client";
+
 type BillingItem = {
   billId: string;
   appointmentId: string;
