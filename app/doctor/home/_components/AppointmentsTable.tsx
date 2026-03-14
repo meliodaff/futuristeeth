@@ -10,27 +10,27 @@ function StatusBadge({ status }: { status: string }) {
   > = {
     scheduled: {
       bg: "bg-blue-100",
-      text: "text-blue-800",
+      text: "text-black",
       label: "Scheduled",
     },
     confirmed: {
       bg: "bg-green-100",
-      text: "text-green-800",
+      text: "text-black",
       label: "Confirmed",
     },
     completed: {
       bg: "bg-emerald-100",
-      text: "text-emerald-800",
+      text: "text-black",
       label: "Completed",
     },
     cancelled: {
       bg: "bg-red-100",
-      text: "text-red-800",
+      text: "text-black",
       label: "Cancelled",
     },
     "in-progress": {
       bg: "bg-amber-100",
-      text: "text-amber-800",
+      text: "text-black",
       label: "In Progress",
     },
   };
@@ -154,9 +154,9 @@ export default function AppointmentsTable({
       return <span className="text-gray-300">↕</span>;
     }
     return sortConfig.direction === "asc" ? (
-      <span className="text-emerald-600">↑</span>
+      <span className="text-black">↑</span>
     ) : (
-      <span className="text-emerald-600">↓</span>
+      <span className="text-black">↓</span>
     );
   };
 
@@ -169,7 +169,7 @@ export default function AppointmentsTable({
               <th className="px-4 sm:px-6 py-3 text-left">
                 <button
                   onClick={() => handleSort("time")}
-                  className="flex items-center gap-2 hover:text-emerald-700 font-semibold text-emerald-900"
+                  className="flex items-center gap-2 hover:text-black font-semibold text-black"
                 >
                   Time <SortIcon column="time" />
                 </button>
@@ -177,7 +177,7 @@ export default function AppointmentsTable({
               <th className="px-4 sm:px-6 py-3 text-left">
                 <button
                   onClick={() => handleSort("patient_name")}
-                  className="flex items-center gap-2 hover:text-emerald-700 font-semibold text-emerald-900"
+                  className="flex items-center gap-2 hover:text-black font-semibold text-black"
                 >
                   Patient Name <SortIcon column="patient_name" />
                 </button>
@@ -185,7 +185,7 @@ export default function AppointmentsTable({
               <th className="px-4 sm:px-6 py-3 text-left">
                 <button
                   onClick={() => handleSort("patient_age")}
-                  className="flex items-center gap-2 hover:text-emerald-700 font-semibold text-emerald-900"
+                  className="flex items-center gap-2 hover:text-black font-semibold text-black"
                 >
                   Age <SortIcon column="patient_age" />
                 </button>
@@ -193,7 +193,7 @@ export default function AppointmentsTable({
               <th className="px-4 sm:px-6 py-3 text-left">
                 <button
                   onClick={() => handleSort("appointment_type")}
-                  className="flex items-center gap-2 hover:text-emerald-700 font-semibold text-emerald-900"
+                  className="flex items-center gap-2 hover:text-black font-semibold text-black"
                 >
                   Type <SortIcon column="appointment_type" />
                 </button>
@@ -201,7 +201,7 @@ export default function AppointmentsTable({
               <th className="px-4 sm:px-6 py-3 text-left">
                 <button
                   onClick={() => handleSort("status")}
-                  className="flex items-center gap-2 hover:text-emerald-700 font-semibold text-emerald-900"
+                  className="flex items-center gap-2 hover:text-black font-semibold text-black"
                 >
                   Status <SortIcon column="status" />
                 </button>
@@ -214,16 +214,16 @@ export default function AppointmentsTable({
                 key={appointment.id}
                 className="hover:bg-emerald-50/50 transition-colors"
               >
-                <td className="px-4 sm:px-6 py-3 text-emerald-900 font-medium">
+                <td className="px-4 sm:px-6 py-3 text-black font-medium">
                   {appointment.time}
                 </td>
-                <td className="px-4 sm:px-6 py-3 text-emerald-700">
+                <td className="px-4 sm:px-6 py-3 text-black">
                   {appointment.patient_name}
                 </td>
-                <td className="px-4 sm:px-6 py-3 text-emerald-600">
+                <td className="px-4 sm:px-6 py-3 text-black">
                   {appointment.patient_age}
                 </td>
-                <td className="px-4 sm:px-6 py-3 text-emerald-600">
+                <td className="px-4 sm:px-6 py-3 text-black">
                   {appointment.appointment_type}
                 </td>
                 <td className="px-4 sm:px-6 py-3">
@@ -236,7 +236,7 @@ export default function AppointmentsTable({
       </div>
 
       {sortedAppointments.length === 0 && (
-        <div className="px-4 sm:px-6 py-8 text-center text-emerald-600">
+        <div className="px-4 sm:px-6 py-8 text-center text-black">
           No appointments scheduled for today
         </div>
       )}

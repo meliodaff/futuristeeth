@@ -1,10 +1,7 @@
 "use client";
 
-import {
-  FaExclamationTriangle,
-  FaMoneyBill,
-  FaArrowRight,
-} from "react-icons/fa";
+import { FaExclamationTriangle, FaMoneyBill } from "react-icons/fa";
+import { LuPhilippinePeso } from "react-icons/lu";
 import Link from "next/link";
 
 interface Bill {
@@ -71,7 +68,7 @@ export default function OutstandingBills({
       <div className="mb-4">
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-lg font-bold text-emerald-900 flex items-center gap-2">
-            <FaMoneyBill className="text-red-600" />
+            <LuPhilippinePeso className="text-red-600" />
             Outstanding Bills
           </h2>
           <Link
