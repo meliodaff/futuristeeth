@@ -10,6 +10,7 @@ import {
   IoDocumentTextOutline,
 } from "react-icons/io5";
 import { logoutUser } from "@/app/actions/auth";
+import AppointmentSearchBar from "@/app/doctor/appointment/_components/AppointmentSearchBar";
 
 interface HeaderProps {
   doctorName?: string;
