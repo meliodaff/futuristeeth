@@ -1,6 +1,3 @@
-import { getCurrentUser } from "@/app/actions/auth";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
-
 function PendingNotesSkeleton() {
   return (
     <div className="animate-pulse rounded-xl border border-amber-200 bg-amber-50 p-4">
@@ -78,35 +75,10 @@ function BillsSkeleton() {
   );
 }
 
-export default async function DoctorHomeLoading() {
-  const user = await getCurrentUser();
-  const supabase = await createServerSupabaseClient();
-
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const tomorrow = new Date(today);
-  tomorrow.setDate(tomorrow.getDate() + 1);
-
-  const toDateStr = (d: Date) => d.toLocaleDateString("en-CA");
-
-  const { data: pendingNotesList = [] } = await supabase
-    .from("appointments")
-    .select("doctor_notes(note_text)")
-    .eq("doctor_id", user?.doctors?.doctor_id)
-    .eq("status", "completed")
-    .gte("appointment_date", toDateStr(today))
-    .lt("appointment_date", toDateStr(tomorrow));
-
-  const hasPendingNotes = (pendingNotesList || []).some(
-    (apt: any) =>
-      !apt.doctor_notes ||
-      apt.doctor_notes.length === 0 ||
-      apt.doctor_notes.some((note: any) => !note.note_text),
-  );
-
+export default function DoctorHomeLoading() {
   return (
     <div className="space-y-4">
-      {hasPendingNotes && <PendingNotesSkeleton />}
+      <PendingNotesSkeleton />
       <StatsSkeleton />
 
       <div className="grid grid-cols-1 items-stretch gap-3 lg:grid-cols-3">

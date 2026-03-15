@@ -25,25 +25,34 @@ export default async function HomePage() {
 
   const toDateStr = (d: Date) => d.toLocaleDateString("en-CA"); // gives YYYY-MM-DD
 
-  // Fetch today's appointments
-  const { data: appointments = [] } = await supabase
-    .from("appointments")
-    .select("*, patients(patient_name)")
-    .eq("doctor_id", user?.doctors?.doctor_id)
-    .gte("appointment_date", toDateStr(today))
-    .lt("appointment_date", toDateStr(tomorrow))
-    .order("appointment_time", { ascending: true });
+  // Fetch all data in parallel
+  const [
+    { data: appointments = [] },
+    { data: pendingNotesList = [] },
+    { data: outstandingBillsData = [] },
+  ] = await Promise.all([
+    supabase
+      .from("appointments")
+      .select("*, patients(patient_name)")
+      .eq("doctor_id", user?.doctors?.doctor_id)
+      .gte("appointment_date", toDateStr(today))
+      .lt("appointment_date", toDateStr(tomorrow))
+      .order("appointment_time", { ascending: true }),
+    supabase
+      .from("appointments")
+      .select("*, patients(first_name), doctor_notes(note_text)")
+      .eq("doctor_id", user?.doctors?.doctor_id)
+      .eq("status", "completed")
+      .gte("appointment_date", toDateStr(today))
+      .lt("appointment_date", toDateStr(tomorrow)),
+    supabase
+      .from("bills")
+      .select("*, appointments(patients(patient_name), appointment_type)")
+      .in("payment_status", ["unpaid", "partial"])
+      .order("created_at", { ascending: false })
+      .limit(5),
+  ]);
 
-  // Fetch pending doctor notes (completed appointments today without notes)
-  const { data: pendingNotesList = [] } = await supabase
-    .from("appointments")
-    .select("*, patients(first_name), doctor_notes(note_text)")
-    .eq("doctor_id", user?.doctors?.doctor_id)
-    .eq("status", "completed")
-    .gte("appointment_date", toDateStr(today))
-    .lt("appointment_date", toDateStr(tomorrow));
-
-  console.log(pendingNotesList);
   // Filter for completed appointments without notes
   const appointmentsNeedingNotes = (pendingNotesList || [])
     .filter(
@@ -58,16 +67,6 @@ export default async function HomePage() {
       appointment_type: apt.type,
       appointment_time: apt.appointment_time,
     }));
-
-  console.log(appointmentsNeedingNotes);
-
-  // Fetch outstanding bills
-  const { data: outstandingBillsData = [] } = await supabase
-    .from("bills")
-    .select("*, appointments(patients(patient_name), appointment_type)")
-    .in("payment_status", ["unpaid", "partial"])
-    .order("created_at", { ascending: false })
-    .limit(5);
 
   const billsList = (outstandingBillsData || []).map((bill: any) => ({
     bill_id: bill.id,

@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Sidebar from "./_components/Sidebar";
 import { SidebarProvider } from "./_contexts/SidebarContext";
 import MainContent from "./_components/MainContent";
@@ -15,7 +16,15 @@ export default function DoctorLayout({
         <Sidebar />
 
         {/* Main content */}
-        <MainContent header={<HeaderWrapper />}>{children}</MainContent>
+        <MainContent
+          header={
+            <Suspense fallback={null}>
+              <HeaderWrapper />
+            </Suspense>
+          }
+        >
+          {children}
+        </MainContent>
       </div>
     </SidebarProvider>
   );
