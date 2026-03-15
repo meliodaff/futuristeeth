@@ -551,21 +551,22 @@ export default async function PatientProfileDetailsPage({
     patient?.emergency_contact_number || patient?.emergency_number || "-";
 
   const contactNumber = patient?.contact_number || patient?.phone || "-";
-  const registeredBy = patient
-    ? await loadReceptionistName(supabase, patient)
-    : "-";
-  const { data: medicalHistory, errorMessage: medicalHistoryError } =
-    await loadMedicalHistory(supabase, patient);
-  const { data: appointmentRows, errorMessage: appointmentsError } =
-    await loadAppointments(supabase, patient);
-  const { data: prescriptionRows, errorMessage: prescriptionsError } =
-    await loadPrescriptions(supabase, patient);
-  const { data: billingRows, errorMessage: billingError } = await loadBilling(
-    supabase,
-    patient,
-  );
-  const { data: treatmentRows, errorMessage: treatmentsError } =
-    await loadTreatments(supabase, patient);
+
+  const [
+    registeredBy,
+    { data: medicalHistory, errorMessage: medicalHistoryError },
+    { data: appointmentRows, errorMessage: appointmentsError },
+    { data: prescriptionRows, errorMessage: prescriptionsError },
+    { data: billingRows, errorMessage: billingError },
+    { data: treatmentRows, errorMessage: treatmentsError },
+  ] = await Promise.all([
+    patient ? loadReceptionistName(supabase, patient) : Promise.resolve("-"),
+    loadMedicalHistory(supabase, patient),
+    loadAppointments(supabase, patient),
+    loadPrescriptions(supabase, patient),
+    loadBilling(supabase, patient),
+    loadTreatments(supabase, patient),
+  ]);
 
   const appointments = appointmentRows.map((row) => ({
     appointmentId: String(row.appointment_id || ""),
