@@ -5,6 +5,7 @@ import MedicalHistoryTab from "./MedicalHistoryTab";
 import AppointmentsTab from "./AppointmentsTab";
 import PrescriptionsTab from "./PrescriptionsTab";
 import BillingTab from "./BillingTab";
+import FilesTab from "./FilesTab";
 
 type TabKey =
   | "personal"
@@ -319,12 +320,21 @@ export default function ProfileTabs({
             patientId={medicalPatientId}
             prescriptions={prescriptions}
           />
+        ) : activeTab === "oral-chart" ? (
+          <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
+            Oral Chart is coming soon.
+          </div>
         ) : activeTab === "billing" ? (
           <BillingTab billing={billing} />
         ) : (
-          <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
-            {tabs.find((item) => item.key === activeTab)?.label} is coming soon.
-          </div>
+          <FilesTab
+            patientId={medicalPatientId}
+            appointments={appointments.map((a) => ({
+              appointmentId: a.appointmentId,
+              appointmentDate: a.appointmentDate,
+              appointmentType: a.appointmentType,
+            }))}
+          />
         )}
       </div>
 

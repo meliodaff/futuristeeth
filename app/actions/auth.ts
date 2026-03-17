@@ -1,5 +1,6 @@
 "use server";
 
+import { cache } from "react";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 
@@ -53,7 +54,7 @@ export async function logoutUser() {
   redirect("/login");
 }
 
-export async function getCurrentUser() {
+export const getCurrentUser = cache(async () => {
   const supabase = await createServerSupabaseClient();
   const {
     data: { user },
@@ -74,7 +75,7 @@ export async function getCurrentUser() {
     ...user,
     ...userData,
   };
-}
+});
 
 export async function signUpWithEmail(
   email: string,
