@@ -147,6 +147,65 @@ type TreatmentLoadResult = {
   errorMessage: string | null;
 };
 
+type OralChartRecord = {
+  chart_id?: string | null;
+  patient_id?: string | null;
+  numbering_sys?: string | null;
+  notes?: string | null;
+  exam_date?: string | null;
+  periodontal_status?: string | null;
+  occlusion_classification?: string | null;
+  overjet_mm?: number | null;
+  overbite_mm?: number | null;
+  midline_deviation_mm?: number | null;
+  has_crossbite?: boolean | null;
+  appliance_orthodontic?: boolean | null;
+  appliance_stayplate?: boolean | null;
+  appliance_other?: string | null;
+  tmd_clenching?: boolean | null;
+  tmd_clicking?: boolean | null;
+  tmd_trismus?: boolean | null;
+  tmd_muscle_spasm?: boolean | null;
+  intraoral_notes?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+};
+
+type ToothRecord = {
+  tooth_record_id?: string | null;
+  chart_id?: string | null;
+  tooth_code?: number | null;
+  tooth_name?: string | null;
+  is_primary?: boolean | null;
+  status?: string | null;
+  mobility_grade?: number | null;
+  notes?: string | null;
+  chart_code?: string | null;
+  chart_code_note?: string | null;
+};
+
+type ToothSurfaceConditionRecord = {
+  tooth_record_id?: string | null;
+  surface?: string | null;
+  condition?: string | null;
+  filling_material?: string | null;
+};
+
+type OralChartFindingRecord = {
+  tooth_code?: number | null;
+  surface?: string | null;
+  code?: string | null;
+  note?: string | null;
+};
+
+type OralChartLoadResult = {
+  chart: OralChartRecord | null;
+  teeth: ToothRecord[];
+  surfaceConditions: ToothSurfaceConditionRecord[];
+  findings: OralChartFindingRecord[];
+  errorMessage: string | null;
+};
+
 const formatName = (entity: {
   first_name?: string | null;
   middle_name?: string | null;
@@ -496,6 +555,129 @@ async function loadTreatments(
   };
 }
 
+async function loadOralChartData(
+  supabase: any,
+  patient: PatientRecord | null,
+): Promise<OralChartLoadResult> {
+  if (!patient) {
+    return {
+      chart: null,
+      teeth: [],
+      surfaceConditions: [],
+      findings: [],
+      errorMessage: null,
+    };
+  }
+
+  const patientKeys = [patient.patient_id, patient.id].filter(
+    Boolean,
+  ) as string[];
+
+  if (patientKeys.length === 0) {
+    return {
+      chart: null,
+      teeth: [],
+      surfaceConditions: [],
+      findings: [],
+      errorMessage: "Missing patient identifier.",
+    };
+  }
+
+  let chart: OralChartRecord | null = null;
+  let lastErrorMessage: string | null = null;
+
+  for (const key of patientKeys) {
+    const { data, error } = await supabase
+      .from("oral_charts")
+      .select("*")
+      .eq("patient_id", key)
+      .maybeSingle();
+
+    if (data) {
+      chart = data as OralChartRecord;
+      break;
+    }
+
+    if (error) {
+      lastErrorMessage = error.message;
+    }
+  }
+
+  if (!chart?.chart_id) {
+    return {
+      chart: null,
+      teeth: [],
+      surfaceConditions: [],
+      findings: [],
+      errorMessage: lastErrorMessage,
+    };
+  }
+
+  const { data: teethData, error: teethError } = await supabase
+    .from("tooth_records")
+    .select(
+      "tooth_record_id,chart_id,tooth_code,tooth_name,is_primary,status,mobility_grade,notes,chart_code,chart_code_note",
+    )
+    .eq("chart_id", chart.chart_id)
+    .order("tooth_code", { ascending: true });
+
+  if (teethError) {
+    return {
+      chart,
+      teeth: [],
+      surfaceConditions: [],
+      findings: [],
+      errorMessage: teethError.message,
+    };
+  }
+
+  const teeth = (teethData as ToothRecord[] | null) ?? [];
+  const toothRecordIds = teeth
+    .map((item) => item.tooth_record_id)
+    .filter(Boolean) as string[];
+
+  let surfaceConditions: ToothSurfaceConditionRecord[] = [];
+  if (toothRecordIds.length > 0) {
+    const { data: surfaceData, error: surfaceError } = await supabase
+      .from("tooth_surface_conditions")
+      .select("tooth_record_id,surface,condition,filling_material")
+      .in("tooth_record_id", toothRecordIds);
+
+    if (surfaceError) {
+      return {
+        chart,
+        teeth,
+        surfaceConditions: [],
+        findings: [],
+        errorMessage: surfaceError.message,
+      };
+    }
+
+    surfaceConditions =
+      (surfaceData as ToothSurfaceConditionRecord[] | null) ?? [];
+  }
+
+  const { data: findingsData, error: findingsError } = await supabase
+    .from("oral_chart_findings")
+    .select("tooth_code,surface,code,note")
+    .eq("chart_id", chart.chart_id)
+    .order("tooth_code", { ascending: true });
+
+  const findings = findingsError
+    ? []
+    : ((findingsData as OralChartFindingRecord[] | null) ?? []);
+
+  return {
+    chart,
+    teeth,
+    surfaceConditions,
+    findings,
+    errorMessage: findingsError
+      ? "Oral chart findings table is not available yet."
+      : null,
+  };
+}
+
 const prettifyEnumLabel = (value: string) => {
   if (!value) return "-";
   return value
@@ -559,6 +741,13 @@ export default async function PatientProfileDetailsPage({
     { data: prescriptionRows, errorMessage: prescriptionsError },
     { data: billingRows, errorMessage: billingError },
     { data: treatmentRows, errorMessage: treatmentsError },
+    {
+      chart: oralChart,
+      teeth: oralTeeth,
+      surfaceConditions: oralSurfaceConditions,
+      findings: oralFindings,
+      errorMessage: oralChartError,
+    },
   ] = await Promise.all([
     patient ? loadReceptionistName(supabase, patient) : Promise.resolve("-"),
     loadMedicalHistory(supabase, patient),
@@ -566,6 +755,7 @@ export default async function PatientProfileDetailsPage({
     loadPrescriptions(supabase, patient),
     loadBilling(supabase, patient),
     loadTreatments(supabase, patient),
+    loadOralChartData(supabase, patient),
   ]);
 
   const appointments = appointmentRows.map((row) => ({
@@ -664,6 +854,41 @@ export default async function PatientProfileDetailsPage({
         new Date(a.treatmentDate).getTime(),
     );
 
+  const oralChartPayload = oralChart
+    ? {
+        chartId: String(oralChart.chart_id || ""),
+        numberingSystem: oralChart.numbering_sys || "fdi",
+        notes: normalizeMedicalValue(oralChart.notes),
+        examDate: oralChart.exam_date || "",
+        periodontalStatus: normalizeMedicalValue(oralChart.periodontal_status),
+        occlusionClassification: normalizeMedicalValue(
+          oralChart.occlusion_classification,
+        ),
+        overjetMm:
+          typeof oralChart.overjet_mm === "number"
+            ? oralChart.overjet_mm
+            : null,
+        overbiteMm:
+          typeof oralChart.overbite_mm === "number"
+            ? oralChart.overbite_mm
+            : null,
+        midlineDeviationMm:
+          typeof oralChart.midline_deviation_mm === "number"
+            ? oralChart.midline_deviation_mm
+            : null,
+        hasCrossbite: Boolean(oralChart.has_crossbite),
+        applianceOrthodontic: Boolean(oralChart.appliance_orthodontic),
+        applianceStayplate: Boolean(oralChart.appliance_stayplate),
+        applianceOther: normalizeMedicalValue(oralChart.appliance_other),
+        tmdClenching: Boolean(oralChart.tmd_clenching),
+        tmdClicking: Boolean(oralChart.tmd_clicking),
+        tmdTrismus: Boolean(oralChart.tmd_trismus),
+        tmdMuscleSpasm: Boolean(oralChart.tmd_muscle_spasm),
+        intraoralNotes: normalizeMedicalValue(oralChart.intraoral_notes),
+        updatedAt: oralChart.updated_at || oralChart.created_at || "",
+      }
+    : null;
+
   const initialTab = tab || "personal";
 
   return (
@@ -726,6 +951,12 @@ export default async function PatientProfileDetailsPage({
         </div>
       )}
 
+      {patient && oralChartError && (
+        <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 text-sm text-amber-800">
+          Oral chart details could not be fully loaded: {oralChartError}
+        </div>
+      )}
+
       {patient && (
         <ProfileTabs
           patientId={patientId}
@@ -767,6 +998,35 @@ export default async function PatientProfileDetailsPage({
           prescriptions={prescriptions}
           billing={billing}
           treatments={treatments}
+          oralChart={oralChartPayload}
+          oralTeeth={oralTeeth.map((item) => ({
+            toothRecordId: String(item.tooth_record_id || ""),
+            toothCode:
+              typeof item.tooth_code === "number" ? item.tooth_code : null,
+            toothName: normalizeMedicalValue(item.tooth_name),
+            isPrimary: Boolean(item.is_primary),
+            status: normalizeMedicalValue(item.status),
+            mobilityGrade:
+              typeof item.mobility_grade === "number"
+                ? item.mobility_grade
+                : null,
+            notes: normalizeMedicalValue(item.notes),
+            chartCode: normalizeMedicalValue(item.chart_code),
+            chartCodeNote: normalizeMedicalValue(item.chart_code_note),
+          }))}
+          oralSurfaceConditions={oralSurfaceConditions.map((item) => ({
+            toothRecordId: String(item.tooth_record_id || ""),
+            surface: normalizeMedicalValue(item.surface),
+            condition: normalizeMedicalValue(item.condition),
+            fillingMaterial: normalizeMedicalValue(item.filling_material),
+          }))}
+          oralFindings={oralFindings.map((item) => ({
+            toothCode:
+              typeof item.tooth_code === "number" ? item.tooth_code : null,
+            surface: normalizeMedicalValue(item.surface),
+            code: normalizeMedicalValue(item.code),
+            note: normalizeMedicalValue(item.note),
+          }))}
         />
       )}
     </div>

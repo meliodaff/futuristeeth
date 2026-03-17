@@ -6,6 +6,7 @@ import AppointmentsTab from "./AppointmentsTab";
 import PrescriptionsTab from "./PrescriptionsTab";
 import BillingTab from "./BillingTab";
 import FilesTab from "./FilesTab";
+import OralChartTab from "@/app/doctor/_components/OralChartTab";
 
 type TabKey =
   | "personal"
@@ -78,6 +79,50 @@ type ProfileTabsProps = {
     cost: number;
     notes: string;
   }>;
+  oralChart: {
+    chartId: string;
+    numberingSystem: string;
+    notes: string;
+    examDate: string;
+    periodontalStatus: string;
+    occlusionClassification: string;
+    overjetMm: number | null;
+    overbiteMm: number | null;
+    midlineDeviationMm: number | null;
+    hasCrossbite: boolean;
+    applianceOrthodontic: boolean;
+    applianceStayplate: boolean;
+    applianceOther: string;
+    tmdClenching: boolean;
+    tmdClicking: boolean;
+    tmdTrismus: boolean;
+    tmdMuscleSpasm: boolean;
+    intraoralNotes: string;
+    updatedAt: string;
+  } | null;
+  oralTeeth: Array<{
+    toothRecordId: string;
+    toothCode: number | null;
+    toothName: string;
+    isPrimary: boolean;
+    status: string;
+    mobilityGrade: number | null;
+    notes: string;
+    chartCode: string;
+    chartCodeNote: string;
+  }>;
+  oralSurfaceConditions: Array<{
+    toothRecordId: string;
+    surface: string;
+    condition: string;
+    fillingMaterial: string;
+  }>;
+  oralFindings: Array<{
+    toothCode: number | null;
+    surface: string;
+    code: string;
+    note: string;
+  }>;
 };
 
 const tabs: Array<{ key: TabKey; label: string }> = [
@@ -138,6 +183,10 @@ export default function ProfileTabs({
   prescriptions,
   billing,
   treatments,
+  oralChart,
+  oralTeeth,
+  oralSurfaceConditions,
+  oralFindings,
 }: ProfileTabsProps) {
   const normalizedInitialTab = useMemo<TabKey>(
     () => (isTabKey(initialTab) ? initialTab : "personal"),
@@ -321,9 +370,13 @@ export default function ProfileTabs({
             prescriptions={prescriptions}
           />
         ) : activeTab === "oral-chart" ? (
-          <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
-            Oral Chart is coming soon.
-          </div>
+          <OralChartTab
+            patientId={medicalPatientId}
+            oralChart={oralChart}
+            oralTeeth={oralTeeth}
+            oralSurfaceConditions={oralSurfaceConditions}
+            oralFindings={oralFindings}
+          />
         ) : activeTab === "billing" ? (
           <BillingTab billing={billing} />
         ) : (

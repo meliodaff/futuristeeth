@@ -1,0 +1,1620 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { supabase } from "@/lib/supabase/client";
+
+type OralChart = {
+  chartId: string;
+  numberingSystem: string;
+  notes: string;
+  examDate: string;
+  periodontalStatus: string;
+  occlusionClassification: string;
+  overjetMm: number | null;
+  overbiteMm: number | null;
+  midlineDeviationMm: number | null;
+  hasCrossbite: boolean;
+  applianceOrthodontic: boolean;
+  applianceStayplate: boolean;
+  applianceOther: string;
+  tmdClenching: boolean;
+  tmdClicking: boolean;
+  tmdTrismus: boolean;
+  tmdMuscleSpasm: boolean;
+  intraoralNotes: string;
+  updatedAt: string;
+};
+
+type Tooth = {
+  toothRecordId: string;
+  toothCode: number | null;
+  toothName: string;
+  isPrimary: boolean;
+  status: string;
+  mobilityGrade: number | null;
+  notes: string;
+  chartCode: string;
+  chartCodeNote: string;
+};
+
+type Surface = {
+  toothRecordId: string;
+  surface: string;
+  condition: string;
+  fillingMaterial: string;
+};
+
+type Finding = {
+  toothCode: number | null;
+  surface: string;
+  code: string;
+  note: string;
+};
+
+type FindingFormRow = {
+  id: string;
+  code: string;
+  surface: string;
+  note: string;
+};
+
+type SurfaceFormRow = {
+  surface: string;
+  enabled: boolean;
+  condition: string;
+  fillingMaterial: string;
+};
+
+type OralChartTabProps = {
+  patientId: string;
+  oralChart: OralChart | null;
+  oralTeeth: Tooth[];
+  oralSurfaceConditions: Surface[];
+  oralFindings: Finding[];
+};
+
+const TOOTH_STATUS_OPTIONS = [
+  "healthy",
+  "decayed",
+  "filled",
+  "missing",
+  "crowned",
+  "implant",
+  "unerupted",
+  "urgent",
+];
+
+const SURFACE_OPTIONS = [
+  "mesial",
+  "distal",
+  "buccal",
+  "lingual",
+  "occlusal",
+  "incisal",
+];
+
+const SURFACE_CONDITION_OPTIONS = [
+  "healthy",
+  "caries",
+  "filling",
+  "fracture",
+  "sealant",
+  "missing",
+];
+
+const FILLING_MATERIAL_OPTIONS = [
+  "none",
+  "composite",
+  "amalgam",
+  "gold",
+  "ceramic",
+  "glass_ionomer",
+];
+
+const CODE_OPTIONS = [
+  "D",
+  "M",
+  "F",
+  "X",
+  "XO",
+  "RF",
+  "MO",
+  "IM",
+  "J",
+  "A",
+  "AB",
+  "P",
+  "I",
+  "FX",
+  "S",
+  "RM",
+  "O",
+  "CM",
+  "SP",
+];
+
+const OCCLUSION_OPTIONS = ["", "class_i", "class_ii", "class_iii"];
+const PERIO_OPTIONS = [
+  "",
+  "gingivitis",
+  "early_periodontitis",
+  "moderate_periodontitis",
+  "advanced_periodontitis",
+];
+
+const FDI_LAYOUT = {
+  upperPrimary: {
+    right: [55, 54, 53, 52, 51],
+    left: [61, 62, 63, 64, 65],
+  },
+  upperPermanent: {
+    right: [18, 17, 16, 15, 14, 13, 12, 11],
+    left: [21, 22, 23, 24, 25, 26, 27, 28],
+  },
+  lowerPermanent: {
+    right: [48, 47, 46, 45, 44, 43, 42, 41],
+    left: [31, 32, 33, 34, 35, 36, 37, 38],
+  },
+  lowerPrimary: {
+    right: [85, 84, 83, 82, 81],
+    left: [71, 72, 73, 74, 75],
+  },
+};
+
+const prettify = (value: string) =>
+  value
+    .split("_")
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+
+const formatDate = (value: string) => {
+  if (!value) return "-";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "-";
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "2-digit",
+    year: "numeric",
+  });
+};
+
+const formatMm = (value: number | null) => {
+  if (value === null) return "-";
+  return `${value.toFixed(2)} mm`;
+};
+
+const parseNullableNumber = (value: string) => {
+  if (!value.trim()) return null;
+  const num = Number(value);
+  return Number.isFinite(num) ? num : null;
+};
+
+const toNullableText = (value: string) => {
+  const text = value.trim();
+  return text === "" ? null : text;
+};
+
+const makeFindingRow = (seed?: Partial<FindingFormRow>): FindingFormRow => ({
+  id: crypto.randomUUID(),
+  code: seed?.code || "",
+  surface: seed?.surface || "",
+  note: seed?.note || "",
+});
+
+const getDefaultToothForm = (toothCode?: number | null) => ({
+  toothRecordId: "",
+  toothCode: toothCode ?? null,
+  toothName: "",
+  isPrimary: typeof toothCode === "number" ? toothCode >= 51 : false,
+  status: "healthy",
+  mobilityGrade: "",
+  notes: "",
+  chartCode: "",
+  chartCodeNote: "",
+  surfaces: SURFACE_OPTIONS.map((surface) => ({
+    surface,
+    enabled: false,
+    condition: "healthy",
+    fillingMaterial: "none",
+  })),
+  findings: [makeFindingRow()],
+});
+
+function ChartGrid({
+  toothMap,
+  onSelect,
+}: {
+  toothMap: Map<number, Tooth>;
+  onSelect: (toothCode: number) => void;
+}) {
+  const renderCell = (code: number, primaryTone: boolean) => {
+    const tooth = toothMap.get(code);
+    const status = tooth?.status || "";
+    const codeLabel = tooth?.chartCode || "";
+
+    return (
+      <button
+        key={code}
+        type="button"
+        onClick={() => onSelect(code)}
+        className={`rounded border p-2 text-xs text-left transition-colors ${
+          tooth
+            ? primaryTone
+              ? "border-sky-300 bg-sky-50 hover:bg-sky-100"
+              : "border-emerald-300 bg-emerald-50 hover:bg-emerald-100"
+            : "border-slate-200 bg-white hover:bg-slate-50"
+        }`}
+        title={tooth ? `Edit tooth ${code}` : `Add tooth ${code}`}
+      >
+        <p className="font-semibold text-slate-900">{code}</p>
+        <p className="text-[10px] text-slate-600 truncate">{status || "-"}</p>
+        <p className="text-[10px] font-semibold text-slate-700">
+          {codeLabel || " "}
+        </p>
+      </button>
+    );
+  };
+
+  const renderSplitRow = (
+    rightCodes: number[],
+    leftCodes: number[],
+    primaryTone: boolean,
+  ) => (
+    <div className="grid grid-cols-[1fr_auto_1fr] gap-2 items-stretch">
+      <div
+        className={`grid gap-1 ${
+          rightCodes.length === 8 ? "grid-cols-8" : "grid-cols-5"
+        }`}
+      >
+        {rightCodes.map((code) => renderCell(code, primaryTone))}
+      </div>
+
+      <div className="w-1.5 rounded bg-slate-900/80" aria-hidden="true" />
+
+      <div
+        className={`grid gap-1 ${
+          leftCodes.length === 8 ? "grid-cols-8" : "grid-cols-5"
+        }`}
+      >
+        {leftCodes.map((code) => renderCell(code, primaryTone))}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="rounded-lg border border-slate-200 bg-white p-4 space-y-4">
+      <div>
+        <p className="text-sm font-semibold text-slate-900">
+          FDI Intraoral Grid
+        </p>
+        <p className="text-xs text-slate-600">
+          Click a tooth number to add or edit it.
+        </p>
+      </div>
+
+      <div className="flex items-center justify-between text-[11px] uppercase tracking-wide text-slate-500 font-semibold px-1">
+        <span>Right</span>
+        <span>Left</span>
+      </div>
+
+      <div className="space-y-2">
+        <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold">
+          Upper Primary
+        </p>
+        {renderSplitRow(
+          FDI_LAYOUT.upperPrimary.right,
+          FDI_LAYOUT.upperPrimary.left,
+          true,
+        )}
+      </div>
+
+      <div className="space-y-2">
+        <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold">
+          Upper Permanent
+        </p>
+        {renderSplitRow(
+          FDI_LAYOUT.upperPermanent.right,
+          FDI_LAYOUT.upperPermanent.left,
+          false,
+        )}
+      </div>
+
+      <div className="h-1 rounded bg-slate-900/80" aria-hidden="true" />
+
+      <div className="space-y-2">
+        <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold">
+          Lower Permanent
+        </p>
+        {renderSplitRow(
+          FDI_LAYOUT.lowerPermanent.right,
+          FDI_LAYOUT.lowerPermanent.left,
+          false,
+        )}
+      </div>
+
+      <div className="space-y-2">
+        <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold">
+          Lower Primary
+        </p>
+        {renderSplitRow(
+          FDI_LAYOUT.lowerPrimary.right,
+          FDI_LAYOUT.lowerPrimary.left,
+          true,
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default function OralChartTab({
+  patientId,
+  oralChart,
+  oralTeeth,
+  oralSurfaceConditions,
+  oralFindings,
+}: OralChartTabProps) {
+  const [chartState, setChartState] = useState<OralChart | null>(oralChart);
+  const [teethState, setTeethState] = useState<Tooth[]>(oralTeeth);
+  const [surfaceState, setSurfaceState] = useState<Surface[]>(
+    oralSurfaceConditions,
+  );
+  const [findingsState, setFindingsState] = useState<Finding[]>(oralFindings);
+
+  const [message, setMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const [isChartModalOpen, setIsChartModalOpen] = useState(false);
+  const [isToothModalOpen, setIsToothModalOpen] = useState(false);
+  const [isSavingChart, setIsSavingChart] = useState(false);
+  const [isSavingTooth, setIsSavingTooth] = useState(false);
+
+  const [chartForm, setChartForm] = useState({
+    examDate: oralChart?.examDate || "",
+    periodontalStatus: oralChart?.periodontalStatus || "",
+    occlusionClassification: oralChart?.occlusionClassification || "",
+    overjetMm: oralChart?.overjetMm?.toString() || "",
+    overbiteMm: oralChart?.overbiteMm?.toString() || "",
+    midlineDeviationMm: oralChart?.midlineDeviationMm?.toString() || "",
+    hasCrossbite: Boolean(oralChart?.hasCrossbite),
+    applianceOrthodontic: Boolean(oralChart?.applianceOrthodontic),
+    applianceStayplate: Boolean(oralChart?.applianceStayplate),
+    applianceOther: oralChart?.applianceOther || "",
+    tmdClenching: Boolean(oralChart?.tmdClenching),
+    tmdClicking: Boolean(oralChart?.tmdClicking),
+    tmdTrismus: Boolean(oralChart?.tmdTrismus),
+    tmdMuscleSpasm: Boolean(oralChart?.tmdMuscleSpasm),
+    intraoralNotes: oralChart?.intraoralNotes || "",
+    notes: oralChart?.notes || "",
+  });
+
+  const [toothForm, setToothForm] = useState(getDefaultToothForm());
+
+  useEffect(() => {
+    setChartState(oralChart);
+    setTeethState(oralTeeth);
+    setSurfaceState(oralSurfaceConditions);
+    setFindingsState(oralFindings);
+
+    setChartForm({
+      examDate: oralChart?.examDate || "",
+      periodontalStatus: oralChart?.periodontalStatus || "",
+      occlusionClassification: oralChart?.occlusionClassification || "",
+      overjetMm: oralChart?.overjetMm?.toString() || "",
+      overbiteMm: oralChart?.overbiteMm?.toString() || "",
+      midlineDeviationMm: oralChart?.midlineDeviationMm?.toString() || "",
+      hasCrossbite: Boolean(oralChart?.hasCrossbite),
+      applianceOrthodontic: Boolean(oralChart?.applianceOrthodontic),
+      applianceStayplate: Boolean(oralChart?.applianceStayplate),
+      applianceOther: oralChart?.applianceOther || "",
+      tmdClenching: Boolean(oralChart?.tmdClenching),
+      tmdClicking: Boolean(oralChart?.tmdClicking),
+      tmdTrismus: Boolean(oralChart?.tmdTrismus),
+      tmdMuscleSpasm: Boolean(oralChart?.tmdMuscleSpasm),
+      intraoralNotes: oralChart?.intraoralNotes || "",
+      notes: oralChart?.notes || "",
+    });
+  }, [oralChart, oralTeeth, oralSurfaceConditions, oralFindings]);
+
+  const toothMap = useMemo(() => {
+    const map = new Map<number, Tooth>();
+    for (const tooth of teethState) {
+      if (typeof tooth.toothCode === "number") {
+        map.set(tooth.toothCode, tooth);
+      }
+    }
+    return map;
+  }, [teethState]);
+
+  const surfacesByRecordId = useMemo(() => {
+    const map = new Map<string, string[]>();
+
+    for (const item of surfaceState) {
+      if (!item.toothRecordId) continue;
+      const next = map.get(item.toothRecordId) || [];
+      const material =
+        item.fillingMaterial && item.fillingMaterial !== "none"
+          ? ` (${prettify(item.fillingMaterial)})`
+          : "";
+      next.push(
+        `${prettify(item.surface)}: ${prettify(item.condition)}${material}`,
+      );
+      map.set(item.toothRecordId, next);
+    }
+
+    return map;
+  }, [surfaceState]);
+
+  const findingsByTooth = useMemo(() => {
+    const map = new Map<number, string[]>();
+
+    for (const item of findingsState) {
+      if (typeof item.toothCode !== "number") continue;
+      const next = map.get(item.toothCode) || [];
+      const surface = item.surface ? `${prettify(item.surface)}: ` : "";
+      const note = item.note ? ` (${item.note})` : "";
+      next.push(`${surface}${item.code}${note}`);
+      map.set(item.toothCode, next);
+    }
+
+    return map;
+  }, [findingsState]);
+
+  const sortedTeeth = useMemo(
+    () =>
+      [...teethState].sort((a, b) => (a.toothCode || 0) - (b.toothCode || 0)),
+    [teethState],
+  );
+
+  const openToothModal = (selectedToothCode?: number) => {
+    setErrorMessage(null);
+    setMessage(null);
+
+    if (!selectedToothCode) {
+      setToothForm(getDefaultToothForm());
+      setIsToothModalOpen(true);
+      return;
+    }
+
+    const existing = toothMap.get(selectedToothCode);
+    if (!existing) {
+      setToothForm(getDefaultToothForm(selectedToothCode));
+      setIsToothModalOpen(true);
+      return;
+    }
+
+    const rowSurfaces = surfaceState
+      .filter((item) => item.toothRecordId === existing.toothRecordId)
+      .map((item) => ({
+        surface: item.surface,
+        enabled: true,
+        condition: item.condition,
+        fillingMaterial: item.fillingMaterial || "none",
+      }));
+
+    const mergedSurfaces: SurfaceFormRow[] = SURFACE_OPTIONS.map((surface) => {
+      const found = rowSurfaces.find((row) => row.surface === surface);
+      return (
+        found || {
+          surface,
+          enabled: false,
+          condition: "healthy",
+          fillingMaterial: "none",
+        }
+      );
+    });
+
+    const findingRows = findingsState
+      .filter((item) => item.toothCode === existing.toothCode)
+      .map((item) =>
+        makeFindingRow({
+          code: item.code,
+          surface: item.surface,
+          note: item.note,
+        }),
+      );
+
+    setToothForm({
+      toothRecordId: existing.toothRecordId,
+      toothCode: existing.toothCode,
+      toothName: existing.toothName,
+      isPrimary: existing.isPrimary,
+      status: existing.status || "healthy",
+      mobilityGrade:
+        typeof existing.mobilityGrade === "number"
+          ? String(existing.mobilityGrade)
+          : "",
+      notes: existing.notes || "",
+      chartCode: existing.chartCode || "",
+      chartCodeNote: existing.chartCodeNote || "",
+      surfaces: mergedSurfaces,
+      findings: findingRows.length > 0 ? findingRows : [makeFindingRow()],
+    });
+
+    setIsToothModalOpen(true);
+  };
+
+  const ensureChart = async () => {
+    if (chartState?.chartId) return chartState.chartId;
+
+    const { data, error } = await supabase
+      .from("oral_charts")
+      .upsert(
+        {
+          patient_id: patientId,
+          numbering_sys: "fdi",
+        },
+        { onConflict: "patient_id" },
+      )
+      .select("*")
+      .single();
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    const nextChart: OralChart = {
+      chartId: String(data.chart_id || ""),
+      numberingSystem: String(data.numbering_sys || "fdi"),
+      notes: String(data.notes || ""),
+      examDate: String(data.exam_date || ""),
+      periodontalStatus: String(data.periodontal_status || ""),
+      occlusionClassification: String(data.occlusion_classification || ""),
+      overjetMm: typeof data.overjet_mm === "number" ? data.overjet_mm : null,
+      overbiteMm:
+        typeof data.overbite_mm === "number" ? data.overbite_mm : null,
+      midlineDeviationMm:
+        typeof data.midline_deviation_mm === "number"
+          ? data.midline_deviation_mm
+          : null,
+      hasCrossbite: Boolean(data.has_crossbite),
+      applianceOrthodontic: Boolean(data.appliance_orthodontic),
+      applianceStayplate: Boolean(data.appliance_stayplate),
+      applianceOther: String(data.appliance_other || ""),
+      tmdClenching: Boolean(data.tmd_clenching),
+      tmdClicking: Boolean(data.tmd_clicking),
+      tmdTrismus: Boolean(data.tmd_trismus),
+      tmdMuscleSpasm: Boolean(data.tmd_muscle_spasm),
+      intraoralNotes: String(data.intraoral_notes || ""),
+      updatedAt: String(data.updated_at || data.created_at || ""),
+    };
+
+    setChartState(nextChart);
+    return nextChart.chartId;
+  };
+
+  const saveChartDetails = async () => {
+    setErrorMessage(null);
+    setMessage(null);
+    setIsSavingChart(true);
+
+    try {
+      const chartId = await ensureChart();
+
+      const payload = {
+        exam_date: toNullableText(chartForm.examDate),
+        periodontal_status: toNullableText(chartForm.periodontalStatus),
+        occlusion_classification: toNullableText(
+          chartForm.occlusionClassification,
+        ),
+        overjet_mm: parseNullableNumber(chartForm.overjetMm),
+        overbite_mm: parseNullableNumber(chartForm.overbiteMm),
+        midline_deviation_mm: parseNullableNumber(chartForm.midlineDeviationMm),
+        has_crossbite: chartForm.hasCrossbite,
+        appliance_orthodontic: chartForm.applianceOrthodontic,
+        appliance_stayplate: chartForm.applianceStayplate,
+        appliance_other: toNullableText(chartForm.applianceOther),
+        tmd_clenching: chartForm.tmdClenching,
+        tmd_clicking: chartForm.tmdClicking,
+        tmd_trismus: chartForm.tmdTrismus,
+        tmd_muscle_spasm: chartForm.tmdMuscleSpasm,
+        intraoral_notes: toNullableText(chartForm.intraoralNotes),
+        notes: toNullableText(chartForm.notes),
+      };
+
+      const { data, error } = await supabase
+        .from("oral_charts")
+        .update(payload)
+        .eq("chart_id", chartId)
+        .select("*")
+        .single();
+
+      if (error) {
+        throw new Error(error.message);
+      }
+
+      setChartState({
+        chartId: String(data.chart_id || ""),
+        numberingSystem: String(data.numbering_sys || "fdi"),
+        notes: String(data.notes || ""),
+        examDate: String(data.exam_date || ""),
+        periodontalStatus: String(data.periodontal_status || ""),
+        occlusionClassification: String(data.occlusion_classification || ""),
+        overjetMm: typeof data.overjet_mm === "number" ? data.overjet_mm : null,
+        overbiteMm:
+          typeof data.overbite_mm === "number" ? data.overbite_mm : null,
+        midlineDeviationMm:
+          typeof data.midline_deviation_mm === "number"
+            ? data.midline_deviation_mm
+            : null,
+        hasCrossbite: Boolean(data.has_crossbite),
+        applianceOrthodontic: Boolean(data.appliance_orthodontic),
+        applianceStayplate: Boolean(data.appliance_stayplate),
+        applianceOther: String(data.appliance_other || ""),
+        tmdClenching: Boolean(data.tmd_clenching),
+        tmdClicking: Boolean(data.tmd_clicking),
+        tmdTrismus: Boolean(data.tmd_trismus),
+        tmdMuscleSpasm: Boolean(data.tmd_muscle_spasm),
+        intraoralNotes: String(data.intraoral_notes || ""),
+        updatedAt: String(data.updated_at || data.created_at || ""),
+      });
+
+      setIsChartModalOpen(false);
+      setMessage("Oral chart details saved.");
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Failed to save chart.",
+      );
+    } finally {
+      setIsSavingChart(false);
+    }
+  };
+
+  const saveTooth = async () => {
+    setErrorMessage(null);
+    setMessage(null);
+
+    const toothCode = Number(toothForm.toothCode);
+    if (!Number.isInteger(toothCode) || toothCode < 11 || toothCode > 85) {
+      setErrorMessage("Tooth code must be a valid FDI code between 11 and 85.");
+      return;
+    }
+
+    const mobilityNum = toothForm.mobilityGrade.trim()
+      ? Number(toothForm.mobilityGrade)
+      : null;
+
+    if (
+      mobilityNum !== null &&
+      (!Number.isInteger(mobilityNum) || mobilityNum < 0 || mobilityNum > 3)
+    ) {
+      setErrorMessage("Mobility grade must be an integer from 0 to 3.");
+      return;
+    }
+
+    const invalidSurface = toothForm.surfaces.find(
+      (row) => row.enabled && !row.condition,
+    );
+    if (invalidSurface) {
+      setErrorMessage(
+        `Choose a condition for ${prettify(invalidSurface.surface)}.`,
+      );
+      return;
+    }
+
+    const invalidFinding = toothForm.findings.find(
+      (row) => row.code && !CODE_OPTIONS.includes(row.code),
+    );
+    if (invalidFinding) {
+      setErrorMessage("One or more legend codes are invalid.");
+      return;
+    }
+
+    setIsSavingTooth(true);
+
+    try {
+      const chartId = await ensureChart();
+
+      const { data: toothRow, error: toothError } = await supabase
+        .from("tooth_records")
+        .upsert(
+          {
+            chart_id: chartId,
+            patient_id: patientId,
+            tooth_code: toothCode,
+            tooth_name: toNullableText(toothForm.toothName),
+            is_primary: toothForm.isPrimary,
+            status: toothForm.status,
+            mobility_grade: mobilityNum,
+            notes: toNullableText(toothForm.notes),
+            chart_code: toNullableText(toothForm.chartCode),
+            chart_code_note: toNullableText(toothForm.chartCodeNote),
+          },
+          { onConflict: "chart_id,tooth_code" },
+        )
+        .select(
+          "tooth_record_id,tooth_code,tooth_name,is_primary,status,mobility_grade,notes,chart_code,chart_code_note",
+        )
+        .single();
+
+      if (toothError) {
+        throw new Error(toothError.message);
+      }
+
+      const toothRecordId = String(toothRow.tooth_record_id || "");
+
+      await supabase
+        .from("tooth_surface_conditions")
+        .delete()
+        .eq("tooth_record_id", toothRecordId);
+
+      const enabledSurfaces = toothForm.surfaces.filter((row) => row.enabled);
+      if (enabledSurfaces.length > 0) {
+        const { error: surfaceError } = await supabase
+          .from("tooth_surface_conditions")
+          .insert(
+            enabledSurfaces.map((row) => ({
+              tooth_record_id: toothRecordId,
+              surface: row.surface,
+              condition: row.condition,
+              filling_material: row.fillingMaterial || "none",
+            })),
+          );
+
+        if (surfaceError) {
+          throw new Error(surfaceError.message);
+        }
+      }
+
+      await supabase
+        .from("oral_chart_findings")
+        .delete()
+        .eq("chart_id", chartId)
+        .eq("tooth_code", toothCode);
+
+      const validFindings = toothForm.findings.filter((row) => row.code);
+      if (validFindings.length > 0) {
+        const { error: findingError } = await supabase
+          .from("oral_chart_findings")
+          .insert(
+            validFindings.map((row) => ({
+              chart_id: chartId,
+              tooth_code: toothCode,
+              surface: toNullableText(row.surface),
+              code: row.code,
+              note: toNullableText(row.note),
+            })),
+          );
+
+        if (findingError) {
+          throw new Error(findingError.message);
+        }
+      }
+
+      const savedTooth: Tooth = {
+        toothRecordId,
+        toothCode,
+        toothName: String(toothRow.tooth_name || ""),
+        isPrimary: Boolean(toothRow.is_primary),
+        status: String(toothRow.status || ""),
+        mobilityGrade:
+          typeof toothRow.mobility_grade === "number"
+            ? toothRow.mobility_grade
+            : null,
+        notes: String(toothRow.notes || ""),
+        chartCode: String(toothRow.chart_code || ""),
+        chartCodeNote: String(toothRow.chart_code_note || ""),
+      };
+
+      setTeethState((prev) => {
+        const withoutCurrent = prev.filter(
+          (item) => item.toothCode !== toothCode,
+        );
+        return [...withoutCurrent, savedTooth].sort(
+          (a, b) => (a.toothCode || 0) - (b.toothCode || 0),
+        );
+      });
+
+      setSurfaceState((prev) => {
+        const withoutCurrent = prev.filter(
+          (item) => item.toothRecordId !== toothRecordId,
+        );
+        const nextRows = enabledSurfaces.map((row) => ({
+          toothRecordId,
+          surface: row.surface,
+          condition: row.condition,
+          fillingMaterial: row.fillingMaterial || "none",
+        }));
+
+        return [...withoutCurrent, ...nextRows];
+      });
+
+      setFindingsState((prev) => {
+        const withoutCurrent = prev.filter(
+          (item) => item.toothCode !== toothCode,
+        );
+        const nextRows = validFindings.map((row) => ({
+          toothCode,
+          surface: row.surface,
+          code: row.code,
+          note: row.note,
+        }));
+
+        return [...withoutCurrent, ...nextRows];
+      });
+
+      setIsToothModalOpen(false);
+      setMessage(`Tooth ${toothCode} saved.`);
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : "Failed to save tooth.",
+      );
+    } finally {
+      setIsSavingTooth(false);
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold text-slate-900">Oral Chart</h2>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setIsChartModalOpen(true)}
+            className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Edit Chart Details
+          </button>
+          <button
+            type="button"
+            onClick={() => openToothModal()}
+            className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-800"
+          >
+            Add Tooth Record
+          </button>
+        </div>
+      </div>
+
+      {message && (
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+          {message}
+        </div>
+      )}
+
+      {errorMessage && (
+        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          {errorMessage}
+        </div>
+      )}
+
+      <ChartGrid toothMap={toothMap} onSelect={openToothModal} />
+
+      {chartState ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="rounded-lg border border-slate-200 bg-white p-3">
+            <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold">
+              Exam Date
+            </p>
+            <p className="mt-1 text-sm font-medium text-slate-900">
+              {formatDate(chartState.examDate)}
+            </p>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-white p-3">
+            <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold">
+              Numbering
+            </p>
+            <p className="mt-1 text-sm font-medium text-slate-900">
+              {prettify(chartState.numberingSystem || "fdi")}
+            </p>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-white p-3">
+            <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold">
+              Periodontal
+            </p>
+            <p className="mt-1 text-sm font-medium text-slate-900">
+              {chartState.periodontalStatus
+                ? prettify(chartState.periodontalStatus)
+                : "-"}
+            </p>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-white p-3">
+            <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold">
+              Occlusion
+            </p>
+            <p className="mt-1 text-sm font-medium text-slate-900">
+              {chartState.occlusionClassification
+                ? prettify(chartState.occlusionClassification)
+                : "-"}
+            </p>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-white p-3">
+            <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold">
+              Overjet
+            </p>
+            <p className="mt-1 text-sm font-medium text-slate-900">
+              {formatMm(chartState.overjetMm)}
+            </p>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-white p-3">
+            <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold">
+              Overbite
+            </p>
+            <p className="mt-1 text-sm font-medium text-slate-900">
+              {formatMm(chartState.overbiteMm)}
+            </p>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-white p-3">
+            <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold">
+              Midline Deviation
+            </p>
+            <p className="mt-1 text-sm font-medium text-slate-900">
+              {formatMm(chartState.midlineDeviationMm)}
+            </p>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-white p-3">
+            <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold">
+              Crossbite
+            </p>
+            <p className="mt-1 text-sm font-medium text-slate-900">
+              {chartState.hasCrossbite ? "Yes" : "No"}
+            </p>
+          </div>
+        </div>
+      ) : (
+        <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-4 text-sm text-slate-700">
+          No oral chart row yet. Save chart details or add a tooth record to
+          create one.
+        </div>
+      )}
+
+      <div className="rounded-lg border border-slate-200 bg-white p-4">
+        <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold">
+          Tooth Records
+        </p>
+        {sortedTeeth.length === 0 ? (
+          <p className="mt-2 text-sm text-slate-600">No tooth records yet.</p>
+        ) : (
+          <div className="mt-3 grid grid-cols-1 lg:grid-cols-2 gap-3">
+            {sortedTeeth.map((tooth) => (
+              <button
+                key={tooth.toothRecordId || String(tooth.toothCode)}
+                type="button"
+                onClick={() => openToothModal(tooth.toothCode || undefined)}
+                className="text-left rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 p-3"
+              >
+                <p className="font-semibold text-slate-900">
+                  {tooth.toothCode || "-"}{" "}
+                  {tooth.toothName ? `- ${tooth.toothName}` : ""}
+                </p>
+                <p className="text-sm text-slate-700 mt-1">
+                  {prettify(tooth.status || "unknown")}
+                  {tooth.chartCode ? ` | ${tooth.chartCode}` : ""}
+                </p>
+                {surfacesByRecordId.get(tooth.toothRecordId)?.length ? (
+                  <p className="text-xs text-slate-600 mt-1 truncate">
+                    {surfacesByRecordId.get(tooth.toothRecordId)?.join(", ")}
+                  </p>
+                ) : null}
+                {tooth.toothCode &&
+                findingsByTooth.get(tooth.toothCode)?.length ? (
+                  <p className="text-xs text-slate-600 mt-1 truncate">
+                    {findingsByTooth.get(tooth.toothCode)?.join(" | ")}
+                  </p>
+                ) : null}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {isChartModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+          <div className="w-full max-w-3xl rounded-xl bg-white shadow-xl border border-slate-200">
+            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3">
+              <h3 className="text-lg font-semibold text-slate-900">
+                Edit Oral Chart Details
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsChartModalOpen(false)}
+                className="text-slate-500 hover:text-slate-700"
+              >
+                Close
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="text-sm text-slate-700">
+                  Exam Date
+                  <input
+                    type="date"
+                    value={chartForm.examDate}
+                    onChange={(e) =>
+                      setChartForm((prev) => ({
+                        ...prev,
+                        examDate: e.target.value,
+                      }))
+                    }
+                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </label>
+                <label className="text-sm text-slate-700">
+                  Periodontal Status
+                  <select
+                    value={chartForm.periodontalStatus}
+                    onChange={(e) =>
+                      setChartForm((prev) => ({
+                        ...prev,
+                        periodontalStatus: e.target.value,
+                      }))
+                    }
+                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                  >
+                    {PERIO_OPTIONS.map((option) => (
+                      <option key={option || "none"} value={option}>
+                        {option ? prettify(option) : "-"}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="text-sm text-slate-700">
+                  Occlusion Class
+                  <select
+                    value={chartForm.occlusionClassification}
+                    onChange={(e) =>
+                      setChartForm((prev) => ({
+                        ...prev,
+                        occlusionClassification: e.target.value,
+                      }))
+                    }
+                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                  >
+                    {OCCLUSION_OPTIONS.map((option) => (
+                      <option key={option || "none"} value={option}>
+                        {option ? prettify(option) : "-"}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="text-sm text-slate-700">
+                  Overjet (mm)
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={chartForm.overjetMm}
+                    onChange={(e) =>
+                      setChartForm((prev) => ({
+                        ...prev,
+                        overjetMm: e.target.value,
+                      }))
+                    }
+                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </label>
+                <label className="text-sm text-slate-700">
+                  Overbite (mm)
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={chartForm.overbiteMm}
+                    onChange={(e) =>
+                      setChartForm((prev) => ({
+                        ...prev,
+                        overbiteMm: e.target.value,
+                      }))
+                    }
+                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </label>
+                <label className="text-sm text-slate-700">
+                  Midline Deviation (mm)
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={chartForm.midlineDeviationMm}
+                    onChange={(e) =>
+                      setChartForm((prev) => ({
+                        ...prev,
+                        midlineDeviationMm: e.target.value,
+                      }))
+                    }
+                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm text-slate-700">
+                <label className="inline-flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={chartForm.hasCrossbite}
+                    onChange={(e) =>
+                      setChartForm((prev) => ({
+                        ...prev,
+                        hasCrossbite: e.target.checked,
+                      }))
+                    }
+                  />
+                  Crossbite
+                </label>
+                <label className="inline-flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={chartForm.applianceOrthodontic}
+                    onChange={(e) =>
+                      setChartForm((prev) => ({
+                        ...prev,
+                        applianceOrthodontic: e.target.checked,
+                      }))
+                    }
+                  />
+                  Appliance: Orthodontic
+                </label>
+                <label className="inline-flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={chartForm.applianceStayplate}
+                    onChange={(e) =>
+                      setChartForm((prev) => ({
+                        ...prev,
+                        applianceStayplate: e.target.checked,
+                      }))
+                    }
+                  />
+                  Appliance: Stayplate
+                </label>
+                <label className="inline-flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={chartForm.tmdClenching}
+                    onChange={(e) =>
+                      setChartForm((prev) => ({
+                        ...prev,
+                        tmdClenching: e.target.checked,
+                      }))
+                    }
+                  />
+                  TMD: Clenching
+                </label>
+                <label className="inline-flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={chartForm.tmdClicking}
+                    onChange={(e) =>
+                      setChartForm((prev) => ({
+                        ...prev,
+                        tmdClicking: e.target.checked,
+                      }))
+                    }
+                  />
+                  TMD: Clicking
+                </label>
+                <label className="inline-flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={chartForm.tmdTrismus}
+                    onChange={(e) =>
+                      setChartForm((prev) => ({
+                        ...prev,
+                        tmdTrismus: e.target.checked,
+                      }))
+                    }
+                  />
+                  TMD: Trismus
+                </label>
+                <label className="inline-flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={chartForm.tmdMuscleSpasm}
+                    onChange={(e) =>
+                      setChartForm((prev) => ({
+                        ...prev,
+                        tmdMuscleSpasm: e.target.checked,
+                      }))
+                    }
+                  />
+                  TMD: Muscle Spasm
+                </label>
+              </div>
+
+              <label className="text-sm text-slate-700 block">
+                Appliance Other
+                <input
+                  value={chartForm.applianceOther}
+                  onChange={(e) =>
+                    setChartForm((prev) => ({
+                      ...prev,
+                      applianceOther: e.target.value,
+                    }))
+                  }
+                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                />
+              </label>
+
+              <label className="text-sm text-slate-700 block">
+                Intraoral Notes
+                <textarea
+                  value={chartForm.intraoralNotes}
+                  onChange={(e) =>
+                    setChartForm((prev) => ({
+                      ...prev,
+                      intraoralNotes: e.target.value,
+                    }))
+                  }
+                  rows={3}
+                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                />
+              </label>
+
+              <label className="text-sm text-slate-700 block">
+                General Notes
+                <textarea
+                  value={chartForm.notes}
+                  onChange={(e) =>
+                    setChartForm((prev) => ({ ...prev, notes: e.target.value }))
+                  }
+                  rows={3}
+                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                />
+              </label>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 border-t border-slate-200 px-5 py-3">
+              <button
+                type="button"
+                onClick={() => setIsChartModalOpen(false)}
+                className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700"
+                disabled={isSavingChart}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={saveChartDetails}
+                className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-60"
+                disabled={isSavingChart}
+              >
+                {isSavingChart ? "Saving..." : "Save Chart"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {isToothModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+          <div className="w-full max-w-4xl rounded-xl bg-white shadow-xl border border-slate-200">
+            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3">
+              <h3 className="text-lg font-semibold text-slate-900">
+                {toothForm.toothCode
+                  ? `Edit Tooth ${toothForm.toothCode}`
+                  : "Add Tooth"}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsToothModalOpen(false)}
+                className="text-slate-500 hover:text-slate-700"
+              >
+                Close
+              </button>
+            </div>
+
+            <div className="p-5 space-y-5 max-h-[75vh] overflow-y-auto">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <label className="text-sm text-slate-700">
+                  Tooth Code *
+                  <input
+                    type="number"
+                    min="11"
+                    max="85"
+                    value={toothForm.toothCode ?? ""}
+                    onChange={(e) =>
+                      setToothForm((prev) => ({
+                        ...prev,
+                        toothCode: e.target.value
+                          ? Number(e.target.value)
+                          : null,
+                      }))
+                    }
+                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </label>
+                <label className="text-sm text-slate-700">
+                  Tooth Name
+                  <input
+                    value={toothForm.toothName}
+                    onChange={(e) =>
+                      setToothForm((prev) => ({
+                        ...prev,
+                        toothName: e.target.value,
+                      }))
+                    }
+                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </label>
+                <label className="text-sm text-slate-700">
+                  Status
+                  <select
+                    value={toothForm.status}
+                    onChange={(e) =>
+                      setToothForm((prev) => ({
+                        ...prev,
+                        status: e.target.value,
+                      }))
+                    }
+                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                  >
+                    {TOOTH_STATUS_OPTIONS.map((status) => (
+                      <option key={status} value={status}>
+                        {prettify(status)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="text-sm text-slate-700">
+                  Mobility Grade
+                  <input
+                    type="number"
+                    min="0"
+                    max="3"
+                    value={toothForm.mobilityGrade}
+                    onChange={(e) =>
+                      setToothForm((prev) => ({
+                        ...prev,
+                        mobilityGrade: e.target.value,
+                      }))
+                    }
+                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </label>
+                <label className="text-sm text-slate-700">
+                  Legend Code
+                  <select
+                    value={toothForm.chartCode}
+                    onChange={(e) =>
+                      setToothForm((prev) => ({
+                        ...prev,
+                        chartCode: e.target.value,
+                      }))
+                    }
+                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                  >
+                    <option value="">-</option>
+                    {CODE_OPTIONS.map((code) => (
+                      <option key={code} value={code}>
+                        {code}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="text-sm text-slate-700">
+                  Code Note
+                  <input
+                    value={toothForm.chartCodeNote}
+                    onChange={(e) =>
+                      setToothForm((prev) => ({
+                        ...prev,
+                        chartCodeNote: e.target.value,
+                      }))
+                    }
+                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </label>
+                <label className="inline-flex items-center gap-2 text-sm text-slate-700 mt-6">
+                  <input
+                    type="checkbox"
+                    checked={toothForm.isPrimary}
+                    onChange={(e) =>
+                      setToothForm((prev) => ({
+                        ...prev,
+                        isPrimary: e.target.checked,
+                      }))
+                    }
+                  />
+                  Primary Tooth
+                </label>
+              </div>
+
+              <label className="text-sm text-slate-700 block">
+                Tooth Notes
+                <textarea
+                  value={toothForm.notes}
+                  onChange={(e) =>
+                    setToothForm((prev) => ({ ...prev, notes: e.target.value }))
+                  }
+                  rows={3}
+                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                />
+              </label>
+
+              <div>
+                <p className="text-sm font-semibold text-slate-900">
+                  Surface Conditions
+                </p>
+                <div className="mt-2 space-y-2">
+                  {toothForm.surfaces.map((row, index) => (
+                    <div
+                      key={row.surface}
+                      className="grid grid-cols-1 sm:grid-cols-4 gap-2 rounded border border-slate-200 p-2"
+                    >
+                      <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={row.enabled}
+                          onChange={(e) =>
+                            setToothForm((prev) => {
+                              const next = [...prev.surfaces];
+                              next[index] = {
+                                ...row,
+                                enabled: e.target.checked,
+                              };
+                              return { ...prev, surfaces: next };
+                            })
+                          }
+                        />
+                        {prettify(row.surface)}
+                      </label>
+
+                      <select
+                        value={row.condition}
+                        onChange={(e) =>
+                          setToothForm((prev) => {
+                            const next = [...prev.surfaces];
+                            next[index] = { ...row, condition: e.target.value };
+                            return { ...prev, surfaces: next };
+                          })
+                        }
+                        className="rounded-md border border-slate-300 px-2 py-1 text-sm"
+                        disabled={!row.enabled}
+                      >
+                        {SURFACE_CONDITION_OPTIONS.map((option) => (
+                          <option key={option} value={option}>
+                            {prettify(option)}
+                          </option>
+                        ))}
+                      </select>
+
+                      <select
+                        value={row.fillingMaterial}
+                        onChange={(e) =>
+                          setToothForm((prev) => {
+                            const next = [...prev.surfaces];
+                            next[index] = {
+                              ...row,
+                              fillingMaterial: e.target.value,
+                            };
+                            return { ...prev, surfaces: next };
+                          })
+                        }
+                        className="rounded-md border border-slate-300 px-2 py-1 text-sm"
+                        disabled={!row.enabled}
+                      >
+                        {FILLING_MATERIAL_OPTIONS.map((option) => (
+                          <option key={option} value={option}>
+                            {prettify(option)}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between">
+                  <p className="text-sm font-semibold text-slate-900">
+                    Paper Legend Findings
+                  </p>
+                  <button
+                    type="button"
+                    className="rounded border border-slate-300 px-2 py-1 text-xs text-slate-700"
+                    onClick={() =>
+                      setToothForm((prev) => ({
+                        ...prev,
+                        findings: [...prev.findings, makeFindingRow()],
+                      }))
+                    }
+                  >
+                    Add Finding Row
+                  </button>
+                </div>
+
+                <div className="mt-2 space-y-2">
+                  {toothForm.findings.map((row, index) => (
+                    <div
+                      key={row.id}
+                      className="grid grid-cols-1 sm:grid-cols-4 gap-2 rounded border border-slate-200 p-2"
+                    >
+                      <select
+                        value={row.code}
+                        onChange={(e) =>
+                          setToothForm((prev) => {
+                            const next = [...prev.findings];
+                            next[index] = { ...row, code: e.target.value };
+                            return { ...prev, findings: next };
+                          })
+                        }
+                        className="rounded-md border border-slate-300 px-2 py-1 text-sm"
+                      >
+                        <option value="">-</option>
+                        {CODE_OPTIONS.map((code) => (
+                          <option key={code} value={code}>
+                            {code}
+                          </option>
+                        ))}
+                      </select>
+
+                      <select
+                        value={row.surface}
+                        onChange={(e) =>
+                          setToothForm((prev) => {
+                            const next = [...prev.findings];
+                            next[index] = { ...row, surface: e.target.value };
+                            return { ...prev, findings: next };
+                          })
+                        }
+                        className="rounded-md border border-slate-300 px-2 py-1 text-sm"
+                      >
+                        <option value="">No surface</option>
+                        {SURFACE_OPTIONS.map((surface) => (
+                          <option key={surface} value={surface}>
+                            {prettify(surface)}
+                          </option>
+                        ))}
+                      </select>
+
+                      <input
+                        value={row.note}
+                        onChange={(e) =>
+                          setToothForm((prev) => {
+                            const next = [...prev.findings];
+                            next[index] = { ...row, note: e.target.value };
+                            return { ...prev, findings: next };
+                          })
+                        }
+                        placeholder="Note"
+                        className="rounded-md border border-slate-300 px-2 py-1 text-sm"
+                      />
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setToothForm((prev) => ({
+                            ...prev,
+                            findings:
+                              prev.findings.length > 1
+                                ? prev.findings.filter(
+                                    (item) => item.id !== row.id,
+                                  )
+                                : prev.findings,
+                          }))
+                        }
+                        className="rounded border border-red-200 px-2 py-1 text-xs text-red-700"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 border-t border-slate-200 px-5 py-3">
+              <button
+                type="button"
+                onClick={() => setIsToothModalOpen(false)}
+                className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700"
+                disabled={isSavingTooth}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={saveTooth}
+                className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-60"
+                disabled={isSavingTooth}
+              >
+                {isSavingTooth ? "Saving..." : "Save Tooth"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
