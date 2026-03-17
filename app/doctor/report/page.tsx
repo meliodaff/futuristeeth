@@ -1,7 +1,7 @@
-import { getCurrentUser } from '@/app/actions/auth';
 import { Suspense } from 'react';
-import ReportsClient from './_components/ReportsClient';
-import ReportsSkeleton from './_components/ReportsSkeleton';
+import { getCurrentUser } from '@/app/actions/auth';
+import ReportsClient from './queries/ReportsClient';
+import ReportsSkeleton from './queries/ReportsSkeleton';
 
 async function ReportsData() {
   const user = await getCurrentUser();

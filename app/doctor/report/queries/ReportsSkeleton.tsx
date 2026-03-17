@@ -1,13 +1,13 @@
 import React from 'react';
 
 function Shimmer({ className, style }: { className?: string; style?: React.CSSProperties }) {
-  return <div className={`animate-pulse bg-emerald-100 rounded-md ${className ?? ''}`} style={style} />;
+  return <div className={`animate-pulse bg-gray-100 rounded-md ${className ?? ''}`} style={style} />;
 }
 
 function CardSkeleton({ title, height = 'h-52' }: { title: string; height?: string }) {
   return (
-    <div className="bg-white border border-emerald-100 rounded-xl shadow-sm overflow-hidden">
-      <div className="px-5 py-4 border-b border-emerald-50 flex items-center gap-2">
+    <div className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
+      <div className="px-5 py-4 border-b border-gray-100 flex items-center gap-2">
         <Shimmer className="w-8 h-8 rounded-lg flex-shrink-0" />
         <div className="space-y-1.5">
           <Shimmer className="w-40 h-3.5" />
@@ -34,8 +34,8 @@ function CardSkeleton({ title, height = 'h-52' }: { title: string; height?: stri
 
 function HalfCardSkeleton() {
   return (
-    <div className="bg-white border border-emerald-100 rounded-xl shadow-sm overflow-hidden">
-      <div className="px-5 py-4 border-b border-emerald-50 flex items-center gap-2">
+    <div className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
+      <div className="px-5 py-4 border-b border-gray-100 flex items-center gap-2">
         <Shimmer className="w-8 h-8 rounded-lg flex-shrink-0" />
         <div className="space-y-1.5">
           <Shimmer className="w-36 h-3.5" />
