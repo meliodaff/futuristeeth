@@ -17,41 +17,13 @@ import { MdChevronLeft, MdChevronRight } from "react-icons/md";
 import { useSidebar } from "@/app/doctor/_contexts/SidebarContext";
 
 const sidebarItems = [
-  {
-    name: "Home",
-    href: "/doctor/home",
-    icon: <FaHome />,
-  },
-  {
-    name: "Appointments",
-    href: "/doctor/appointment",
-    icon: <FaCalendar />,
-  },
-  {
-    name: "Patients",
-    href: "/doctor/list",
-    icon: <IoMdPeople />,
-  },
-  {
-    name: "Profile",
-    href: "/doctor/profile",
-    icon: <IoPerson />,
-  },
-  {
-    name: "Billing",
-    href: "/doctor/billing",
-    icon: <FaMoneyBillWave />,
-  },
-  {
-    name: "Prescriptions",
-    href: "/doctor/prescription",
-    icon: <FaPrescription />,
-  },
-  {
-    name: "Reports",
-    href: "/doctor/report",
-    icon: <FaChartLine />,
-  },
+  { name: "Home",          href: "/doctor/home",         icon: <FaHome /> },
+  { name: "Appointments",  href: "/doctor/appointment",  icon: <FaCalendar /> },
+  { name: "Patients",      href: "/doctor/list",         icon: <IoMdPeople /> },
+  { name: "Profile",       href: "/doctor/profile",      icon: <IoPerson /> },
+  { name: "Billing",       href: "/doctor/billing",      icon: <FaMoneyBillWave /> },
+  { name: "Prescriptions", href: "/doctor/prescription", icon: <FaPrescription /> },
+  { name: "Reports",       href: "/doctor/report",       icon: <FaChartLine /> },
 ];
 
 export default function Sidebar() {
@@ -64,11 +36,11 @@ export default function Sidebar() {
       {/* Toggle button for mobile */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="md:hidden fixed top-4 left-4 z-50 p-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 transition-colors"
+        className="md:hidden fixed top-4 left-4 z-50 p-2 rounded-lg bg-gray-100 hover:bg-gray-200 transition-colors"
         aria-label="Toggle sidebar"
       >
         <svg
-          className="w-6 h-6 text-emerald-700"
+          className="w-6 h-6 text-gray-800"
           fill="none"
           stroke="currentColor"
           viewBox="0 0 24 24"
@@ -88,41 +60,41 @@ export default function Sidebar() {
           isOpen ? "translate-x-0" : "-translate-x-full"
         } md:translate-x-0 fixed flex flex-col ${
           isMinimized ? "md:w-20 lg:w-20" : "md:w-64 lg:w-72"
-        } w-64 h-screen md:h-[calc(100vh-2rem)] bg-linear-to-b from-emerald-50 to-green-50 border border-emerald-200 shadow-lg rounded-none md:rounded-2xl transition-all duration-300 ease-in-out z-40 md:top-4 md:left-4 lg:top-4 lg:left-4`}
+        } w-64 h-screen md:h-[calc(100vh-2rem)] bg-white border border-gray-200 shadow-sm rounded-none md:rounded-2xl transition-all duration-300 ease-in-out z-40 md:top-4 md:left-4 lg:top-4 lg:left-4`}
       >
         {/* Header */}
-        <div className="p-6 border-b border-emerald-200 flex items-center justify-between">
+        <div className="p-6 border-b border-gray-100 flex items-center justify-between">
           {!isMinimized && (
             <>
               <div>
-                <h1 className="text-2xl font-bold">FuturisTeeth</h1>
-                <p className="text-xs text-gray-700 mt-1">Doctor Dashboard</p>
+                <h1 className="text-2xl font-bold text-gray-900">FuturisTeeth</h1>
+                <p className="text-xs text-gray-500 mt-1">Doctor Dashboard</p>
               </div>
               <button
                 onClick={() => setIsMinimized(true)}
-                className="p-1 hover:bg-emerald-100 rounded transition-colors"
+                className="p-1 hover:bg-gray-100 rounded transition-colors"
                 aria-label="Minimize sidebar"
                 title="Minimize"
               >
-                <MdChevronLeft className="w-5 h-5 text-emerald-700" />
+                <MdChevronLeft className="w-5 h-5 text-gray-600" />
               </button>
             </>
           )}
           {isMinimized && (
             <button
               onClick={() => setIsMinimized(false)}
-              className="p-1 hover:bg-emerald-100 rounded transition-colors w-full flex justify-center"
+              className="p-1 hover:bg-gray-100 rounded transition-colors w-full flex justify-center"
               aria-label="Expand sidebar"
               title="Expand"
             >
-              <MdChevronRight className="w-5 h-5 text-emerald-700" />
+              <MdChevronRight className="w-5 h-5 text-gray-600" />
             </button>
           )}
         </div>
 
         {/* Navigation */}
         <nav className="flex-1 md:flex-none lg:flex-1 overflow-y-auto py-4 px-3">
-          <ul className="space-y-2">
+          <ul className="space-y-1">
             {sidebarItems.map((item) => {
               const isActive =
                 pathname === item.href || pathname.startsWith(item.href + "/");
@@ -132,19 +104,14 @@ export default function Sidebar() {
                   <Link
                     href={item.href}
                     onClick={() => {
-                      // Close sidebar on mobile after clicking
-                      if (window.innerWidth < 768) {
-                        setIsOpen(false);
-                      }
+                      if (window.innerWidth < 768) setIsOpen(false);
                     }}
                     className={`
-                      flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200 ${
-                        isMinimized ? "justify-center" : ""
-                      }
-                      ${
-                        isActive
-                          ? "bg-emerald-200  shadow-sm"
-                          : "hover:bg-emerald-100"
+                      flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200
+                      ${isMinimized ? "justify-center" : ""}
+                      ${isActive
+                        ? "bg-emerald-600 text-white shadow-sm"
+                        : "text-gray-700 hover:bg-gray-100 hover:text-gray-900"
                       }
                     `}
                     title={isMinimized ? item.name : ""}
