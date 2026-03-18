@@ -1,46 +1,159 @@
-# Dentacare — Database Schema
+# Futuristeeth — Database Schema
 
-**Version: 1.2** — PostgreSQL
+**Version: 2.0** — PostgreSQL (Current as of March 18, 2026)
 
 ## Core Tables
 
 ### Identity & Access
 
 - **users** — All system users (doctors, receptionists, patients)
+  - PK: `user_id` (uuid)
+  - Display ID: `USR-001`, `USR-002`, etc.
+  - Fields: email, password_hash, role, is_active, last_login_at
 - **doctors** — Doctor profiles with license, specialization, schedule
+  - PK: `doctor_id` (uuid)
+  - Display ID: `DOC-001`, `DOC-002`, etc.
+  - FK: user_id → users
+  - Fields: first_name, last_name, license_number, specialization, phone, profile_photo_url, schedule_start/end, slot_duration, breaks, available_days, digital_sig_url
+
 - **receptionists** — Receptionist profiles
+  - PK: `receptionist_id` (uuid)
+  - Display ID: `REC-001`, `REC-002`, etc.
+  - FK: user_id → users
+  - Fields: first_name, last_name, phone, hire_date
+
 - **patients** — Patient demographics and emergency contact info
+  - PK: `patient_id` (uuid)
+  - Display ID: `PAT-001`, `PAT-002`, etc.
+  - FK: user_id → users, registered_by (receptionist), assigned_doctor_id
+  - Fields: first*name, last_name, date_of_birth, gender, phone, email, address, city, province, zip_code, emergency_contact*\*, profile_photo_url
 
 ### Clinical Records
 
 - **medical_history** — Patient allergies, medications, conditions, smoking/alcohol status
+  - PK: `history_id` (uuid)
+  - Display ID: `MED-001`, `MED-002`, etc.
+  - FK: patient_id (UNIQUE), updated_by (doctor)
+  - Fields: blood_type, allergies[], allergy_notes, current_medications, past_illnesses, previous_surgeries, smoking_status, alcohol_use, is_pregnant, has_diabetes, has_hypertension, has_heart_disease, has_bleeding_disorder, other_conditions, general_notes
+
 - **appointments** — Scheduled appointments with status tracking
+  - PK: `appointment_id` (uuid)
+  - Display ID: `APT-001`, `APT-002`, etc.
+  - FK: patient_id, doctor_id, booked_by (receptionist), cancelled_by (user)
+  - Fields: appointment_date, appointment_time, duration_minutes, type, status, reason, receptionist_notes, cancellation_reason, cancelled_at, confirmed_at, completed_at
+  - Constraint: UNIQUE(doctor_id, appointment_date, appointment_time) — no double-booking
+
 - **doctor_notes** — Clinical notes linked to appointments
+  - PK: `note_id` (uuid)
+  - Display ID: `NOTE-001`, `NOTE-002`, etc.
+  - FK: patient_id, doctor_id, appointment_id (optional)
+  - Fields: note_text, is_private
+
 - **oral_charts** — Patient's tooth numbering system container
+  - PK: `chart_id` (uuid)
+  - Display ID: `OC-001`, `OC-002`, etc.
+  - FK: patient_id (UNIQUE)
+  - Fields: numbering_sys, notes, exam_date, periodontal_status, occlusion_classification, overjet_mm, overbite_mm, midline_deviation_mm, has_crossbite, appliance_orthodontic, appliance_stayplate, appliance_other, tmd_clenching, tmd_clicking, tmd_trismus, tmd_muscle_spasm, intraoral_notes
+
+- **oral_chart_findings** — Clinical findings on oral chart
+  - PK: `finding_id` (uuid)
+  - Display ID: `OCF-001`, `OCF-002`, etc.
+  - FK: chart_id
+  - Fields: tooth_code, surface, code, note
+
+- **oral_chart_history** — Audit trail for oral chart changes
+  - PK: `history_id` (uuid)
+  - Display ID: `OCH-001`, `OCH-002`, etc.
+  - FK: chart_id, patient_id, changed_by (auth.users)
+  - Fields: entity_type (chart|tooth), change_type (update|upsert), tooth_code, previous_data (jsonb), next_data (jsonb), changed_at
+
 - **tooth_records** — Individual tooth status and mobility
+  - PK: `tooth_record_id` (uuid)
+  - Display ID: `TR-001`, `TR-002`, etc.
+  - FK: chart_id, patient_id, last_updated_by (doctor)
+  - Fields: tooth_code, tooth_name, is_primary, status, mobility_grade, notes, chart_code, chart_code_note
+  - Constraint: UNIQUE(chart_id, tooth_code)
+
 - **tooth_surface_conditions** — Per-surface condition & filling material
+  - PK: `surface_id` (uuid)
+  - Display ID: `TSC-001`, `TSC-002`, etc.
+  - FK: tooth_record_id, noted_on (appointment), noted_by (doctor)
+  - Fields: surface, condition, filling_material
+  - Constraint: UNIQUE(tooth_record_id, surface)
+
 - **perio_records** — Periodontal measurements (pocket depth, bleeding, recession)
+  - PK: `perio_id` (uuid)
+  - Display ID: `PERIO-001`, `PERIO-002`, etc.
+  - FK: tooth_record_id, appointment_id, recorded_by (doctor)
+  - Fields: pocket_depth_mm[], bleeding_points[], recession_mm[], furcation_grade
+
 - **tooth_xrays** — X-ray images and metadata
+  - PK: `xray_id` (uuid)
+  - Display ID: `XR-001`, `XR-002`, etc.
+  - FK: patient_id, appointment_id, tooth_record_id, taken_by (doctor)
+  - Fields: image_url, type, notes, taken_at
 
 ### Treatment & Prescriptions
 
 - **treatments** — Procedures performed during appointments
+  - PK: `treatment_id` (uuid)
+  - Display ID: `TREAT-001`, `TREAT-002`, etc.
+  - FK: appointment_id, patient_id, doctor_id
+  - Fields: treatment_name, description, tooth_codes[], surfaces[], cost, duration_minutes, notes, performed_at
+
 - **prescriptions** — Medications prescribed with status tracking
+  - PK: `prescription_id` (uuid)
+  - Display ID: `RX-001`, `RX-002`, etc.
+  - FK: appointment_id (optional), patient_id, doctor_id
+  - Fields: medication_name, generic_name, dosage, frequency, duration, quantity, instructions, status, prescribed_at, completed_at, cancelled_at
 
 ### Files & Operations
 
 - **patient_files** — Attached documents/exports
+  - PK: `file_id` (uuid)
+  - Display ID: `PF-001`, `PF-002`, etc.
+  - FK: patient_id, appointment_id (optional), uploaded_by (user)
+  - Fields: file_name, file_url, file_type, file_size_kb, description, uploaded_at
+
 - **notifications** — In-app notification queue
+  - PK: `notification_id` (uuid)
+  - Display ID: `NOTIF-001`, `NOTIF-002`, etc.
+  - FK: user_id
+  - Fields: type, title, message, related_id, related_type, is_read, read_at
+
 - **appointment_reminders** — Scheduled reminders with send status
+  - PK: `reminder_id` (uuid)
+  - Display ID: `REMINDER-001`, `REMINDER-002`, etc.
+  - FK: appointment_id, patient_id
+  - Fields: remind_at, channel, message, is_sent, sent_at
+
 - **audit_logs** — System audit trail
+  - PK: `log_id` (uuid)
+  - Display ID: `AUDIT-001`, `AUDIT-002`, etc.
+  - FK: user_id (optional)
+  - Fields: action, table_name, record_id, old_values (jsonb), new_values (jsonb), ip_address, user_agent, performed_at
 
 ### Billing & Payments
 
 - **bills** — Invoice per appointment
-- **bill_items** — Line items in bills (treatment-linked)
-- **payments** — Payment receipts
+  - PK: `bill_id` (uuid)
+  - Display ID: `BILL-001`, `BILL-002`, etc.
+  - FK: patient_id, appointment_id, issued_by (receptionist)
+  - Fields: subtotal, discount, discount_reason, total_amount, amount_paid, balance, payment_status, notes, issued_at
 
-## Enums
+- **bill_items** — Line items in bills (treatment-linked)
+  - PK: `item_id` (uuid)
+  - Display ID: `ITEM-001`, `ITEM-002`, etc.
+  - FK: bill_id, treatment_id (optional)
+  - Fields: description, quantity, unit_price, total_price
+
+- **payments** — Payment receipts
+  - PK: `payment_id` (uuid)
+  - Display ID: `PAY-001`, `PAY-002`, etc.
+  - FK: bill_id, patient_id, received_by (receptionist)
+  - Fields: amount, payment_method, reference_no, paid_at, notes
+
+## User-Defined Types (Enums)
 
 **User & Access:**
 
@@ -59,6 +172,7 @@
 - `filling_material` — composite, amalgam, gold, ceramic, glass_ionomer, none
 - `tooth_surface` — mesial, distal, buccal, lingual, occlusal, incisal
 - `xray_type` — periapical, bitewing, panoramic, cephalometric, cbct
+- `numbering_system` — fdi, universal, palmer
 
 **Medical:**
 
@@ -75,50 +189,91 @@
 
 - `notification_type` — appointment_reminder, appointment_confirmed, appointment_cancelled, new_patient, prescription_due, billing_alert, report_ready, general
 - `prescription_status` — active, completed, cancelled
-- `numbering_system` — fdi, universal, palmer
 
 ## Key Constraints
 
-- **No double-booking:** unique (doctor_id, appointment_date, appointment_time) on appointments
-- **One chart per patient:** unique patient_id on oral_charts
-- **One tooth per chart:** unique (chart_id, tooth_code) on tooth_records
-- **One surface per tooth:** unique (tooth_record_id, surface) on tooth_surface_conditions
+- **No double-booking:** UNIQUE(doctor_id, appointment_date, appointment_time) on appointments
+- **One chart per patient:** UNIQUE(patient_id) on oral_charts
+- **One medical history per patient:** UNIQUE(patient_id) on medical_history
+- **One surface per tooth:** UNIQUE(tooth_record_id, surface) on tooth_surface_conditions
+- **User relationships:** UNIQUE(user_id) on doctors and receptionists
 
 ## Triggers
 
-| Trigger                     | Table                                                                                                              | Action                     | Notes                                                       |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------- | ----------------------------------------------------------- |
-| `trg_*_updated_at`          | users, doctors, receptionists, patients, appointments, oral_charts, tooth_records, tooth_surface_conditions, bills | BEFORE UPDATE              | Sets `updated_at = NOW()`                                   |
-| `trg_payments_recalc_bill`  | payments                                                                                                           | AFTER INSERT/UPDATE/DELETE | Recalculates bill `amount_paid` and `payment_status`        |
-| `trg_tooth_record_chart_ts` | tooth_records                                                                                                      | AFTER INSERT/UPDATE        | Updates oral_chart's `updated_at` when tooth record changes |
+| Trigger                     | Tables                               | Action              | Notes                                |
+| --------------------------- | ------------------------------------ | ------------------- | ------------------------------------ |
+| `trg_*_updated_at`          | Most tables with `updated_at` column | BEFORE UPDATE       | Sets `updated_at = NOW()`            |
+| `trg_payments_recalc_bill`  | payments                             | AFTER INSERT/UPDATE | Recalculates bill status and balance |
+| `trg_tooth_record_chart_ts` | tooth_records                        | AFTER INSERT/UPDATE | Updates oral_chart's `updated_at`    |
 
-## Views
+## Total Table Count
 
-- **v_todays_appointments** — Today's schedule with patient/doctor details
-- **v_patient_summary** — Full patient profile with last visit, next appointment, outstanding balance
-- **v_outstanding_bills** — Unpaid/partial bills sorted by balance
-- **v_doctor_daily_stats** — Appointment counts by status for each doctor today
-- **v_patient_oral_chart** — Full tooth chart with surface conditions per patient
+**23 tables:**
 
-## Indexes
+1. users
+2. doctors
+3. receptionists
+4. patients
+5. medical_history
+6. appointments
+7. doctor_notes
+8. oral_charts
+9. oral_chart_findings (NEW in v2.0)
+10. oral_chart_history (NEW in v2.0)
+11. tooth_records
+12. tooth_surface_conditions
+13. perio_records
+14. tooth_xrays
+15. treatments
+16. prescriptions
+17. patient_files
+18. notifications
+19. appointment_reminders
+20. audit_logs
+21. bills
+22. bill_items
+23. payments
 
-Search performance optimized for:
+## Primary Key Naming Convention
 
-- Patient lookup (name, phone, email)
-- Appointment filtering (doctor, date, status)
-- Bill status & balance tracking
-- Audit trail (user, table, timestamp)
-- Notifications (user, read status)
+Each table uses a descriptive PK name:
 
-## Seed Data
+- `user_id`, `doctor_id`, `patient_id`, `appointment_id`, etc.
+- NOT generic `id` column
 
-Pre-populated with:
+(Important for migrations and queries)
 
-- 1 doctor (Dr. Miguel Reyes)
-- 1 receptionist (Gina Cruz)
-- 3 patients (Maria Santos, Jose Reyes, Ana Cruz)
-- Sample medical histories, appointments, oral charts, treatments, prescriptions, bills, and notifications
+## Display ID Column (v2.0+)
+
+**All 23 tables** now include a `display_id` column for human-readable display in UI and reports.
+
+**Column Details:**
+
+- Column name: `display_id` (TEXT, UNIQUE)
+- Format: `[PREFIX]-NNN` (e.g., `DOC-001`, `PAT-042`, `APT-007`)
+- **Display purposes ONLY** — NOT used for database identification
+- Generated via PostgreSQL sequences (auto-incrementing, no gaps)
+- Ordered by creation timestamp to match insertion order
+
+**Display ID Prefixes by Table:**
+
+| #   | Table               | Prefix | #   | Table                 | Prefix   |
+| --- | ------------------- | ------ | --- | --------------------- | -------- |
+| 1   | users               | USR    | 13  | tooth_xrays           | XR       |
+| 2   | doctors             | DOC    | 14  | treatments            | TREAT    |
+| 3   | receptionists       | REC    | 15  | prescriptions         | RX       |
+| 4   | patients            | PAT    | 16  | patient_files         | PF       |
+| 5   | medical_history     | MED    | 17  | notifications         | NOTIF    |
+| 6   | appointments        | APT    | 18  | appointment_reminders | REMINDER |
+| 7   | doctor_notes        | NOTE   | 19  | audit_logs            | AUDIT    |
+| 8   | oral_charts         | OC     | 20  | bills                 | BILL     |
+| 9   | oral_chart_findings | OCF    | 21  | bill_items            | ITEM     |
+| 10  | tooth_records       | TR     | 22  | payments              | PAY      |
+| 11  | tooth_surface_cond. | TSC    | 23  | oral_chart_history    | OCH      |
+| 12  | perio_records       | PERIO  |     |                       |          |
 
 ---
 
-**For full SQL schema, see the database initialization script.**
+**Last Updated:** March 18, 2026
+**Changes from v1.2:** Added `oral_chart_findings` and `oral_chart_history` tables for enhanced clinical tracking
+**Changes from v2.0:** Added `display_id` column to all 23 tables with sequential auto-increment via sequences
