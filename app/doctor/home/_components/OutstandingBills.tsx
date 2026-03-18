@@ -6,6 +6,7 @@ import Link from "next/link";
 
 interface Bill {
   bill_id: string;
+  display_id?: string;
   patient_name: string;
   appointment_type: string;
   amount_due: number;
@@ -22,41 +23,7 @@ interface OutstandingBillsProps {
 export default function OutstandingBills({
   bills = [],
 }: OutstandingBillsProps) {
-  // Mock data if no bills provided
-  const mockBills: Bill[] = [
-    {
-      bill_id: "bill-001",
-      patient_name: "John Smith",
-      appointment_type: "Root Canal",
-      amount_due: 2500,
-      total_amount: 2500,
-      amount_paid: 0,
-      payment_status: "unpaid",
-      days_old: 15,
-    },
-    {
-      bill_id: "bill-002",
-      patient_name: "Sarah Johnson",
-      appointment_type: "Cleaning & Filling",
-      amount_due: 1200,
-      total_amount: 2400,
-      amount_paid: 1200,
-      payment_status: "partial",
-      days_old: 8,
-    },
-    {
-      bill_id: "bill-003",
-      patient_name: "Michael Brown",
-      appointment_type: "Crown Installation",
-      amount_due: 3800,
-      total_amount: 3800,
-      amount_paid: 0,
-      payment_status: "unpaid",
-      days_old: 3,
-    },
-  ];
-
-  const displayBills = bills && bills.length > 0 ? bills : mockBills;
+  const displayBills = bills || [];
   const totalOutstanding = displayBills.reduce(
     (sum, bill) => sum + bill.amount_due,
     0,
@@ -106,9 +73,16 @@ export default function OutstandingBills({
               <div className="p-2 bg-gray-50 hover:bg-red-50 rounded transition-colors duration-150 border border-gray-200 hover:border-red-200 cursor-pointer">
                 <div className="flex items-center justify-between">
                   <div className="flex-1 min-w-0">
-                    <p className="font-medium text-xs text-gray-900 truncate">
-                      {bill.patient_name}
-                    </p>
+                    <div className="flex items-center gap-2 mb-1">
+                      <p className="font-medium text-xs text-gray-900 truncate">
+                        {bill.patient_name}
+                      </p>
+                      {bill.display_id && (
+                        <span className="text-xs font-semibold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded shrink-0">
+                          {bill.display_id}
+                        </span>
+                      )}
+                    </div>
                     <p className="text-xs text-gray-600 truncate">
                       {bill.appointment_type}
                     </p>

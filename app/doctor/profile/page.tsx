@@ -4,6 +4,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 type PatientRow = {
   patient_id?: string;
   id?: string;
+  display_id?: string | null;
   first_name?: string | null;
   middle_name?: string | null;
   last_name?: string | null;
@@ -49,6 +50,7 @@ export default async function ProfilePage() {
   const patients = ((data as PatientRow[] | null) ?? []).map((patient) => ({
     ...patient,
     _id: patient.patient_id || patient.id || "",
+    _displayId: patient.display_id || "",
     _name: getPatientName(patient),
     _contact: patient.contact_number || patient.phone || "-",
   }));
@@ -119,7 +121,14 @@ export default async function ProfilePage() {
                             href={profileHref}
                             className="block px-4 py-3 text-slate-900"
                           >
-                            {patient._name}
+                            <div className="flex items-center gap-2">
+                              <span>{patient._name}</span>
+                              {patient._displayId && (
+                                <span className="inline-flex items-center rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                                  {patient._displayId}
+                                </span>
+                              )}
+                            </div>
                           </Link>
                         ) : (
                           <span className="block px-4 py-3">
@@ -175,7 +184,9 @@ export default async function ProfilePage() {
                             href={profileHref}
                             className="inline-flex items-center rounded-md border border-slate-300 px-3 py-1.5 text-slate-700 hover:bg-slate-100 transition-colors"
                           >
-                            View Profile
+                            {patient._displayId
+                              ? `View ${patient._displayId}`
+                              : "View Profile"}
                           </Link>
                         ) : (
                           <span className="text-amber-700">Unavailable</span>

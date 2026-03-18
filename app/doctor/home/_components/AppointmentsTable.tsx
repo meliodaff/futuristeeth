@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import React, { useState } from "react";
 
 // Status Badge Component
@@ -52,6 +53,22 @@ export default function AppointmentsTable({
 }: {
   appointments: any[];
 }) {
+  const getAge = (dob?: string) => {
+    if (!dob) return 0;
+    const birthDate = new Date(dob);
+    if (Number.isNaN(birthDate.getTime())) return 0;
+    const today = new Date();
+    let age = today.getFullYear() - birthDate.getFullYear();
+    const monthDiff = today.getMonth() - birthDate.getMonth();
+    if (
+      monthDiff < 0 ||
+      (monthDiff === 0 && today.getDate() < birthDate.getDate())
+    ) {
+      age--;
+    }
+    return Math.max(age, 0);
+  };
+
   const [sortConfig, setSortConfig] = useState<{
     key: string;
     direction: "asc" | "desc";
@@ -60,54 +77,41 @@ export default function AppointmentsTable({
     direction: "asc",
   });
 
-  // Static mock appointments data
-  const mockAppointments = [
-    {
-      id: "1",
-      appointment_date: new Date().toISOString(),
-      patient_name: "John Doe",
-      patient_age: 32,
-      appointment_type: "Checkup",
-      status: "scheduled",
-      time: "09:00 AM",
-    },
-    {
-      id: "2",
-      appointment_date: new Date().toISOString(),
-      patient_name: "Jane Smith",
-      patient_age: 28,
-      appointment_type: "Cleaning",
-      status: "confirmed",
-      time: "10:30 AM",
-    },
-    {
-      id: "3",
-      appointment_date: new Date().toISOString(),
-      patient_name: "Robert Brown",
-      patient_age: 45,
-      appointment_type: "Root Canal",
-      status: "in-progress",
-      time: "11:00 AM",
-    },
-    {
-      id: "4",
-      appointment_date: new Date().toISOString(),
-      patient_name: "Sarah Johnson",
-      patient_age: 35,
-      appointment_type: "Filling",
-      status: "completed",
-      time: "01:00 PM",
-    },
-    {
-      id: "5",
-      appointment_date: new Date().toISOString(),
-      patient_name: "Michael Lee",
-      patient_age: 50,
-      appointment_type: "Consultation",
-      status: "cancelled",
-      time: "02:30 PM",
-    },
-  ];
+  // Transform real appointments from Supabase
+  const transformedAppointments = (appointments || []).map((apt: any) => ({
+    id: apt.appointment_id || apt.id,
+    patient_id: apt.patient_id,
+    display_id: apt.display_id || "—",
+    appointment_date: apt.appointment_date,
+    patient_name:
+      [
+        Array.isArray(apt.patients)
+          ? apt.patients[0]?.first_name
+          : apt.patients?.first_name,
+        Array.isArray(apt.patients)
+          ? apt.patients[0]?.last_name
+          : apt.patients?.last_name,
+      ]
+        .filter(Boolean)
+        .join(" ") || "Unknown Patient",
+    patient_age: getAge(
+      Array.isArray(apt.patients)
+        ? apt.patients[0]?.date_of_birth
+        : apt.patients?.date_of_birth,
+    ),
+    appointment_type: apt.type,
+    status: apt.status,
+    time: apt.appointment_time
+      ? new Date(`2000-01-01T${apt.appointment_time}`).toLocaleTimeString(
+          "en-PH",
+          {
+            hour: "numeric",
+            minute: "2-digit",
+            hour12: true,
+          },
+        )
+      : "—",
+  }));
 
   // Helper function to convert 12-hour time to minutes for proper sorting
   const timeToMinutes = (timeStr: string): number => {
@@ -120,7 +124,7 @@ export default function AppointmentsTable({
   };
 
   // Sort function
-  const sortedAppointments = [...mockAppointments].sort((a, b) => {
+  const sortedAppointments = [...transformedAppointments].sort((a, b) => {
     let aValue: any = a[sortConfig.key as keyof typeof a];
     let bValue: any = b[sortConfig.key as keyof typeof b];
 
@@ -166,6 +170,9 @@ export default function AppointmentsTable({
         <table className="w-full text-sm">
           <thead>
             <tr className="bg-emerald-50 border-b border-emerald-200">
+              <th className="px-4 sm:px-6 py-3 text-left font-semibold text-black">
+                Apt ID
+              </th>
               <th className="px-4 sm:px-6 py-3 text-left">
                 <button
                   onClick={() => handleSort("time")}
@@ -214,11 +221,23 @@ export default function AppointmentsTable({
                 key={appointment.id}
                 className="hover:bg-emerald-50/50 transition-colors"
               >
+                <td className="px-4 sm:px-6 py-3 font-semibold">
+                  {appointment.display_id || "—"}
+                </td>
                 <td className="px-4 sm:px-6 py-3 text-black font-medium">
                   {appointment.time}
                 </td>
                 <td className="px-4 sm:px-6 py-3 text-black">
-                  {appointment.patient_name}
+                  {appointment.patient_id ? (
+                    <Link
+                      href={`/doctor/profile/${appointment.patient_id}`}
+                      className="font-medium text-blue-700 hover:text-blue-800 underline"
+                    >
+                      {appointment.patient_name}
+                    </Link>
+                  ) : (
+                    <span>{appointment.patient_name}</span>
+                  )}
                 </td>
                 <td className="px-4 sm:px-6 py-3 text-black">
                   {appointment.patient_age}
