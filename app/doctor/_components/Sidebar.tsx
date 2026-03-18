@@ -95,7 +95,7 @@ export default function Sidebar() {
           {!isMinimized && (
             <>
               <div>
-                <h1 className="text-2xl font-bold">FuturisTeeth</h1>
+                <h1 className="text-2xl font-bold text-gray-800">FuturisTeeth</h1>
                 <p className="text-xs text-gray-700 mt-1">Doctor Dashboard</p>
               </div>
               <button
@@ -143,8 +143,8 @@ export default function Sidebar() {
                       }
                       ${
                         isActive
-                          ? "bg-emerald-200  shadow-sm"
-                          : "hover:bg-emerald-100"
+                          ? "bg-emerald-200 text-gray-800 shadow-sm"
+                          : "text-gray-800 hover:bg-emerald-100"
                       }
                     `}
                     title={isMinimized ? item.name : ""}
