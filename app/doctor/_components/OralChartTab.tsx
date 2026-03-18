@@ -73,6 +73,26 @@ type OralChartTabProps = {
   oralFindings: Finding[];
 };
 
+type HistoryEventInput = {
+  chartId: string;
+  entityType: "chart" | "tooth";
+  changeType: "update" | "upsert";
+  toothCode?: number | null;
+  previousData: unknown;
+  nextData: unknown;
+};
+
+type HistoryRow = {
+  history_id?: string | null;
+  chart_id?: string | null;
+  entity_type?: "chart" | "tooth" | null;
+  change_type?: "update" | "upsert" | null;
+  tooth_code?: number | null;
+  previous_data?: unknown;
+  next_data?: unknown;
+  changed_at?: string | null;
+};
+
 const TOOTH_STATUS_OPTIONS = [
   "healthy",
   "decayed",
@@ -176,6 +196,19 @@ const formatDate = (value: string) => {
     month: "short",
     day: "2-digit",
     year: "numeric",
+  });
+};
+
+const formatDateTime = (value: string) => {
+  if (!value) return "-";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "-";
+  return date.toLocaleString("en-US", {
+    month: "short",
+    day: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
   });
 };
 
@@ -368,6 +401,9 @@ export default function OralChartTab({
   const [isToothModalOpen, setIsToothModalOpen] = useState(false);
   const [isSavingChart, setIsSavingChart] = useState(false);
   const [isSavingTooth, setIsSavingTooth] = useState(false);
+  const [historyRows, setHistoryRows] = useState<HistoryRow[]>([]);
+  const [isLoadingHistory, setIsLoadingHistory] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
 
   const [chartForm, setChartForm] = useState({
     examDate: oralChart?.examDate || "",
@@ -583,6 +619,227 @@ export default function OralChartTab({
     return nextChart.chartId;
   };
 
+  const isMissingHistoryTableError = (error: unknown) => {
+    if (!error || typeof error !== "object") return false;
+
+    const dbError = error as { code?: string; message?: string };
+    if (dbError.code === "42P01") return true;
+
+    const message = (dbError.message || "").toLowerCase();
+    return (
+      message.includes('relation "oral_chart_history" does not exist') ||
+      message.includes("relation 'oral_chart_history' does not exist")
+    );
+  };
+
+  const countChangedFields = (previousData: unknown, nextData: unknown) => {
+    const prev =
+      previousData && typeof previousData === "object"
+        ? (previousData as Record<string, unknown>)
+        : {};
+    const next =
+      nextData && typeof nextData === "object"
+        ? (nextData as Record<string, unknown>)
+        : {};
+
+    const keys = new Set([...Object.keys(prev), ...Object.keys(next)]);
+    let changed = 0;
+
+    for (const key of keys) {
+      if (JSON.stringify(prev[key]) !== JSON.stringify(next[key])) {
+        changed += 1;
+      }
+    }
+
+    return changed;
+  };
+
+  const summarizeHistoryRow = (row: HistoryRow) => {
+    if (row.entity_type === "chart") {
+      const changed = countChangedFields(row.previous_data, row.next_data);
+      if (changed === 0) return "Chart saved (no field difference detected).";
+      return `Chart details updated (${changed} field${
+        changed > 1 ? "s" : ""
+      } changed).`;
+    }
+
+    const previous =
+      row.previous_data && typeof row.previous_data === "object"
+        ? (row.previous_data as Record<string, unknown>)
+        : {};
+    const next =
+      row.next_data && typeof row.next_data === "object"
+        ? (row.next_data as Record<string, unknown>)
+        : {};
+
+    const toothChanged = countChangedFields(previous.tooth, next.tooth);
+    const previousSurfaces = Array.isArray(previous.surfaces)
+      ? previous.surfaces.length
+      : 0;
+    const nextSurfaces = Array.isArray(next.surfaces)
+      ? next.surfaces.length
+      : 0;
+    const previousFindings = Array.isArray(previous.findings)
+      ? previous.findings.length
+      : 0;
+    const nextFindings = Array.isArray(next.findings)
+      ? next.findings.length
+      : 0;
+
+    return `Tooth ${row.tooth_code || "-"} updated (${toothChanged} core field${
+      toothChanged > 1 ? "s" : ""
+    }, surfaces ${previousSurfaces} -> ${nextSurfaces}, findings ${previousFindings} -> ${nextFindings}).`;
+  };
+
+  const isChartFormChanged = useMemo(() => {
+    if (!chartState) return false;
+
+    return (
+      chartForm.examDate !== chartState.examDate ||
+      chartForm.periodontalStatus !== chartState.periodontalStatus ||
+      chartForm.occlusionClassification !==
+        chartState.occlusionClassification ||
+      chartForm.overjetMm !== (chartState.overjetMm?.toString() || "") ||
+      chartForm.overbiteMm !== (chartState.overbiteMm?.toString() || "") ||
+      chartForm.midlineDeviationMm !==
+        (chartState.midlineDeviationMm?.toString() || "") ||
+      chartForm.hasCrossbite !== chartState.hasCrossbite ||
+      chartForm.applianceOrthodontic !== chartState.applianceOrthodontic ||
+      chartForm.applianceStayplate !== chartState.applianceStayplate ||
+      chartForm.applianceOther !== chartState.applianceOther ||
+      chartForm.tmdClenching !== chartState.tmdClenching ||
+      chartForm.tmdClicking !== chartState.tmdClicking ||
+      chartForm.tmdTrismus !== chartState.tmdTrismus ||
+      chartForm.tmdMuscleSpasm !== chartState.tmdMuscleSpasm ||
+      chartForm.intraoralNotes !== chartState.intraoralNotes ||
+      chartForm.notes !== chartState.notes
+    );
+  }, [chartForm, chartState]);
+
+  const isToothFormChanged = useMemo(() => {
+    if (!toothForm.toothCode) return false;
+
+    const existingTooth = toothMap.get(toothForm.toothCode);
+    if (!existingTooth) return true;
+
+    const rowSurfaces = surfaceState
+      .filter((item) => item.toothRecordId === existingTooth.toothRecordId)
+      .map(
+        (item) => `${item.surface}:${item.condition}:${item.fillingMaterial}`,
+      )
+      .sort();
+    const formSurfaces = toothForm.surfaces
+      .filter((row) => row.enabled)
+      .map((row) => `${row.surface}:${row.condition}:${row.fillingMaterial}`)
+      .sort();
+
+    const rowFindings = findingsState
+      .filter((item) => item.toothCode === toothForm.toothCode)
+      .map((item) => `${item.surface}:${item.code}:${item.note}`)
+      .sort();
+    const formFindings = toothForm.findings
+      .filter((row) => row.code)
+      .map((row) => `${row.surface}:${row.code}:${row.note}`)
+      .sort();
+
+    return (
+      toothForm.toothName !== existingTooth.toothName ||
+      toothForm.isPrimary !== existingTooth.isPrimary ||
+      toothForm.status !== existingTooth.status ||
+      toothForm.mobilityGrade !==
+        (existingTooth.mobilityGrade?.toString() || "") ||
+      toothForm.notes !== existingTooth.notes ||
+      toothForm.chartCode !== existingTooth.chartCode ||
+      toothForm.chartCodeNote !== existingTooth.chartCodeNote ||
+      JSON.stringify(rowSurfaces) !== JSON.stringify(formSurfaces) ||
+      JSON.stringify(rowFindings) !== JSON.stringify(formFindings)
+    );
+  }, [toothForm, toothMap, surfaceState, findingsState]);
+
+  const loadHistory = async (chartId: string) => {
+    setIsLoadingHistory(true);
+    setHistoryError(null);
+
+    const response = await fetch(
+      `/api/oral-chart-history?chartId=${encodeURIComponent(chartId)}`,
+      {
+        method: "GET",
+      },
+    );
+
+    const result = (await response.json().catch(() => ({}))) as {
+      data?: HistoryRow[];
+      error?: string;
+    };
+
+    if (!response.ok) {
+      setHistoryRows([]);
+      setHistoryError(result.error || "Failed to load history.");
+      setIsLoadingHistory(false);
+      return;
+    }
+
+    setHistoryRows(result.data ?? []);
+    setIsLoadingHistory(false);
+  };
+
+  useEffect(() => {
+    if (!chartState?.chartId) {
+      setHistoryRows([]);
+      setHistoryError(null);
+      return;
+    }
+
+    void loadHistory(chartState.chartId);
+  }, [chartState?.chartId]);
+
+  const appendHistoryEvent = async ({
+    chartId,
+    entityType,
+    changeType,
+    toothCode,
+    previousData,
+    nextData,
+  }: HistoryEventInput) => {
+    try {
+      const response = await fetch("/api/oral-chart-history", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          chartId,
+          patientId,
+          entityType,
+          changeType,
+          toothCode: toothCode ?? null,
+          previousData,
+          nextData,
+        }),
+      });
+
+      const result = (await response.json().catch(() => ({}))) as {
+        error?: string;
+      };
+
+      if (!response.ok) {
+        return {
+          ok: false as const,
+          reason: "history-insert-failed",
+          errorMessage: result.error || "Unknown history insert error",
+        };
+      }
+
+      return { ok: true as const, reason: "logged", errorMessage: null };
+    } catch {
+      return {
+        ok: false as const,
+        reason: "history-insert-failed",
+        errorMessage: "Unknown history insert error",
+      };
+    }
+  };
+
   const saveChartDetails = async () => {
     setErrorMessage(null);
     setMessage(null);
@@ -623,7 +880,7 @@ export default function OralChartTab({
         throw new Error(error.message);
       }
 
-      setChartState({
+      const nextChart: OralChart = {
         chartId: String(data.chart_id || ""),
         numberingSystem: String(data.numbering_sys || "fdi"),
         notes: String(data.notes || ""),
@@ -647,10 +904,28 @@ export default function OralChartTab({
         tmdMuscleSpasm: Boolean(data.tmd_muscle_spasm),
         intraoralNotes: String(data.intraoral_notes || ""),
         updatedAt: String(data.updated_at || data.created_at || ""),
+      };
+
+      setChartState(nextChart);
+
+      const historyResult = await appendHistoryEvent({
+        chartId,
+        entityType: "chart",
+        changeType: "update",
+        previousData: chartState,
+        nextData: nextChart,
       });
 
+      if (historyResult.ok) {
+        void loadHistory(chartId);
+      }
+
       setIsChartModalOpen(false);
-      setMessage("Oral chart details saved.");
+      setMessage(
+        historyResult.ok
+          ? "Oral chart details saved."
+          : `Oral chart details saved. History log failed: ${historyResult.errorMessage || "Unknown error"}`,
+      );
     } catch (error) {
       setErrorMessage(
         error instanceof Error ? error.message : "Failed to save chart.",
@@ -704,6 +979,17 @@ export default function OralChartTab({
 
     try {
       const chartId = await ensureChart();
+      const previousTooth =
+        teethState.find((item) => item.toothCode === toothCode) || null;
+      const previousData = {
+        tooth: previousTooth,
+        surfaces: previousTooth
+          ? surfaceState.filter(
+              (item) => item.toothRecordId === previousTooth.toothRecordId,
+            )
+          : [],
+        findings: findingsState.filter((item) => item.toothCode === toothCode),
+      };
 
       const { data: toothRow, error: toothError } = await supabase
         .from("tooth_records")
@@ -833,8 +1119,41 @@ export default function OralChartTab({
         return [...withoutCurrent, ...nextRows];
       });
 
+      const nextData = {
+        tooth: savedTooth,
+        surfaces: enabledSurfaces.map((row) => ({
+          toothRecordId,
+          surface: row.surface,
+          condition: row.condition,
+          fillingMaterial: row.fillingMaterial || "none",
+        })),
+        findings: validFindings.map((row) => ({
+          toothCode,
+          surface: row.surface,
+          code: row.code,
+          note: row.note,
+        })),
+      };
+
+      const historyResult = await appendHistoryEvent({
+        chartId,
+        entityType: "tooth",
+        changeType: "upsert",
+        toothCode,
+        previousData,
+        nextData,
+      });
+
+      if (historyResult.ok) {
+        void loadHistory(chartId);
+      }
+
       setIsToothModalOpen(false);
-      setMessage(`Tooth ${toothCode} saved.`);
+      setMessage(
+        historyResult.ok
+          ? `Tooth ${toothCode} saved.`
+          : `Tooth ${toothCode} saved. History log failed: ${historyResult.errorMessage || "Unknown error"}.`,
+      );
     } catch (error) {
       setErrorMessage(
         error instanceof Error ? error.message : "Failed to save tooth.",
@@ -993,6 +1312,51 @@ export default function OralChartTab({
                   </p>
                 ) : null}
               </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="rounded-lg border border-slate-200 bg-white p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold">
+            Change History
+          </p>
+          <p className="text-xs text-slate-500">Latest 20 updates</p>
+        </div>
+
+        {isLoadingHistory ? (
+          <p className="mt-2 text-sm text-slate-600">Loading history...</p>
+        ) : historyError ? (
+          <p className="mt-2 text-sm text-amber-700">{historyError}</p>
+        ) : historyRows.length === 0 ? (
+          <p className="mt-2 text-sm text-slate-600">No history entries yet.</p>
+        ) : (
+          <div className="mt-3 space-y-2">
+            {historyRows.map((row) => (
+              <div
+                key={String(
+                  row.history_id || `${row.changed_at}-${row.tooth_code}`,
+                )}
+                className="rounded-md border border-slate-200 bg-slate-50 p-3"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex rounded-full border border-slate-300 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                    {row.entity_type === "chart" ? "Chart" : "Tooth"}
+                  </span>
+                  {typeof row.tooth_code === "number" && (
+                    <span className="text-xs text-slate-700">
+                      Tooth {row.tooth_code}
+                    </span>
+                  )}
+                  <span className="text-xs text-slate-500">
+                    {formatDateTime(row.changed_at || "")}
+                  </span>
+                </div>
+                <p className="mt-1 text-sm text-slate-700">
+                  {summarizeHistoryRow(row)}
+                </p>
+              </div>
             ))}
           </div>
         )}
@@ -1267,7 +1631,7 @@ export default function OralChartTab({
                 type="button"
                 onClick={saveChartDetails}
                 className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-60"
-                disabled={isSavingChart}
+                disabled={isSavingChart || !isChartFormChanged}
               >
                 {isSavingChart ? "Saving..." : "Save Chart"}
               </button>
@@ -1607,7 +1971,7 @@ export default function OralChartTab({
                 type="button"
                 onClick={saveTooth}
                 className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-60"
-                disabled={isSavingTooth}
+                disabled={isSavingTooth || !isToothFormChanged}
               >
                 {isSavingTooth ? "Saving..." : "Save Tooth"}
               </button>

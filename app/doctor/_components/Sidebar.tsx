@@ -3,7 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { FaHome, FaCalendar, FaTooth, FaPrescription } from "react-icons/fa";
+import {
+  FaHome,
+  FaCalendar,
+  FaMoneyBillWave,
+  FaPrescription,
+} from "react-icons/fa";
 import { IoMdPeople } from "react-icons/io";
 import { IoPerson, IoSettings } from "react-icons/io5";
 import { FaChartLine } from "react-icons/fa6";
@@ -33,9 +38,9 @@ const sidebarItems = [
     icon: <IoPerson />,
   },
   {
-    name: "Oral Chart",
-    href: "/doctor/oral-chart",
-    icon: <FaTooth />,
+    name: "Billing",
+    href: "/doctor/billing",
+    icon: <FaMoneyBillWave />,
   },
   {
     name: "Prescriptions",
@@ -83,7 +88,7 @@ export default function Sidebar() {
           isOpen ? "translate-x-0" : "-translate-x-full"
         } md:translate-x-0 fixed flex flex-col ${
           isMinimized ? "md:w-20 lg:w-20" : "md:w-64 lg:w-72"
-        } w-64 h-screen md:h-[calc(100vh-2rem)] bg-gradient-to-b from-emerald-50 to-green-50 border border-emerald-200 shadow-lg rounded-none md:rounded-2xl transition-all duration-300 ease-in-out z-40 md:top-4 md:left-4 lg:top-4 lg:left-4`}
+        } w-64 h-screen md:h-[calc(100vh-2rem)] bg-linear-to-b from-emerald-50 to-green-50 border border-emerald-200 shadow-lg rounded-none md:rounded-2xl transition-all duration-300 ease-in-out z-40 md:top-4 md:left-4 lg:top-4 lg:left-4`}
       >
         {/* Header */}
         <div className="p-6 border-b border-emerald-200 flex items-center justify-between">
@@ -144,7 +149,7 @@ export default function Sidebar() {
                     `}
                     title={isMinimized ? item.name : ""}
                   >
-                    <span className="text-xl flex-shrink-0">{item.icon}</span>
+                    <span className="text-xl shrink-0">{item.icon}</span>
                     {!isMinimized && (
                       <span className="font-medium text-sm">{item.name}</span>
                     )}
