@@ -39,6 +39,19 @@ function getInitials(name: string) {
   return name.split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase();
 }
 
+// ── Status styles (inline hex, no Tailwind color classes) ─────────────────────
+
+const STATUS_HEX: Record<string, { bg: string; text: string; dot: string; label: string }> = {
+  confirmed: { bg: '#dcfce7', text: '#14532d', dot: '#059669', label: 'Confirmed' },
+  pending:   { bg: '#fef9c3', text: '#713f12', dot: '#d97706', label: 'Pending'   },
+  cancelled: { bg: '#fee2e2', text: '#7f1d1d', dot: '#dc2626', label: 'Cancelled' },
+  default:   { bg: '#f1f5f9', text: '#334155', dot: '#94a3b8', label: 'Scheduled' },
+};
+
+function statusStyle(status: string) {
+  return STATUS_HEX[status?.toLowerCase()] ?? STATUS_HEX.default;
+}
+
 // ── Shared pieces ─────────────────────────────────────────────────────────────
 
 function SectionHeader({
@@ -55,8 +68,9 @@ function SectionHeader({
   return (
     <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
       <div className="flex items-center gap-2">
-        <div className="w-7 h-7 rounded-lg bg-emerald-50 flex items-center justify-center flex-shrink-0">
-          <svg className="w-4 h-4 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+        {/* Plain white icon box */}
+        <div className="w-7 h-7 rounded-lg bg-gray-100 flex items-center justify-center flex-shrink-0">
+          <svg className="w-4 h-4 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round"
               d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
           </svg>
@@ -84,7 +98,7 @@ function SectionHeader({
 
 function SectionFooter({ count, selectedDate }: { count: number; selectedDate: string | null }) {
   return (
-    <div className="px-4 py-2.5 border-t border-gray-50 bg-gray-50/50">
+    <div className="px-4 py-2.5 border-t border-gray-100 bg-white">
       <p className="text-xs text-gray-400">
         {count} appointment{count !== 1 ? 's' : ''}{selectedDate ? ' on this day' : ' upcoming'}
       </p>
@@ -117,7 +131,7 @@ function AddButton({ onClick }: { onClick: () => void }) {
       onClick={onClick}
       className="w-full flex items-center justify-center gap-2 py-3 bg-emerald-600
                  hover:bg-emerald-700 active:bg-emerald-800 text-white text-sm
-                 font-semibold rounded-xl shadow-sm transition-colors"
+                 font-semibold rounded-xl transition-colors"
     >
       <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
         <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
@@ -145,7 +159,7 @@ function CardsView({
 
   return (
     <div className="w-full flex flex-col gap-3">
-      <div className="bg-white border border-gray-100 rounded-xl shadow-sm overflow-hidden">
+      <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
 
         <SectionHeader
           title={title}
@@ -165,46 +179,55 @@ function CardsView({
 
         {!loading && appointments.length === 0 && <EmptyState selectedDate={selectedDate} />}
 
-        {/* Metric cards grid */}
+        {/* Cards grid */}
         {!loading && appointments.length > 0 && (
           <div className="p-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
             {appointments.map(apt => {
-              const s        = getStatusStyle(apt.status);
+              const s        = statusStyle(apt.status);
               const initials = getInitials(apt.patient);
 
               return (
                 <button
                   key={apt.id}
                   onClick={() => onAppointmentClick(apt)}
-                  className="group text-left bg-white border border-gray-100 rounded-xl p-3.5
-                             hover:border-emerald-200 hover:shadow-md hover:shadow-emerald-50
+                  className="group text-left bg-white border border-gray-200 rounded-xl p-3.5
+                             hover:border-gray-300 hover:shadow-sm
                              active:scale-[0.98] transition-all duration-150
-                             focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:ring-offset-1"
+                             focus:outline-none focus:ring-2 focus:ring-gray-300 focus:ring-offset-1"
                 >
                   {/* Avatar + status badge */}
                   <div className="flex items-start justify-between gap-1 mb-2.5">
-                    <div className={`w-9 h-9 rounded-full flex items-center justify-center
-                                    text-xs font-bold flex-shrink-0 ${s.bg} ${s.text}`}>
+                    {/* Plain gray avatar */}
+                    <div
+                      style={{ background: '#f3f4f6', color: '#374151' }}
+                      className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
+                    >
                       {initials}
                     </div>
-                    <span className={`flex items-center gap-1 px-2 py-0.5 rounded-full
-                                      text-[10px] font-semibold ${s.bg} ${s.text}`}>
-                      <span className={`w-1.5 h-1.5 rounded-full ${s.dot}`} />
+                    {/* Status badge */}
+                    <span
+                      style={{ background: s.bg, color: s.text }}
+                      className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                    >
+                      <span
+                        style={{ background: s.dot }}
+                        className="w-1.5 h-1.5 rounded-full"
+                      />
                       {s.label}
                     </span>
                   </div>
 
-                  {/* Patient */}
+                  {/* Patient name */}
                   <p className="text-xs font-semibold text-gray-800 truncate leading-snug mb-1">
                     {apt.patient}
                   </p>
 
                   {/* Time */}
-                  <p className="text-sm font-bold text-emerald-700 tabular-nums leading-tight">
+                  <p className="text-sm font-bold text-gray-800 tabular-nums leading-tight">
                     {formatTimeOnly(apt.time)}
                   </p>
 
-                  {/* Date — hide when filtered to a single day */}
+                  {/* Date */}
                   {!selectedDate && (
                     <p className="text-[11px] text-gray-400 font-medium mt-0.5">
                       {formatDateOnly(apt.time)}
@@ -264,7 +287,7 @@ function ListView({
 
   return (
     <div className="w-80 flex-shrink-0 flex flex-col gap-3">
-      <div className="bg-white border border-gray-100 rounded-xl shadow-sm flex flex-col overflow-hidden">
+      <div className="bg-white border border-gray-200 rounded-xl flex flex-col overflow-hidden">
 
         <SectionHeader
           title={title}
@@ -294,7 +317,7 @@ function ListView({
           ) : (
             <ul className="divide-y divide-gray-50">
               {appointments.map(apt => {
-                const s        = getStatusStyle(apt.status);
+                const s        = statusStyle(apt.status);
                 const initials = getInitials(apt.patient);
                 return (
                   <li
@@ -303,8 +326,11 @@ function ListView({
                     className="group px-4 py-3.5 cursor-pointer hover:bg-gray-50 transition-colors"
                   >
                     <div className="flex items-center gap-3">
-                      <div className={`w-9 h-9 rounded-full flex items-center justify-center
-                                      text-xs font-bold flex-shrink-0 ${s.bg} ${s.text}`}>
+                      {/* Plain gray avatar */}
+                      <div
+                        style={{ background: '#f3f4f6', color: '#374151' }}
+                        className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
+                      >
                         {initials}
                       </div>
                       <div className="flex-1 min-w-0">
@@ -317,9 +343,15 @@ function ListView({
                           <span className="text-xs text-gray-400">{apt.duration}</span>
                         </div>
                       </div>
-                      <span className={`flex-shrink-0 flex items-center gap-1 px-2 py-1
-                                        rounded-full text-xs font-medium ${s.bg} ${s.text}`}>
-                        <span className={`w-1.5 h-1.5 rounded-full ${s.dot}`} />
+                      {/* Status badge */}
+                      <span
+                        style={{ background: s.bg, color: s.text }}
+                        className="flex-shrink-0 flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium"
+                      >
+                        <span
+                          style={{ background: s.dot }}
+                          className="w-1.5 h-1.5 rounded-full"
+                        />
                         {s.label}
                       </span>
                     </div>
