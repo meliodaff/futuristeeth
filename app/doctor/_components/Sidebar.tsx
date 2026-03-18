@@ -17,13 +17,17 @@ import { MdChevronLeft, MdChevronRight } from "react-icons/md";
 import { useSidebar } from "@/app/doctor/_contexts/SidebarContext";
 
 const sidebarItems = [
-  { name: "Home",          href: "/doctor/home",         icon: <FaHome /> },
-  { name: "Appointments",  href: "/doctor/appointment",  icon: <FaCalendar /> },
-  { name: "Patients",      href: "/doctor/list",         icon: <IoMdPeople /> },
-  { name: "Profile",       href: "/doctor/profile",      icon: <IoPerson /> },
-  { name: "Billing",       href: "/doctor/billing",      icon: <FaMoneyBillWave /> },
-  { name: "Prescriptions", href: "/doctor/prescription", icon: <FaPrescription /> },
-  { name: "Reports",       href: "/doctor/report",       icon: <FaChartLine /> },
+  { name: "Home", href: "/doctor/home", icon: <FaHome /> },
+  { name: "Appointments", href: "/doctor/appointment", icon: <FaCalendar /> },
+  { name: "Patients", href: "/doctor/list", icon: <IoMdPeople /> },
+  { name: "Profile", href: "/doctor/profile", icon: <IoPerson /> },
+  { name: "Billing", href: "/doctor/billing", icon: <FaMoneyBillWave /> },
+  {
+    name: "Prescriptions",
+    href: "/doctor/prescription",
+    icon: <FaPrescription />,
+  },
+  { name: "Reports", href: "/doctor/report", icon: <FaChartLine /> },
 ];
 
 export default function Sidebar() {
@@ -36,7 +40,7 @@ export default function Sidebar() {
       {/* Toggle button for mobile */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="md:hidden fixed top-4 left-4 z-50 p-2 rounded-lg bg-gray-100 hover:bg-gray-200 transition-colors"
+        className="md:hidden fixed top-4 left-4 z-50 p-2 rounded-lg bg-gray-100 hover:bg-gray-200 transition-colors duration-300 ease-out"
         aria-label="Toggle sidebar"
       >
         <svg
@@ -60,19 +64,21 @@ export default function Sidebar() {
           isOpen ? "translate-x-0" : "-translate-x-full"
         } md:translate-x-0 fixed flex flex-col ${
           isMinimized ? "md:w-20 lg:w-20" : "md:w-64 lg:w-72"
-        } w-64 h-screen md:h-[calc(100vh-2rem)] bg-white border border-gray-200 shadow-sm rounded-none md:rounded-2xl transition-all duration-300 ease-in-out z-40 md:top-4 md:left-4 lg:top-4 lg:left-4`}
+        } w-64 h-screen md:h-[calc(100vh-2rem)] bg-emerald-50 border border-emerald-100 shadow-sm rounded-none md:rounded-2xl transition-all duration-300 ease-in-out z-40 md:top-4 md:left-4 lg:top-4 lg:left-4`}
       >
         {/* Header */}
         <div className="p-6 border-b border-gray-100 flex items-center justify-between">
           {!isMinimized && (
             <>
               <div>
-                <h1 className="text-2xl font-bold text-gray-900">FuturisTeeth</h1>
+                <h1 className="text-2xl font-bold text-gray-900">
+                  FuturisTeeth
+                </h1>
                 <p className="text-xs text-gray-500 mt-1">Doctor Dashboard</p>
               </div>
               <button
                 onClick={() => setIsMinimized(true)}
-                className="p-1 hover:bg-gray-100 rounded transition-colors"
+                className="p-1 hover:bg-gray-100 rounded transition-colors duration-300 ease-out"
                 aria-label="Minimize sidebar"
                 title="Minimize"
               >
@@ -83,7 +89,7 @@ export default function Sidebar() {
           {isMinimized && (
             <button
               onClick={() => setIsMinimized(false)}
-              className="p-1 hover:bg-gray-100 rounded transition-colors w-full flex justify-center"
+              className="p-1 hover:bg-gray-100 rounded transition-colors duration-300 ease-out w-full flex justify-center"
               aria-label="Expand sidebar"
               title="Expand"
             >
@@ -107,11 +113,12 @@ export default function Sidebar() {
                       if (window.innerWidth < 768) setIsOpen(false);
                     }}
                     className={`
-                      flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200
+                      flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-300 ease-out
                       ${isMinimized ? "justify-center" : ""}
-                      ${isActive
-                        ? "bg-emerald-600 text-white shadow-sm"
-                        : "text-gray-700 hover:bg-gray-100 hover:text-gray-900"
+                      ${
+                        isActive
+                          ? "bg-emerald-600 text-white shadow-sm"
+                          : "text-gray-700 hover:bg-emerald-200/80 hover:text-gray-900 hover:shadow-sm"
                       }
                     `}
                     title={isMinimized ? item.name : ""}
