@@ -18,7 +18,30 @@ import AddAppointmentModal     from '@/app/doctor/appointment/_components/AddApp
 
 type CalendarView = 'dayGridMonth' | 'timeGridWeek' | 'timeGridDay';
 
+/** Returns the current Tailwind-like breakpoint tier based on window width. */
+function useBreakpoint() {
+  const getBreakpoint = () => {
+    if (typeof window === 'undefined') return 'desktop';
+    const w = window.innerWidth;
+    if (w < 768)  return 'mobile';   // < md
+    if (w < 1536) return 'tablet';   // md → 2xl
+    return 'desktop';                // ≥ 2xl
+  };
+
+  const [bp, setBp] = useState<'mobile' | 'tablet' | 'desktop'>(getBreakpoint);
+
+  useEffect(() => {
+    const handler = () => setBp(getBreakpoint());
+    window.addEventListener('resize', handler);
+    return () => window.removeEventListener('resize', handler);
+  }, []);
+
+  return bp;
+}
+
 export default function AppointmentsClient() {
+  const breakpoint = useBreakpoint();
+
   // ── State ────────────────────────────────────────────────────────────────
   const [appointments,        setAppointments]        = useState<AppointmentView[]>([]);
   const [loading,             setLoading]             = useState(true);
@@ -62,10 +85,8 @@ export default function AppointmentsClient() {
 
   const sidebarAppointments = useMemo(() => {
     if (selectedDate) {
-      // Show ALL appointments on the selected date (including cancelled)
       return appointments.filter(a => a.time.startsWith(selectedDate));
     }
-    // Default: next 8 upcoming non-cancelled appointments
     const now = new Date();
     return appointments
       .filter(a => new Date(a.time) >= now && a.status?.toLowerCase() !== 'cancelled')
@@ -84,15 +105,14 @@ export default function AppointmentsClient() {
     setForm((prev: NewAppointmentForm) => ({ ...prev, [field]: value }));
 
   const handleSave = async () => {
-    if (!form.patient_id.trim()) { setSaveError('Patient is required.');      return; }
-    if (!form.doctor_id.trim())  { setSaveError('Doctor is required.');       return; }
-    if (!form.appointment_date)  { setSaveError('Date is required.');         return; }
-    if (!form.appointment_time)  { setSaveError('Time is required.');         return; }
+    if (!form.patient_id.trim()) { setSaveError('Patient is required.');  return; }
+    if (!form.doctor_id.trim())  { setSaveError('Doctor is required.');   return; }
+    if (!form.appointment_date)  { setSaveError('Date is required.');     return; }
+    if (!form.appointment_time)  { setSaveError('Time is required.');     return; }
 
     setSaving(true);
     setSaveError(null);
 
-    // Capitalize to match DB enum e.g. 'Pending', 'Confirmed', 'Cancelled'
     const toDBEnum = (val: string) =>
       val.charAt(0).toUpperCase() + val.slice(1).toLowerCase();
 
@@ -118,6 +138,25 @@ export default function AppointmentsClient() {
     setTimeout(() => { setShowAddModal(false); setSaveSuccess(false); }, 1200);
   };
 
+  const sharedSidebarProps = {
+    appointments: sidebarAppointments,
+    selectedDate,
+    loading,
+    onAppointmentClick: setSelectedAppointment,
+    onClearDate:        () => setSelectedDate(null),
+    onAddClick:         () => openAddModal(selectedDate ?? undefined),
+  };
+
+  const calendarProps = {
+    appointments,
+    currentView,
+    loading,
+    onViewChange: setCurrentView,
+    onEventClick: setSelectedAppointment,
+    onDateClick:  (dateStr: string) =>
+      setSelectedDate(prev => prev === dateStr ? null : dateStr),
+  };
+
   // ── Render ───────────────────────────────────────────────────────────────
   return (
     <div className="space-y-6">
@@ -137,27 +176,35 @@ export default function AppointmentsClient() {
         </div>
       )}
 
-      {/* Main layout */}
-      <div className="flex flex-col 2xl:flex-row gap-4 2xl:gap-6">
-        <AppointmentCalendar
-          appointments={appointments}
-          currentView={currentView}
-          loading={loading}
-          onViewChange={setCurrentView}
-          onEventClick={setSelectedAppointment}
-          onDateClick={(dateStr: string) =>
-            setSelectedDate((prev: string | null) => prev === dateStr ? null : dateStr)
-          }
-        />
-        <AppointmentSidebar
-          appointments={sidebarAppointments}
-          selectedDate={selectedDate}
-          loading={loading}
-          onAppointmentClick={setSelectedAppointment}
-          onClearDate={() => setSelectedDate(null)}
-          onAddClick={() => openAddModal(selectedDate ?? undefined)}
-        />
-      </div>
+      {/*
+        Layout strategy — driven by JS breakpoint hook (avoids CSS class conflicts):
+        mobile  (< 768px)   → calendar only, no upcoming section
+        tablet  (768–1536px)→ calendar stacked above metric cards  [variant="cards"]
+        desktop (≥ 1536px)  → calendar + list sidebar side by side [variant="list"]
+      */}
+
+      {/* ── Desktop ── */}
+      {breakpoint === 'desktop' && (
+        <div className="flex flex-row gap-6">
+          <AppointmentCalendar {...calendarProps} />
+          <AppointmentSidebar variant="list" {...sharedSidebarProps} />
+        </div>
+      )}
+
+      {/* ── Tablet ── */}
+      {breakpoint === 'tablet' && (
+        <div className="flex flex-col gap-4">
+          <AppointmentCalendar {...calendarProps} />
+          <AppointmentSidebar variant="cards" {...sharedSidebarProps} />
+        </div>
+      )}
+
+      {/* ── Mobile ── */}
+      {breakpoint === 'mobile' && (
+        <div className="flex flex-col gap-4">
+          <AppointmentCalendar {...calendarProps} />
+        </div>
+      )}
 
       {/* Detail modal */}
       {selectedAppointment && (
