@@ -16,6 +16,10 @@ import OutstandingBills from "./_components/OutstandingBills";
 export default async function HomePage() {
   const user = await getCurrentUser();
   const supabase = await createServerSupabaseClient();
+  const doctorRecord = Array.isArray(user?.doctors)
+    ? user?.doctors?.[0]
+    : user?.doctors;
+  const doctorId = doctorRecord?.doctor_id ?? "";
 
   // Get today's date range
   const today = new Date();
@@ -24,6 +28,8 @@ export default async function HomePage() {
   tomorrow.setDate(tomorrow.getDate() + 1);
 
   const toDateStr = (d: Date) => d.toLocaleDateString("en-CA"); // gives YYYY-MM-DD
+  const queryDateStart = toDateStr(today);
+  const queryDateEnd = toDateStr(tomorrow);
 
   // Fetch all data in parallel
   const [
@@ -33,23 +39,27 @@ export default async function HomePage() {
   ] = await Promise.all([
     supabase
       .from("appointments")
-      .select("*, patients(patient_name)")
-      .eq("doctor_id", user?.doctors?.doctor_id)
-      .gte("appointment_date", toDateStr(today))
-      .lt("appointment_date", toDateStr(tomorrow))
+      .select(
+        "appointment_id, patient_id, display_id, appointment_date, appointment_time, type, status, patients(first_name, last_name, date_of_birth, display_id)",
+      )
+      .eq("doctor_id", doctorId)
+      .gte("appointment_date", queryDateStart)
+      .lt("appointment_date", queryDateEnd)
       .order("appointment_time", { ascending: true }),
     supabase
       .from("appointments")
       .select("*, patients(first_name), doctor_notes(note_text)")
-      .eq("doctor_id", user?.doctors?.doctor_id)
+      .eq("doctor_id", doctorId)
       .eq("status", "completed")
-      .gte("appointment_date", toDateStr(today))
-      .lt("appointment_date", toDateStr(tomorrow)),
+      .gte("appointment_date", queryDateStart)
+      .lt("appointment_date", queryDateEnd),
     supabase
       .from("bills")
-      .select("*, appointments(patients(patient_name), appointment_type)")
+      .select(
+        "bill_id, display_id, total_amount, amount_paid, payment_status, issued_at, appointments(patient_id, type, patients(first_name, last_name))",
+      )
       .in("payment_status", ["unpaid", "partial"])
-      .order("created_at", { ascending: false })
+      .order("issued_at", { ascending: false })
       .limit(5),
   ]);
 
@@ -69,46 +79,29 @@ export default async function HomePage() {
     }));
 
   const billsList = (outstandingBillsData || []).map((bill: any) => ({
-    bill_id: bill.id,
+    bill_id: bill.bill_id,
+    display_id: bill.display_id,
     patient_name:
-      bill.appointments?.patients?.patient_name || "Unknown Patient",
-    appointment_type: bill.appointments?.appointment_type || "Appointment",
+      [
+        bill.appointments?.patients?.first_name,
+        bill.appointments?.patients?.last_name,
+      ]
+        .filter(Boolean)
+        .join(" ") || "Unknown Patient",
+    appointment_type: bill.appointments?.type || "Appointment",
     amount_due: bill.total_amount - (bill.amount_paid || 0),
     total_amount: bill.total_amount,
     amount_paid: bill.amount_paid || 0,
     payment_status: bill.payment_status,
     days_old: Math.floor(
-      (new Date().getTime() - new Date(bill.created_at).getTime()) /
+      (new Date().getTime() - new Date(bill.issued_at).getTime()) /
         (1000 * 60 * 60 * 24),
     ),
   }));
 
   // Mock data for testing if no appointments found
   const appointmentsData =
-    appointments && appointments.length > 0
-      ? appointments
-      : [
-          {
-            id: "mock-1",
-            patient_id: "patient-1",
-            doctor_id: user?.doctors?.id,
-            appointment_date: today.toISOString().split("T")[0],
-            appointment_time: "09:00",
-            appointment_type: "Regular Checkup",
-            status: "scheduled",
-            patients: { patient_name: "John Doe" },
-          },
-          {
-            id: "mock-2",
-            patient_id: "patient-2",
-            doctor_id: user?.doctors?.id,
-            appointment_date: today.toISOString().split("T")[0],
-            appointment_time: "10:30",
-            appointment_type: "Cleaning",
-            status: "confirmed",
-            patients: { patient_name: "Jane Smith" },
-          },
-        ];
+    appointments && appointments.length > 0 ? appointments : [];
 
   // Calculate stats
   const totalAppointments = appointmentsData?.length || 0;
@@ -160,10 +153,13 @@ export default async function HomePage() {
     },
   ];
 
-  // Find next appointment (scheduled or in-progress, earliest time)
+  // Find next appointment (scheduled, confirmed, or in-progress; earliest time)
   const nextAppointment = appointmentsData
     ?.filter(
-      (apt) => apt.status === "scheduled" || apt.status === "in-progress",
+      (apt) =>
+        apt.status === "scheduled" ||
+        apt.status === "confirmed" ||
+        apt.status === "in-progress",
     )
     .sort(
       (a, b) =>
@@ -174,13 +170,26 @@ export default async function HomePage() {
   // Transform appointment data to match component expectations
   const transformedNextAppointment = nextAppointment
     ? {
-        id: nextAppointment.id,
+        id: nextAppointment.appointment_id,
+        display_id: nextAppointment.display_id,
         patient_name:
-          nextAppointment.patients?.patient_name || "Unknown Patient",
-        appointment_type: nextAppointment.appointment_type,
+          [
+            Array.isArray(nextAppointment.patients)
+              ? nextAppointment.patients[0]?.first_name
+              : (nextAppointment.patients as any)?.first_name,
+            Array.isArray(nextAppointment.patients)
+              ? nextAppointment.patients[0]?.last_name
+              : (nextAppointment.patients as any)?.last_name,
+          ]
+            .filter(Boolean)
+            .join(" ") || "Unknown Patient",
+        patient_display_id: Array.isArray(nextAppointment.patients)
+          ? nextAppointment.patients[0]?.display_id
+          : (nextAppointment.patients as any)?.display_id,
+        appointment_type: nextAppointment.type,
         time: new Date(
           `${nextAppointment.appointment_date}T${nextAppointment.appointment_time}`,
-        ).toLocaleTimeString("en-US", {
+        ).toLocaleTimeString("en-PH", {
           hour: "numeric",
           minute: "2-digit",
           hour12: true,
@@ -238,9 +247,9 @@ export default async function HomePage() {
         </div>
 
         {/* Next Appointment Card - Takes 1 column */}
-        {transformedNextAppointment && (
-          <NextAppointmentCard appointment={transformedNextAppointment} />
-        )}
+        <NextAppointmentCard
+          appointment={transformedNextAppointment || undefined}
+        />
       </div>
 
       {/* Outstanding Bills - Below Table */}
