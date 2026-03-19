@@ -604,7 +604,7 @@ export default function POSClient({
           </div>
 
           {/* Order Cart */}
-          <div className="rounded-lg border border-slate-200 bg-white p-4 flex h-96 shrink-0 flex-col overflow-hidden">
+          <div className="rounded-lg border border-slate-200 bg-white p-4 flex h-112 shrink-0 flex-col overflow-hidden">
             <div className="mb-3 flex items-center justify-between">
               <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                 Order
@@ -619,10 +619,10 @@ export default function POSClient({
               </button>
             </div>
 
-            <div className="flex-1 flex flex-col items-center justify-center rounded-lg bg-slate-50 overflow-hidden">
+            <div className="flex-1 min-h-0 rounded-lg bg-slate-50 overflow-hidden">
               {cart.length === 0 ? (
-                <div className="text-center">
-                  <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-lg bg-slate-300 mx-auto">
+                <div className="flex h-full flex-col items-center justify-center text-center">
+                  <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-lg bg-slate-300">
                     <svg
                       className="h-6 w-6 text-slate-500"
                       fill="none"
@@ -637,7 +637,7 @@ export default function POSClient({
                       />
                     </svg>
                   </div>
-                  <p className="text-xs font-medium text-slate-900">
+                  <p className="text-sm font-semibold text-slate-900">
                     Cart is empty
                   </p>
                   <p className="mt-1 text-xs text-slate-600">
@@ -645,52 +645,74 @@ export default function POSClient({
                   </p>
                 </div>
               ) : (
-                <div className="w-full overflow-y-auto px-3 py-2 space-y-2">
-                  {cart.map((line) => (
-                    <div
-                      key={line.item_id}
-                      className="flex items-center justify-between gap-2 rounded-md bg-white p-2"
-                    >
-                      <div className="flex min-w-0 flex-1 items-center gap-2">
-                        <ItemImage
-                          src={line.image_url || null}
-                          alt={line.item_name}
-                          label={line.item_name}
-                          size="sm"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-xs font-medium text-slate-900">
-                            {line.item_name}
-                          </p>
-                          <p className="text-xs text-slate-600">
-                            ₱{(line.quantity * line.unit_cost).toFixed(2)}
-                          </p>
+                <div className="h-full w-full overflow-y-auto p-2.5">
+                  <div className="grid grid-cols-2 content-start gap-3">
+                    {cart.map((line) => (
+                      <div
+                        key={line.item_id}
+                        className="rounded-md border border-slate-200 bg-white p-2.5"
+                      >
+                        <div className="mb-2 flex items-start justify-between gap-2">
+                          <ItemImage
+                            src={line.image_url || null}
+                            alt={line.item_name}
+                            label={line.item_name}
+                            size="sm"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => removeFromCart(line.item_id)}
+                            className="h-5 w-5 rounded-full border border-slate-300 bg-white text-xs font-bold text-slate-700 hover:bg-red-50 hover:border-red-300"
+                            title="Remove"
+                          >
+                            ×
+                          </button>
+                        </div>
+
+                        <p className="truncate text-[11px] font-semibold text-slate-900">
+                          {line.item_name}
+                        </p>
+                        <p className="mb-2 text-[11px] text-slate-600">
+                          ₱{(line.quantity * line.unit_cost).toFixed(2)}
+                        </p>
+
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateLineQty(line.item_id, line.quantity - 1)
+                            }
+                            className="h-6 w-6 rounded border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                            title="Decrease"
+                          >
+                            -
+                          </button>
+                          <input
+                            type="number"
+                            min={1}
+                            value={line.quantity}
+                            onChange={(e) =>
+                              updateLineQty(
+                                line.item_id,
+                                Number(e.target.value || "0"),
+                              )
+                            }
+                            className="w-full rounded border border-slate-300 px-1 py-0.5 text-xs text-slate-800 text-center"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateLineQty(line.item_id, line.quantity + 1)
+                            }
+                            className="h-6 w-6 rounded border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                            title="Increase"
+                          >
+                            +
+                          </button>
                         </div>
                       </div>
-                      <div className="flex shrink-0 items-center gap-1">
-                        <input
-                          type="number"
-                          min={1}
-                          value={line.quantity}
-                          onChange={(e) =>
-                            updateLineQty(
-                              line.item_id,
-                              Number(e.target.value || "0"),
-                            )
-                          }
-                          className="w-9 rounded border border-slate-300 px-1 py-0.5 text-xs text-slate-800 text-center"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => removeFromCart(line.item_id)}
-                          className="h-5 w-5 rounded-full border border-slate-300 bg-white text-xs font-bold text-slate-700 hover:bg-red-50 hover:border-red-300"
-                          title="Remove"
-                        >
-                          ×
-                        </button>
-                      </div>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
