@@ -38,6 +38,21 @@ const formatTime = (value: string) => {
   });
 };
 
+const formatAppointmentType = (value: string) => {
+  if (!value) return "-";
+
+  return value
+    .replace(/[_-]+/g, " ")
+    .trim()
+    .split(/\s+/)
+    .map((word) =>
+      word
+        ? `${word.charAt(0).toUpperCase()}${word.slice(1).toLowerCase()}`
+        : "",
+    )
+    .join(" ");
+};
+
 const statusBadgeClass = (status: string) => {
   const lowered = status.toLowerCase();
 
@@ -151,7 +166,7 @@ export default function AppointmentsTab({
                         {formatTime(item.appointmentTime)}
                       </td>
                       <td className="px-4 py-3 text-sm text-slate-800">
-                        {item.appointmentType || "-"}
+                        {formatAppointmentType(item.appointmentType)}
                       </td>
                       <td className="px-4 py-3 text-sm">
                         <span
