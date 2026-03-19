@@ -14,6 +14,7 @@ export type InventoryItem = {
 export type StockItem = {
   stock_id: string;
   item_id: string;
+  location_id: string;
   quantity_on_hand: number;
   quantity_reserved: number;
   quantity_available: number;

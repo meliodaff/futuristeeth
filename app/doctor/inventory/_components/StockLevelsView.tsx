@@ -6,13 +6,20 @@ import type { InventoryItem, StockItem } from "./types";
 export default function StockLevelsView({
   stock,
   items,
+  onStockUpdated,
 }: {
   stock: StockItem[];
   items: InventoryItem[];
+  onStockUpdated: (stockId: string, newQuantityOnHand: number) => void;
 }) {
   const [search, setSearch] = useState("");
   const [locationFilter, setLocationFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState<"all" | "low" | "ok">("all");
+  const [selectedStock, setSelectedStock] = useState<StockItem | null>(null);
+  const [restockQuantity, setRestockQuantity] = useState("1");
+  const [restockNotes, setRestockNotes] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
 
   const locations = useMemo(() => {
     return Array.from(
@@ -107,13 +114,16 @@ export default function StockLevelsView({
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
                   Status
                 </th>
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Action
+                </th>
               </tr>
             </thead>
             <tbody>
               {filteredStock.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={6}
+                    colSpan={7}
                     className="px-4 py-8 text-center text-sm text-slate-600"
                   >
                     No stock rows match the selected filters.
@@ -164,6 +174,20 @@ export default function StockLevelsView({
                           {isLow ? "Low Stock" : "In Stock"}
                         </span>
                       </td>
+                      <td className="px-4 py-3 text-sm">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedStock(entry);
+                            setRestockQuantity("1");
+                            setRestockNotes("");
+                            setSubmitError("");
+                          }}
+                          className="rounded-md border border-emerald-300 px-2.5 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-50"
+                        >
+                          Restock
+                        </button>
+                      </td>
                     </tr>
                   );
                 })
@@ -172,6 +196,136 @@ export default function StockLevelsView({
           </table>
         </div>
       </div>
+
+      {selectedStock && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+          <div className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-4 shadow-lg">
+            <div className="mb-3">
+              <h3 className="text-lg font-semibold text-slate-900">
+                Restock Item
+              </h3>
+              <p className="mt-1 text-sm text-slate-600">
+                {selectedStock.item?.item_name || "Unknown item"} -{" "}
+                {selectedStock.location?.location_name || "Unknown location"}
+              </p>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Add Quantity
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  step={1}
+                  value={restockQuantity}
+                  onChange={(e) => setRestockQuantity(e.target.value)}
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Notes
+                </label>
+                <textarea
+                  value={restockNotes}
+                  onChange={(e) => setRestockNotes(e.target.value)}
+                  placeholder="Optional note (invoice ref, supplier, etc.)"
+                  rows={3}
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              {submitError && (
+                <p className="text-sm font-medium text-red-700">
+                  {submitError}
+                </p>
+              )}
+            </div>
+
+            <div className="mt-4 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (isSubmitting) return;
+                  setSelectedStock(null);
+                }}
+                className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={async () => {
+                  const parsedQty = Number(restockQuantity);
+                  if (!Number.isFinite(parsedQty) || parsedQty <= 0) {
+                    setSubmitError(
+                      "Please enter a valid restock quantity greater than 0.",
+                    );
+                    return;
+                  }
+
+                  if (!selectedStock.item_id || !selectedStock.location_id) {
+                    setSubmitError(
+                      "Cannot restock this row due to missing item/location.",
+                    );
+                    return;
+                  }
+
+                  setIsSubmitting(true);
+                  setSubmitError("");
+
+                  try {
+                    const response = await fetch(
+                      "/api/inventory/transactions",
+                      {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          item_id: selectedStock.item_id,
+                          location_id: selectedStock.location_id,
+                          transaction_type: "purchase",
+                          quantity_change: parsedQty,
+                          notes:
+                            restockNotes ||
+                            "Manual restock from inventory screen",
+                          reference_type: "manual_adjustment",
+                        }),
+                      },
+                    );
+
+                    const payload = await response.json();
+                    if (!response.ok || !payload.success) {
+                      setSubmitError(
+                        payload.error || "Failed to restock item.",
+                      );
+                      setIsSubmitting(false);
+                      return;
+                    }
+
+                    const newQuantityOnHand =
+                      selectedStock.quantity_on_hand + parsedQty;
+                    onStockUpdated(selectedStock.stock_id, newQuantityOnHand);
+                    setSelectedStock(null);
+                  } catch {
+                    setSubmitError(
+                      "Failed to reach the server. Please try again.",
+                    );
+                  } finally {
+                    setIsSubmitting(false);
+                  }
+                }}
+                className="rounded-md bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isSubmitting ? "Restocking..." : "Confirm Restock"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

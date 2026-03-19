@@ -49,16 +49,17 @@ export default function InventoryDashboardClient({
   purchaseOrders,
 }: Props) {
   const [activeTab, setActiveTab] = useState<Tab>(initialTab);
+  const [stockState, setStockState] = useState<StockItem[]>(stock);
 
   const lowStockItems = useMemo(() => {
     return items.filter((item) => {
-      const totalStock = stock
+      const totalStock = stockState
         .filter((entry) => entry.item_id === item.item_id)
         .reduce((sum, entry) => sum + (entry.quantity_available || 0), 0);
 
       return totalStock <= (item.reorder_level || 10);
     });
-  }, [items, stock]);
+  }, [items, stockState]);
 
   const totalItems = items.length;
   const totalSuppliers = suppliers.length;
@@ -140,10 +141,33 @@ export default function InventoryDashboardClient({
 
       <div>
         {activeTab === "items" && (
-          <InventoryItemsView items={items} stock={stock} />
+          <InventoryItemsView items={items} stock={stockState} />
         )}
         {activeTab === "stock" && (
-          <StockLevelsView stock={stock} items={items} />
+          <StockLevelsView
+            stock={stockState}
+            items={items}
+            onStockUpdated={(stockId, newQuantityOnHand) => {
+              setStockState((prev) =>
+                prev.map((entry) => {
+                  if (entry.stock_id !== stockId) {
+                    return entry;
+                  }
+
+                  const updatedAvailable = Math.max(
+                    newQuantityOnHand - (entry.quantity_reserved || 0),
+                    0,
+                  );
+
+                  return {
+                    ...entry,
+                    quantity_on_hand: newQuantityOnHand,
+                    quantity_available: updatedAvailable,
+                  };
+                }),
+              );
+            }}
+          />
         )}
         {activeTab === "suppliers" && <SuppliersView suppliers={suppliers} />}
         {activeTab === "orders" && (
