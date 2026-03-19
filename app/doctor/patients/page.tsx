@@ -107,7 +107,7 @@ export default async function ProfilePage() {
               ) : (
                 patients.map((patient) => {
                   const profileHref = patient._id
-                    ? `/doctor/profile/${patient._id}`
+                    ? `/doctor/patients/${patient._id}`
                     : "";
 
                   return (

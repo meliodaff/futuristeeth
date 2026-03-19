@@ -10,9 +10,13 @@ import {
   FaPrescription,
 } from "react-icons/fa";
 import { IoMdPeople } from "react-icons/io";
-import { IoPerson, IoSettings } from "react-icons/io5";
+import {
+  IoCubeOutline,
+  IoHelpCircleOutline,
+  IoPerson,
+  IoSettings,
+} from "react-icons/io5";
 import { FaChartLine } from "react-icons/fa6";
-import { BiLogOutCircle } from "react-icons/bi";
 import { MdChevronLeft, MdChevronRight } from "react-icons/md";
 import { useSidebar } from "@/app/doctor/_contexts/SidebarContext";
 
@@ -29,18 +33,18 @@ const sidebarItems = [
   },
   {
     name: "Patients",
-    href: "/doctor/list",
+    href: "/doctor/patients",
     icon: <IoMdPeople />,
-  },
-  {
-    name: "Profile",
-    href: "/doctor/profile",
-    icon: <IoPerson />,
   },
   {
     name: "Billing",
     href: "/doctor/billing",
     icon: <FaMoneyBillWave />,
+  },
+  {
+    name: "Inventory",
+    href: "/doctor/inventory",
+    icon: <IoCubeOutline />,
   },
   {
     name: "Prescriptions",
@@ -161,6 +165,57 @@ export default function Sidebar() {
             })}
           </ul>
         </nav>
+
+        {/* Bottom utility actions */}
+        <div className="border-t border-emerald-200 p-3">
+          <div className="space-y-2">
+            <Link
+              href="/doctor/setting"
+              onClick={() => {
+                if (window.innerWidth < 768) {
+                  setIsOpen(false);
+                }
+              }}
+              className={`
+                flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200 ${
+                  isMinimized ? "justify-center" : ""
+                }
+                ${
+                  pathname === "/doctor/setting" ||
+                  pathname.startsWith("/doctor/setting/")
+                    ? "bg-emerald-200 text-gray-800 shadow-sm"
+                    : "text-gray-800 hover:bg-emerald-100"
+                }
+              `}
+              title={isMinimized ? "Settings" : ""}
+            >
+              <span className="text-xl shrink-0">
+                <IoSettings />
+              </span>
+              {!isMinimized && (
+                <span className="font-medium text-sm">Settings</span>
+              )}
+            </Link>
+
+            <a
+              href="mailto:support@futuristeeth.com"
+              className={`
+                flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200
+                text-gray-800 hover:bg-emerald-100 ${
+                  isMinimized ? "justify-center" : ""
+                }
+              `}
+              title={isMinimized ? "Help & Support" : ""}
+            >
+              <span className="text-xl shrink-0">
+                <IoHelpCircleOutline />
+              </span>
+              {!isMinimized && (
+                <span className="font-medium text-sm">Help & Support</span>
+              )}
+            </a>
+          </div>
+        </div>
       </aside>
 
       {/* Mobile overlay */}
