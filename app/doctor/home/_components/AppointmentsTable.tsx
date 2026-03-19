@@ -230,7 +230,7 @@ export default function AppointmentsTable({
                 <td className="px-4 sm:px-6 py-3 text-black">
                   {appointment.patient_id ? (
                     <Link
-                      href={`/doctor/profile/${appointment.patient_id}`}
+                      href={`/doctor/patients/${appointment.patient_id}`}
                       className="font-medium text-blue-700 hover:text-blue-800 underline"
                     >
                       {appointment.patient_name}

@@ -6,6 +6,7 @@ type POSItem = {
   display_id: string;
   item_name: string;
   sku: string | null;
+  image_url?: string | null;
   unit_cost: number | null;
   unit_of_measure: string | null;
 };
@@ -21,6 +22,16 @@ type POSStockRow = {
   location?: { location_name: string; display_id: string } | null;
 };
 
+type POSPatient = {
+  patient_id?: string | null;
+  id?: string | null;
+  display_id?: string | null;
+  patient_name?: string | null;
+  first_name?: string | null;
+  middle_name?: string | null;
+  last_name?: string | null;
+};
+
 type RawPOSStockRow = {
   stock_id: string;
   item_id: string;
@@ -28,8 +39,14 @@ type RawPOSStockRow = {
   quantity_on_hand: number;
   quantity_reserved: number;
   quantity_available: number;
-  item?: Array<{ item_name: string; display_id: string }> | null;
-  location?: Array<{ location_name: string; display_id: string }> | null;
+  item?:
+    | Array<{ item_name: string; display_id: string }>
+    | { item_name: string; display_id: string }
+    | null;
+  location?:
+    | Array<{ location_name: string; display_id: string }>
+    | { location_name: string; display_id: string }
+    | null;
 };
 
 export default async function POSPageServer() {
@@ -65,7 +82,7 @@ export default async function POSPageServer() {
 
   const { data: itemsData } = await supabase
     .from("inventory_items")
-    .select("item_id, display_id, item_name, sku, unit_cost, unit_of_measure")
+    .select("*")
     .eq("is_active", true)
     .order("item_name", { ascending: true });
 
@@ -85,24 +102,41 @@ export default async function POSPageServer() {
     )
     .order("updated_at", { ascending: false });
 
-  const normalizedStockRows = ((stockData ?? []) as RawPOSStockRow[]).map(
-    (row) => ({
+  const { data: patientsData, error: patientsError } = await supabase
+    .from("patients")
+    .select("patient_id, user_id, display_id, first_name, last_name")
+    .order("created_at", { ascending: false });
+
+  if (patientsError) {
+    console.error("Error fetching patients:", patientsError);
+  }
+
+  console.log(patientsData);
+
+  const mappedStockRows = ((stockData ?? []) as RawPOSStockRow[]).map((row) => {
+    const normalizedItem = Array.isArray(row.item) ? row.item[0] : row.item;
+    const normalizedLocation = Array.isArray(row.location)
+      ? row.location[0]
+      : row.location;
+
+    return {
       stock_id: row.stock_id,
       item_id: row.item_id,
       location_id: row.location_id,
       quantity_on_hand: row.quantity_on_hand,
       quantity_reserved: row.quantity_reserved,
       quantity_available: row.quantity_available,
-      item: row.item?.[0] ?? null,
-      location: row.location?.[0] ?? null,
-    }),
-  );
+      item: normalizedItem ?? null,
+      location: normalizedLocation ?? null,
+    };
+  });
 
   return (
     <POSClient
       role={role}
       items={(itemsData ?? []) as POSItem[]}
-      stockRows={normalizedStockRows as POSStockRow[]}
+      stockRows={mappedStockRows as POSStockRow[]}
+      patients={(patientsData ?? []) as POSPatient[]}
     />
   );
 }
