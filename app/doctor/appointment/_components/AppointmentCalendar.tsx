@@ -60,7 +60,7 @@ export default function AppointmentCalendar({
     () =>
       appointments.map((apt) => {
         const key = apt.status?.toLowerCase();
-        const style = STATUS_STYLES[key] ?? STATUS_STYLES["pending"];
+        const style = STATUS_STYLES[key] ?? STATUS_STYLES["scheduled"];
         return {
           id: apt.id,
           title: apt.patient,

@@ -2,7 +2,6 @@
 
 export type AppointmentStatus =
   | "Confirmed"
-  | "Pending"
   | "Cancelled"
   | "Scheduled"
   | "In_progress"
@@ -68,7 +67,7 @@ export const BLANK_FORM: NewAppointmentForm = {
   appointment_time: "",
   duration_minutes: 30,
   type: "checkup",
-  status: "Pending",
+  status: "Scheduled",
   reason: "",
   receptionist_notes: "",
 };
@@ -88,7 +87,7 @@ export const DURATION_OPTIONS = [15, 30, 45, 60, 90, 120];
 
 // ─── Status styles ────────────────────────────────────────────────────────────
 // Color reference:
-//   Pending     #F59E0B  — Waiting for action
+
 //   Scheduled   #3B82F6  — Booked, not yet confirmed   (blue)
 //   Confirmed   #06B6D4  — Approved & ready            (cyan)
 //   In Progress #F97316  — Ongoing treatment
@@ -106,14 +105,6 @@ export type StatusStyle = {
 };
 
 export const STATUS_STYLES: Record<string, StatusStyle> = {
-  pending: {
-    bg: "bg-amber-50",
-    text: "text-amber-700",
-    dot: "bg-amber-400",
-    event: "#F59E0B",
-    ring: "ring-amber-200",
-    label: "Pending",
-  },
   scheduled: {
     bg: "bg-blue-50",
     text: "text-blue-700",
@@ -166,7 +157,6 @@ export const STATUS_STYLES: Record<string, StatusStyle> = {
 
 export const DB_STATUS_VALUES = [
   "Confirmed",
-  "Pending",
   "Cancelled",
   "Scheduled",
   "In_progress",

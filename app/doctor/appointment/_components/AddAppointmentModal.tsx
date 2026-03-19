@@ -237,7 +237,7 @@ export default function AddAppointmentModal({
           <div>
             <label className={labelCls}>Status</label>
             <div className="flex gap-2 flex-wrap">
-              {(["Confirmed", "Pending", "Cancelled"] as const).map((s) => {
+              {(["Confirmed", "Cancelled"] as const).map((s) => {
                 const style = getStatusStyle(s);
                 const active =
                   (form.status as string).toLowerCase() === s.toLowerCase();
