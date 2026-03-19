@@ -1,6 +1,6 @@
 'use client';
 
-import { AppointmentView, getStatusStyle } from '../types';
+import { AppointmentView, getStatusStyle, formatLabel } from '../types';
 
 type Props = {
   appointment: AppointmentView;
@@ -10,59 +10,82 @@ type Props = {
 export default function AppointmentDetailModal({ appointment, onClose }: Props) {
   const s = getStatusStyle(appointment.status);
 
+  // Safely resolve display values with fallbacks
+  const typeDisplay   = appointment.typeLabel   || formatLabel(appointment.type)   || '—';
+  const statusDisplay = appointment.statusLabel || formatLabel(appointment.status) || '—';
+
+  const rows = [
+    {
+      label: 'Date & Time',
+      value: new Date(appointment.time).toLocaleString('en-US', {
+        weekday: 'short', month: 'long', day: 'numeric',
+        hour: 'numeric', minute: '2-digit',
+      }),
+    },
+    { label: 'Duration', value: appointment.duration || '—' },
+    { label: 'Type',     value: typeDisplay            },
+  ];
+
   return (
     <div
-      className="fixed inset-0 bg-black/25 backdrop-blur-[2px] flex items-center justify-center z-50 p-4"
+      className="fixed inset-0 bg-black/30 backdrop-blur-[2px] flex items-center justify-center z-50 p-4"
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-xl shadow-xl w-full max-w-sm overflow-hidden"
+        className="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden"
         onClick={e => e.stopPropagation()}
       >
-        {/* Colored header */}
-        <div className="px-5 py-4" style={{ backgroundColor: s.event }}>
-          <h3 className="text-base font-semibold text-white">Appointment Details</h3>
-          <p className="text-white/80 text-sm mt-0.5">{appointment.patient}</p>
+        {/* ── Header ── */}
+        <div className="px-6 py-5" style={{ backgroundColor: s.event }}>
+          <h3 className="text-base font-bold text-white tracking-wide">Appointment Details</h3>
+          <p className="text-white/80 text-sm mt-0.5 font-medium">{appointment.patient}</p>
         </div>
 
-        {/* Details */}
-        <div className="px-5 py-4 space-y-3">
-          {[
-            {
-              label: 'Date & Time',
-              value: new Date(appointment.time).toLocaleString('en-US', {
-                weekday: 'short', month: 'long', day: 'numeric',
-                hour: 'numeric', minute: '2-digit',
-              }),
-            },
-            { label: 'Duration', value: appointment.duration },
-            { label: 'Type',     value: appointment.type     },
-          ].map(({ label, value }) => (
-            <div key={label} className="flex justify-between text-sm">
-              <span className="text-emerald-500 font-medium">{label}</span>
-              <span className="text-emerald-900 font-medium capitalize">{value}</span>
+        {/* ── Body ── */}
+        <div className="px-6 py-5 space-y-4">
+
+          {/* Info rows */}
+          {rows.map(({ label, value }) => (
+            <div key={label} className="flex justify-between items-start gap-4 text-sm">
+              <span className="text-emerald-500 font-semibold shrink-0">{label}</span>
+              <span className="text-gray-800 font-medium text-right">{value}</span>
             </div>
           ))}
 
-          <div className="flex justify-between text-sm items-center">
-            <span className="text-emerald-500 font-medium">Status</span>
-            <span className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${s.bg} ${s.text}`}>
-              <span className={`w-1.5 h-1.5 rounded-full ${s.dot}`} />
-              {s.label}
+          {/* Status row with badge */}
+          <div className="flex justify-between items-center text-sm">
+            <span className="text-emerald-500 font-semibold">Status</span>
+            <span
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${s.bg} ${s.text}`}
+            >
+              <span
+                className="w-2 h-2 rounded-full flex-shrink-0"
+                style={{ backgroundColor: s.event }}
+              />
+              {statusDisplay}
             </span>
           </div>
 
-          {appointment.notes && (
-            <div className="pt-2 border-t border-emerald-50">
-              <p className="text-xs font-medium text-emerald-500 mb-1">Notes</p>
-              <p className="text-sm text-emerald-800">{appointment.notes}</p>
+          {/* Divider */}
+          <div className="border-t border-gray-100" />
+
+          {/* Notes */}
+          {appointment.notes ? (
+            <div>
+              <p className="text-xs font-semibold text-emerald-500 uppercase tracking-wide mb-1.5">
+                Notes
+              </p>
+              <p className="text-sm text-gray-700 leading-relaxed">{appointment.notes}</p>
             </div>
+          ) : (
+            <p className="text-xs text-gray-400 italic">No notes for this appointment.</p>
           )}
         </div>
 
-        <div className="px-5 pb-5">
+        {/* ── Footer ── */}
+        <div className="px-6 pb-6">
           <button
-            className="w-full py-2 bg-emerald-600 text-white text-sm font-medium rounded-lg hover:bg-emerald-700 transition-colors"
+            className="w-full py-2.5 bg-emerald-600 text-white text-sm font-semibold rounded-xl hover:bg-emerald-700 active:scale-[0.98] transition-all"
             onClick={onClose}
           >
             Close

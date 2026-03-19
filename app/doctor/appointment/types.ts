@@ -1,6 +1,9 @@
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-export type AppointmentStatus = 'Confirmed' | 'Pending' | 'Cancelled' | string;
+export type AppointmentStatus =
+  | 'Confirmed' | 'Pending' | 'Cancelled'
+  | 'Scheduled' | 'In_progress' | 'Completed' | 'No_show'
+  | string;
 
 export type AppointmentRecord = {
   appointment_id: string;
@@ -13,6 +16,13 @@ export type AppointmentRecord = {
   status: AppointmentStatus;
   reason?: string | null;
   receptionist_notes?: string | null;
+  patients?: {
+    first_name: string;
+    last_name: string;
+  } | {
+    first_name: any;
+    last_name: any;
+  }[] | null;
 };
 
 export type AppointmentView = {
@@ -22,8 +32,10 @@ export type AppointmentView = {
   time: string;
   duration: string;
   durationMinutes: number;
-  type: string;
-  status: AppointmentStatus;
+  type: string;         // raw DB value e.g. "root_canal"
+  typeLabel: string;    // formatted label e.g. "Root Canal"
+  status: string;       // normalized lowercase key e.g. "in_progress"
+  statusLabel: string;  // human-readable label e.g. "In Progress"
   notes?: string;
 };
 
@@ -61,39 +73,89 @@ export const APPOINTMENT_TYPES = [
 export const DURATION_OPTIONS = [15, 30, 45, 60, 90, 120];
 
 // ─── Status styles ────────────────────────────────────────────────────────────
+// Color reference:
+//   Pending     #F59E0B  — Waiting for action
+//   Scheduled   #3B82F6  — Booked, not yet confirmed   (blue)
+//   Confirmed   #059669  — Approved & ready            (emerald)
+//   In Progress #F97316  — Ongoing treatment
+//   Completed   #22C55E  — Finished successfully
+//   Cancelled   #EF4444  — Appointment canceled
+//   No Show     #6B7280  — Patient absent
 
 export type StatusStyle = {
   bg: string; text: string; dot: string; event: string; ring: string; label: string;
 };
 
 export const STATUS_STYLES: Record<string, StatusStyle> = {
-  confirmed: { bg: 'bg-emerald-50', text: 'text-emerald-700', dot: 'bg-emerald-500', event: '#059669', ring: 'ring-emerald-200', label: 'Confirmed' },
-  pending:   { bg: 'bg-amber-50',   text: 'text-amber-700',   dot: 'bg-amber-400',   event: '#f59e0b', ring: 'ring-amber-200',   label: 'Pending'   },
-  cancelled: { bg: 'bg-red-50',     text: 'text-red-600',     dot: 'bg-red-400',     event: '#ef4444', ring: 'ring-red-200',     label: 'Cancelled' },
+  pending:     { bg: 'bg-amber-50',   text: 'text-amber-700',   dot: 'bg-amber-400',   event: '#F59E0B', ring: 'ring-amber-200',   label: 'Pending'     },
+  scheduled:   { bg: 'bg-blue-50',    text: 'text-blue-700',    dot: 'bg-blue-500',    event: '#3B82F6', ring: 'ring-blue-200',    label: 'Scheduled'   },
+  confirmed:   { bg: 'bg-emerald-50', text: 'text-emerald-700', dot: 'bg-emerald-500', event: '#059669', ring: 'ring-emerald-200', label: 'Confirmed'   },
+  in_progress: { bg: 'bg-orange-50',  text: 'text-orange-700',  dot: 'bg-orange-500',  event: '#F97316', ring: 'ring-orange-200',  label: 'In Progress' },
+  completed:   { bg: 'bg-green-50',   text: 'text-green-700',   dot: 'bg-green-500',   event: '#22C55E', ring: 'ring-green-200',   label: 'Completed'   },
+  cancelled:   { bg: 'bg-red-50',     text: 'text-red-700',     dot: 'bg-red-500',     event: '#EF4444', ring: 'ring-red-200',     label: 'Cancelled'   },
+  no_show:     { bg: 'bg-gray-50',    text: 'text-gray-600',    dot: 'bg-gray-400',    event: '#6B7280', ring: 'ring-gray-200',    label: 'No Show'     },
 };
 
-// Maps DB enum values (capitalized) to style keys (lowercase)
-export const DB_STATUS_VALUES = ['Confirmed', 'Pending', 'Cancelled'] as const;
+export const DB_STATUS_VALUES = [
+  'Confirmed', 'Pending', 'Cancelled',
+  'Scheduled', 'In_progress', 'Completed', 'No_show',
+] as const;
 export type DBStatus = typeof DB_STATUS_VALUES[number];
 
-export const getStatusStyle = (status: string) =>
+export const getStatusStyle = (status: string): StatusStyle =>
   STATUS_STYLES[status?.toLowerCase()] ?? {
     bg: 'bg-slate-50', text: 'text-slate-600', dot: 'bg-slate-400',
-    event: '#94a3b8', ring: 'ring-slate-200', label: status,
+    event: '#94a3b8', ring: 'ring-slate-200', label: status ?? 'Unknown',
   };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-export const formatPatientDisplay = (id: string) => `Patient ${id.slice(0, 8)}`;
+/**
+ * Converts any snake_case or underscore string into Title Case.
+ * e.g. "root_canal" → "Root Canal"
+ *      "in_progress" → "In Progress"
+ *      "checkup"    → "Checkup"
+ */
+export const formatLabel = (value?: string | null): string => {
+  if (!value) return '';
+  return value
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, c => c.toUpperCase());
+};
 
-export const toViewAppointment = (r: AppointmentRecord): AppointmentView => ({
-  id: r.appointment_id,
-  patient: formatPatientDisplay(r.patient_id),
-  patientId: r.patient_id,
-  time: new Date(`${r.appointment_date}T${r.appointment_time}`).toISOString(),
-  duration: `${r.duration_minutes} min`,
-  durationMinutes: r.duration_minutes,
-  type: r.type,
-  status: r.status,
-  notes: r.reason ?? r.receptionist_notes ?? undefined,
-});
+export const formatPatientDisplay = (
+  firstName?: string | null,
+  lastName?: string | null,
+  fallbackId?: string,
+): string => {
+  if (firstName || lastName) return `${firstName ?? ''} ${lastName ?? ''}`.trim();
+  return fallbackId ? `Patient ${fallbackId.slice(0, 8)}` : 'Unknown Patient';
+};
+
+const extractPatient = (patients: AppointmentRecord['patients']) => {
+  if (!patients) return { first_name: null, last_name: null };
+  if (Array.isArray(patients)) {
+    const p = patients[0];
+    return { first_name: p?.first_name ?? null, last_name: p?.last_name ?? null };
+  }
+  return { first_name: patients.first_name, last_name: patients.last_name };
+};
+
+export const toViewAppointment = (r: AppointmentRecord): AppointmentView => {
+  const { first_name, last_name } = extractPatient(r.patients);
+  const statusKey   = r.status?.toLowerCase() ?? '';
+  const statusLabel = getStatusStyle(statusKey).label;
+  return {
+    id:              r.appointment_id,
+    patient:         formatPatientDisplay(first_name, last_name, r.patient_id),
+    patientId:       r.patient_id,
+    time:            new Date(`${r.appointment_date}T${r.appointment_time}`).toISOString(),
+    duration:        `${r.duration_minutes} min`,
+    durationMinutes: r.duration_minutes,
+    type:            r.type,
+    typeLabel:       formatLabel(r.type),   // "root_canal" → "Root Canal"
+    status:          statusKey,
+    statusLabel,
+    notes:           r.reason ?? r.receptionist_notes ?? undefined,
+  };
+};

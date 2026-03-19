@@ -10,28 +10,29 @@ import {
   toViewAppointment,
 } from '@/app/doctor/appointment/types';
 
-import AppointmentStatusLegend from '@/app/doctor/appointment/_components/AppointmentStatusLegend';
-import AppointmentCalendar     from '@/app/doctor/appointment/_components/AppointmentCalendar';
-import AppointmentSidebar      from '@/app/doctor/appointment/_components/AppointmentSidebar';
-import AppointmentDetailModal  from '@/app/doctor/appointment/_components/AppointmentDetailModal';
-import AddAppointmentModal     from '@/app/doctor/appointment/_components/AddAppointmentModal';
+import AppointmentCalendar    from '@/app/doctor/appointment/_components/AppointmentCalendar';
+import AppointmentSidebar     from '@/app/doctor/appointment/_components/AppointmentSidebar';
+import AppointmentDetailModal from '@/app/doctor/appointment/_components/AppointmentDetailModal';
+import AddAppointmentModal    from '@/app/doctor/appointment/_components/AddAppointmentModal';
+import AppointmentsSkeleton   from '@/app/doctor/appointment/_components/AppointmentsSkeleton';
 
 type CalendarView = 'dayGridMonth' | 'timeGridWeek' | 'timeGridDay';
+type Breakpoint   = 'mobile' | 'tablet' | 'desktop';
 
-/** Returns the current Tailwind-like breakpoint tier based on window width. */
-function useBreakpoint() {
-  const getBreakpoint = () => {
-    if (typeof window === 'undefined') return 'desktop';
-    const w = window.innerWidth;
-    if (w < 768)  return 'mobile';   // < md
-    if (w < 1536) return 'tablet';   // md → 2xl
-    return 'desktop';                // ≥ 2xl
-  };
-
-  const [bp, setBp] = useState<'mobile' | 'tablet' | 'desktop'>(getBreakpoint);
+function useBreakpoint(): Breakpoint | null {
+  const [bp, setBp] = useState<Breakpoint | null>(null);
 
   useEffect(() => {
-    const handler = () => setBp(getBreakpoint());
+    const compute = (): Breakpoint => {
+      const w = window.innerWidth;
+      if (w < 768)  return 'mobile';
+      if (w < 1536) return 'tablet';
+      return 'desktop';
+    };
+
+    setBp(compute());
+
+    const handler = () => setBp(compute());
     window.addEventListener('resize', handler);
     return () => window.removeEventListener('resize', handler);
   }, []);
@@ -63,7 +64,22 @@ export default function AppointmentsClient() {
     setError(null);
     const { data, error: err } = await supabase
       .from('appointments')
-      .select('appointment_id,patient_id,doctor_id,appointment_date,appointment_time,duration_minutes,type,status,reason,receptionist_notes')
+      .select(`
+        appointment_id,
+        patient_id,
+        doctor_id,
+        appointment_date,
+        appointment_time,
+        duration_minutes,
+        type,
+        status,
+        reason,
+        receptionist_notes,
+        patients (
+          first_name,
+          last_name
+        )
+      `)
       .order('appointment_date', { ascending: true })
       .order('appointment_time',  { ascending: true });
 
@@ -75,14 +91,6 @@ export default function AppointmentsClient() {
   useEffect(() => { loadAppointments(); }, []);
 
   // ── Derived data ─────────────────────────────────────────────────────────
-  const statusCounts = useMemo(() => {
-    const c: Record<string, number> = { confirmed: 0, pending: 0, cancelled: 0 };
-    appointments.forEach(a => {
-      if (c[a.status?.toLowerCase()] !== undefined) c[a.status.toLowerCase()]++;
-    });
-    return c;
-  }, [appointments]);
-
   const sidebarAppointments = useMemo(() => {
     if (selectedDate) {
       return appointments.filter(a => a.time.startsWith(selectedDate));
@@ -162,12 +170,9 @@ export default function AppointmentsClient() {
     <div className="space-y-6">
 
       {/* Header */}
-      <div className="flex flex-col gap-3">
-        <div>
-          <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-emerald-900">Appointments</h1>
-          <p className="text-xs sm:text-sm text-emerald-600 mt-0.5">Manage your patient appointments</p>
-        </div>
-        <AppointmentStatusLegend statusCounts={statusCounts} />
+      <div>
+        <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-emerald-900">Appointments</h1>
+        <p className="text-xs sm:text-sm text-emerald-600 mt-0.5">Manage your patient appointments</p>
       </div>
 
       {error && (
@@ -176,34 +181,33 @@ export default function AppointmentsClient() {
         </div>
       )}
 
-      {/*
-        Layout strategy — driven by JS breakpoint hook (avoids CSS class conflicts):
-        mobile  (< 768px)   → calendar only, no upcoming section
-        tablet  (768–1536px)→ calendar stacked above metric cards  [variant="cards"]
-        desktop (≥ 1536px)  → calendar + list sidebar side by side [variant="list"]
-      */}
+      {breakpoint === null ? (
+        <AppointmentsSkeleton />
+      ) : (
+        <>
+          {/* ── Desktop ── */}
+          {breakpoint === 'desktop' && (
+            <div className="flex flex-row gap-6">
+              <AppointmentCalendar {...calendarProps} />
+              <AppointmentSidebar variant="list" {...sharedSidebarProps} />
+            </div>
+          )}
 
-      {/* ── Desktop ── */}
-      {breakpoint === 'desktop' && (
-        <div className="flex flex-row gap-6">
-          <AppointmentCalendar {...calendarProps} />
-          <AppointmentSidebar variant="list" {...sharedSidebarProps} />
-        </div>
-      )}
+          {/* ── Tablet ── */}
+          {breakpoint === 'tablet' && (
+            <div className="flex flex-col gap-4">
+              <AppointmentCalendar {...calendarProps} />
+              <AppointmentSidebar variant="cards" {...sharedSidebarProps} />
+            </div>
+          )}
 
-      {/* ── Tablet ── */}
-      {breakpoint === 'tablet' && (
-        <div className="flex flex-col gap-4">
-          <AppointmentCalendar {...calendarProps} />
-          <AppointmentSidebar variant="cards" {...sharedSidebarProps} />
-        </div>
-      )}
-
-      {/* ── Mobile ── */}
-      {breakpoint === 'mobile' && (
-        <div className="flex flex-col gap-4">
-          <AppointmentCalendar {...calendarProps} />
-        </div>
+          {/* ── Mobile ── */}
+          {breakpoint === 'mobile' && (
+            <div className="flex flex-col gap-4">
+              <AppointmentCalendar {...calendarProps} />
+            </div>
+          )}
+        </>
       )}
 
       {/* Detail modal */}
