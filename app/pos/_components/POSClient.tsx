@@ -1,12 +1,14 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 type POSItem = {
   item_id: string;
   display_id: string;
   item_name: string;
   sku: string | null;
+  image_url?: string | null;
+  reorder_level?: number | null;
   unit_cost: number | null;
   unit_of_measure: string | null;
 };
@@ -26,28 +28,59 @@ type CartLine = {
   item_id: string;
   display_id: string;
   item_name: string;
+  image_url?: string | null;
   unit_cost: number;
   quantity: number;
+};
+
+type POSPatient = {
+  patient_id?: string | null;
+  id?: string | null;
+  display_id?: string | null;
+  patient_name?: string | null;
+  first_name?: string | null;
+  middle_name?: string | null;
+  last_name?: string | null;
 };
 
 export default function POSClient({
   role,
   items,
   stockRows,
+  patients,
 }: {
   role: string;
   items: POSItem[];
   stockRows: POSStockRow[];
+  patients: POSPatient[];
 }) {
   const [locationId, setLocationId] = useState<string>(
     stockRows[0]?.location_id || "",
   );
   const [search, setSearch] = useState("");
+  const [stockFilter, setStockFilter] = useState<"all" | "low" | "normal">(
+    "all",
+  );
+  const [sortBy, setSortBy] = useState<
+    "name_asc" | "name_desc" | "price_asc" | "price_desc" | "stock_desc"
+  >("name_asc");
   const [cart, setCart] = useState<CartLine[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [customerMode, setCustomerMode] = useState<"registered" | "walkin">(
+    "registered",
+  );
+  const [selectedPatientId, setSelectedPatientId] = useState("");
+  const [selectedPetId, setSelectedPetId] = useState("");
+  const [walkinName, setWalkinName] = useState("");
+  const [walkinPhone, setWalkinPhone] = useState("");
+  const [discountPercent, setDiscountPercent] = useState(0);
+  const [taxPercent, setTaxPercent] = useState(0);
   const [checkoutNote, setCheckoutNote] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [dropdownPatients, setDropdownPatients] =
+    useState<POSPatient[]>(patients);
+  const [isLoadingPatients, setIsLoadingPatients] = useState(false);
 
   const locations = useMemo(() => {
     const seen = new Map<string, string>();
@@ -71,11 +104,83 @@ export default function POSClient({
     return map;
   }, [stockRows, locationId]);
 
+  useEffect(() => {
+    setDropdownPatients(patients);
+  }, [patients]);
+
+  useEffect(() => {
+    let isActive = true;
+
+    const fetchPatients = async () => {
+      setIsLoadingPatients(true);
+
+      try {
+        const response = await fetch("/api/patients", { cache: "no-store" });
+        const payload = (await response.json()) as {
+          success?: boolean;
+          data?: POSPatient[];
+        };
+
+        if (
+          isActive &&
+          response.ok &&
+          payload.success &&
+          Array.isArray(payload.data)
+        ) {
+          setDropdownPatients(payload.data);
+        }
+      } catch {
+        // Keep server-provided patient list when API refresh fails.
+      } finally {
+        if (isActive) {
+          setIsLoadingPatients(false);
+        }
+      }
+    };
+
+    fetchPatients();
+
+    return () => {
+      isActive = false;
+    };
+  }, []);
+
+  const patientOptions = useMemo(() => {
+    return dropdownPatients
+      .map((patient) => {
+        const value = patient.patient_id || patient.id || "";
+        if (!value) return null;
+
+        const fullName = patient.patient_name
+          ? patient.patient_name.trim()
+          : [patient.first_name, patient.middle_name, patient.last_name]
+              .filter(Boolean)
+              .join(" ")
+              .trim();
+
+        const labelName = fullName || "Unknown Patient";
+        const label = patient.display_id
+          ? `${labelName} (${patient.display_id})`
+          : labelName;
+
+        return { value, label };
+      })
+      .filter((option): option is { value: string; label: string } =>
+        Boolean(option),
+      );
+  }, [dropdownPatients]);
+
   const visibleItems = useMemo(() => {
     const keyword = search.trim().toLowerCase();
-    return items.filter((item) => {
+    const filtered = items.filter((item) => {
       const inStock = (stockByItemAtLocation.get(item.item_id) || 0) > 0;
       if (!inStock) return false;
+
+      const available = stockByItemAtLocation.get(item.item_id) || 0;
+      const isLow = available <= (item.reorder_level || 10);
+
+      if (stockFilter === "low" && !isLow) return false;
+      if (stockFilter === "normal" && isLow) return false;
 
       if (!keyword) return true;
 
@@ -85,12 +190,32 @@ export default function POSClient({
         (item.sku || "").toLowerCase().includes(keyword)
       );
     });
-  }, [items, search, stockByItemAtLocation]);
+
+    filtered.sort((a, b) => {
+      if (sortBy === "name_asc") return a.item_name.localeCompare(b.item_name);
+      if (sortBy === "name_desc") return b.item_name.localeCompare(a.item_name);
+      if (sortBy === "price_asc")
+        return (a.unit_cost || 0) - (b.unit_cost || 0);
+      if (sortBy === "price_desc")
+        return (b.unit_cost || 0) - (a.unit_cost || 0);
+
+      const aStock = stockByItemAtLocation.get(a.item_id) || 0;
+      const bStock = stockByItemAtLocation.get(b.item_id) || 0;
+      return bStock - aStock;
+    });
+
+    return filtered;
+  }, [items, search, sortBy, stockByItemAtLocation, stockFilter]);
 
   const subtotal = cart.reduce(
     (sum, line) => sum + line.quantity * line.unit_cost,
     0,
   );
+
+  const discountAmount = (subtotal * discountPercent) / 100;
+  const taxableAmount = subtotal - discountAmount;
+  const taxAmount = (taxableAmount * taxPercent) / 100;
+  const totalAmount = taxableAmount + taxAmount;
 
   const addToCart = (item: POSItem) => {
     setSuccess("");
@@ -114,6 +239,7 @@ export default function POSClient({
             item_id: item.item_id,
             display_id: item.display_id,
             item_name: item.item_name,
+            image_url: item.image_url || null,
             unit_cost: item.unit_cost || 0,
             quantity: 1,
           },
@@ -148,6 +274,18 @@ export default function POSClient({
     );
   };
 
+  const removeFromCart = (itemId: string) => {
+    setCart((prev) => prev.filter((line) => line.item_id !== itemId));
+    setError("");
+    setSuccess("");
+  };
+
+  const clearCart = () => {
+    setCart([]);
+    setError("");
+    setSuccess("");
+  };
+
   const checkout = async () => {
     if (!locationId) {
       setError("Please select a stock location.");
@@ -164,6 +302,15 @@ export default function POSClient({
 
     try {
       for (const line of cart) {
+        const walkinInfo =
+          walkinName.trim() || walkinPhone.trim()
+            ? `Walk-in${walkinName.trim() ? ` (${walkinName.trim()}${walkinPhone.trim() ? ", " + walkinPhone.trim() : ""})` : ""}`
+            : "";
+        const baseNote =
+          checkoutNote.trim() ||
+          `POS sale by ${role} (${line.item_name} x${line.quantity})`;
+        const finalNote = walkinInfo ? `${baseNote} - ${walkinInfo}` : baseNote;
+
         const response = await fetch("/api/inventory/transactions", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -173,9 +320,7 @@ export default function POSClient({
             transaction_type: "usage",
             quantity_change: -line.quantity,
             reference_type: "pos_sale",
-            notes:
-              checkoutNote.trim() ||
-              `POS sale by ${role} (${line.display_id} x${line.quantity})`,
+            notes: finalNote,
           }),
         });
 
@@ -188,6 +333,8 @@ export default function POSClient({
       setSuccess("Sale completed and inventory deducted successfully.");
       setCart([]);
       setCheckoutNote("");
+      setWalkinName("");
+      setWalkinPhone("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to complete sale.");
     } finally {
@@ -196,24 +343,30 @@ export default function POSClient({
   };
 
   return (
-    <div className="space-y-4 sm:space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl md:text-4xl">
-          POS
-        </h1>
-        <p className="mt-1 text-sm text-slate-600 sm:text-base">
-          Process over-the-counter sales and auto-deduct inventory.
-        </p>
+    <div className="flex h-screen flex-col bg-slate-50">
+      {/* Header */}
+      <div className="border-b border-slate-200 bg-white px-6 py-3">
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-bold text-slate-900">Point of Sale</h1>
+          </div>
+          <div className="text-sm text-slate-600">
+            {new Date().toLocaleString()}
+          </div>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <div className="space-y-3 lg:col-span-2">
-          <div className="rounded-lg border border-slate-200 bg-white p-3">
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      {/* Main Content */}
+      <div className="flex flex-1 overflow-hidden gap-4 p-4">
+        {/* Left Section - Products */}
+        <div className="flex-1 flex flex-col gap-3 overflow-hidden">
+          {/* Filters and Search */}
+          <div className="rounded-lg border border-slate-200 bg-white p-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <select
                 value={locationId}
                 onChange={(e) => setLocationId(e.target.value)}
-                className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-black"
               >
                 {locations.map((location) => (
                   <option key={location.id} value={location.id}>
@@ -225,156 +378,432 @@ export default function POSClient({
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search item, display ID, or SKU"
-                className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                placeholder="Search services & products..."
+                className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-black"
+              />
+
+              <div className="flex gap-2">
+                <select
+                  value={stockFilter}
+                  onChange={(e) =>
+                    setStockFilter(e.target.value as "all" | "low" | "normal")
+                  }
+                  className="flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-black"
+                >
+                  <option value="all">All Stock</option>
+                  <option value="low">Low Stock</option>
+                  <option value="normal">Normal Stock</option>
+                </select>
+
+                <select
+                  value={sortBy}
+                  onChange={(e) =>
+                    setSortBy(
+                      e.target.value as
+                        | "name_asc"
+                        | "name_desc"
+                        | "price_asc"
+                        | "price_desc"
+                        | "stock_desc",
+                    )
+                  }
+                  className="flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-black"
+                >
+                  <option value="name_asc">Sort: Name A-Z</option>
+                  <option value="name_desc">Sort: Name Z-A</option>
+                  <option value="price_asc">Sort: Price Low-High</option>
+                  <option value="price_desc">Sort: Price High-Low</option>
+                  <option value="stock_desc">Sort: Most Stock</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* Products Grid */}
+          <div className="flex-1 overflow-y-auto rounded-lg border border-slate-200 bg-white p-4">
+            {visibleItems.length === 0 ? (
+              <p className="py-8 text-center text-sm text-slate-600">
+                No sellable items found for this location.
+              </p>
+            ) : (
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+                {visibleItems.map((item) => {
+                  const available =
+                    stockByItemAtLocation.get(item.item_id) || 0;
+                  const isLow = available <= (item.reorder_level || 10);
+
+                  return (
+                    <div
+                      key={item.item_id}
+                      className="rounded-lg border border-slate-200 p-3 transition-colors hover:border-slate-400 hover:shadow-sm"
+                    >
+                      <div className="mb-3 flex h-20 w-full items-center justify-center rounded-md bg-slate-100">
+                        <ItemImage
+                          src={item.image_url || null}
+                          alt={item.item_name}
+                          label={item.item_name}
+                          size="lg"
+                        />
+                      </div>
+
+                      <div className="mb-3">
+                        <p className="truncate text-xs font-semibold text-slate-900">
+                          {item.item_name}
+                        </p>
+                        {item.sku && (
+                          <p className="truncate text-xs text-slate-500">
+                            SKU: {item.sku}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="mb-3 flex items-center justify-between text-sm">
+                        <p className="font-semibold text-slate-800">
+                          ₱{(item.unit_cost || 0).toFixed(2)}
+                        </p>
+                        <span
+                          className={`text-xs font-medium px-1.5 py-0.5 rounded ${
+                            isLow
+                              ? "bg-slate-100 text-slate-900"
+                              : "bg-green-50 text-green-700"
+                          }`}
+                        >
+                          {available} left
+                        </span>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => addToCart(item)}
+                        className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      >
+                        + Add
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Right Section - Customer & Order */}
+        <div className="w-96 max-w-full flex flex-col gap-3 overflow-hidden">
+          {/* Customer Selection */}
+          <div className="rounded-lg border border-slate-200 bg-white p-4">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-3">
+              Customer
+            </h3>
+
+            <div className="flex items-center gap-3 mb-3">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="radio"
+                  name="customerMode"
+                  value="registered"
+                  checked={customerMode === "registered"}
+                  onChange={() => setCustomerMode("registered")}
+                  className="h-4 w-4 cursor-pointer"
+                />
+                <span className="text-xs font-medium text-slate-700">
+                  Registered
+                </span>
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="radio"
+                  name="customerMode"
+                  value="walkin"
+                  checked={customerMode === "walkin"}
+                  onChange={() => setCustomerMode("walkin")}
+                  className="h-4 w-4 cursor-pointer"
+                />
+                <span className="text-xs font-medium text-slate-700">
+                  Walk-in
+                </span>
+              </label>
+            </div>
+
+            {customerMode === "registered" ? (
+              <div>
+                <label className="text-xs font-medium text-slate-600 block mb-1">
+                  Patient
+                </label>
+                <select
+                  value={selectedPatientId}
+                  onChange={(e) => setSelectedPatientId(e.target.value)}
+                  disabled={isLoadingPatients}
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-black"
+                >
+                  <option value="">
+                    {isLoadingPatients
+                      ? "Loading patients..."
+                      : "Select patient"}
+                  </option>
+                  {patientOptions.map((patient) => (
+                    <option key={patient.value} value={patient.value}>
+                      {patient.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <div>
+                  <input
+                    type="text"
+                    value={walkinName}
+                    onChange={(e) => setWalkinName(e.target.value)}
+                    placeholder="Name (optional)"
+                    className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-black"
+                  />
+                </div>
+                <div>
+                  <input
+                    type="tel"
+                    value={walkinPhone}
+                    onChange={(e) => setWalkinPhone(e.target.value)}
+                    placeholder="Phone (optional)"
+                    className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-black"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Order Cart */}
+          <div className="rounded-lg border border-slate-200 bg-white p-4 flex h-96 flex-col overflow-hidden">
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Order
+              </h3>
+              <button
+                type="button"
+                onClick={clearCart}
+                disabled={cart.length === 0}
+                className="rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Clear
+              </button>
+            </div>
+
+            <div className="flex-1 flex flex-col items-center justify-center rounded-lg bg-slate-50 overflow-hidden">
+              {cart.length === 0 ? (
+                <div className="text-center">
+                  <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-lg bg-slate-300 mx-auto">
+                    <svg
+                      className="h-6 w-6 text-slate-500"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2 9m10 0l2-9m-12 9h14"
+                      />
+                    </svg>
+                  </div>
+                  <p className="text-xs font-medium text-slate-900">
+                    Cart is empty
+                  </p>
+                  <p className="mt-1 text-xs text-slate-600">
+                    Click an item to add it
+                  </p>
+                </div>
+              ) : (
+                <div className="w-full overflow-y-auto px-3 py-2 space-y-2">
+                  {cart.map((line) => (
+                    <div
+                      key={line.item_id}
+                      className="flex items-center justify-between gap-2 rounded-md bg-white p-2"
+                    >
+                      <div className="flex min-w-0 flex-1 items-center gap-2">
+                        <ItemImage
+                          src={line.image_url || null}
+                          alt={line.item_name}
+                          label={line.item_name}
+                          size="sm"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-xs font-medium text-slate-900">
+                            {line.item_name}
+                          </p>
+                          <p className="text-xs text-slate-600">
+                            ₱{(line.quantity * line.unit_cost).toFixed(2)}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <input
+                          type="number"
+                          min={1}
+                          value={line.quantity}
+                          onChange={(e) =>
+                            updateLineQty(
+                              line.item_id,
+                              Number(e.target.value || "0"),
+                            )
+                          }
+                          className="w-9 rounded border border-slate-300 px-1 py-0.5 text-xs text-slate-800 text-center"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => removeFromCart(line.item_id)}
+                          className="h-5 w-5 rounded-full border border-slate-300 bg-white text-xs font-bold text-slate-700 hover:bg-red-50 hover:border-red-300"
+                          title="Remove"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Discount & Tax */}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="rounded-lg border border-slate-200 bg-white p-3">
+              <label className="text-xs font-semibold uppercase tracking-wide text-slate-500 block mb-2">
+                Discount %
+              </label>
+              <input
+                type="number"
+                min={0}
+                max={100}
+                value={discountPercent}
+                onChange={(e) =>
+                  setDiscountPercent(Math.max(0, Number(e.target.value || 0)))
+                }
+                className="w-full rounded-md border border-slate-300 px-2 py-1 text-center text-sm font-semibold text-slate-800 outline-none focus:border-black"
+              />
+            </div>
+
+            <div className="rounded-lg border border-slate-200 bg-white p-3">
+              <label className="text-xs font-semibold uppercase tracking-wide text-slate-500 block mb-2">
+                Tax %
+              </label>
+              <input
+                type="number"
+                min={0}
+                max={100}
+                value={taxPercent}
+                onChange={(e) =>
+                  setTaxPercent(Math.max(0, Number(e.target.value || 0)))
+                }
+                className="w-full rounded-md border border-slate-300 px-2 py-1 text-center text-sm font-semibold text-slate-800 outline-none focus:border-black"
               />
             </div>
           </div>
 
-          <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-180">
-                <thead className="border-b border-slate-200 bg-slate-50">
-                  <tr>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
-                      Item
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
-                      ID
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
-                      Price
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
-                      Available
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
-                      Action
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visibleItems.length === 0 ? (
-                    <tr>
-                      <td
-                        colSpan={5}
-                        className="px-4 py-8 text-center text-sm text-slate-600"
-                      >
-                        No sellable items found for this location.
-                      </td>
-                    </tr>
-                  ) : (
-                    visibleItems.map((item) => (
-                      <tr
-                        key={item.item_id}
-                        className="border-b border-slate-100 last:border-b-0"
-                      >
-                        <td className="px-4 py-3 text-sm text-slate-800">
-                          {item.item_name}
-                        </td>
-                        <td className="px-4 py-3 text-sm text-slate-700">
-                          {item.display_id}
-                        </td>
-                        <td className="px-4 py-3 text-sm text-slate-700">
-                          {`PHP ${(item.unit_cost || 0).toFixed(2)}`}
-                        </td>
-                        <td className="px-4 py-3 text-sm text-slate-700">
-                          {stockByItemAtLocation.get(item.item_id) || 0}
-                        </td>
-                        <td className="px-4 py-3 text-sm">
-                          <button
-                            type="button"
-                            onClick={() => addToCart(item)}
-                            className="rounded-md border border-emerald-300 px-2.5 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-50"
-                          >
-                            Add
-                          </button>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
+          {/* Totals & Checkout */}
+          <div className="rounded-lg border border-slate-200 bg-white p-4 space-y-3">
+            <div className="space-y-2 text-sm">
+              <div className="flex items-center justify-between">
+                <span className="text-slate-600">Subtotal</span>
+                <span className="font-semibold text-slate-900">
+                  ₱{subtotal.toFixed(2)}
+                </span>
+              </div>
 
-        <div className="space-y-3">
-          <div className="rounded-lg border border-slate-200 bg-white p-4">
-            <h2 className="text-lg font-semibold text-slate-900">Cart</h2>
+              {discountPercent > 0 && (
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-600">
+                    Discount ({discountPercent}%)
+                  </span>
+                  <span className="font-medium text-red-600">
+                    -₱{discountAmount.toFixed(2)}
+                  </span>
+                </div>
+              )}
 
-            <div className="mt-3 space-y-2">
-              {cart.length === 0 ? (
-                <p className="text-sm text-slate-600">No items yet.</p>
-              ) : (
-                cart.map((line) => (
-                  <div
-                    key={line.item_id}
-                    className="rounded-md border border-slate-200 p-2"
-                  >
-                    <p className="text-sm font-medium text-slate-900">
-                      {line.item_name}
-                    </p>
-                    <p className="text-xs text-slate-600">{line.display_id}</p>
-                    <div className="mt-2 flex items-center justify-between gap-2">
-                      <input
-                        type="number"
-                        min={1}
-                        value={line.quantity}
-                        onChange={(e) =>
-                          updateLineQty(
-                            line.item_id,
-                            Number(e.target.value || "0"),
-                          )
-                        }
-                        className="w-20 rounded border border-slate-300 px-2 py-1 text-sm text-slate-800"
-                      />
-                      <p className="text-sm font-medium text-slate-800">
-                        {`PHP ${(line.quantity * line.unit_cost).toFixed(2)}`}
-                      </p>
-                    </div>
-                  </div>
-                ))
+              {taxPercent > 0 && (
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-600">Tax ({taxPercent}%)</span>
+                  <span className="font-medium text-slate-900">
+                    +₱{taxAmount.toFixed(2)}
+                  </span>
+                </div>
               )}
             </div>
 
-            <div className="mt-3 border-t border-slate-200 pt-3">
-              <p className="flex items-center justify-between text-sm text-slate-700">
-                <span>Subtotal</span>
-                <span className="font-semibold text-slate-900">{`PHP ${subtotal.toFixed(2)}`}</span>
-              </p>
-            </div>
+            <div className="border-t border-slate-200 pt-3">
+              <div className="flex items-center justify-between mb-3">
+                <span className="font-semibold text-slate-900">TOTAL</span>
+                <span className="text-2xl font-bold text-blue-600">
+                  ₱{totalAmount.toFixed(2)}
+                </span>
+              </div>
 
-            <div className="mt-3">
               <textarea
-                rows={3}
+                rows={2}
                 value={checkoutNote}
                 onChange={(e) => setCheckoutNote(e.target.value)}
-                placeholder="Optional sale note"
-                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                placeholder="Notes"
+                className="mb-2 w-full rounded-md border border-slate-300 px-3 py-2 text-xs text-slate-800 outline-none focus:border-black"
               />
+
+              {error && (
+                <p className="text-xs font-medium text-red-700 mb-2">{error}</p>
+              )}
+              {success && (
+                <p className="text-xs font-medium text-green-700 mb-2">
+                  {success}
+                </p>
+              )}
+
+              <button
+                type="button"
+                onClick={checkout}
+                disabled={isSubmitting || cart.length === 0}
+                className="w-full rounded-md bg-black px-3 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isSubmitting ? "Processing..." : "Checkout"}
+              </button>
             </div>
-
-            {error && (
-              <p className="mt-3 text-sm font-medium text-red-700">{error}</p>
-            )}
-            {success && (
-              <p className="mt-3 text-sm font-medium text-emerald-700">
-                {success}
-              </p>
-            )}
-
-            <button
-              type="button"
-              onClick={checkout}
-              disabled={isSubmitting || cart.length === 0}
-              className="mt-3 w-full rounded-md bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {isSubmitting ? "Processing..." : "Checkout"}
-            </button>
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+function ItemImage({
+  src,
+  alt,
+  label,
+  size = "md",
+}: {
+  src: string | null;
+  alt: string;
+  label: string;
+  size?: "sm" | "md" | "lg";
+}) {
+  const [failed, setFailed] = useState(false);
+  const classes =
+    size === "sm" ? "h-10 w-10" : size === "lg" ? "h-16 w-16" : "h-11 w-11";
+
+  if (src && !failed) {
+    return (
+      <img
+        src={src}
+        alt={alt}
+        onError={() => setFailed(true)}
+        className={`${classes} rounded-md border border-slate-200 bg-slate-100 object-cover`}
+      />
+    );
+  }
+
+  return (
+    <div
+      className={`${classes} flex items-center justify-center rounded-md border border-slate-300 bg-slate-100 text-xs font-semibold text-slate-800`}
+      aria-label={alt}
+      title={alt}
+    >
+      {(label || "I").trim().charAt(0).toUpperCase()}
     </div>
   );
 }
