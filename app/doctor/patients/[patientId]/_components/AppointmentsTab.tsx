@@ -1,3 +1,5 @@
+import { getStatusStyle } from "@/app/doctor/appointment/types";
+
 type AppointmentItem = {
   appointmentId: string;
   appointmentDate: string;
@@ -54,18 +56,8 @@ const formatAppointmentType = (value: string) => {
 };
 
 const statusBadgeClass = (status: string) => {
-  const lowered = status.toLowerCase();
-
-  if (lowered.includes("completed"))
-    return "bg-green-50 text-green-700 border-green-200";
-  if (lowered.includes("confirmed") || lowered.includes("scheduled")) {
-    return "bg-blue-50 text-blue-700 border-blue-200";
-  }
-  if (lowered.includes("cancel") || lowered.includes("no show")) {
-    return "bg-red-50 text-red-700 border-red-200";
-  }
-
-  return "bg-slate-100 text-slate-700 border-slate-200";
+  const style = getStatusStyle(status);
+  return `${style.bg} ${style.text} border-transparent`;
 };
 
 export default function AppointmentsTab({
@@ -150,6 +142,7 @@ export default function AppointmentsTab({
               ) : (
                 appointments.map((item) => {
                   const notes = item.reason || item.receptionistNotes || "-";
+                  const statusStyle = getStatusStyle(item.status);
 
                   return (
                     <tr
@@ -170,9 +163,12 @@ export default function AppointmentsTab({
                       </td>
                       <td className="px-4 py-3 text-sm">
                         <span
-                          className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${statusBadgeClass(item.status)}`}
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium ${statusBadgeClass(item.status)}`}
                         >
-                          {item.status || "-"}
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${statusStyle.dot}`}
+                          />
+                          {statusStyle.label || item.status || "-"}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-sm text-slate-800">

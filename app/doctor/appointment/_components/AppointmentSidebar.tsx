@@ -1,6 +1,6 @@
 "use client";
 
-import { AppointmentView } from "../types";
+import { AppointmentView, getStatusStyle } from "../types";
 
 type Variant = "cards" | "list";
 
@@ -58,35 +58,8 @@ function formatAppointmentType(type?: string | null) {
     .join(" ");
 }
 
-// ── Status styles (inline hex, no Tailwind color classes) ─────────────────────
-
-const STATUS_HEX: Record<
-  string,
-  { bg: string; text: string; dot: string; label: string }
-> = {
-  confirmed: {
-    bg: "#dcfce7",
-    text: "#14532d",
-    dot: "#059669",
-    label: "Confirmed",
-  },
-  pending: { bg: "#fef9c3", text: "#713f12", dot: "#d97706", label: "Pending" },
-  cancelled: {
-    bg: "#fee2e2",
-    text: "#7f1d1d",
-    dot: "#dc2626",
-    label: "Cancelled",
-  },
-  default: {
-    bg: "#f1f5f9",
-    text: "#334155",
-    dot: "#94a3b8",
-    label: "Scheduled",
-  },
-};
-
 function statusStyle(status: string) {
-  return STATUS_HEX[status?.toLowerCase()] ?? STATUS_HEX.default;
+  return getStatusStyle(status);
 }
 
 // ── Shared pieces ─────────────────────────────────────────────────────────────
@@ -294,13 +267,9 @@ function CardsView({
                     </div>
                     {/* Status badge */}
                     <span
-                      style={{ background: s.bg, color: s.text }}
-                      className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                      className={`flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${s.bg} ${s.text}`}
                     >
-                      <span
-                        style={{ background: s.dot }}
-                        className="w-1.5 h-1.5 rounded-full"
-                      />
+                      <span className={`w-1.5 h-1.5 rounded-full ${s.dot}`} />
                       {s.label}
                     </span>
                   </div>
@@ -439,12 +408,10 @@ function ListView({
                           </p>
                           {/* Status badge */}
                           <span
-                            style={{ background: s.bg, color: s.text }}
-                            className="flex-shrink-0 flex items-center gap-1 px-2 py-1 rounded-full text-xs font-semibold"
+                            className={`flex-shrink-0 flex items-center gap-1 px-2 py-1 rounded-full text-xs font-semibold ${s.bg} ${s.text}`}
                           >
                             <span
-                              style={{ background: s.dot }}
-                              className="w-1.5 h-1.5 rounded-full"
+                              className={`w-1.5 h-1.5 rounded-full ${s.dot}`}
                             />
                             {s.label}
                           </span>

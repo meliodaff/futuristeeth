@@ -5,7 +5,7 @@ import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
 import interactionPlugin from "@fullcalendar/interaction";
-import { AppointmentView, STATUS_STYLES } from "../types";
+import { AppointmentView, STATUS_STYLES, formatLabel } from "../types";
 
 type CalendarView = "dayGridMonth" | "timeGridWeek" | "timeGridDay";
 
@@ -204,7 +204,7 @@ export default function AppointmentCalendar({
                 }}
               />
               <span style={{ fontSize: 12, color: "#374151", fontWeight: 500 }}>
-                {s.label}
+                {formatLabel(key)}
               </span>
             </div>
           ))}
