@@ -1,8 +1,8 @@
-'use client';
+"use client";
 
-import { AppointmentView, getStatusStyle } from '../types';
+import { AppointmentView } from "../types";
 
-type Variant = 'cards' | 'list';
+type Variant = "cards" | "list";
 
 type Props = {
   variant: Variant;
@@ -17,35 +17,72 @@ type Props = {
 // ── Formatters ────────────────────────────────────────────────────────────────
 
 function formatFull(iso: string) {
-  return new Date(iso).toLocaleString('en-US', {
-    month: 'short', day: 'numeric',
-    hour: 'numeric', minute: '2-digit',
+  return new Date(iso).toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
   });
 }
 
 function formatTimeOnly(iso: string) {
-  return new Date(iso).toLocaleString('en-US', {
-    hour: 'numeric', minute: '2-digit',
+  return new Date(iso).toLocaleString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
   });
 }
 
 function formatDateOnly(iso: string) {
-  return new Date(iso).toLocaleString('en-US', {
-    month: 'short', day: 'numeric',
+  return new Date(iso).toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
   });
 }
 
 function getInitials(name: string) {
-  return name.split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase();
+  return name
+    .split(" ")
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join("")
+    .toUpperCase();
+}
+
+function formatAppointmentType(type?: string | null) {
+  if (!type) return "";
+  return type
+    .replace(/[_-]+/g, " ")
+    .trim()
+    .split(/\s+/)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join(" ");
 }
 
 // ── Status styles (inline hex, no Tailwind color classes) ─────────────────────
 
-const STATUS_HEX: Record<string, { bg: string; text: string; dot: string; label: string }> = {
-  confirmed: { bg: '#dcfce7', text: '#14532d', dot: '#059669', label: 'Confirmed' },
-  pending:   { bg: '#fef9c3', text: '#713f12', dot: '#d97706', label: 'Pending'   },
-  cancelled: { bg: '#fee2e2', text: '#7f1d1d', dot: '#dc2626', label: 'Cancelled' },
-  default:   { bg: '#f1f5f9', text: '#334155', dot: '#94a3b8', label: 'Scheduled' },
+const STATUS_HEX: Record<
+  string,
+  { bg: string; text: string; dot: string; label: string }
+> = {
+  confirmed: {
+    bg: "#dcfce7",
+    text: "#14532d",
+    dot: "#059669",
+    label: "Confirmed",
+  },
+  pending: { bg: "#fef9c3", text: "#713f12", dot: "#d97706", label: "Pending" },
+  cancelled: {
+    bg: "#fee2e2",
+    text: "#7f1d1d",
+    dot: "#dc2626",
+    label: "Cancelled",
+  },
+  default: {
+    bg: "#f1f5f9",
+    text: "#334155",
+    dot: "#94a3b8",
+    label: "Scheduled",
+  },
 };
 
 function statusStyle(status: string) {
@@ -70,13 +107,24 @@ function SectionHeader({
       <div className="flex items-center gap-2">
         {/* Plain white icon box */}
         <div className="w-7 h-7 rounded-lg bg-gray-100 flex items-center justify-center flex-shrink-0">
-          <svg className="w-4 h-4 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round"
-              d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          <svg
+            className="w-4 h-4 text-gray-500"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth={2}
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
+            />
           </svg>
         </div>
         <div>
-          <h2 className="text-sm font-semibold text-gray-800 leading-tight">{title}</h2>
+          <h2 className="text-sm font-semibold text-gray-800 leading-tight">
+            {title}
+          </h2>
           {subtitle && <p className="text-xs text-gray-400">{subtitle}</p>}
         </div>
       </div>
@@ -86,8 +134,18 @@ function SectionHeader({
           className="flex items-center gap-1 text-xs text-gray-400 hover:text-gray-600
                      transition-colors px-2 py-1 rounded-lg hover:bg-gray-50"
         >
-          <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+          <svg
+            className="w-3 h-3"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth={2.5}
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M6 18L18 6M6 6l12 12"
+            />
           </svg>
           Clear
         </button>
@@ -96,11 +154,18 @@ function SectionHeader({
   );
 }
 
-function SectionFooter({ count, selectedDate }: { count: number; selectedDate: string | null }) {
+function SectionFooter({
+  count,
+  selectedDate,
+}: {
+  count: number;
+  selectedDate: string | null;
+}) {
   return (
     <div className="px-4 py-2.5 border-t border-gray-100 bg-white">
       <p className="text-xs text-gray-400">
-        {count} appointment{count !== 1 ? 's' : ''}{selectedDate ? ' on this day' : ' upcoming'}
+        {count} appointment{count !== 1 ? "s" : ""}
+        {selectedDate ? " on this day" : " upcoming"}
       </p>
     </div>
   );
@@ -110,16 +175,27 @@ function EmptyState({ selectedDate }: { selectedDate: string | null }) {
   return (
     <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
       <div className="w-12 h-12 rounded-full bg-gray-50 flex items-center justify-center mb-3">
-        <svg className="w-6 h-6 text-gray-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-          <path strokeLinecap="round" strokeLinejoin="round"
-            d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 9v7.5" />
+        <svg
+          className="w-6 h-6 text-gray-300"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          strokeWidth={1.5}
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 9v7.5"
+          />
         </svg>
       </div>
       <p className="text-sm font-medium text-gray-400">
-        {selectedDate ? 'No appointments this day' : 'No upcoming appointments'}
+        {selectedDate ? "No appointments this day" : "No upcoming appointments"}
       </p>
       <p className="text-xs text-gray-300 mt-1">
-        {selectedDate ? 'Try selecting another date' : 'Schedule one using the button below'}
+        {selectedDate
+          ? "Try selecting another date"
+          : "Schedule one using the button below"}
       </p>
     </div>
   );
@@ -133,7 +209,13 @@ function AddButton({ onClick }: { onClick: () => void }) {
                  hover:bg-emerald-700 active:bg-emerald-800 text-white text-sm
                  font-semibold rounded-xl transition-colors"
     >
-      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+      <svg
+        className="w-4 h-4"
+        fill="none"
+        viewBox="0 0 24 24"
+        stroke="currentColor"
+        strokeWidth={2.5}
+      >
         <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
       </svg>
       Add Appointment
@@ -150,20 +232,21 @@ function CardsView({
   onAppointmentClick,
   onClearDate,
   onAddClick,
-}: Omit<Props, 'variant'>) {
+}: Omit<Props, "variant">) {
   const title = selectedDate
-    ? new Date(selectedDate + 'T00:00:00').toLocaleDateString('en-US', {
-        weekday: 'short', month: 'long', day: 'numeric',
+    ? new Date(selectedDate + "T00:00:00").toLocaleDateString("en-US", {
+        weekday: "short",
+        month: "long",
+        day: "numeric",
       })
-    : 'Upcoming Appointments';
+    : "Upcoming Appointments";
 
   return (
     <div className="w-full flex flex-col gap-3">
       <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
-
         <SectionHeader
           title={title}
-          subtitle={!selectedDate ? 'Next 8 scheduled' : undefined}
+          subtitle={!selectedDate ? "Next 8 scheduled" : undefined}
           selectedDate={selectedDate}
           onClearDate={onClearDate}
         />
@@ -172,18 +255,23 @@ function CardsView({
         {loading && (
           <div className="p-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
             {[...Array(8)].map((_, i) => (
-              <div key={i} className="animate-pulse bg-gray-50 rounded-xl h-36 border border-gray-100" />
+              <div
+                key={i}
+                className="animate-pulse bg-gray-50 rounded-xl h-36 border border-gray-100"
+              />
             ))}
           </div>
         )}
 
-        {!loading && appointments.length === 0 && <EmptyState selectedDate={selectedDate} />}
+        {!loading && appointments.length === 0 && (
+          <EmptyState selectedDate={selectedDate} />
+        )}
 
         {/* Cards grid */}
         {!loading && appointments.length > 0 && (
           <div className="p-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-            {appointments.map(apt => {
-              const s        = statusStyle(apt.status);
+            {appointments.map((apt) => {
+              const s = statusStyle(apt.status);
               const initials = getInitials(apt.patient);
 
               return (
@@ -199,7 +287,7 @@ function CardsView({
                   <div className="flex items-start justify-between gap-1 mb-2.5">
                     {/* Plain gray avatar */}
                     <div
-                      style={{ background: '#f3f4f6', color: '#374151' }}
+                      style={{ background: "#f3f4f6", color: "#374151" }}
                       className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
                     >
                       {initials}
@@ -237,13 +325,17 @@ function CardsView({
                   {/* Type + duration */}
                   <div className="flex items-center gap-1.5 mt-2 flex-wrap">
                     {apt.type && (
-                      <span className="text-[10px] bg-gray-50 text-gray-500 px-1.5 py-0.5
-                                       rounded-md border border-gray-100 capitalize">
-                        {apt.type}
+                      <span
+                        className="text-[10px] bg-gray-50 text-gray-500 px-1.5 py-0.5
+                                       rounded-md border border-gray-100"
+                      >
+                        {formatAppointmentType(apt.type)}
                       </span>
                     )}
                     {apt.duration && (
-                      <span className="text-[10px] text-gray-400 font-medium">{apt.duration}</span>
+                      <span className="text-[10px] text-gray-400 font-medium">
+                        {apt.duration}
+                      </span>
                     )}
                   </div>
 
@@ -260,7 +352,10 @@ function CardsView({
         )}
 
         {!loading && appointments.length > 0 && (
-          <SectionFooter count={appointments.length} selectedDate={selectedDate} />
+          <SectionFooter
+            count={appointments.length}
+            selectedDate={selectedDate}
+          />
         )}
       </div>
 
@@ -278,20 +373,21 @@ function ListView({
   onAppointmentClick,
   onClearDate,
   onAddClick,
-}: Omit<Props, 'variant'>) {
+}: Omit<Props, "variant">) {
   const title = selectedDate
-    ? new Date(selectedDate + 'T00:00:00').toLocaleDateString('en-US', {
-        weekday: 'short', month: 'long', day: 'numeric',
+    ? new Date(selectedDate + "T00:00:00").toLocaleDateString("en-US", {
+        weekday: "short",
+        month: "long",
+        day: "numeric",
       })
-    : 'Upcoming Appointments';
+    : "Upcoming Appointments";
 
   return (
     <div className="w-80 flex-shrink-0 flex flex-col gap-3">
       <div className="bg-white border border-gray-200 rounded-xl flex flex-col overflow-hidden">
-
         <SectionHeader
           title={title}
-          subtitle={!selectedDate ? 'Next 8 scheduled' : undefined}
+          subtitle={!selectedDate ? "Next 8 scheduled" : undefined}
           selectedDate={selectedDate}
           onClearDate={onClearDate}
         />
@@ -300,7 +396,10 @@ function ListView({
           {loading ? (
             <div className="p-3 space-y-2">
               {[...Array(3)].map((_, i) => (
-                <div key={i} className="animate-pulse rounded-xl border border-gray-100 p-4">
+                <div
+                  key={i}
+                  className="animate-pulse rounded-xl border border-gray-100 p-4"
+                >
                   <div className="flex items-center gap-3">
                     <div className="w-9 h-9 rounded-full bg-gray-100 flex-shrink-0" />
                     <div className="flex-1 space-y-2">
@@ -316,48 +415,65 @@ function ListView({
             <EmptyState selectedDate={selectedDate} />
           ) : (
             <ul className="divide-y divide-gray-50">
-              {appointments.map(apt => {
-                const s        = statusStyle(apt.status);
+              {appointments.map((apt) => {
+                const s = statusStyle(apt.status);
                 const initials = getInitials(apt.patient);
                 return (
                   <li
                     key={apt.id}
                     onClick={() => onAppointmentClick(apt)}
-                    className="group px-4 py-3.5 cursor-pointer hover:bg-gray-50 transition-colors"
+                    className="group px-4 py-4 cursor-pointer hover:bg-gray-50 transition-colors"
                   >
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-start gap-3">
                       {/* Plain gray avatar */}
                       <div
-                        style={{ background: '#f3f4f6', color: '#374151' }}
+                        style={{ background: "#f3f4f6", color: "#374151" }}
                         className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
                       >
                         {initials}
                       </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-gray-800 truncate">{apt.patient}</p>
-                        <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                          <span className="text-xs text-gray-400">{formatFull(apt.time)}</span>
-                          <span className="text-gray-200">·</span>
-                          <span className="text-xs text-gray-400 capitalize">{apt.type}</span>
-                          <span className="text-gray-200">·</span>
-                          <span className="text-xs text-gray-400">{apt.duration}</span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="text-[15px] font-bold text-gray-900 truncate leading-tight">
+                            {apt.patient}
+                          </p>
+                          {/* Status badge */}
+                          <span
+                            style={{ background: s.bg, color: s.text }}
+                            className="flex-shrink-0 flex items-center gap-1 px-2 py-1 rounded-full text-xs font-semibold"
+                          >
+                            <span
+                              style={{ background: s.dot }}
+                              className="w-1.5 h-1.5 rounded-full"
+                            />
+                            {s.label}
+                          </span>
                         </div>
+
+                        <p className="mt-1 text-[13px] font-semibold text-gray-600 tabular-nums leading-tight">
+                          {formatFull(apt.time)}
+                        </p>
+
+                        <div className="mt-1.5 flex items-center gap-2 text-xs">
+                          {apt.type && (
+                            <span className="max-w-[140px] truncate rounded-md border border-gray-200 bg-gray-50 px-2 py-0.5 font-semibold text-gray-700">
+                              {formatAppointmentType(apt.type)}
+                            </span>
+                          )}
+                          {apt.duration && (
+                            <span className="rounded-md border border-gray-100 bg-white px-2 py-0.5 font-medium text-gray-500">
+                              {apt.duration}
+                            </span>
+                          )}
+                        </div>
+
+                        {apt.notes && (
+                          <p className="mt-1.5 text-xs text-gray-400 truncate leading-snug">
+                            {apt.notes}
+                          </p>
+                        )}
                       </div>
-                      {/* Status badge */}
-                      <span
-                        style={{ background: s.bg, color: s.text }}
-                        className="flex-shrink-0 flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium"
-                      >
-                        <span
-                          style={{ background: s.dot }}
-                          className="w-1.5 h-1.5 rounded-full"
-                        />
-                        {s.label}
-                      </span>
                     </div>
-                    {apt.notes && (
-                      <p className="mt-1.5 ml-12 text-xs text-gray-400 truncate">{apt.notes}</p>
-                    )}
                   </li>
                 );
               })}
@@ -366,7 +482,10 @@ function ListView({
         </div>
 
         {!loading && appointments.length > 0 && (
-          <SectionFooter count={appointments.length} selectedDate={selectedDate} />
+          <SectionFooter
+            count={appointments.length}
+            selectedDate={selectedDate}
+          />
         )}
       </div>
 
@@ -378,7 +497,9 @@ function ListView({
 // ── Export ────────────────────────────────────────────────────────────────────
 
 export default function AppointmentSidebar({ variant, ...props }: Props) {
-  return variant === 'cards'
-    ? <CardsView {...props} />
-    : <ListView {...props} />;
+  return variant === "cards" ? (
+    <CardsView {...props} />
+  ) : (
+    <ListView {...props} />
+  );
 }

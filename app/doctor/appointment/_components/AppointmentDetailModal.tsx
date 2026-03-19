@@ -1,29 +1,37 @@
-'use client';
+"use client";
 
-import { AppointmentView, getStatusStyle, formatLabel } from '../types';
+import { AppointmentView, getStatusStyle, formatLabel } from "../types";
 
 type Props = {
   appointment: AppointmentView;
   onClose: () => void;
 };
 
-export default function AppointmentDetailModal({ appointment, onClose }: Props) {
+export default function AppointmentDetailModal({
+  appointment,
+  onClose,
+}: Props) {
   const s = getStatusStyle(appointment.status);
 
   // Safely resolve display values with fallbacks
-  const typeDisplay   = appointment.typeLabel   || formatLabel(appointment.type)   || '—';
-  const statusDisplay = appointment.statusLabel || formatLabel(appointment.status) || '—';
+  const typeDisplay =
+    appointment.typeLabel || formatLabel(appointment.type) || "—";
+  const statusDisplay =
+    appointment.statusLabel || formatLabel(appointment.status) || "—";
 
   const rows = [
     {
-      label: 'Date & Time',
-      value: new Date(appointment.time).toLocaleString('en-US', {
-        weekday: 'short', month: 'long', day: 'numeric',
-        hour: 'numeric', minute: '2-digit',
+      label: "Date & Time",
+      value: new Date(appointment.time).toLocaleString("en-US", {
+        weekday: "short",
+        month: "long",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
       }),
     },
-    { label: 'Duration', value: appointment.duration || '—' },
-    { label: 'Type',     value: typeDisplay            },
+    { label: "Duration", value: appointment.duration || "—" },
+    { label: "Type", value: typeDisplay },
   ];
 
   return (
@@ -33,28 +41,36 @@ export default function AppointmentDetailModal({ appointment, onClose }: Props) 
     >
       <div
         className="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden"
-        onClick={e => e.stopPropagation()}
+        onClick={(e) => e.stopPropagation()}
       >
         {/* ── Header ── */}
         <div className="px-6 py-5" style={{ backgroundColor: s.event }}>
-          <h3 className="text-base font-bold text-white tracking-wide">Appointment Details</h3>
-          <p className="text-white/80 text-sm mt-0.5 font-medium">{appointment.patient}</p>
+          <h3 className="text-base font-bold text-white tracking-wide">
+            Appointment Details
+          </h3>
+          <p className="text-white/80 text-sm mt-0.5 font-medium">
+            {appointment.patient}
+          </p>
         </div>
 
         {/* ── Body ── */}
         <div className="px-6 py-5 space-y-4">
-
           {/* Info rows */}
           {rows.map(({ label, value }) => (
-            <div key={label} className="flex justify-between items-start gap-4 text-sm">
-              <span className="text-emerald-500 font-semibold shrink-0">{label}</span>
-              <span className="text-gray-800 font-medium text-right">{value}</span>
+            <div
+              key={label}
+              className="flex justify-between items-start gap-4 text-sm"
+            >
+              <span className="font-semibold shrink-0">{label}</span>
+              <span className="text-gray-800 font-medium text-right">
+                {value}
+              </span>
             </div>
           ))}
 
           {/* Status row with badge */}
           <div className="flex justify-between items-center text-sm">
-            <span className="text-emerald-500 font-semibold">Status</span>
+            <span className="font-semibold">Status</span>
             <span
               className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${s.bg} ${s.text}`}
             >
@@ -72,20 +88,24 @@ export default function AppointmentDetailModal({ appointment, onClose }: Props) 
           {/* Notes */}
           {appointment.notes ? (
             <div>
-              <p className="text-xs font-semibold text-emerald-500 uppercase tracking-wide mb-1.5">
+              <p className="text-xs font-semibold uppercase tracking-wide mb-1.5">
                 Notes
               </p>
-              <p className="text-sm text-gray-700 leading-relaxed">{appointment.notes}</p>
+              <p className="text-sm text-gray-700 leading-relaxed">
+                {appointment.notes}
+              </p>
             </div>
           ) : (
-            <p className="text-xs text-gray-400 italic">No notes for this appointment.</p>
+            <p className="text-xs text-gray-400 italic">
+              No notes for this appointment.
+            </p>
           )}
         </div>
 
         {/* ── Footer ── */}
         <div className="px-6 pb-6">
           <button
-            className="w-full py-2.5 bg-emerald-600 text-white text-sm font-semibold rounded-xl hover:bg-emerald-700 active:scale-[0.98] transition-all"
+            className="w-full py-2.5 bg-gray-400 text-white text-sm font-semibold rounded-xl hover:bg-gray-500 active:scale-[0.98] transition-all"
             onClick={onClose}
           >
             Close

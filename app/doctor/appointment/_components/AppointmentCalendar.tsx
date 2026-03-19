@@ -1,13 +1,13 @@
-'use client';
+"use client";
 
-import { useRef, useMemo, useState } from 'react';
-import FullCalendar from '@fullcalendar/react';
-import dayGridPlugin from '@fullcalendar/daygrid';
-import timeGridPlugin from '@fullcalendar/timegrid';
-import interactionPlugin from '@fullcalendar/interaction';
-import { AppointmentView, STATUS_STYLES } from '../types';
+import { useRef, useMemo, useState } from "react";
+import FullCalendar from "@fullcalendar/react";
+import dayGridPlugin from "@fullcalendar/daygrid";
+import timeGridPlugin from "@fullcalendar/timegrid";
+import interactionPlugin from "@fullcalendar/interaction";
+import { AppointmentView, STATUS_STYLES } from "../types";
 
-type CalendarView = 'dayGridMonth' | 'timeGridWeek' | 'timeGridDay';
+type CalendarView = "dayGridMonth" | "timeGridWeek" | "timeGridDay";
 
 type Props = {
   appointments: AppointmentView[];
@@ -19,9 +19,9 @@ type Props = {
 };
 
 const VIEW_BUTTONS: { view: CalendarView; label: string }[] = [
-  { view: 'timeGridDay',  label: 'Day'   },
-  { view: 'timeGridWeek', label: 'Week'  },
-  { view: 'dayGridMonth', label: 'Month' },
+  { view: "timeGridDay", label: "Day" },
+  { view: "timeGridWeek", label: "Week" },
+  { view: "dayGridMonth", label: "Month" },
 ];
 
 export default function AppointmentCalendar({
@@ -33,15 +33,18 @@ export default function AppointmentCalendar({
   onDateClick,
 }: Props) {
   const calendarRef = useRef<FullCalendar>(null);
-  const [title, setTitle] = useState('');
+  const [title, setTitle] = useState("");
 
   const getApi = () => calendarRef.current?.getApi();
 
   // title is kept in sync exclusively via FullCalendar's datesSet callback
   const handleViewChange = (view: CalendarView) => {
     const api = getApi();
-    if (!api) { onViewChange(view); return; }
-    if (view === 'timeGridDay' || view === 'timeGridWeek') {
+    if (!api) {
+      onViewChange(view);
+      return;
+    }
+    if (view === "timeGridDay" || view === "timeGridWeek") {
       api.changeView(view);
       api.today();
     } else {
@@ -50,91 +53,124 @@ export default function AppointmentCalendar({
     onViewChange(view);
   };
 
-  const handlePrev  = () => getApi()?.prev();
-  const handleNext  = () => getApi()?.next();
+  const handlePrev = () => getApi()?.prev();
+  const handleNext = () => getApi()?.next();
 
-
-  const calendarEvents = useMemo(() =>
-    appointments.map(apt => {
-      const key   = apt.status?.toLowerCase();
-      const style = STATUS_STYLES[key] ?? STATUS_STYLES['pending'];
-      return {
-        id:              apt.id,
-        title:           apt.patient,
-        start:           apt.time,
-        backgroundColor: style.event + '22',
-        borderColor:     style.event,
-        textColor:       style.event,
-      };
-    }),
-  [appointments]);
+  const calendarEvents = useMemo(
+    () =>
+      appointments.map((apt) => {
+        const key = apt.status?.toLowerCase();
+        const style = STATUS_STYLES[key] ?? STATUS_STYLES["pending"];
+        return {
+          id: apt.id,
+          title: apt.patient,
+          start: apt.time,
+          backgroundColor: style.event + "22",
+          borderColor: style.event,
+          textColor: style.event,
+        };
+      }),
+    [appointments],
+  );
 
   return (
     <div className="w-full 2xl:flex-1 2xl:min-w-0 bg-white border border-gray-200 rounded-xl overflow-hidden shadow-sm">
-
       {/* ── Toolbar ── */}
       <div className="flex flex-col gap-3 px-4 py-3 border-b border-gray-100">
-
         {/* Row 1: Nav + Title + View toggle */}
         <div className="flex items-center justify-between gap-3 flex-wrap">
-
           {/* ← Prev / Today / Next → */}
           <div className="flex items-center gap-2">
             <button
               onClick={handlePrev}
               title="Previous"
               style={{
-                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                width: 32, height: 32, borderRadius: 8,
-                border: '1px solid #e5e7eb', background: '#fff',
-                color: '#374151', cursor: 'pointer', fontSize: 16,
-                transition: 'background 0.15s',
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                width: 32,
+                height: 32,
+                borderRadius: 8,
+                border: "1px solid #e5e7eb",
+                background: "#fff",
+                color: "#374151",
+                cursor: "pointer",
+                fontSize: 16,
+                transition: "background 0.15s",
               }}
-              onMouseEnter={e => (e.currentTarget.style.background = '#f9fafb')}
-              onMouseLeave={e => (e.currentTarget.style.background = '#fff')}
+              onMouseEnter={(e) =>
+                (e.currentTarget.style.background = "#f9fafb")
+              }
+              onMouseLeave={(e) => (e.currentTarget.style.background = "#fff")}
             >
               ‹
             </button>
-
 
             <button
               onClick={handleNext}
               title="Next"
               style={{
-                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                width: 32, height: 32, borderRadius: 8,
-                border: '1px solid #e5e7eb', background: '#fff',
-                color: '#374151', cursor: 'pointer', fontSize: 16,
-                transition: 'background 0.15s',
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                width: 32,
+                height: 32,
+                borderRadius: 8,
+                border: "1px solid #e5e7eb",
+                background: "#fff",
+                color: "#374151",
+                cursor: "pointer",
+                fontSize: 16,
+                transition: "background 0.15s",
               }}
-              onMouseEnter={e => (e.currentTarget.style.background = '#f9fafb')}
-              onMouseLeave={e => (e.currentTarget.style.background = '#fff')}
+              onMouseEnter={(e) =>
+                (e.currentTarget.style.background = "#f9fafb")
+              }
+              onMouseLeave={(e) => (e.currentTarget.style.background = "#fff")}
             >
               ›
             </button>
 
             {/* Current period title */}
             {title && (
-              <span style={{ fontSize: 15, fontWeight: 700, color: '#111827', marginLeft: 4 }}>
+              <span
+                style={{
+                  fontSize: 15,
+                  fontWeight: 700,
+                  color: "#111827",
+                  marginLeft: 4,
+                }}
+              >
                 {title}
               </span>
             )}
           </div>
 
           {/* Day / Week / Month toggle */}
-          <div style={{ display: 'flex', border: '1px solid #e5e7eb', borderRadius: 8, overflow: 'hidden' }}>
+          <div
+            style={{
+              display: "flex",
+              border: "1px solid #e5e7eb",
+              borderRadius: 8,
+              overflow: "hidden",
+            }}
+          >
             {VIEW_BUTTONS.map(({ view, label }, i) => (
               <button
                 key={view}
                 onClick={() => handleViewChange(view)}
                 style={{
-                  padding: '6px 16px', fontSize: 13,
+                  padding: "6px 16px",
+                  fontSize: 13,
                   fontWeight: currentView === view ? 600 : 400,
-                  border: 'none',
-                  borderRight: i < VIEW_BUTTONS.length - 1 ? '1px solid #e5e7eb' : 'none',
-                  background: currentView === view ? '#059669' : '#ffffff',
-                  color: currentView === view ? '#ffffff' : '#374151',
-                  cursor: 'pointer', transition: 'background 0.15s', whiteSpace: 'nowrap',
+                  border: "none",
+                  borderRight:
+                    i < VIEW_BUTTONS.length - 1 ? "1px solid #e5e7eb" : "none",
+                  background: currentView === view ? "#059669" : "#ffffff",
+                  color: currentView === view ? "#ffffff" : "#374151",
+                  cursor: "pointer",
+                  transition: "background 0.15s",
+                  whiteSpace: "nowrap",
                 }}
               >
                 {label}
@@ -144,14 +180,32 @@ export default function AppointmentCalendar({
         </div>
 
         {/* Row 2: Legend */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 16px', alignItems: 'center' }}>
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: "8px 16px",
+            alignItems: "center",
+          }}
+        >
           {Object.entries(STATUS_STYLES).map(([key, s]) => (
-            <div key={key} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span style={{
-                display: 'inline-block', width: 9, height: 9,
-                borderRadius: '50%', background: s.event, flexShrink: 0,
-              }} />
-              <span style={{ fontSize: 12, color: '#374151', fontWeight: 500 }}>{s.label}</span>
+            <div
+              key={key}
+              style={{ display: "flex", alignItems: "center", gap: 6 }}
+            >
+              <span
+                style={{
+                  display: "inline-block",
+                  width: 9,
+                  height: 9,
+                  borderRadius: "50%",
+                  background: s.event,
+                  flexShrink: 0,
+                }}
+              />
+              <span style={{ fontSize: 12, color: "#374151", fontWeight: 500 }}>
+                {s.label}
+              </span>
             </div>
           ))}
         </div>
@@ -233,24 +287,52 @@ export default function AppointmentCalendar({
         `}</style>
 
         {loading ? (
-          <div className="flex items-center justify-center h-64 text-emerald-600 text-sm animate-pulse">
-            Loading appointments…
+          <div className="p-3 sm:p-4 animate-pulse">
+            <div className="grid grid-cols-7 gap-1 mb-2">
+              {[...Array(7)].map((_, i) => (
+                <div key={i} className="h-5 rounded bg-gray-200" />
+              ))}
+            </div>
+            <div className="space-y-1">
+              {[...Array(5)].map((_, row) => (
+                <div key={row} className="grid grid-cols-7 gap-1">
+                  {[...Array(7)].map((_, col) => (
+                    <div
+                      key={col}
+                      className="min-h-18 sm:min-h-22.5 rounded-md border border-gray-100 p-1"
+                    >
+                      <div className="mb-1 ml-auto h-3 w-5 rounded bg-gray-200" />
+                      {(row * 7 + col) % 3 === 0 && (
+                        <div className="mb-1 h-4 w-full rounded-sm bg-gray-200" />
+                      )}
+                      {(row * 7 + col) % 5 === 0 && (
+                        <div className="h-4 w-3/4 rounded-sm bg-gray-200" />
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
           </div>
         ) : (
           <FullCalendar
             ref={calendarRef}
             plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
             initialView={currentView}
-            headerToolbar={false}           // hide FC toolbar — we built our own
+            headerToolbar={false} // hide FC toolbar — we built our own
             events={calendarEvents}
             height="auto"
             dayMaxEvents={3}
-            eventTimeFormat={{ hour: 'numeric', minute: '2-digit', hour12: true }}
+            eventTimeFormat={{
+              hour: "numeric",
+              minute: "2-digit",
+              hour12: true,
+            }}
             displayEventTime={true}
             selectable={false}
-            datesSet={({ view }) => setTitle(view.title)}   // keep title in sync
+            datesSet={({ view }) => setTitle(view.title)} // keep title in sync
             eventClick={({ event }) => {
-              const apt = appointments.find(a => a.id === event.id);
+              const apt = appointments.find((a) => a.id === event.id);
               if (apt) onEventClick(apt);
             }}
             dateClick={({ dateStr }) => onDateClick(dateStr)}
