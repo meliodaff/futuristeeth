@@ -78,6 +78,7 @@ export default function POSClient({
   const [checkoutNote, setCheckoutNote] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [currentDateTime, setCurrentDateTime] = useState("");
   const [dropdownPatients, setDropdownPatients] =
     useState<POSPatient[]>(patients);
   const [isLoadingPatients, setIsLoadingPatients] = useState(false);
@@ -143,6 +144,17 @@ export default function POSClient({
     return () => {
       isActive = false;
     };
+  }, []);
+
+  useEffect(() => {
+    const formatNow = () => new Date().toLocaleString();
+
+    setCurrentDateTime(formatNow());
+    const timer = setInterval(() => {
+      setCurrentDateTime(formatNow());
+    }, 1000);
+
+    return () => clearInterval(timer);
   }, []);
 
   const patientOptions = useMemo(() => {
@@ -350,9 +362,7 @@ export default function POSClient({
           <div>
             <h1 className="text-2xl font-bold text-slate-900">Point of Sale</h1>
           </div>
-          <div className="text-sm text-slate-600">
-            {new Date().toLocaleString()}
-          </div>
+          <div className="text-sm text-slate-600">{currentDateTime}</div>
         </div>
       </div>
 
