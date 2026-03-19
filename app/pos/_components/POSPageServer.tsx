@@ -102,16 +102,10 @@ export default async function POSPageServer() {
     )
     .order("updated_at", { ascending: false });
 
-  const { data: patientsData, error: patientsError } = await supabase
+  const { data: patientsData } = await supabase
     .from("patients")
     .select("patient_id, user_id, display_id, first_name, last_name")
     .order("created_at", { ascending: false });
-
-  if (patientsError) {
-    console.error("Error fetching patients:", patientsError);
-  }
-
-  console.log(patientsData);
 
   const mappedStockRows = ((stockData ?? []) as RawPOSStockRow[]).map((row) => {
     const normalizedItem = Array.isArray(row.item) ? row.item[0] : row.item;

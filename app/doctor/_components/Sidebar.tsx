@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   FaHome,
   FaCalendar,
@@ -68,6 +68,14 @@ export default function Sidebar() {
   const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(true);
   const { isMinimized, setIsMinimized } = useSidebar();
+
+  useEffect(() => {
+    document.body.classList.toggle("doctor-sidebar-minimized", isMinimized);
+
+    return () => {
+      document.body.classList.remove("doctor-sidebar-minimized");
+    };
+  }, [isMinimized]);
 
   return (
     <>
