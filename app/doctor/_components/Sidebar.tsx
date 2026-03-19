@@ -7,6 +7,7 @@ import {
   FaHome,
   FaCalendar,
   FaMoneyBillWave,
+  FaCashRegister,
   FaPrescription,
 } from "react-icons/fa";
 import { IoMdPeople } from "react-icons/io";
@@ -40,6 +41,11 @@ const sidebarItems = [
     name: "Billing",
     href: "/doctor/billing",
     icon: <FaMoneyBillWave />,
+  },
+  {
+    name: "POS",
+    href: "/doctor/pos",
+    icon: <FaCashRegister />,
   },
   {
     name: "Inventory",
