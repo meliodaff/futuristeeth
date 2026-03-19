@@ -78,6 +78,9 @@ export default async function ProfilePage() {
             <thead className="bg-slate-50 border-b border-slate-200">
               <tr>
                 <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">
+                  Patient ID
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">
                   Patient Name
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">
@@ -88,9 +91,6 @@ export default async function ProfilePage() {
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">
                   Registered Date
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">
-                  Action
                 </th>
               </tr>
             </thead>
@@ -115,20 +115,27 @@ export default async function ProfilePage() {
                       key={patient._id || `${patient._name}-${patient.email}`}
                       className="border-b border-slate-100 last:border-b-0 hover:bg-slate-50"
                     >
+                      <td className="p-0 text-sm text-slate-700">
+                        {patient._id ? (
+                          <Link
+                            href={profileHref}
+                            className="block px-4 py-3 text-slate-700"
+                          >
+                            {patient._displayId || "-"}
+                          </Link>
+                        ) : (
+                          <span className="block px-4 py-3">
+                            {patient._displayId || "-"}
+                          </span>
+                        )}
+                      </td>
                       <td className="p-0 text-sm font-medium text-slate-900">
                         {patient._id ? (
                           <Link
                             href={profileHref}
                             className="block px-4 py-3 text-slate-900"
                           >
-                            <div className="flex items-center gap-2">
-                              <span>{patient._name}</span>
-                              {patient._displayId && (
-                                <span className="inline-flex items-center rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700">
-                                  {patient._displayId}
-                                </span>
-                              )}
-                            </div>
+                            {patient._name}
                           </Link>
                         ) : (
                           <span className="block px-4 py-3">
@@ -176,20 +183,6 @@ export default async function ProfilePage() {
                           <span className="block px-4 py-3">
                             {formatDate(patient.created_at)}
                           </span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-sm">
-                        {patient._id ? (
-                          <Link
-                            href={profileHref}
-                            className="inline-flex items-center rounded-md border border-slate-300 px-3 py-1.5 text-slate-700 hover:bg-slate-100 transition-colors"
-                          >
-                            {patient._displayId
-                              ? `View ${patient._displayId}`
-                              : "View Profile"}
-                          </Link>
-                        ) : (
-                          <span className="text-amber-700">Unavailable</span>
                         )}
                       </td>
                     </tr>

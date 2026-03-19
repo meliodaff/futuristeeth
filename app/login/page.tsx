@@ -13,6 +13,14 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const router = useRouter();
 
+  const getFriendlyLoginError = (message: string) => {
+    if (message.toLowerCase().includes("fetch failed")) {
+      return "Check your internet connection please";
+    }
+
+    return message;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
@@ -28,7 +36,7 @@ export default function LoginPage() {
       const result = await loginWithEmail(email, password);
 
       if (result.error) {
-        setError(result.error);
+        setError(getFriendlyLoginError(result.error));
         setIsLoading(false);
       } else if (result.success && result.redirectUrl) {
         // Success - redirect on client side

@@ -1,6 +1,7 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 type BillRecord = {
+  display_id?: string | null;
   bill_id?: string | null;
   total_amount?: number | null;
   amount_paid?: number | null;
@@ -177,11 +178,16 @@ export default async function BillingPage() {
 
                   return (
                     <tr
-                      key={String(row.bill_id || row.created_at || index)}
+                      key={String(
+                        row.display_id ||
+                          row.bill_id ||
+                          row.created_at ||
+                          index,
+                      )}
                       className="border-b border-slate-100 last:border-b-0"
                     >
-                      <td className="px-4 py-3 text-sm text-slate-700">
-                        {row.bill_id || "-"}
+                      <td className="px-4 py-3 text-sm text-slate-700 font-bold">
+                        {row.display_id || "-"}
                       </td>
                       <td className="px-4 py-3 text-sm text-slate-800">
                         {formatDate(row.issued_at || row.created_at || "")}

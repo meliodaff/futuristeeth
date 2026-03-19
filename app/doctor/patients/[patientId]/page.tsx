@@ -102,6 +102,7 @@ type PrescriptionLoadResult = {
 };
 
 type BillingRecord = {
+  display_id?: string | null;
   bill_id?: string | null;
   id?: string | null;
   appointment_id?: string | null;
@@ -795,6 +796,7 @@ export default async function PatientProfileDetailsPage({
       typeof row.amount_paid === "number" ? row.amount_paid : 0;
 
     return {
+      displayId: row.display_id ? String(row.display_id) : "",
       billId: String(row.bill_id || row.id || ""),
       appointmentId: String(row.appointment_id || ""),
       totalAmount,
@@ -895,7 +897,7 @@ export default async function PatientProfileDetailsPage({
     <div className="space-y-4 sm:space-y-6">
       <div>
         <Link
-          href="/doctor/profile"
+          href="/doctor/patients"
           className="inline-flex items-center gap-2 text-sm text-slate-700 hover:text-slate-900"
         >
           <FaArrowLeft className="text-xs" aria-hidden="true" />

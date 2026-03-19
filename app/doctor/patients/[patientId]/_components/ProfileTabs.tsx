@@ -60,6 +60,7 @@ type ProfileTabsProps = {
     prescribedDate: string;
   }>;
   billing: Array<{
+    displayId: string;
     billId: string;
     appointmentId: string;
     totalAmount: number;

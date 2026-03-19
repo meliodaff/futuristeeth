@@ -1,6 +1,7 @@
 "use client";
 
 type BillingItem = {
+  displayId: string;
   billId: string;
   appointmentId: string;
   totalAmount: number;
@@ -89,6 +90,9 @@ export default function BillingTab({ billing }: BillingTabProps) {
             <thead className="bg-slate-50 border-b border-slate-200">
               <tr>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Bill ID
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                   Issued Date
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -105,9 +109,6 @@ export default function BillingTab({ billing }: BillingTabProps) {
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                   Balance
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Bill ID
                 </th>
               </tr>
             </thead>
@@ -127,10 +128,13 @@ export default function BillingTab({ billing }: BillingTabProps) {
                     key={item.billId || item.appointmentId}
                     className="border-b border-slate-100 last:border-b-0"
                   >
-                    <td className="px-4 py-3 text-sm text-slate-800">
+                    <td className="px-4 py-3 text-sm font-bold">
+                      {item.displayId || "-"}
+                    </td>
+                    <td className="px-4 py-3 text-sm">
                       {formatDate(item.issuedDate)}
                     </td>
-                    <td className="px-4 py-3 text-sm text-slate-800">
+                    <td className="px-4 py-3 text-sm ">
                       {formatDate(item.dueDate)}
                     </td>
                     <td className="px-4 py-3 text-sm">
@@ -140,17 +144,14 @@ export default function BillingTab({ billing }: BillingTabProps) {
                         {item.paymentStatus || "-"}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-sm text-slate-800">
+                    <td className="px-4 py-3 text-sm ">
                       {formatAmount(item.totalAmount)}
                     </td>
-                    <td className="px-4 py-3 text-sm text-slate-800">
+                    <td className="px-4 py-3 text-sm ">
                       {formatAmount(item.amountPaid)}
                     </td>
-                    <td className="px-4 py-3 text-sm text-slate-800">
+                    <td className="px-4 py-3 text-sm ">
                       {formatAmount(item.balance)}
-                    </td>
-                    <td className="px-4 py-3 text-sm text-slate-700">
-                      {item.billId || "-"}
                     </td>
                   </tr>
                 ))
