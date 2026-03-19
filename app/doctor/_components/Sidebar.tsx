@@ -87,15 +87,17 @@ export default function Sidebar() {
         className={`${
           isOpen ? "translate-x-0" : "-translate-x-full"
         } md:translate-x-0 fixed flex flex-col ${
-          isMinimized ? "md:w-20 lg:w-20" : "md:w-64 lg:w-72"
-        } w-64 h-screen md:h-[calc(100vh-2rem)] bg-linear-to-b from-emerald-50 to-green-50 border border-emerald-200 shadow-lg rounded-none md:rounded-2xl transition-all duration-300 ease-in-out z-40 md:top-4 md:left-4 lg:top-4 lg:left-4`}
+          isMinimized ? "md:w-20 lg:w-20" : "md:w-56 lg:w-64"
+        } w-60 h-screen md:h-[calc(100vh-2rem)] bg-linear-to-b from-emerald-50 to-green-50 border border-emerald-200 shadow-lg rounded-none md:rounded-2xl transition-all duration-300 ease-in-out z-40 md:top-4 md:left-4 lg:top-4 lg:left-4`}
       >
         {/* Header */}
         <div className="p-6 border-b border-emerald-200 flex items-center justify-between">
           {!isMinimized && (
             <>
               <div>
-                <h1 className="text-2xl font-bold text-gray-800">FuturisTeeth</h1>
+                <h1 className="text-2xl font-bold text-gray-800">
+                  FuturisTeeth
+                </h1>
                 <p className="text-xs text-gray-700 mt-1">Doctor Dashboard</p>
               </div>
               <button

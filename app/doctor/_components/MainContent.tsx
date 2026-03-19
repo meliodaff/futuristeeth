@@ -14,7 +14,7 @@ export default function MainContent({
   return (
     <main
       className={`flex-1 overflow-auto flex flex-col transition-all duration-300 ${
-        isMinimized ? "md:ml-24 lg:ml-24" : "md:ml-80 lg:ml-80"
+        isMinimized ? "md:ml-24 lg:ml-24" : "md:ml-64 lg:ml-72"
       }`}
     >
       {header}
