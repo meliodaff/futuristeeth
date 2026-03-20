@@ -17,8 +17,8 @@ import { useSidebar } from "@/app/receptionist/_contexts/SidebarContext";
 
 const sidebarItems = [
   {
-    name: "Dashboard",
-    href: "/receptionist/dashboard",
+    name: "Home",
+    href: "/receptionist/home",
     icon: <FaHome />,
   },
   {
@@ -54,7 +54,10 @@ export default function Sidebar() {
   const { isMinimized, setIsMinimized } = useSidebar();
 
   useEffect(() => {
-    document.body.classList.toggle("receptionist-sidebar-minimized", isMinimized);
+    document.body.classList.toggle(
+      "receptionist-sidebar-minimized",
+      isMinimized,
+    );
 
     return () => {
       document.body.classList.remove("receptionist-sidebar-minimized");
