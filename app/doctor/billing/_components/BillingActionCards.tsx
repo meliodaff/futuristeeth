@@ -100,8 +100,8 @@ export default async function BillingActionCards() {
           </div>
         </Link>
 
-        <a
-          href="#payments-summary"
+        <Link
+          href="/doctor/billing/payments-history"
           className="rounded-xl border border-gray-300 bg-white p-5 shadow-sm py-10"
         >
           <div className="flex justify-between items-start">
@@ -122,7 +122,7 @@ export default async function BillingActionCards() {
             </p>
             <p className="mt-1 text-2xl font-bold text-black">{recordCount}</p>
           </div>
-        </a>
+        </Link>
       </div>
     );
   } catch (error) {
