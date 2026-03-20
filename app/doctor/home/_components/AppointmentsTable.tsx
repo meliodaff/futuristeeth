@@ -173,11 +173,11 @@ export default function AppointmentsTable({
   };
 
   return (
-    <div className="bg-white border border-emerald-200 rounded-lg overflow-hidden shadow-sm">
+    <div className="bg-white border border-slate-200 rounded-lg overflow-hidden shadow-sm">
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="bg-emerald-50 border-b border-emerald-200">
+            <tr className="bg-slate-50 border-b border-slate-200">
               <th className="px-4 sm:px-6 py-3 text-left font-semibold text-black">
                 Apt ID
               </th>
@@ -223,11 +223,11 @@ export default function AppointmentsTable({
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-emerald-100">
+          <tbody className="divide-y divide-slate-100">
             {sortedAppointments.map((appointment) => (
               <tr
                 key={appointment.id}
-                className="hover:bg-emerald-50/50 transition-colors"
+                className="hover:bg-slate-50 transition-colors"
               >
                 <td className="px-4 sm:px-6 py-3 font-semibold">
                   {appointment.display_id || "—"}
