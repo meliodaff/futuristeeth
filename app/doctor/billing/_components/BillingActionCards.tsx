@@ -11,103 +11,134 @@ const formatAmount = (amount: number) => {
 };
 
 export default async function BillingActionCards() {
-  const supabase = await createServerSupabaseClient();
+  try {
+    const supabase = await createServerSupabaseClient();
 
-  // Get today's date range
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const tomorrow = new Date(today);
-  tomorrow.setDate(tomorrow.getDate() + 1);
+    // Get today's date range
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const tomorrow = new Date(today);
+    tomorrow.setDate(tomorrow.getDate() + 1);
 
-  // Fetch all bills for today
-  const { data: todayBills = [] } = await supabase
-    .from("bills")
-    .select("total_amount, issued_at")
-    .gte("issued_at", today.toISOString())
-    .lt("issued_at", tomorrow.toISOString());
+    // Fetch all bills for today
+    const { data: todayBills = [], error: billsError } = await supabase
+      .from("bills")
+      .select("total_amount, issued_at")
+      .gte("issued_at", today.toISOString())
+      .lt("issued_at", tomorrow.toISOString());
 
-  // Fetch total bills count
-  const { count: totalRecords } = await supabase
-    .from("bills")
-    .select("*", { count: "exact", head: true });
+    // Fetch total bills count
+    const { count: totalRecords, error: countError } = await supabase
+      .from("bills")
+      .select("*", { count: "exact", head: true });
 
-  const todaysSales = todayBills.reduce(
-    (sum, bill) =>
-      sum + (typeof bill.total_amount === "number" ? bill.total_amount : 0),
-    0,
-  );
+    if (billsError || countError) {
+      console.error("Error fetching billing data:", billsError || countError);
+    }
 
-  const invoicesToday = todayBills.length;
+    const todaysSales = Array.isArray(todayBills)
+      ? todayBills.reduce(
+          (sum, bill) =>
+            sum +
+            (typeof bill.total_amount === "number" ? bill.total_amount : 0),
+          0,
+        )
+      : 0;
 
-  return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-      <Link
-        href="/doctor/billing/pos"
-        className="group rounded-lg border border-slate-200 bg-white p-4 transition-colors hover:bg-slate-50"
-      >
-        <div className="flex justify-between items-center">
-          <div className="bg-slate-100 border border-slate-200 rounded-lg p-2">
-            <FaStore className="text-emerald-600 text-3xl" />
+    const invoicesToday = Array.isArray(todayBills) ? todayBills.length : 0;
+    const recordCount = typeof totalRecords === "number" ? totalRecords : 0;
+
+    return (
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Link
+          href="/doctor/billing/pos"
+          className="rounded-xl border border-gray-300 bg-white p-5 shadow-sm py-10"
+        >
+          <div className="flex justify-between items-start">
+            <div className="bg-gray-100 border border-gray-300 rounded-xl p-3">
+              <FaStore className="text-black text-4xl" />
+            </div>
+            <span className="text-xs font-bold uppercase tracking-widest text-black bg-gray-100 border border-gray-300 rounded-full px-3 py-1">
+              POS SYSTEM
+            </span>
           </div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 border border-slate-200 rounded px-2 py-1">
-            POS SYSTEM
+          <h2 className="mt-4 text-xl font-bold text-black">Launch POS</h2>
+          <p className="mt-2 text-sm text-gray-700">
+            Quick checkout for walk-ins
           </p>
-        </div>
-        <h2 className="mt-2 text-lg font-bold text-slate-900">Launch POS</h2>
-        <p className="mt-1 text-sm text-slate-600">
-          Quick checkout for walk-ins
-        </p>
-        <div className="mt-3 pt-3 border-t border-slate-200">
-          <p className="text-xs text-slate-500">Today's Sales</p>
-          <p className="text-lg font-semibold text-slate-900">
-            {formatAmount(todaysSales)}
-          </p>
-        </div>
-      </Link>
-
-      <a
-        href="#invoice-vault"
-        className="group rounded-lg border border-slate-200 bg-white p-4 transition-colors hover:bg-slate-50"
-      >
-        <div className="flex justify-between items-center">
-          <div className="bg-slate-100 border border-slate-200 rounded-lg p-2">
-            <FaFileInvoice className="text-emerald-600 text-3xl" />
+          <div className="mt-4 pt-4 border-t border-gray-300">
+            <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide">
+              Today's Sales
+            </p>
+            <p className="mt-1 text-2xl font-bold text-black">
+              {formatAmount(todaysSales)}
+            </p>
           </div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 border border-slate-200 rounded px-2 py-1">
-            RECORDS
-          </p>
-        </div>
-        <h2 className="mt-2 text-lg font-bold text-slate-900">Invoice Vault</h2>
-        <p className="mt-1 text-sm text-slate-600">View all transactions</p>
-        <div className="mt-3 pt-3 border-t border-slate-200">
-          <p className="text-xs text-slate-500">Generated Today</p>
-          <p className="text-lg font-semibold text-slate-900">
-            {invoicesToday}
-          </p>
-        </div>
-      </a>
+        </Link>
 
-      <a
-        href="#payments-summary"
-        className="group rounded-lg border border-slate-200 bg-white p-4 transition-colors hover:bg-slate-50"
-      >
-        <div className="flex justify-between items-center">
-          <div className="bg-slate-100 border border-slate-200 rounded-lg p-2">
-            <FaClockRotateLeft className="text-emerald-600 text-3xl" />
+        <a
+          href="#invoice-vault"
+          className="rounded-xl border border-gray-300 bg-white p-5 shadow-sm py-10"
+        >
+          <div className="flex justify-between items-start">
+            <div className="bg-gray-100 border border-gray-300 rounded-xl p-3">
+              <FaFileInvoice className="text-black text-4xl" />
+            </div>
+            <span className="text-xs font-bold uppercase tracking-widest text-black bg-gray-100 border border-gray-300 rounded-full px-3 py-1">
+              RECORDS
+            </span>
           </div>
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 border border-slate-200 rounded px-2 py-1">
-            HISTORY
+          <h2 className="mt-4 text-xl font-bold text-black">Invoice Vault</h2>
+          <p className="mt-2 text-sm text-gray-700">View all transactions</p>
+          <div className="mt-4 pt-4 border-t border-gray-300">
+            <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide">
+              Generated Today
+            </p>
+            <p className="mt-1 text-2xl font-bold text-black">
+              {invoicesToday}
+            </p>
+          </div>
+        </a>
+
+        <a
+          href="#payments-summary"
+          className="rounded-xl border border-gray-300 bg-white p-5 shadow-sm py-10"
+        >
+          <div className="flex justify-between items-start">
+            <div className="bg-gray-100 border border-gray-300 rounded-xl p-3">
+              <FaClockRotateLeft className="text-black text-4xl" />
+            </div>
+            <span className="text-xs font-bold uppercase tracking-widest text-black bg-gray-100 border border-gray-300 rounded-full px-3 py-1">
+              HISTORY
+            </span>
+          </div>
+          <h2 className="mt-4 text-xl font-bold text-black">Payments</h2>
+          <p className="mt-2 text-sm text-gray-700">
+            Check all payment history
           </p>
+          <div className="mt-4 pt-4 border-t border-gray-300">
+            <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide">
+              Total Records
+            </p>
+            <p className="mt-1 text-2xl font-bold text-black">{recordCount}</p>
+          </div>
+        </a>
+      </div>
+    );
+  } catch (error) {
+    console.error("Error rendering BillingActionCards:", error);
+    return (
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="rounded-lg border border-gray-300 bg-white p-4">
+          <p className="text-sm text-black">Failed to load billing data</p>
         </div>
-        <h2 className="mt-2 text-lg font-bold text-slate-900">Payments</h2>
-        <p className="mt-1 text-sm text-slate-600">Check all payment history</p>
-        <div className="mt-3 pt-3 border-t border-slate-200">
-          <p className="text-xs text-slate-500">Total Records</p>
-          <p className="text-lg font-semibold text-slate-900">
-            {totalRecords ?? 0}
-          </p>
+        <div className="rounded-lg border border-gray-300 bg-white p-4">
+          <p className="text-sm text-black">Failed to load billing data</p>
         </div>
-      </a>
-    </div>
-  );
+        <div className="rounded-lg border border-gray-300 bg-white p-4">
+          <p className="text-sm text-black">Failed to load billing data</p>
+        </div>
+      </div>
+    );
+  }
 }
