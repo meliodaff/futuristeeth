@@ -1,12 +1,21 @@
 export type BillRecord = {
   display_id?: string | null;
   bill_id?: string | null;
+  patient_name?: string | null;
   total_amount?: number | null;
   amount_paid?: number | null;
   payment_status?: string | null;
   issued_at?: string | null;
   due_date?: string | null;
   created_at?: string | null;
+  appointment_type?: string | null;
+  patients?: {
+    first_name: string;
+    last_name: string;
+  } | null;
+  appointments?: {
+    type: string;
+  } | null;
 };
 
 export type BillingTotals = {
@@ -45,9 +54,9 @@ export const prettifyEnumLabel = (value: string) => {
 };
 
 export const statusBadgeClass = (status: string) => {
-  const lowered = status.toLowerCase();
+  const lowered = status.toLowerCase().trim();
 
-  if (lowered.includes("paid")) {
+  if (lowered.includes("paid") && !lowered.includes("unpaid")) {
     return "bg-green-50 text-green-700 border-green-200";
   }
 
@@ -57,6 +66,14 @@ export const statusBadgeClass = (status: string) => {
 
   if (lowered.includes("unpaid")) {
     return "bg-red-50 text-red-700 border-red-200";
+  }
+
+  if (lowered.includes("waived")) {
+    return "bg-blue-50 text-blue-700 border-blue-200";
+  }
+
+  if (lowered.includes("refunded")) {
+    return "bg-purple-50 text-purple-700 border-purple-200";
   }
 
   return "bg-slate-100 text-slate-700 border-slate-200";

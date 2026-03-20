@@ -76,8 +76,8 @@ export default async function BillingActionCards() {
           </div>
         </Link>
 
-        <a
-          href="#invoice-vault"
+        <Link
+          href="/doctor/billing/invoices"
           className="rounded-xl border border-gray-300 bg-white p-5 shadow-sm py-10"
         >
           <div className="flex justify-between items-start">
@@ -98,7 +98,7 @@ export default async function BillingActionCards() {
               {invoicesToday}
             </p>
           </div>
-        </a>
+        </Link>
 
         <a
           href="#payments-summary"
