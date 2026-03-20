@@ -1,0 +1,63 @@
+export type BillRecord = {
+  display_id?: string | null;
+  bill_id?: string | null;
+  total_amount?: number | null;
+  amount_paid?: number | null;
+  payment_status?: string | null;
+  issued_at?: string | null;
+  due_date?: string | null;
+  created_at?: string | null;
+};
+
+export type BillingTotals = {
+  billed: number;
+  paid: number;
+  outstanding: number;
+};
+
+export const formatAmount = (value: number) =>
+  new Intl.NumberFormat("en-PH", {
+    style: "currency",
+    currency: "PHP",
+    minimumFractionDigits: 2,
+  }).format(value || 0);
+
+export const formatDate = (value: string) => {
+  if (!value) return "-";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "2-digit",
+    year: "numeric",
+  });
+};
+
+export const prettifyEnumLabel = (value: string) => {
+  if (!value) return "-";
+  return value
+    .replace(/[_-]+/g, " ")
+    .split(" ")
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+    .join(" ");
+};
+
+export const statusBadgeClass = (status: string) => {
+  const lowered = status.toLowerCase();
+
+  if (lowered.includes("paid")) {
+    return "bg-green-50 text-green-700 border-green-200";
+  }
+
+  if (lowered.includes("partial")) {
+    return "bg-amber-50 text-amber-700 border-amber-200";
+  }
+
+  if (lowered.includes("unpaid")) {
+    return "bg-red-50 text-red-700 border-red-200";
+  }
+
+  return "bg-slate-100 text-slate-700 border-slate-200";
+};
