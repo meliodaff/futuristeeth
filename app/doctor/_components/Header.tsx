@@ -2,15 +2,10 @@
 
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
-import {
-  IoSettings,
-  IoLogOut,
-  IoNotifications,
-  IoCalendarOutline,
-  IoDocumentTextOutline,
-} from "react-icons/io5";
+import { IoSettings, IoLogOut, IoNotifications, IoMoon } from "react-icons/io5";
+import { FaSun } from "react-icons/fa";
+import { MdWarningAmber } from "react-icons/md";
 import { logoutUser } from "@/app/actions/auth";
-import AppointmentSearchBar from "@/app/doctor/appointment/_components/AppointmentSearchBar";
 
 interface HeaderProps {
   doctorName?: string;
@@ -28,6 +23,8 @@ export default function Header({
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [isDarkMode, setIsDarkMode] = useState(false);
+  const [currentTime, setCurrentTime] = useState("");
   const dropdownRef = useRef<HTMLDivElement>(null);
   const notificationRef = useRef<HTMLDivElement>(null);
 
@@ -53,9 +50,34 @@ export default function Header({
     },
   ];
 
-  const unreadCount = mockNotifications.filter((n) => !n.read).length;
+  // Mock inventory alerts
+  const inventoryAlerts = [
+    { id: 1, type: "low_stock", item: "Gauze 4x4", quantity: 5 },
+    { id: 2, type: "expiring", item: "Anesthetic", expiryDays: 3 },
+  ];
 
-  // Close dropdown when clicking outside
+  const unreadCount = mockNotifications.filter((n) => !n.read).length;
+  const alertCount = inventoryAlerts.length;
+
+  // Update time every second
+  useEffect(() => {
+    const updateTime = () => {
+      const now = new Date();
+      setCurrentTime(
+        now.toLocaleTimeString("en-US", {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          hour12: true,
+        }),
+      );
+    };
+    updateTime();
+    const interval = setInterval(updateTime, 1000);
+    return () => clearInterval(interval);
+  }, []);
+
+  // Close dropdowns when clicking outside
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (
@@ -82,34 +104,121 @@ export default function Header({
 
   return (
     <header className="bg-white border-b border-gray-300 shadow-sm sticky top-0 z-30">
-      <div className="px-4 sm:px-6 md:px-8 py-4">
-        {/* First Row - Greeting and Date */}
-        <div className="flex items-start justify-between gap-4 mb-3">
-          {/* Left side - Greeting */}
-          <div className="flex-1 min-w-0">
-            <h2 className="text-lg sm:text-xl md:text-2xl font-bold text-black">
-              Welcome, Dr. {doctorName}!
-            </h2>
-            {dayName && dateFormatted && (
-              <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 text-sm text-black mt-1">
-                <span className="font-semibold">{dayName},</span>
-                <span>{dateFormatted}</span>
+      <div className="px-4 sm:px-6 md:px-8 py-3">
+        {/* Single Row Layout */}
+        <div className="flex items-center justify-between gap-4">
+          {/* LEFT: Search Patient */}
+          <div className="flex-1 max-w-3xs">
+            <input
+              type="text"
+              placeholder="Search patient..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg border border-gray-300 text-xs text-black placeholder:text-gray-600 focus:outline-none focus:ring-2 focus:ring-gray-400 bg-white"
+            />
+          </div>
+
+          {/* MIDDLE: Inventory Alerts - Centered */}
+          <div
+            className={`flex justify-center px-4 py-2 rounded-4xl ${
+              alertCount > 0
+                ? "border-2 border-amber-300 bg-amber-50"
+                : "border-2 border-green-300 bg-green-50"
+            }`}
+          >
+            {alertCount > 0 ? (
+              <div className="relative group">
+                <div className="flex items-center gap-2 cursor-pointer">
+                  <MdWarningAmber className="w-4 h-4 text-amber-600" />
+                  <span className="text-xs font-semibold text-amber-700">
+                    Inventory
+                    {inventoryAlerts.length > 0 &&
+                      (inventoryAlerts.some((a) => a.type === "low_stock") &&
+                      inventoryAlerts.some((a) => a.type === "expiring")
+                        ? " • Low Stock & Expiring"
+                        : inventoryAlerts.some((a) => a.type === "low_stock")
+                          ? " • Low Stock"
+                          : " • Expiring Soon")}
+                  </span>
+                </div>
+
+                {/* Inventory Alerts Tooltip */}
+                <div className="absolute left-1/2 -translate-x-1/2 mt-3 w-64 bg-white rounded-lg shadow-lg border border-gray-200 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50">
+                  <div className="px-3 py-2 border-b border-gray-200 bg-amber-50">
+                    <p className="text-xs font-semibold text-amber-700">
+                      Inventory Alerts
+                    </p>
+                  </div>
+                  <div className="max-h-48 overflow-y-auto">
+                    {inventoryAlerts.map((alert) => (
+                      <div
+                        key={alert.id}
+                        className="px-3 py-2 border-b border-gray-100 hover:bg-gray-50"
+                      >
+                        <p className="text-xs font-medium text-black">
+                          {alert.type === "low_stock"
+                            ? `Low Stock: ${alert.item}`
+                            : `Expiring Soon: ${alert.item}`}
+                        </p>
+                        {alert.type === "low_stock" && (
+                          <p className="text-xs text-gray-600 mt-0.5">
+                            Only {alert.quantity} remaining
+                          </p>
+                        )}
+                        {alert.type === "expiring" && (
+                          <p className="text-xs text-gray-600 mt-0.5">
+                            Expires in {alert.expiryDays} days
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 text-xs text-green-700">
+                <div className="w-2 h-2 rounded-full bg-green-600" />
+                Inventory • All Good
               </div>
             )}
           </div>
 
-          {/* Right side - Notifications and Profile Picture */}
-          <div className="flex items-center gap-4 flex-shrink-0">
+          {/* RIGHT: Date, Time, Dark Mode, Notifications, Profile */}
+          <div className="flex items-center gap-2 flex-shrink-0">
+            {/* Date & Time */}
+            <div className="hidden sm:block text-right">
+              <p className="text-xs font-semibold text-black">
+                {dateFormatted}
+              </p>
+              <p className="text-xs text-gray-600 font-mono">{currentTime}</p>
+            </div>
+
+            {/* Divider */}
+            <div className="hidden sm:block w-px h-6 bg-gray-300" />
+
+            {/* Dark Mode Toggle */}
+            <button
+              onClick={() => setIsDarkMode(!isDarkMode)}
+              className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors focus:outline-none focus:ring-2 focus:ring-gray-400"
+              aria-label="Toggle dark mode"
+            >
+              {isDarkMode ? (
+                <FaSun className="w-5 h-5 text-black" />
+              ) : (
+                <IoMoon className="w-5 h-5 text-black" />
+              )}
+            </button>
+
             {/* Notifications */}
             <div className="relative" ref={notificationRef}>
               <button
                 onClick={() => setIsNotificationOpen(!isNotificationOpen)}
-                className="relative p-2 rounded-lg hover:bg-emerald-50 transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="relative p-1.5 rounded-lg hover:bg-gray-100 transition-colors focus:outline-none focus:ring-2 focus:ring-gray-400"
                 aria-label="Notifications"
               >
-                <IoNotifications className="w-6 h-6 text-black" />
+                <IoNotifications className="w-5 h-5 text-black" />
                 {unreadCount > 0 && (
-                  <span className="absolute top-1 right-1 flex items-center justify-center w-5 h-5 text-xs font-bold text-white bg-red-500 rounded-full">
+                  <span className="absolute top-1 right-1 flex items-center justify-center w-4 h-4 text-xs font-bold text-white bg-red-500 rounded-full">
                     {unreadCount}
                   </span>
                 )}
@@ -117,37 +226,34 @@ export default function Header({
 
               {/* Notifications Dropdown */}
               {isNotificationOpen && (
-                <div className="absolute right-0 mt-2 w-80 max-h-96 bg-white rounded-lg shadow-lg border border-gray-200 overflow-hidden animate-in fade-in slide-in-from-top-2 z-50">
-                  {/* Header */}
-                  <div className="px-4 py-3 border-b border-gray-200 bg-gray-50">
-                    <p className="text-sm font-semibold text-black">
+                <div className="absolute right-0 mt-1 w-72 max-h-80 bg-white rounded-lg shadow-lg border border-gray-200 overflow-hidden animate-in fade-in slide-in-from-top-2 z-50">
+                  <div className="px-3 py-2 border-b border-gray-200 bg-gray-50">
+                    <p className="text-xs font-semibold text-black">
                       Notifications
                     </p>
                   </div>
-
-                  {/* Notifications List */}
-                  <div className="overflow-y-auto max-h-80">
+                  <div className="overflow-y-auto max-h-72">
                     {mockNotifications.length === 0 ? (
-                      <div className="px-4 py-6 text-center text-sm text-gray-500">
+                      <div className="px-4 py-4 text-center text-xs text-gray-500">
                         No notifications
                       </div>
                     ) : (
                       mockNotifications.map((notification) => (
                         <div
                           key={notification.id}
-                          className={`px-4 py-3 border-b border-gray-100 hover:bg-gray-50 transition-colors cursor-pointer ${
+                          className={`px-3 py-2 border-b border-gray-100 hover:bg-gray-50 transition-colors cursor-pointer ${
                             !notification.read ? "bg-gray-50" : ""
                           }`}
                         >
                           <div className="flex items-start gap-2">
                             {!notification.read && (
-                              <div className="w-2 h-2 rounded-full bg-black mt-2 flex-shrink-0" />
+                              <div className="w-1.5 h-1.5 rounded-full bg-black mt-1 flex-shrink-0" />
                             )}
                             <div className="flex-1 min-w-0">
-                              <p className="text-sm text-black font-medium">
+                              <p className="text-xs text-black font-medium">
                                 {notification.message}
                               </p>
-                              <p className="text-xs text-gray-800 mt-1">
+                              <p className="text-xs text-gray-600 mt-0.5">
                                 {notification.time}
                               </p>
                             </div>
@@ -164,12 +270,11 @@ export default function Header({
             <div className="relative" ref={dropdownRef}>
               <button
                 onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                className="flex items-center gap-3 p-2 rounded-lg hover:bg-emerald-50 transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="flex items-center p-1 rounded-lg hover:bg-gray-100 transition-colors focus:outline-none focus:ring-2 focus:ring-gray-400"
                 aria-label="Profile menu"
                 aria-expanded={isDropdownOpen}
               >
-                {/* Profile Picture */}
-                <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-gradient-to-br from-emerald-400 to-green-500 flex items-center justify-center text-white font-bold shadow-md hover:shadow-lg transition-shadow">
+                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-emerald-400 to-green-500 flex items-center justify-center text-white font-bold shadow-sm">
                   {!profileImage ? (
                     <img
                       src={"/dona.png"}
@@ -177,29 +282,26 @@ export default function Header({
                       className="w-full h-full rounded-full object-cover"
                     />
                   ) : (
-                    <span className="text-lg sm:text-xl">
+                    <span className="text-sm">
                       {doctorName.charAt(0).toUpperCase()}
                     </span>
                   )}
                 </div>
               </button>
 
-              {/* Dropdown Menu */}
+              {/* Profile Dropdown Menu */}
               {isDropdownOpen && (
-                <div className="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg border border-emerald-200 overflow-hidden animate-in fade-in slide-in-from-top-2">
-                  {/* Profile Header */}
-                  <div className="px-4 py-3 border-b border-emerald-100 bg-emerald-50/50">
-                    <p className="text-sm font-semibold text-black">
+                <div className="absolute right-0 mt-1 w-44 bg-white rounded-lg shadow-lg border border-gray-200 overflow-hidden animate-in fade-in slide-in-from-top-2">
+                  <div className="px-3 py-2 border-b border-gray-200 bg-gray-50">
+                    <p className="text-xs font-semibold text-black">
                       Dr. {doctorName}
                     </p>
                   </div>
-
-                  {/* Menu Items */}
-                  <div className="py-2">
+                  <div className="py-1">
                     <Link
                       href="/doctor/setting"
                       onClick={() => setIsDropdownOpen(false)}
-                      className="flex items-center gap-3 px-4 py-2 text-sm text-black hover:bg-emerald-50 transition-colors"
+                      className="flex items-center gap-2 px-3 py-1.5 text-xs text-black hover:bg-gray-100 transition-colors"
                     >
                       <IoSettings className="w-4 h-4" />
                       <span>Settings</span>
@@ -209,7 +311,7 @@ export default function Header({
                         setIsDropdownOpen(false);
                         handleLogout();
                       }}
-                      className="w-full flex items-center gap-3 px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors border-t border-emerald-100"
+                      className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-red-600 hover:bg-red-50 transition-colors border-t border-gray-200"
                     >
                       <IoLogOut className="w-4 h-4" />
                       <span>Logout</span>
@@ -218,29 +320,6 @@ export default function Header({
                 </div>
               )}
             </div>
-          </div>
-        </div>
-
-        {/* Second Row - Search and Action Buttons (aligned with greeting) */}
-        <div className="flex gap-2 sm:gap-3 items-center justify-between">
-          <input
-            type="text"
-            placeholder="Search patient..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-56 sm:w-80 px-4 py-2 rounded-lg border border-gray-300 text-sm text-black placeholder:text-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-500 bg-white"
-          />
-          <div className="flex gap-2 sm:gap-3">
-            <button className="flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors font-medium text-sm whitespace-nowrap">
-              <IoCalendarOutline className="w-5 h-5" />
-              <span className="hidden sm:inline">View Today's Schedule</span>
-              <span className="sm:hidden">Schedule</span>
-            </button>
-            <button className="flex items-center gap-2 px-4 py-2 bg-emerald-100 text-black rounded-lg hover:bg-emerald-200 transition-colors font-medium text-sm whitespace-nowrap">
-              <IoDocumentTextOutline className="w-5 h-5" />
-              <span className="hidden sm:inline">Write Prescription</span>
-              <span className="sm:hidden">Prescription</span>
-            </button>
           </div>
         </div>
       </div>
