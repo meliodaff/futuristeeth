@@ -209,7 +209,10 @@ export default function InvoiceTableClient({
                   Status
                 </th>
                 <th className="px-6 py-3 text-left text-sm font-semibold text-black">
-                  Date
+                  Issued
+                </th>
+                <th className="px-6 py-3 text-left text-sm font-semibold text-black">
+                  Due Date
                 </th>
               </tr>
             </thead>
@@ -274,12 +277,15 @@ export default function InvoiceTableClient({
                       <td className="px-6 py-4 text-sm text-gray-700">
                         {formatDate(invoice.issued_at)}
                       </td>
+                      <td className="px-6 py-4 text-sm text-gray-700">
+                        {formatDate(invoice.due_date)}
+                      </td>
                     </tr>
                   );
                 })
               ) : (
                 <tr>
-                  <td colSpan={8} className="px-6 py-8 text-center">
+                  <td colSpan={9} className="px-6 py-8 text-center">
                     <p className="text-gray-600">
                       {searchTerm || statusFilter !== "all"
                         ? "No invoices found matching your criteria"

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { IoArrowBack } from "react-icons/io5";
+import PaymentSummaryCards from "./_components/PaymentSummaryCards";
 import PaymentsHistoryClient from "./_components/PaymentsHistoryClient";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -9,7 +10,7 @@ export default async function PaymentsHistoryPage() {
   const { data: paymentsData, error } = await supabase
     .from("payments")
     .select(
-      "*, patients(first_name, last_name), bills(display_id, total_amount)",
+      "*, patients(first_name, last_name), bills(display_id, total_amount, due_date)",
     )
     .order("paid_at", { ascending: false })
     .limit(500);
@@ -19,7 +20,6 @@ export default async function PaymentsHistoryPage() {
   if (error) {
     console.error("Error fetching payments:", error);
   }
-  console.log(payments);
 
   return (
     <div className="space-y-4 sm:space-y-6">
@@ -41,6 +41,8 @@ export default async function PaymentsHistoryPage() {
           Failed to load payments: {error.message}
         </div>
       )}
+
+      <PaymentSummaryCards payments={payments} />
 
       {/* Payments Table */}
       <PaymentsHistoryClient payments={payments} />

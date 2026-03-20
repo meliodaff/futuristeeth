@@ -139,7 +139,7 @@
   - PK: `bill_id` (uuid)
   - Display ID: `BILL-001`, `BILL-002`, etc.
   - FK: patient_id, appointment_id, issued_by (receptionist)
-  - Fields: subtotal, discount, discount_reason, total_amount, amount_paid, balance, payment_status, notes, issued_at
+  - Fields: subtotal, discount, discount_reason, total_amount, amount_paid, balance, payment_status, due_date, notes, issued_at
 
 - **bill_items** — Line items in bills (treatment-linked)
   - PK: `item_id` (uuid)

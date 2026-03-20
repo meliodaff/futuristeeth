@@ -76,10 +76,7 @@ export async function updateSession(request: NextRequest) {
 
     // Receptionist trying to access doctor or patient pages
     if (role === "receptionist" && !pathname.startsWith("/receptionist")) {
-      if (
-        pathname.startsWith("/doctor") ||
-        pathname.startsWith("/patient")
-      ) {
+      if (pathname.startsWith("/doctor") || pathname.startsWith("/patient")) {
         return NextResponse.redirect(
           new URL("/receptionist/dashboard", request.url),
         );

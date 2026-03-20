@@ -121,6 +121,7 @@ type BillingLoadResult = {
 type TreatmentRecord = {
   treatment_id?: string | null;
   id?: string | null;
+  display_id?: string | null;
   appointment_id?: string | null;
   treatment_date?: string | null;
   performed_at?: string | null;
@@ -828,6 +829,7 @@ export default async function PatientProfileDetailsPage({
         row.treatment_date || row.performed_at || row.created_at || "";
 
       return {
+        displayId: String(row.display_id || ""),
         treatmentId: String(row.treatment_id || row.id || ""),
         treatmentDate,
         appointmentId: String(row.appointment_id || ""),

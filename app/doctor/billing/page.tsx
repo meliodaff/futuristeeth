@@ -1,6 +1,6 @@
 import BillingActionCards from "./_components/BillingActionCards";
+import BillingInsightsCards from "./_components/BillingInsightsCards";
 import BillingRecordsTable from "./_components/BillingRecordsTable";
-import BillingSummaryCards from "./_components/BillingSummaryCards";
 import { BillRecord } from "./_components/billingUtils";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -15,23 +15,6 @@ export default async function BillingPage() {
 
   const bills = (data as BillRecord[] | null) ?? [];
 
-  const totals = bills.reduce(
-    (acc, row) => {
-      const totalAmount =
-        typeof row.total_amount === "number" ? row.total_amount : 0;
-      const amountPaid =
-        typeof row.amount_paid === "number" ? row.amount_paid : 0;
-      const balance = Math.max(totalAmount - amountPaid, 0);
-
-      acc.billed += totalAmount;
-      acc.paid += amountPaid;
-      acc.outstanding += balance;
-
-      return acc;
-    },
-    { billed: 0, paid: 0, outstanding: 0 },
-  );
-
   return (
     <div className="space-y-4 sm:space-y-6">
       <div>
@@ -44,6 +27,7 @@ export default async function BillingPage() {
       </div>
 
       <BillingActionCards />
+      <BillingInsightsCards bills={bills} />
 
       {error && (
         <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-sm text-red-700">
@@ -51,8 +35,7 @@ export default async function BillingPage() {
         </div>
       )}
 
-      <BillingSummaryCards totals={totals} />
-      <BillingRecordsTable bills={bills} />
+      {/* <BillingRecordsTable bills={bills} /> */}
     </div>
   );
 }

@@ -33,6 +33,9 @@ function StatusBadge({ status }: { status: string }) {
 
 export default function BillingCard({ bill }: BillingCardProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const dueDateLabel = bill.due_date
+    ? new Date(bill.due_date).toLocaleDateString()
+    : "No due date";
 
   const patientName = bill.patients
     ? `${bill.patients.first_name} ${bill.patients.last_name}`
@@ -84,7 +87,7 @@ export default function BillingCard({ bill }: BillingCardProps) {
 
         <div className="mt-4 flex items-center gap-2 text-xs text-gray-500">
           <FaCalendar />
-          <span>Due: {new Date(bill.due_date).toLocaleDateString()}</span>
+          <span>Due: {dueDateLabel}</span>
         </div>
       </div>
 

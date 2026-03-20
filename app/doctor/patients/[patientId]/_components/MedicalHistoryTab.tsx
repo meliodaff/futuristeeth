@@ -14,6 +14,7 @@ type MedicalHistoryTabProps = {
   medicalNotes: string;
   medicalHistoryUpdatedAt: string;
   treatments: Array<{
+    displayId: string;
     treatmentId: string;
     treatmentDate: string;
     appointmentId: string;
@@ -435,6 +436,9 @@ export default function MedicalHistoryTab({
               <thead className="bg-slate-50 border-b border-slate-200">
                 <tr>
                   <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Treatment ID
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                     Date
                   </th>
                   <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -461,7 +465,7 @@ export default function MedicalHistoryTab({
                 {filteredTreatments.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={7}
+                      colSpan={8}
                       className="px-4 py-8 text-center text-sm text-slate-600"
                     >
                       No treatments found for the selected filter.
@@ -478,6 +482,9 @@ export default function MedicalHistoryTab({
                           key={`row-${toggleId}`}
                           className="border-b border-slate-100"
                         >
+                          <td className="px-4 py-3 text-sm font-bold text-slate-900">
+                            {item.displayId || "-"}
+                          </td>
                           <td className="px-4 py-3 text-sm text-slate-800">
                             {formatDate(item.treatmentDate)}
                           </td>
@@ -512,7 +519,7 @@ export default function MedicalHistoryTab({
                             className="border-b border-slate-100"
                           >
                             <td
-                              colSpan={7}
+                              colSpan={8}
                               className="bg-slate-50/60 px-4 py-3 text-sm text-slate-700"
                             >
                               <span className="font-medium text-slate-800">

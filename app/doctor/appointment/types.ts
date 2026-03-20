@@ -34,8 +34,11 @@ export type AppointmentRecord = {
 
 export type AppointmentView = {
   id: string;
+  appointment_id: string;
   patient: string;
   patientId: string;
+  patient_id: string;
+  doctor_id: string;
   time: string;
   duration: string;
   durationMinutes: number;
@@ -216,8 +219,11 @@ export const toViewAppointment = (r: AppointmentRecord): AppointmentView => {
   const statusLabel = getStatusStyle(statusKey).label;
   return {
     id: r.appointment_id,
+    appointment_id: r.appointment_id,
     patient: formatPatientDisplay(first_name, last_name, r.patient_id),
     patientId: r.patient_id,
+    patient_id: r.patient_id,
+    doctor_id: r.doctor_id,
     time: new Date(`${r.appointment_date}T${r.appointment_time}`).toISOString(),
     duration: `${r.duration_minutes} min`,
     durationMinutes: r.duration_minutes,

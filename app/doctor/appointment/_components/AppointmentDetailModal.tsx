@@ -1,6 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import { AppointmentView, getStatusStyle, formatLabel } from "../types";
+import TreatmentRecordModal from "./TreatmentRecordModal";
 
 type Props = {
   appointment: AppointmentView;
@@ -11,6 +13,7 @@ export default function AppointmentDetailModal({
   appointment,
   onClose,
 }: Props) {
+  const [showTreatmentModal, setShowTreatmentModal] = useState(false);
   const s = getStatusStyle(appointment.status);
 
   // Safely resolve display values with fallbacks
@@ -103,15 +106,37 @@ export default function AppointmentDetailModal({
         </div>
 
         {/* ── Footer ── */}
-        <div className="px-6 pb-6">
+        <div className="px-6 pb-6 flex gap-3">
           <button
-            className="w-full py-2.5 bg-gray-400 text-white text-sm font-semibold rounded-xl hover:bg-gray-500 active:scale-[0.98] transition-all"
+            className="flex-1 py-2.5 bg-gray-400 text-white text-sm font-semibold rounded-xl hover:bg-gray-500 active:scale-[0.98] transition-all"
             onClick={onClose}
           >
             Close
           </button>
+          <button
+            className="flex-1 py-2.5 bg-blue-600 text-white text-sm font-semibold rounded-xl hover:bg-blue-700 active:scale-[0.98] transition-all"
+            onClick={() => setShowTreatmentModal(true)}
+          >
+            Record Treatment
+          </button>
         </div>
       </div>
+
+      {/* Treatment Record Modal */}
+      {showTreatmentModal && (
+        <TreatmentRecordModal
+          appointment={{
+            appointment_id: appointment.appointment_id,
+            patient_id: appointment.patient_id,
+            doctor_id: appointment.doctor_id,
+            patient: appointment.patient,
+          }}
+          onClose={() => setShowTreatmentModal(false)}
+          onSuccess={() => {
+            // Could refresh appointments here if needed
+          }}
+        />
+      )}
     </div>
   );
 }

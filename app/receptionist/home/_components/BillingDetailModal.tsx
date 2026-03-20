@@ -17,7 +17,9 @@ export default function BillingDetailModal({
     : "Unknown Patient";
 
   const invoiceDate = new Date(bill.invoice_date).toLocaleDateString();
-  const dueDate = new Date(bill.due_date).toLocaleDateString();
+  const dueDate = bill.due_date
+    ? new Date(bill.due_date).toLocaleDateString()
+    : "No due date";
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-md">

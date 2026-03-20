@@ -14,7 +14,11 @@ interface PaymentRecord {
   paid_at: string;
   notes: string | null;
   patients?: { first_name: string; last_name: string } | null;
-  bills?: { display_id: string; total_amount: number } | null;
+  bills?: {
+    display_id: string;
+    total_amount: number;
+    due_date?: string | null;
+  } | null;
 }
 
 interface PaymentsHistoryClientProps {
@@ -221,7 +225,10 @@ export default function PaymentsHistoryClient({
                   Bill
                 </th>
                 <th className="px-6 py-3 text-left text-sm font-semibold text-black">
-                  Date
+                  Due Date
+                </th>
+                <th className="px-6 py-3 text-left text-sm font-semibold text-black">
+                  Paid Date
                 </th>
               </tr>
             </thead>
@@ -258,6 +265,9 @@ export default function PaymentsHistoryClient({
                         {payment.bills?.display_id || "N/A"}
                       </td>
                       <td className="px-6 py-4 text-sm text-gray-700">
+                        {formatDate(payment.bills?.due_date)}
+                      </td>
+                      <td className="px-6 py-4 text-sm text-gray-700">
                         {formatDate(payment.paid_at)}
                       </td>
                     </tr>
@@ -265,7 +275,7 @@ export default function PaymentsHistoryClient({
                 })
               ) : (
                 <tr>
-                  <td colSpan={7} className="px-6 py-8 text-center">
+                  <td colSpan={8} className="px-6 py-8 text-center">
                     <p className="text-gray-600">
                       {searchTerm || methodFilter !== "all"
                         ? "No payments found matching your criteria"

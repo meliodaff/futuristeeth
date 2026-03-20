@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { IoArrowBack } from "react-icons/io5";
 import InvoiceTableClient from "./_components/InvoiceTableClient";
+import BillingSummaryCards from "../_components/BillingSummaryCards";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { BillRecord } from "../_components/billingUtils";
 
@@ -18,7 +19,23 @@ export default async function InvoiceVaultPage() {
   }
 
   const invoices = (bills as BillRecord[]) || [];
-  console.log(invoices);
+  const totals = invoices.reduce(
+    (acc, row) => {
+      const totalAmount =
+        typeof row.total_amount === "number" ? row.total_amount : 0;
+      const amountPaid =
+        typeof row.amount_paid === "number" ? row.amount_paid : 0;
+      const balance = Math.max(totalAmount - amountPaid, 0);
+
+      acc.billed += totalAmount;
+      acc.paid += amountPaid;
+      acc.outstanding += balance;
+
+      return acc;
+    },
+    { billed: 0, paid: 0, outstanding: 0 },
+  );
+
   return (
     <div className="space-y-4 sm:space-y-6">
       {/* Header */}
@@ -40,6 +57,8 @@ export default async function InvoiceVaultPage() {
           Failed to load invoices: {error.message}
         </div>
       )}
+
+      <BillingSummaryCards totals={totals} />
 
       {/* Invoice Table */}
       <InvoiceTableClient invoices={invoices} />

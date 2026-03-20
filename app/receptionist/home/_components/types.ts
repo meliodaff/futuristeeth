@@ -36,7 +36,7 @@ export type BillingRecord = {
   balance_due: number;
   status: string;
   invoice_date: string;
-  due_date: string;
+  due_date: string | null;
   patients?: {
     first_name: string;
     last_name: string;

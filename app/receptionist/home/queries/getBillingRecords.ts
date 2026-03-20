@@ -6,7 +6,7 @@ export async function getBillingRecords(supabase: SupabaseClient) {
     const { data, error } = await supabase
       .from("bills")
       .select(
-        "bill_id: bill_id, display_id, patient_id, total_amount, amount_paid, balance_due: balance, status: payment_status, issued_at, patients(first_name, last_name, display_id)",
+        "bill_id: bill_id, display_id, patient_id, total_amount, amount_paid, balance_due: balance, status: payment_status, issued_at, due_date, patients(first_name, last_name, display_id)",
       )
       .order("issued_at", { ascending: false });
 
@@ -21,7 +21,7 @@ export async function getBillingRecords(supabase: SupabaseClient) {
       balance_due: bill.balance_due || 0,
       status: bill.status || "pending",
       invoice_date: bill.issued_at,
-      due_date: bill.issued_at,
+      due_date: bill.due_date || bill.issued_at,
       patients: bill.patients,
     })) || [];
   } catch (error) {
@@ -35,7 +35,7 @@ export async function getOutstandingBills(supabase: SupabaseClient) {
     const { data, error } = await supabase
       .from("bills")
       .select(
-        "bill_id: bill_id, display_id, patient_id, total_amount, amount_paid, balance_due: balance, status: payment_status, issued_at, patients(first_name, last_name, display_id)",
+        "bill_id: bill_id, display_id, patient_id, total_amount, amount_paid, balance_due: balance, status: payment_status, issued_at, due_date, patients(first_name, last_name, display_id)",
       )
       .gt("balance", 0)
       .order("issued_at", { ascending: true })
@@ -52,7 +52,7 @@ export async function getOutstandingBills(supabase: SupabaseClient) {
       balance_due: bill.balance_due || 0,
       status: bill.status || "pending",
       invoice_date: bill.issued_at,
-      due_date: bill.issued_at,
+      due_date: bill.due_date || bill.issued_at,
       patients: bill.patients,
     })) || [];
   } catch (error) {
