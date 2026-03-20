@@ -42,7 +42,7 @@ export async function loginWithEmail(email: string, password: string) {
   if (role === "doctor") {
     redirectUrl = "/doctor/home";
   } else if (role === "receptionist") {
-    redirectUrl = "/receptionist/dashboard";
+    redirectUrl = "/receptionist/home";
   }
 
   return { success: true, redirectUrl };
