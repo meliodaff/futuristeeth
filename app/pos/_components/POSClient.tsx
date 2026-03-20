@@ -467,6 +467,7 @@ export default function POSClient({
                   return (
                     <div
                       key={item.item_id}
+                      onClick={() => addToCart(item)}
                       className="rounded-lg border border-slate-200 p-3 transition-colors hover:border-slate-400 hover:shadow-sm"
                     >
                       <div className="mb-3 flex h-20 w-full items-center justify-center rounded-md bg-slate-100">
