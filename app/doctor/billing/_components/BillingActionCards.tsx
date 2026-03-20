@@ -27,9 +27,9 @@ export default async function BillingActionCards() {
       .gte("issued_at", today.toISOString())
       .lt("issued_at", tomorrow.toISOString());
 
-    // Fetch total bills count
+    // Fetch total payments count
     const { count: totalRecords, error: countError } = await supabase
-      .from("bills")
+      .from("payments")
       .select("*", { count: "exact", head: true });
 
     if (billsError || countError) {
