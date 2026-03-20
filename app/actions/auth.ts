@@ -37,7 +37,7 @@ export async function loginWithEmail(email: string, password: string) {
 
   // Return success with redirect URL instead of calling redirect()
   const role = userData?.role || "patient";
-  let redirectUrl = "/patient/dashboard";
+  let redirectUrl = "/patient/home";
 
   if (role === "doctor") {
     redirectUrl = "/doctor/home";
