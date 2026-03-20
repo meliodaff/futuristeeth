@@ -6,6 +6,15 @@ import { IoSettings, IoLogOut, IoNotifications, IoMoon } from "react-icons/io5";
 import { FaSun } from "react-icons/fa";
 import { MdWarningAmber } from "react-icons/md";
 import { logoutUser } from "@/app/actions/auth";
+import { supabase } from "@/lib/supabase/client";
+
+interface InventoryAlert {
+  id: number;
+  type: "low_stock" | "expiring";
+  item: string;
+  quantity?: number;
+  expiryDays?: number;
+}
 
 interface HeaderProps {
   doctorName?: string;
@@ -25,6 +34,8 @@ export default function Header({
   const [searchQuery, setSearchQuery] = useState("");
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [currentTime, setCurrentTime] = useState("");
+  const [inventoryAlerts, setInventoryAlerts] = useState<InventoryAlert[]>([]);
+  const [isLoadingAlerts, setIsLoadingAlerts] = useState(true);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const notificationRef = useRef<HTMLDivElement>(null);
 
@@ -50,14 +61,96 @@ export default function Header({
     },
   ];
 
-  // Mock inventory alerts
-  const inventoryAlerts = [
-    { id: 1, type: "low_stock", item: "Gauze 4x4", quantity: 5 },
-    { id: 2, type: "expiring", item: "Anesthetic", expiryDays: 3 },
-  ];
-
   const unreadCount = mockNotifications.filter((n) => !n.read).length;
   const alertCount = inventoryAlerts.length;
+
+  // Fetch inventory alerts from database
+  useEffect(() => {
+    const fetchInventoryAlerts = async () => {
+      try {
+        // Fetch low stock items
+        const { data: lowStockItems, error: lowStockError } = await supabase
+          .from("inventory_items")
+          .select("item_id, item_name, reorder_level")
+          .not("reorder_level", "is", null);
+
+        const alerts: InventoryAlert[] = [];
+        let alertId = 1;
+
+        if (!lowStockError && lowStockItems) {
+          for (const item of lowStockItems) {
+            // Get current stock level from inventory_stock
+            const { data: stockData } = await supabase
+              .from("inventory_stock")
+              .select("quantity")
+              .eq("item_id", item.item_id);
+
+            const currentQuantity = stockData?.[0]?.quantity || 0;
+            const reorderLevel = item.reorder_level || 0;
+
+            if (currentQuantity <= reorderLevel) {
+              alerts.push({
+                id: alertId++,
+                type: "low_stock",
+                item: item.item_name,
+                quantity: currentQuantity,
+              });
+            }
+          }
+        }
+
+        // Fetch items expiring soon (within 30 days)
+        const { data: expiringItems, error: expiringError } = await supabase
+          .from("inventory_transactions")
+          .select("item_id, expiry_date, inventory_items(item_name)")
+          .eq("transaction_type", "purchase")
+          .not("expiry_date", "is", null);
+
+        if (!expiringError && expiringItems) {
+          const today = new Date();
+          const thirtyDaysFromNow = new Date(
+            today.getTime() + 30 * 24 * 60 * 60 * 1000,
+          );
+
+          const expiringMap = new Map<string, number>();
+
+          expiringItems.forEach((item: any) => {
+            const expiryDate = new Date(item.expiry_date);
+            if (expiryDate <= thirtyDaysFromNow && expiryDate >= today) {
+              const daysUntilExpiry = Math.floor(
+                (expiryDate.getTime() - today.getTime()) /
+                  (1000 * 60 * 60 * 24),
+              );
+              const itemName =
+                item.inventory_items?.item_name || "Unknown Item";
+
+              if (!expiringMap.has(itemName)) {
+                alerts.push({
+                  id: alertId++,
+                  type: "expiring",
+                  item: itemName,
+                  expiryDays: daysUntilExpiry,
+                });
+                expiringMap.set(itemName, daysUntilExpiry);
+              }
+            }
+          });
+        }
+
+        setInventoryAlerts(alerts);
+      } catch (error) {
+        console.error("Error fetching inventory alerts:", error);
+        setInventoryAlerts([]);
+      } finally {
+        setIsLoadingAlerts(false);
+      }
+    };
+
+    fetchInventoryAlerts();
+    // Refresh alerts every 5 minutes
+    const interval = setInterval(fetchInventoryAlerts, 5 * 60 * 1000);
+    return () => clearInterval(interval);
+  }, []);
 
   // Update time every second
   useEffect(() => {
@@ -121,12 +214,21 @@ export default function Header({
           {/* MIDDLE: Inventory Alerts - Centered */}
           <div
             className={`flex justify-center px-4 py-2 rounded-4xl ${
-              alertCount > 0
-                ? "border-2 border-amber-300 bg-amber-50"
-                : "border-2 border-green-300 bg-green-50"
+              isLoadingAlerts
+                ? "border-2 border-gray-300 bg-gray-50"
+                : alertCount > 0
+                  ? "border-2 border-amber-300 bg-amber-50"
+                  : "border-2 border-green-300 bg-green-50"
             }`}
           >
-            {alertCount > 0 ? (
+            {isLoadingAlerts ? (
+              <div className="flex items-center gap-2">
+                <div className="w-3 h-3 rounded-full bg-gray-400 animate-pulse" />
+                <span className="text-xs font-semibold text-gray-600">
+                  Loading...
+                </span>
+              </div>
+            ) : alertCount > 0 ? (
               <div className="relative group">
                 <div className="flex items-center gap-2 cursor-pointer">
                   <MdWarningAmber className="w-4 h-4 text-amber-600" />

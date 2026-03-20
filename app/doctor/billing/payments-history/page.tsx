@@ -6,13 +6,15 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 export default async function PaymentsHistoryPage() {
   const supabase = await createServerSupabaseClient();
 
-  const { data: payments = [], error } = await supabase
+  const { data: paymentsData, error } = await supabase
     .from("payments")
     .select(
       "*, patients(first_name, last_name), bills(display_id, total_amount)",
     )
     .order("paid_at", { ascending: false })
     .limit(500);
+
+  const payments = Array.isArray(paymentsData) ? paymentsData : [];
 
   if (error) {
     console.error("Error fetching payments:", error);
