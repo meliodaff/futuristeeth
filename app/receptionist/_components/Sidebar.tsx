@@ -1,0 +1,217 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import {
+  FaHome,
+  FaCalendar,
+  FaMoneyBillWave,
+  FaCashRegister,
+  FaChartLine,
+} from "react-icons/fa";
+import { IoMdPeople } from "react-icons/io";
+import { IoSettings, IoHelpCircleOutline } from "react-icons/io5";
+import { MdChevronLeft, MdChevronRight } from "react-icons/md";
+import { useSidebar } from "@/app/receptionist/_contexts/SidebarContext";
+
+const sidebarItems = [
+  {
+    name: "Dashboard",
+    href: "/receptionist/dashboard",
+    icon: <FaHome />,
+  },
+  {
+    name: "Appointments",
+    href: "/receptionist/appointment",
+    icon: <FaCalendar />,
+  },
+  {
+    name: "Patients",
+    href: "/receptionist/patients",
+    icon: <IoMdPeople />,
+  },
+  {
+    name: "Billing",
+    href: "/receptionist/billing",
+    icon: <FaMoneyBillWave />,
+  },
+  {
+    name: "POS",
+    href: "/receptionist/pos",
+    icon: <FaCashRegister />,
+  },
+  {
+    name: "Reports",
+    href: "/receptionist/report",
+    icon: <FaChartLine />,
+  },
+];
+
+export default function Sidebar() {
+  const pathname = usePathname();
+  const [isOpen, setIsOpen] = useState(true);
+  const { isMinimized, setIsMinimized } = useSidebar();
+
+  useEffect(() => {
+    document.body.classList.toggle("receptionist-sidebar-minimized", isMinimized);
+
+    return () => {
+      document.body.classList.remove("receptionist-sidebar-minimized");
+    };
+  }, [isMinimized]);
+
+  return (
+    <>
+      {/* Toggle button for mobile */}
+      <button
+        onClick={() => setIsOpen(!isOpen)}
+        className="md:hidden fixed top-4 left-4 z-50 p-2 rounded-lg bg-teal-50 hover:bg-teal-100 transition-colors"
+        aria-label="Toggle sidebar"
+      >
+        <svg
+          className="w-6 h-6 text-teal-700"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={2}
+            d="M4 6h16M4 12h16M4 18h16"
+          />
+        </svg>
+      </button>
+
+      {/* Sidebar */}
+      <aside
+        className={`${
+          isOpen ? "translate-x-0" : "-translate-x-full"
+        } md:translate-x-0 fixed flex flex-col ${
+          isMinimized ? "md:w-20 lg:w-20" : "md:w-56 lg:w-64"
+        } w-60 h-screen md:h-[calc(100vh-2rem)] bg-linear-to-b from-teal-50 to-green-50 border border-teal-200 shadow-lg rounded-none md:rounded-2xl transition-all duration-300 ease-in-out z-40 md:top-4 md:left-4 lg:top-4 lg:left-4`}
+      >
+        {/* Header */}
+        <div className="p-6 border-b border-teal-200 flex items-center justify-between">
+          {!isMinimized && (
+            <>
+              <div>
+                <h1 className="text-2xl font-bold text-gray-800">
+                  FuturisTeeth
+                </h1>
+                <p className="text-xs text-gray-700 mt-1">Receptionist</p>
+              </div>
+              <button
+                onClick={() => setIsMinimized(true)}
+                className="p-1 hover:bg-teal-100 rounded transition-colors"
+                aria-label="Minimize sidebar"
+                title="Minimize"
+              >
+                <MdChevronLeft className="w-5 h-5 text-teal-700" />
+              </button>
+            </>
+          )}
+          {isMinimized && (
+            <button
+              onClick={() => setIsMinimized(false)}
+              className="p-1 hover:bg-teal-100 rounded transition-colors w-full flex justify-center"
+              aria-label="Expand sidebar"
+              title="Expand"
+            >
+              <MdChevronRight className="w-5 h-5 text-teal-700" />
+            </button>
+          )}
+        </div>
+
+        {/* Navigation */}
+        <nav className="flex-1 md:flex-none lg:flex-1 overflow-y-auto py-4 px-3">
+          <ul className="space-y-2">
+            {sidebarItems.map((item) => {
+              const isActive =
+                pathname === item.href || pathname.startsWith(item.href + "/");
+
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    onClick={() => {
+                      // Close sidebar on mobile after clicking
+                      if (window.innerWidth < 768) {
+                        setIsOpen(false);
+                      }
+                    }}
+                    className={`
+                      flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200 ${
+                        isMinimized ? "justify-center" : ""
+                      }
+                      ${
+                        isActive
+                          ? "bg-teal-200 text-gray-800 shadow-sm"
+                          : "text-gray-800 hover:bg-teal-100"
+                      }
+                    `}
+                    title={isMinimized ? item.name : ""}
+                  >
+                    <span className="text-xl shrink-0">{item.icon}</span>
+                    {!isMinimized && (
+                      <span className="font-medium text-sm">{item.name}</span>
+                    )}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+
+        {/* Bottom utility actions */}
+        <div className="border-t border-teal-200 p-3">
+          <div className="space-y-2">
+            <button
+              className={`
+                w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200 ${
+                  isMinimized ? "justify-center" : ""
+                }
+                text-gray-800 hover:bg-teal-100
+              `}
+              title={isMinimized ? "Settings" : ""}
+            >
+              <span className="text-xl shrink-0">
+                <IoSettings />
+              </span>
+              {!isMinimized && (
+                <span className="font-medium text-sm">Settings</span>
+              )}
+            </button>
+
+            <a
+              href="mailto:support@futuristeeth.com"
+              className={`
+                flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200
+                text-gray-800 hover:bg-teal-100 ${
+                  isMinimized ? "justify-center" : ""
+                }
+              `}
+              title={isMinimized ? "Help & Support" : ""}
+            >
+              <span className="text-xl shrink-0">
+                <IoHelpCircleOutline />
+              </span>
+              {!isMinimized && (
+                <span className="font-medium text-sm">Help & Support</span>
+              )}
+            </a>
+          </div>
+        </div>
+      </aside>
+
+      {/* Mobile overlay */}
+      {isOpen && (
+        <div
+          className="md:hidden fixed inset-0 bg-black/50 z-30"
+          onClick={() => setIsOpen(false)}
+        />
+      )}
+    </>
+  );
+}
