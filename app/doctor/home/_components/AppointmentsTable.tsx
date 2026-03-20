@@ -53,6 +53,14 @@ export default function AppointmentsTable({
 }: {
   appointments: any[];
 }) {
+  const formatAppointmentType = (type?: string) => {
+    if (!type) return "\u2014";
+    return type
+      .split("_")
+      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(" ");
+  };
+
   const getAge = (dob?: string) => {
     if (!dob) return 0;
     const birthDate = new Date(dob);
@@ -243,7 +251,7 @@ export default function AppointmentsTable({
                   {appointment.patient_age}
                 </td>
                 <td className="px-4 sm:px-6 py-3 text-black">
-                  {appointment.appointment_type}
+                  {formatAppointmentType(appointment.appointment_type)}
                 </td>
                 <td className="px-4 sm:px-6 py-3">
                   <StatusBadge status={appointment.status} />

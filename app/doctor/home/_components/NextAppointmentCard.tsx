@@ -18,6 +18,14 @@ interface NextAppointmentProps {
 export default function NextAppointmentCard({
   appointment,
 }: NextAppointmentProps) {
+  const formatAppointmentType = (type?: string) => {
+    if (!type) return "\u2014";
+    return type
+      .split("_")
+      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(" ");
+  };
+
   if (!appointment) {
     return (
       <div className="bg-linear-to-br from-emerald-50 to-emerald-100 border-2 border-emerald-300 rounded-lg p-8 h-full min-h-60 flex items-center justify-center">
@@ -65,7 +73,7 @@ export default function NextAppointmentCard({
         <div className="flex items-center gap-2">
           <FaTooth className="text-emerald-100 text-sm" />
           <span className="text-emerald-50 text-sm line-clamp-1">
-            {appointment.appointment_type}
+            {formatAppointmentType(appointment.appointment_type)}
           </span>
         </div>
       </div>
