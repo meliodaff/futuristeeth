@@ -1,6 +1,6 @@
-'use client';
+"use client";
 
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export type SearchOption = {
   id: string;
@@ -19,214 +19,373 @@ type Props = {
   onSelect: (id: string) => void;
 };
 
-const labelCls = 'block text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1.5';
+const labelCls =
+  "mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600";
 
-// Colored avatar from initials
 function Avatar({ name }: { name: string }) {
-  const initials = name.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
-  const palette  = [
-    'bg-emerald-100 text-emerald-700',
-    'bg-blue-100 text-blue-700',
-    'bg-violet-100 text-violet-700',
-    'bg-amber-100 text-amber-700',
-    'bg-rose-100 text-rose-700',
+  const initials = name
+    .split(" ")
+    .map((word) => word[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+
+  const palette = [
+    "bg-emerald-100 text-emerald-700",
+    "bg-teal-100 text-teal-700",
+    "bg-sky-100 text-sky-700",
+    "bg-amber-100 text-amber-700",
+    "bg-rose-100 text-rose-700",
   ];
+
   const color = palette[name.charCodeAt(0) % palette.length];
+
   return (
-    <span className={`w-7 h-7 ${color} rounded-full flex items-center justify-center text-xs font-semibold flex-shrink-0`}>
+    <span
+      className={`flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full text-xs font-semibold ${color}`}
+    >
       {initials}
     </span>
   );
 }
 
 export function SearchDropdown({
-  label, placeholder, value, options,
-  loading = false, required = false, disabled = false,
+  label,
+  placeholder,
+  value,
+  options,
+  loading = false,
+  required = false,
+  disabled = false,
   onSelect,
 }: Props) {
-  const [query,   setQuery]   = useState('');
-  const [open,    setOpen]    = useState(false);
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
   const [focused, setFocused] = useState(-1);
 
   const containerRef = useRef<HTMLDivElement>(null);
-  const inputRef     = useRef<HTMLInputElement>(null);
-  const listRef      = useRef<HTMLUListElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
 
-  const selected = options.find(o => o.id === value);
-
+  const selected = options.find((option) => option.id === value);
   const filtered = query.trim()
-    ? options.filter(o =>
-        o.primary.toLowerCase().includes(query.toLowerCase()) ||
-        (o.secondary ?? '').toLowerCase().includes(query.toLowerCase()),
+    ? options.filter(
+        (option) =>
+          option.primary.toLowerCase().includes(query.toLowerCase()) ||
+          (option.secondary ?? "").toLowerCase().includes(query.toLowerCase()),
       )
     : options;
 
-  // Close on outside click
   useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false); setQuery(''); setFocused(-1);
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(event.target as Node)
+      ) {
+        setOpen(false);
+        setQuery("");
+        setFocused(-1);
       }
     };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
+
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Auto-focus search input when opened
   useEffect(() => {
-    if (open) setTimeout(() => inputRef.current?.focus(), 10);
-    else setFocused(-1);
+    if (open) {
+      setTimeout(() => inputRef.current?.focus(), 10);
+    } else {
+      setFocused(-1);
+    }
   }, [open]);
 
-  // Scroll focused item into view
   useEffect(() => {
     if (focused >= 0 && listRef.current) {
-      const el = listRef.current.children[focused] as HTMLElement;
-      el?.scrollIntoView({ block: 'nearest' });
+      const element = listRef.current.children[focused] as HTMLElement;
+      element?.scrollIntoView({ block: "nearest" });
     }
   }, [focused]);
 
-  const handleSelect = useCallback((id: string) => {
-    onSelect(id); setOpen(false); setQuery(''); setFocused(-1);
-  }, [onSelect]);
+  const handleSelect = useCallback(
+    (id: string) => {
+      onSelect(id);
+      setOpen(false);
+      setQuery("");
+      setFocused(-1);
+    },
+    [onSelect],
+  );
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
+  const handleKeyDown = (event: React.KeyboardEvent) => {
     if (!open) return;
-    if      (e.key === 'ArrowDown') { e.preventDefault(); setFocused(f => Math.min(f + 1, filtered.length - 1)); }
-    else if (e.key === 'ArrowUp')   { e.preventDefault(); setFocused(f => Math.max(f - 1, -1)); }
-    else if (e.key === 'Enter' && focused >= 0) { e.preventDefault(); handleSelect(filtered[focused].id); }
-    else if (e.key === 'Escape')    { setOpen(false); setQuery(''); }
+
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      setFocused((current) => Math.min(current + 1, filtered.length - 1));
+      return;
+    }
+
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+      setFocused((current) => Math.max(current - 1, -1));
+      return;
+    }
+
+    if (event.key === "Enter" && focused >= 0) {
+      event.preventDefault();
+      handleSelect(filtered[focused].id);
+      return;
+    }
+
+    if (event.key === "Escape") {
+      setOpen(false);
+      setQuery("");
+    }
   };
 
   return (
     <div ref={containerRef} className="relative" onKeyDown={handleKeyDown}>
       <label className={labelCls}>
         {label}
-        {required && <span className="text-red-400 normal-case tracking-normal ml-0.5">*</span>}
+        {required && (
+          <span className="ml-0.5 normal-case tracking-normal text-red-400">
+            *
+          </span>
+        )}
       </label>
 
-      {/* ── Trigger button ── */}
       <div
         role="combobox"
         aria-expanded={open}
         aria-haspopup="listbox"
-        onClick={() => { if (!disabled) { setOpen(p => !p); setQuery(''); } }}
-        className={[
-          'w-full flex items-center gap-2 px-3 py-2.5 text-sm bg-white border rounded-lg transition',
-          disabled ? 'opacity-50 cursor-not-allowed bg-gray-50' : 'cursor-pointer',
-          open ? 'border-gray-300' : 'border-gray-200 hover:border-gray-300',
-          value ? 'text-gray-800' : 'text-gray-300',
-        ].join(' ')}
-      >
-        <svg className="w-4 h-4 text-gray-300 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-        </svg>
-        <span className="flex-1 truncate">
-          {selected
-            ? <span className="flex items-center gap-2"><Avatar name={selected.primary} /><span className="text-gray-800 font-medium truncate">{selected.primary}</span></span>
-            : <span className="text-gray-300">{placeholder}</span>
+        onClick={() => {
+          if (!disabled) {
+            setOpen((current) => !current);
+            setQuery("");
           }
+        }}
+        className={[
+          "flex w-full items-center gap-2 rounded-lg border bg-white px-3 py-2.5 text-sm transition",
+          disabled ? "cursor-not-allowed bg-slate-50 opacity-50" : "cursor-pointer",
+          open
+            ? "border-slate-500 ring-1 ring-slate-500"
+            : "border-slate-300 hover:border-slate-400",
+          value ? "text-slate-900" : "text-slate-400",
+        ].join(" ")}
+      >
+        <svg
+          className="h-4 w-4 flex-shrink-0 text-slate-400"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          strokeWidth={2}
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+          />
+        </svg>
+
+        <span className="flex-1 truncate">
+          {selected ? (
+            <span className="flex items-center gap-2">
+              <Avatar name={selected.primary} />
+              <span className="truncate font-medium text-slate-900">
+                {selected.primary}
+              </span>
+            </span>
+          ) : (
+            <span className="text-slate-400">{placeholder}</span>
+          )}
         </span>
+
         {value && !disabled && (
-          <button type="button" tabIndex={-1}
-            onClick={e => { e.stopPropagation(); onSelect(''); setQuery(''); }}
-            className="text-gray-300 hover:text-gray-500 transition flex-shrink-0"
+          <button
+            type="button"
+            tabIndex={-1}
+            onClick={(event) => {
+              event.stopPropagation();
+              onSelect("");
+              setQuery("");
+            }}
+            className="flex-shrink-0 text-slate-400 transition hover:text-slate-600"
           >
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+            <svg
+              className="h-3.5 w-3.5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2.5}
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M6 18L18 6M6 6l12 12"
+              />
             </svg>
           </button>
         )}
-        <svg className={`w-4 h-4 text-gray-300 flex-shrink-0 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
-          fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+
+        <svg
+          className={`h-4 w-4 flex-shrink-0 text-slate-400 transition-transform duration-200 ${open ? "rotate-180" : ""}`}
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          strokeWidth={2}
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M19 9l-7 7-7-7"
+          />
         </svg>
       </div>
 
-      {/* ── Dropdown panel ── */}
       {open && (
-        <div className="absolute z-50 mt-1 w-full bg-white border border-gray-200 rounded-xl shadow-xl overflow-hidden">
-
-          {/* Search input */}
-          <div className="p-2 border-b border-gray-100">
-            <div className="flex items-center gap-2 px-3 py-1.5 bg-gray-50 border border-gray-200 rounded-lg">
-              <svg className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        <div className="absolute z-50 mt-1 w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
+          <div className="border-b border-slate-200 p-2">
+            <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+              <svg
+                className="h-3.5 w-3.5 flex-shrink-0 text-slate-400"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+                />
               </svg>
               <input
                 ref={inputRef}
                 type="text"
-                placeholder="Search…"
+                placeholder="Search..."
                 value={query}
-                onChange={e => { setQuery(e.target.value); setFocused(-1); }}
-                onClick={e => e.stopPropagation()}
-                className="flex-1 text-sm bg-transparent focus:outline-none placeholder:text-gray-300 text-gray-800"
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setFocused(-1);
+                }}
+                onClick={(event) => event.stopPropagation()}
+                className="flex-1 bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
               />
               {query && (
-                <button type="button"
-                  onClick={e => { e.stopPropagation(); setQuery(''); setFocused(-1); }}
-                  className="text-gray-300 hover:text-gray-500 transition"
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setQuery("");
+                    setFocused(-1);
+                  }}
+                  className="text-slate-400 transition hover:text-slate-600"
                 >
-                  <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                  <svg
+                    className="h-3 w-3"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={3}
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M6 18L18 6M6 6l12 12"
+                    />
                   </svg>
                 </button>
               )}
             </div>
           </div>
 
-          {/* Result count */}
           {query && !loading && (
-            <div className="px-4 py-1.5 bg-gray-50 border-b border-gray-100">
-              <p className="text-xs text-gray-400">
-                {filtered.length === 0 ? 'No results' : `${filtered.length} result${filtered.length !== 1 ? 's' : ''}`}
+            <div className="border-b border-slate-200 bg-slate-50 px-4 py-1.5">
+              <p className="text-xs text-slate-500">
+                {filtered.length === 0
+                  ? "No results"
+                  : `${filtered.length} result${filtered.length !== 1 ? "s" : ""}`}
               </p>
             </div>
           )}
 
-          {/* List */}
           <ul ref={listRef} role="listbox" className="max-h-52 overflow-y-auto">
             {loading ? (
-              [1, 2, 3].map(i => (
-                <li key={i} className="px-4 py-2.5 flex items-center gap-3">
-                  <div className="w-7 h-7 rounded-full bg-gray-100 animate-pulse flex-shrink-0" />
+              [1, 2, 3].map((item) => (
+                <li key={item} className="flex items-center gap-3 px-4 py-2.5">
+                  <div className="h-7 w-7 flex-shrink-0 animate-pulse rounded-full bg-slate-100" />
                   <div className="flex-1 space-y-1.5">
-                    <div className="h-3 bg-gray-100 rounded animate-pulse w-3/4" />
-                    <div className="h-2.5 bg-gray-100 rounded animate-pulse w-1/2" />
+                    <div className="h-3 w-3/4 animate-pulse rounded bg-slate-100" />
+                    <div className="h-2.5 w-1/2 animate-pulse rounded bg-slate-100" />
                   </div>
                 </li>
               ))
             ) : filtered.length === 0 ? (
               <li className="px-4 py-6 text-center">
-                <svg className="w-8 h-8 text-gray-200 mx-auto mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                <svg
+                  className="mx-auto mb-2 h-8 w-8 text-slate-200"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={1.5}
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+                  />
                 </svg>
-                <p className="text-sm text-gray-400">No results found</p>
-                {query && <p className="text-xs text-gray-300 mt-0.5">Try a different search term</p>}
+                <p className="text-sm text-slate-500">No results found</p>
+                {query && (
+                  <p className="mt-0.5 text-xs text-slate-400">
+                    Try a different search term.
+                  </p>
+                )}
               </li>
             ) : (
-              filtered.map((o, idx) => (
+              filtered.map((option, index) => (
                 <li
-                  key={o.id}
+                  key={option.id}
                   role="option"
-                  aria-selected={o.id === value}
-                  onClick={() => handleSelect(o.id)}
+                  aria-selected={option.id === value}
+                  onClick={() => handleSelect(option.id)}
                   className={[
-                    'px-4 py-2.5 flex items-center gap-3 cursor-pointer transition-colors',
-                    idx === focused ? 'bg-emerald-50' : '',
-                    o.id === value ? 'bg-emerald-50' : 'hover:bg-gray-50',
-                  ].join(' ')}
+                    "flex cursor-pointer items-center gap-3 px-4 py-2.5 transition-colors",
+                    index === focused ? "bg-teal-50" : "",
+                    option.id === value ? "bg-teal-50" : "hover:bg-slate-50",
+                  ].join(" ")}
                 >
-                  <Avatar name={o.primary} />
-                  <div className="flex-1 min-w-0">
-                    <p className={`text-sm truncate ${o.id === value ? 'font-semibold text-emerald-700' : 'font-medium text-gray-800'}`}>
-                      {o.primary}
+                  <Avatar name={option.primary} />
+                  <div className="min-w-0 flex-1">
+                    <p
+                      className={`truncate text-sm ${
+                        option.id === value
+                          ? "font-semibold text-teal-700"
+                          : "font-medium text-slate-800"
+                      }`}
+                    >
+                      {option.primary}
                     </p>
-                    {o.secondary && <p className="text-xs text-gray-400 mt-0.5 truncate">{o.secondary}</p>}
+                    {option.secondary && (
+                      <p className="mt-0.5 truncate text-xs text-slate-500">
+                        {option.secondary}
+                      </p>
+                    )}
                   </div>
-                  {o.id === value && (
-                    <svg className="w-4 h-4 text-emerald-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                  {option.id === value && (
+                    <svg
+                      className="h-4 w-4 flex-shrink-0 text-teal-500"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      strokeWidth={2.5}
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M5 13l4 4L19 7"
+                      />
                     </svg>
                   )}
                 </li>

@@ -71,6 +71,7 @@ type ProfileTabsProps = {
     dueDate: string;
   }>;
   treatments: Array<{
+    displayId: string;
     treatmentId: string;
     treatmentDate: string;
     appointmentId: string;

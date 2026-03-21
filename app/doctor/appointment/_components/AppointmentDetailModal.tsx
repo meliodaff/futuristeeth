@@ -130,6 +130,16 @@ export default function AppointmentDetailModal({
             patient_id: appointment.patient_id,
             doctor_id: appointment.doctor_id,
             patient: appointment.patient,
+            appointmentDateLabel: new Date(appointment.time).toLocaleString(
+              "en-US",
+              {
+                month: "long",
+                day: "numeric",
+                year: "numeric",
+                hour: "numeric",
+                minute: "2-digit",
+              },
+            ),
           }}
           onClose={() => setShowTreatmentModal(false)}
           onSuccess={() => {
