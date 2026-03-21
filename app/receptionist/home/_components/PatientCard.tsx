@@ -16,36 +16,39 @@ export default function PatientCard({ patient }: PatientCardProps) {
     <>
       <div
         onClick={() => setIsModalOpen(true)}
-        className="cursor-pointer rounded-lg border-2 border-green-100 bg-white p-5 shadow-sm transition-all hover:border-green-300 hover:shadow-md"
+        className="cursor-pointer rounded-lg border border-[#3B82F6]/20 bg-white p-4 shadow-sm transition-all hover:border-[#3B82F6]/50 hover:shadow-md"
       >
         <div className="flex items-start gap-3">
-          <div className="rounded-full bg-green-100 p-2 text-green-600">
-            <FaUser className="text-lg" />
+          <div className="rounded-full bg-[#3B82F6]/10 p-2 text-[#3B82F6]">
+            <FaUser className="text-base" />
           </div>
           <div className="flex-1">
             <h3 className="font-semibold text-gray-900">
               {patient.first_name} {patient.last_name}
             </h3>
-            <p className="text-sm text-gray-500">ID: {patient.display_id}</p>
+            <p className="text-xs text-gray-400 mt-0.5">
+              ID: {patient.display_id}
+            </p>
           </div>
         </div>
 
-        <div className="mt-4 space-y-2 text-sm text-gray-600">
+        <div className="mt-3 space-y-1.5 text-sm text-gray-600">
           {patient.phone && (
             <div className="flex items-center gap-2">
-              <FaPhone className="text-teal-600" />
+              <FaPhone className="text-[#14B8A6] shrink-0" />
               <span>{patient.phone}</span>
             </div>
           )}
           {patient.email && (
             <div className="flex items-center gap-2">
-              <FaEnvelope className="text-green-600" />
+              <FaEnvelope className="text-[#3B82F6] shrink-0" />
               <span className="truncate">{patient.email}</span>
             </div>
           )}
           {patient.date_of_birth && (
-            <div className="text-xs text-gray-500">
-              DOB: {new Date(patient.date_of_birth).toLocaleDateString()}
+            <div className="text-xs text-gray-400">
+              DOB:{" "}
+              {new Date(patient.date_of_birth).toLocaleDateString()}
             </div>
           )}
         </div>

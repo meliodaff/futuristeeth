@@ -1,7 +1,7 @@
 "use client";
 
 import { Patient } from "./types";
-import { FaTimes } from "react-icons/fa";
+import { FaTimes, FaUser, FaEnvelope, FaPhone, FaMapMarkerAlt } from "react-icons/fa";
 
 interface PatientDetailModalProps {
   patient: Patient;
@@ -17,87 +17,113 @@ export default function PatientDetailModal({
     : "N/A";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-md">
-      <div className="max-h-96 w-full max-w-md overflow-y-auto rounded-2xl bg-white shadow-xl">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-sm p-4"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-md rounded-2xl bg-white shadow-xl overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Modal Header */}
-        <div className="flex items-center justify-between border-b border-green-100 bg-gradient-to-r from-green-50 to-teal-50 p-4">
-          <h2 className="text-xl font-semibold text-green-900">Patient Details</h2>
+        <div className="flex items-center justify-between border-b border-[#3B82F6]/20 bg-[#3B82F6]/5 px-5 py-4">
+          <h2 className="text-lg font-semibold text-[#3B82F6]">
+            Patient Details
+          </h2>
           <button
             onClick={onClose}
-            className="text-green-400 transition-colors hover:text-green-600"
+            className="text-[#3B82F6]/50 transition-colors hover:text-[#3B82F6]"
           >
             <FaTimes className="text-lg" />
           </button>
         </div>
 
         {/* Modal Body */}
-        <div className="space-y-4 p-4">
+        <div className="space-y-3 p-5">
+
           {/* Personal Information */}
-          <div className="rounded-lg bg-gray-50 p-4">
-            <h3 className="font-semibold text-gray-900">Personal Information</h3>
-            <div className="mt-2 space-y-2 text-sm text-gray-600">
-              <div>
-                <span className="font-medium text-gray-700">Full Name:</span>{" "}
-                {patient.first_name} {patient.last_name}
+          <div className="rounded-lg bg-gray-50 px-4 py-3">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-2">
+              Personal Information
+            </h3>
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2 text-sm">
+                <FaUser className="text-[#3B82F6] shrink-0 text-xs" />
+                <span className="text-gray-500 w-24 shrink-0">Full Name</span>
+                <span className="font-medium text-gray-900">
+                  {patient.first_name} {patient.last_name}
+                </span>
               </div>
-              <div>
-                <span className="font-medium text-gray-700">Patient ID:</span>{" "}
-                {patient.display_id}
+              <div className="flex items-center gap-2 text-sm">
+                <span className="w-3 shrink-0" />
+                <span className="text-gray-500 w-24 shrink-0">Patient ID</span>
+                <span className="font-medium text-gray-900">
+                  {patient.display_id}
+                </span>
               </div>
-              <div>
-                <span className="font-medium text-gray-700">Date of Birth:</span>{" "}
-                {dateOfBirth}
+              <div className="flex items-center gap-2 text-sm">
+                <span className="w-3 shrink-0" />
+                <span className="text-gray-500 w-24 shrink-0">Date of Birth</span>
+                <span className="font-medium text-gray-900">{dateOfBirth}</span>
               </div>
               {patient.gender && (
-                <div>
-                  <span className="font-medium text-gray-700">Gender:</span>{" "}
-                  <span className="capitalize">{patient.gender}</span>
+                <div className="flex items-center gap-2 text-sm">
+                  <span className="w-3 shrink-0" />
+                  <span className="text-gray-500 w-24 shrink-0">Gender</span>
+                  <span className="font-medium text-gray-900 capitalize">
+                    {patient.gender}
+                  </span>
                 </div>
               )}
             </div>
           </div>
 
           {/* Contact Information */}
-          <div className="rounded-lg bg-gray-50 p-4">
-            <h3 className="font-semibold text-gray-900">Contact Information</h3>
-            <div className="mt-2 space-y-2 text-sm text-gray-600">
-              {patient.email ? (
-                <div>
-                  <span className="font-medium text-gray-700">Email:</span>{" "}
-                  {patient.email}
+          <div className="rounded-lg bg-gray-50 px-4 py-3">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-2">
+              Contact Information
+            </h3>
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2 text-sm">
+                <FaEnvelope className="text-[#3B82F6] shrink-0 text-xs" />
+                <span className="text-gray-500 w-24 shrink-0">Email</span>
+                <span className="font-medium text-gray-900 truncate">
+                  {patient.email || (
+                    <span className="text-gray-400 font-normal">No email on file</span>
+                  )}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 text-sm">
+                <FaPhone className="text-[#14B8A6] shrink-0 text-xs" />
+                <span className="text-gray-500 w-24 shrink-0">Phone</span>
+                <span className="font-medium text-gray-900">
+                  {patient.phone || (
+                    <span className="text-gray-400 font-normal">No phone on file</span>
+                  )}
+                </span>
+              </div>
+              {patient.address && (
+                <div className="flex items-start gap-2 text-sm">
+                  <FaMapMarkerAlt className="text-[#EF4444] shrink-0 text-xs mt-0.5" />
+                  <span className="text-gray-500 w-24 shrink-0">Address</span>
+                  <span className="font-medium text-gray-900">
+                    {patient.address}
+                  </span>
                 </div>
-              ) : (
-                <div className="text-gray-500">No email on file</div>
-              )}
-              {patient.phone ? (
-                <div>
-                  <span className="font-medium text-gray-700">Phone:</span>{" "}
-                  {patient.phone}
-                </div>
-              ) : (
-                <div className="text-gray-500">No phone on file</div>
               )}
             </div>
           </div>
-
-          {/* Address */}
-          {patient.address && (
-            <div className="rounded-lg bg-gray-50 p-4">
-              <h3 className="font-semibold text-gray-900">Address</h3>
-              <p className="mt-2 text-sm text-gray-600">{patient.address}</p>
-            </div>
-          )}
         </div>
 
         {/* Modal Footer */}
-        <div className="flex gap-2 border-t border-gray-200 p-4">
+        <div className="flex gap-2 border-t border-gray-100 px-5 py-4">
           <button
             onClick={onClose}
-            className="flex-1 rounded-lg bg-gray-200 px-4 py-2 text-center font-medium text-gray-900 transition-colors hover:bg-gray-300"
+            className="flex-1 rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-200"
           >
             Close
           </button>
-          <button className="flex-1 rounded-lg bg-blue-600 px-4 py-2 text-center font-medium text-white transition-colors hover:bg-blue-700">
+          <button className="flex-1 rounded-lg bg-[#3B82F6] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#3B82F6]/90">
             Edit
           </button>
         </div>
