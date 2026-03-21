@@ -7,6 +7,7 @@ import {
   AppointmentView,
   NewAppointmentForm,
   BLANK_FORM,
+  getStatusStyle,
   toViewAppointment,
 } from "@/app/doctor/appointment/types";
 
@@ -251,6 +252,18 @@ export default function AppointmentsClient() {
       {selectedAppointment && (
         <AppointmentDetailModal
           appointment={selectedAppointment}
+          onStatusUpdated={async (status) => {
+            await loadAppointments();
+            setSelectedAppointment((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    status,
+                    statusLabel: getStatusStyle(status).label,
+                  }
+                : prev,
+            );
+          }}
           onClose={() => setSelectedAppointment(null)}
         />
       )}

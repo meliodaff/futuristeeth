@@ -1,28 +1,39 @@
 "use client";
 
 import { useState } from "react";
-import { AppointmentView, getStatusStyle, formatLabel } from "../types";
+import { supabase } from "../../../../lib/supabase/client";
+import {
+  AppointmentView,
+  DB_STATUS_VALUES,
+  formatLabel,
+  getStatusStyle,
+} from "../types";
 import TreatmentRecordModal from "./TreatmentRecordModal";
 
 type Props = {
   appointment: AppointmentView;
   onClose: () => void;
+  onStatusUpdated: (status: string) => void;
 };
 
 export default function AppointmentDetailModal({
   appointment,
   onClose,
+  onStatusUpdated,
 }: Props) {
   const [showTreatmentModal, setShowTreatmentModal] = useState(false);
-  const s = getStatusStyle(appointment.status);
-  const canRecordTreatment =
-    appointment.status === "in_progress" || appointment.status === "completed";
+  const [currentStatus, setCurrentStatus] = useState(appointment.status);
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+  const [statusError, setStatusError] = useState<string | null>(null);
 
-  // Safely resolve display values with fallbacks
+  const statusStyle = getStatusStyle(currentStatus);
+  const canRecordTreatment =
+    currentStatus === "in_progress" || currentStatus === "completed";
+
   const typeDisplay =
-    appointment.typeLabel || formatLabel(appointment.type) || "—";
+    appointment.typeLabel || formatLabel(appointment.type) || "-";
   const statusDisplay =
-    appointment.statusLabel || formatLabel(appointment.status) || "—";
+    getStatusStyle(currentStatus).label || formatLabel(currentStatus) || "-";
 
   const rows = [
     {
@@ -35,73 +46,132 @@ export default function AppointmentDetailModal({
         minute: "2-digit",
       }),
     },
-    { label: "Duration", value: appointment.duration || "—" },
+    { label: "Duration", value: appointment.duration || "-" },
     { label: "Type", value: typeDisplay },
   ];
 
+  const handleStatusUpdate = async (
+    nextStatus: (typeof DB_STATUS_VALUES)[number],
+  ) => {
+    const normalizedNextStatus = nextStatus.toLowerCase();
+    if (normalizedNextStatus === currentStatus) return;
+
+    setIsUpdatingStatus(true);
+    setStatusError(null);
+
+    const { error } = await supabase
+      .from("appointments")
+      .update({ status: nextStatus })
+      .eq("appointment_id", appointment.appointment_id);
+
+    if (error) {
+      setStatusError(error.message);
+      setIsUpdatingStatus(false);
+      return;
+    }
+
+    setCurrentStatus(normalizedNextStatus);
+    onStatusUpdated(normalizedNextStatus);
+    setIsUpdatingStatus(false);
+  };
+
   return (
     <div
-      className="fixed inset-0 bg-black/30 backdrop-blur-[2px] flex items-center justify-center z-50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4 backdrop-blur-[2px]"
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl"
+        onClick={(event) => event.stopPropagation()}
       >
-        {/* ── Header ── */}
-        <div className="px-6 py-5" style={{ backgroundColor: s.event }}>
-          <h3 className="text-base font-bold text-white tracking-wide">
+        <div className="px-6 py-5" style={{ backgroundColor: statusStyle.event }}>
+          <h3 className="text-base font-bold tracking-wide text-white">
             Appointment Details
           </h3>
-          <p className="text-white/80 text-sm mt-0.5 font-medium">
+          <p className="mt-0.5 text-sm font-medium text-white/80">
             {appointment.patient}
           </p>
         </div>
 
-        {/* ── Body ── */}
-        <div className="px-6 py-5 space-y-4">
-          {/* Info rows */}
+        <div className="space-y-4 px-6 py-5">
           {rows.map(({ label, value }) => (
             <div
               key={label}
-              className="flex justify-between items-start gap-4 text-sm"
+              className="flex items-start justify-between gap-4 text-sm"
             >
-              <span className="font-semibold shrink-0">{label}</span>
-              <span className="text-gray-800 font-medium text-right">
+              <span className="shrink-0 font-semibold">{label}</span>
+              <span className="text-right font-medium text-gray-800">
                 {value}
               </span>
             </div>
           ))}
 
-          {/* Status row with badge */}
-          <div className="flex justify-between items-center text-sm">
+          <div className="flex items-center justify-between text-sm">
             <span className="font-semibold">Status</span>
             <span
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${s.bg} ${s.text}`}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${statusStyle.bg} ${statusStyle.text}`}
             >
               <span
-                className="w-2 h-2 rounded-full flex-shrink-0"
-                style={{ backgroundColor: s.event }}
+                className="h-2 w-2 flex-shrink-0 rounded-full"
+                style={{ backgroundColor: statusStyle.event }}
               />
               {statusDisplay}
             </span>
           </div>
 
-          {/* Divider */}
           <div className="border-t border-gray-100" />
 
-          {/* Notes */}
+          <div>
+            <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide">
+              Update Status
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {DB_STATUS_VALUES.map((status) => {
+                const normalizedStatus = status.toLowerCase();
+                const style = getStatusStyle(normalizedStatus);
+                const active = normalizedStatus === currentStatus;
+
+                return (
+                  <button
+                    key={status}
+                    type="button"
+                    onClick={() => handleStatusUpdate(status)}
+                    disabled={isUpdatingStatus || active}
+                    className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-all ${
+                      active
+                        ? `${style.bg} ${style.text} border-transparent ring-2 ${style.ring}`
+                        : "border-gray-200 bg-white text-gray-500 hover:border-gray-300 hover:text-gray-700"
+                    } disabled:cursor-not-allowed disabled:opacity-60`}
+                  >
+                    <span
+                      className={`h-2 w-2 flex-shrink-0 rounded-full ${
+                        active ? style.dot : "bg-gray-300"
+                      }`}
+                    />
+                    {style.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {statusError && (
+              <div className="mt-3 rounded-lg border border-red-100 bg-red-50 px-3 py-2.5 text-xs text-red-600">
+                {statusError}
+              </div>
+            )}
+          </div>
+
           {appointment.notes ? (
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide mb-1.5">
+              <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide">
                 Notes
               </p>
-              <p className="text-sm text-gray-700 leading-relaxed">
+              <p className="text-sm leading-relaxed text-gray-700">
                 {appointment.notes}
               </p>
             </div>
           ) : (
-            <p className="text-xs text-gray-400 italic">
+            <p className="text-xs italic text-gray-400">
               No notes for this appointment.
             </p>
           )}
@@ -114,16 +184,15 @@ export default function AppointmentDetailModal({
           )}
         </div>
 
-        {/* ── Footer ── */}
-        <div className="px-6 pb-6 flex gap-3">
+        <div className="flex gap-3 px-6 pb-6">
           <button
-            className="flex-1 py-2.5 bg-gray-400 text-white text-sm font-semibold rounded-xl hover:bg-gray-500 active:scale-[0.98] transition-all"
+            className="flex-1 rounded-xl bg-gray-400 py-2.5 text-sm font-semibold text-white transition-all hover:bg-gray-500 active:scale-[0.98]"
             onClick={onClose}
           >
             Close
           </button>
           <button
-            className={`flex-1 py-2.5 text-sm font-semibold rounded-xl transition-all ${
+            className={`flex-1 rounded-xl py-2.5 text-sm font-semibold transition-all ${
               canRecordTreatment
                 ? "bg-blue-600 text-white hover:bg-blue-700 active:scale-[0.98]"
                 : "cursor-not-allowed bg-gray-200 text-gray-400"
@@ -140,7 +209,6 @@ export default function AppointmentDetailModal({
         </div>
       </div>
 
-      {/* Treatment Record Modal */}
       {showTreatmentModal && (
         <TreatmentRecordModal
           appointment={{
