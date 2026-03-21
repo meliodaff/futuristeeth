@@ -123,6 +123,7 @@ type TreatmentRecord = {
   id?: string | null;
   display_id?: string | null;
   appointment_id?: string | null;
+  treatment_name?: string | null;
   treatment_date?: string | null;
   performed_at?: string | null;
   created_at?: string | null;
@@ -835,6 +836,7 @@ export default async function PatientProfileDetailsPage({
         appointmentId: String(row.appointment_id || ""),
         teethTreated: teethTreated || "-",
         procedure:
+          prettifyEnumLabel(normalizeMedicalValue(row.treatment_name)) ||
           normalizeMedicalValue(row.procedure_name) ||
           normalizeMedicalValue(row.procedure) ||
           normalizeMedicalValue(row.treatment_type) ||

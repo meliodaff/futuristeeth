@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 type TreatmentRecordModalProps = {
   appointment: {
@@ -8,12 +8,45 @@ type TreatmentRecordModalProps = {
     patient_id: string;
     doctor_id: string;
     patient: string;
+    appointmentDateLabel: string;
   };
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess: (nextStatus?: string) => void;
 };
 
-const TOOTH_CODES = [
+type ProcedureGroupKey = "surface" | "plain";
+type SurfaceCode = "M" | "I" | "O" | "D" | "B" | "L";
+type SurfaceValue =
+  | "mesial"
+  | "incisal"
+  | "occlusal"
+  | "distal"
+  | "buccal"
+  | "lingual";
+
+type ProcedureOption = {
+  value: string;
+  label: string;
+  group: ProcedureGroupKey;
+  defaultPrice: number;
+  requiresSurface: boolean;
+};
+
+type ToothSelection = {
+  tooth: string;
+  surfaces: SurfaceValue[] | null;
+};
+
+type ProcedureCard = {
+  id: string;
+  procedure: string;
+  price: string;
+  selectedTeeth: string[];
+  toothSurfaces: Record<string, SurfaceCode[]>;
+  isCollapsed: boolean;
+};
+
+const UPPER_TEETH = [
   "11",
   "12",
   "13",
@@ -30,6 +63,9 @@ const TOOTH_CODES = [
   "26",
   "27",
   "28",
+];
+
+const LOWER_TEETH = [
   "31",
   "32",
   "33",
@@ -48,64 +84,296 @@ const TOOTH_CODES = [
   "48",
 ];
 
-const PROCEDURE_OPTIONS = [
-  "checkup",
-  "cleaning",
-  "filling",
-  "extraction",
-  "crown",
-  "root_canal",
-  "orthodontics",
-  "dentures",
-  "whitening",
-  "implant",
-  "veneer",
-  "scaling",
-  "polishing",
-  "other",
+const SURFACE_CODE_TO_VALUE: Record<SurfaceCode, SurfaceValue> = {
+  M: "mesial",
+  I: "incisal",
+  O: "occlusal",
+  D: "distal",
+  B: "buccal",
+  L: "lingual",
+};
+
+const PROCEDURE_OPTIONS: ProcedureOption[] = [
+  {
+    value: "composite_filling",
+    label: "Composite filling",
+    group: "surface",
+    defaultPrice: 1500,
+    requiresSurface: true,
+  },
+  {
+    value: "sealant",
+    label: "Sealant",
+    group: "surface",
+    defaultPrice: 900,
+    requiresSurface: true,
+  },
+  {
+    value: "veneer",
+    label: "Veneer",
+    group: "surface",
+    defaultPrice: 8000,
+    requiresSurface: true,
+  },
+  {
+    value: "inlay_onlay",
+    label: "Inlay/onlay",
+    group: "surface",
+    defaultPrice: 6500,
+    requiresSurface: true,
+  },
+  {
+    value: "crown_preparation",
+    label: "Crown preparation",
+    group: "surface",
+    defaultPrice: 5000,
+    requiresSurface: true,
+  },
+  {
+    value: "tooth_extraction",
+    label: "Tooth extraction",
+    group: "plain",
+    defaultPrice: 2500,
+    requiresSurface: false,
+  },
+  {
+    value: "oral_prophylaxis",
+    label: "Oral prophylaxis",
+    group: "plain",
+    defaultPrice: 1500,
+    requiresSurface: false,
+  },
+  {
+    value: "x_ray",
+    label: "X-ray",
+    group: "plain",
+    defaultPrice: 800,
+    requiresSurface: false,
+  },
+  {
+    value: "root_canal",
+    label: "Root canal",
+    group: "plain",
+    defaultPrice: 9000,
+    requiresSurface: false,
+  },
+  {
+    value: "consultation",
+    label: "Consultation",
+    group: "plain",
+    defaultPrice: 500,
+    requiresSurface: false,
+  },
 ];
+
+const makeCardId = () =>
+  `card-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+const createProcedureCard = (): ProcedureCard => ({
+  id: makeCardId(),
+  procedure: "",
+  price: "",
+  selectedTeeth: [],
+  toothSurfaces: {},
+  isCollapsed: false,
+});
+
+const getProcedureMeta = (procedure: string) =>
+  PROCEDURE_OPTIONS.find((option) => option.value === procedure) ?? null;
+
+const formatCurrency = (amount: number) =>
+  new Intl.NumberFormat("en-PH", {
+    style: "currency",
+    currency: "PHP",
+    minimumFractionDigits: 2,
+  }).format(amount);
+
+const formatSurfaceLabel = (surfaces: SurfaceCode[] | undefined) =>
+  surfaces && surfaces.length > 0 ? surfaces.join(", ") : "No surfaces";
+
+const parsePrice = (value: string) => {
+  const parsed = Number.parseFloat(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+};
+
+const isAnteriorTooth = (tooth: string) =>
+  ["1", "2", "3"].includes(tooth.charAt(1));
+
+const getSurfaceOptions = (tooth: string): SurfaceCode[] =>
+  isAnteriorTooth(tooth) ? ["M", "I", "D", "B", "L"] : ["M", "O", "D", "B", "L"];
 
 export default function TreatmentRecordModal({
   appointment,
   onClose,
   onSuccess,
 }: TreatmentRecordModalProps) {
-  const [form, setForm] = useState({
-    treatment_name: "",
-    description: "",
-    tooth_codes: [] as string[],
-    cost: "",
-    duration_minutes: "",
-    notes: "",
-  });
-
+  const [cards, setCards] = useState<ProcedureCard[]>([createProcedureCard()]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
-  const handleProcedureChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    setForm((prev) => ({ ...prev, treatment_name: e.target.value }));
+  const groupedProcedures = useMemo(
+    () => ({
+      surface: PROCEDURE_OPTIONS.filter((option) => option.group === "surface"),
+      plain: PROCEDURE_OPTIONS.filter((option) => option.group === "plain"),
+    }),
+    [],
+  );
+
+  const totals = useMemo(() => {
+    const subtotal = cards.reduce((sum, card) => sum + parsePrice(card.price), 0);
+    return { subtotal, grandTotal: subtotal };
+  }, [cards]);
+
+  const updateCard = (
+    cardId: string,
+    updater: (card: ProcedureCard) => ProcedureCard,
+  ) => {
+    setCards((prev) =>
+      prev.map((card) => (card.id === cardId ? updater(card) : card)),
+    );
   };
 
-  const handleToothToggle = (code: string) => {
-    setForm((prev) => ({
-      ...prev,
-      tooth_codes: prev.tooth_codes.includes(code)
-        ? prev.tooth_codes.filter((c) => c !== code)
-        : [...prev.tooth_codes, code],
+  const addProcedureCard = () => {
+    setCards((prev) => [
+      ...prev.map((card) => ({ ...card, isCollapsed: true })),
+      createProcedureCard(),
+    ]);
+  };
+
+  const removeProcedureCard = (cardId: string) => {
+    setCards((prev) => {
+      if (prev.length === 1) {
+        return [createProcedureCard()];
+      }
+
+      return prev
+        .filter((card) => card.id !== cardId)
+        .map((card, index, arr) =>
+          index === arr.length - 1 ? { ...card, isCollapsed: false } : card,
+        );
+    });
+  };
+
+  const toggleCard = (cardId: string) => {
+    setCards((prev) =>
+      prev.map((card) =>
+        card.id === cardId
+          ? { ...card, isCollapsed: !card.isCollapsed }
+          : card,
+      ),
+    );
+  };
+
+  const handleProcedureChange = (cardId: string, procedure: string) => {
+    const meta = getProcedureMeta(procedure);
+
+    updateCard(cardId, (card) => ({
+      ...card,
+      procedure,
+      price: meta ? String(meta.defaultPrice) : "",
+      toothSurfaces: meta?.requiresSurface ? card.toothSurfaces : {},
     }));
   };
 
-  const handleFormChange = (
-    field: keyof typeof form,
-    value: string | string[],
-  ) => {
-    setForm((prev) => ({ ...prev, [field]: value }));
+  const handlePriceChange = (cardId: string, value: string) => {
+    updateCard(cardId, (card) => ({ ...card, price: value }));
   };
 
+  const toggleToothSelection = (cardId: string, tooth: string) => {
+    updateCard(cardId, (card) => {
+      const isSelected = card.selectedTeeth.includes(tooth);
+      const selectedTeeth = isSelected
+        ? card.selectedTeeth.filter((item) => item !== tooth)
+        : [...card.selectedTeeth, tooth].sort((a, b) => a.localeCompare(b));
+
+      const toothSurfaces = { ...card.toothSurfaces };
+      if (isSelected) {
+        delete toothSurfaces[tooth];
+      } else if (getProcedureMeta(card.procedure)?.requiresSurface) {
+        toothSurfaces[tooth] = toothSurfaces[tooth] ?? [];
+      }
+
+      return { ...card, selectedTeeth, toothSurfaces };
+    });
+  };
+
+  const toggleSurface = (
+    cardId: string,
+    tooth: string,
+    surface: SurfaceCode,
+  ) => {
+    updateCard(cardId, (card) => {
+      const current = card.toothSurfaces[tooth] ?? [];
+      const next = current.includes(surface)
+        ? current.filter((item) => item !== surface)
+        : [...current, surface];
+
+      return {
+        ...card,
+        toothSurfaces: {
+          ...card.toothSurfaces,
+          [tooth]: next.sort(),
+        },
+      };
+    });
+  };
+
+  const validateCards = () => {
+    for (let index = 0; index < cards.length; index += 1) {
+      const card = cards[index];
+      const meta = getProcedureMeta(card.procedure);
+
+      if (!meta) {
+        return `Procedure ${index + 1}: select a procedure.`;
+      }
+
+      if (!card.price || parsePrice(card.price) <= 0) {
+        return `Procedure ${index + 1}: enter a valid price.`;
+      }
+
+      if (meta.requiresSurface) {
+        const missingSurfaceTooth = card.selectedTeeth.find((tooth) => {
+          const surfaces = card.toothSurfaces[tooth] ?? [];
+          return surfaces.length === 0;
+        });
+
+        if (missingSurfaceTooth) {
+          return `Procedure ${index + 1}: select at least one surface for tooth ${missingSurfaceTooth}.`;
+        }
+      }
+    }
+
+    return null;
+  };
+
+  const buildSavePayload = () => ({
+    patient_id: appointment.patient_id,
+    doctor_id: appointment.doctor_id,
+    treatments: cards.map((card) => {
+      const meta = getProcedureMeta(card.procedure);
+      const teeth: ToothSelection[] = card.selectedTeeth.map((tooth) => ({
+        tooth,
+        surfaces: meta?.requiresSurface
+          ? (card.toothSurfaces[tooth] ?? []).map(
+              (surface) => SURFACE_CODE_TO_VALUE[surface],
+            )
+          : null,
+      }));
+
+      return {
+        appointment_id: appointment.appointment_id,
+        procedure: card.procedure,
+        teeth,
+        price: parsePrice(card.price),
+      };
+    }),
+  });
+
   const handleSave = async () => {
-    if (!form.treatment_name.trim()) {
-      setError("Procedure/Treatment name is required");
+    const validationError = validateCards();
+    if (validationError) {
+      setError(validationError);
       return;
     }
 
@@ -116,33 +384,27 @@ export default function TreatmentRecordModal({
       const response = await fetch("/api/treatments", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          appointment_id: appointment.appointment_id,
-          patient_id: appointment.patient_id,
-          doctor_id: appointment.doctor_id,
-          treatment_name: form.treatment_name,
-          description: form.description || null,
-          tooth_codes: form.tooth_codes.length > 0 ? form.tooth_codes : null,
-          cost: form.cost ? parseFloat(form.cost) : null,
-          duration_minutes: form.duration_minutes
-            ? parseInt(form.duration_minutes)
-            : null,
-          notes: form.notes || null,
-        }),
+        body: JSON.stringify(buildSavePayload()),
       });
 
       if (!response.ok) {
         const data = await response.json();
-        throw new Error(data.error || "Failed to record treatment");
+        throw new Error(data.error || "Failed to record treatments");
       }
+
+      const data = await response.json();
+      const nextStatus = Array.isArray(data.completedAppointmentIds)
+        && data.completedAppointmentIds.includes(appointment.appointment_id)
+        ? "completed"
+        : undefined;
 
       setSuccess(true);
       setSaving(false);
 
       setTimeout(() => {
-        onSuccess();
+        onSuccess(nextStatus);
         onClose();
-      }, 1000);
+      }, 900);
     } catch (err) {
       setError(err instanceof Error ? err.message : "An error occurred");
       setSaving(false);
@@ -150,178 +412,370 @@ export default function TreatmentRecordModal({
   };
 
   const inputCls =
-    "w-full px-3 py-2 text-sm text-slate-900 bg-white border border-slate-300 rounded-lg " +
-    "placeholder:text-slate-400 focus:outline-none focus:border-slate-500 focus:ring-1 focus:ring-slate-500";
+    "w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-800 " +
+    "placeholder:text-gray-300 focus:border-gray-300 focus:outline-none hover:border-gray-300 transition";
 
-  const selectCls =
-    "w-full px-3 py-2 text-sm text-slate-900 bg-white border border-slate-300 rounded-lg " +
-    "focus:outline-none focus:border-slate-500 focus:ring-1 focus:ring-slate-500";
+  const cardSummary = (card: ProcedureCard) => {
+    const meta = getProcedureMeta(card.procedure);
+    const toothCount = card.selectedTeeth.length;
 
-  const labelCls =
-    "block text-xs font-semibold text-slate-700 uppercase tracking-wide mb-1.5";
+    return {
+      procedureLabel: meta?.label ?? "Procedure not selected",
+      toothLabel: toothCount === 1 ? "1 tooth" : `${toothCount} teeth`,
+      priceLabel: card.price ? formatCurrency(parsePrice(card.price)) : "No price",
+      badgeLabel: meta?.requiresSurface ? "Surfaces required" : "No surfaces",
+      badgeCls: meta?.requiresSurface
+        ? "bg-emerald-100 text-emerald-800"
+        : "bg-rose-100 text-rose-700",
+    };
+  };
 
   return (
     <div
-      className="fixed inset-0 bg-black/30 backdrop-blur-[2px] flex items-center justify-center z-50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4 backdrop-blur-[2px]"
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto"
-        onClick={(e) => e.stopPropagation()}
+        className="max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-2xl bg-white shadow-2xl"
+        onClick={(event) => event.stopPropagation()}
       >
-        {/* ── Header ── */}
-        <div className="sticky top-0 px-6 py-5 bg-gradient-to-r from-blue-600 to-blue-700 border-b border-blue-800">
-          <h3 className="text-lg font-bold text-white tracking-wide">
-            Record Treatment
-          </h3>
-          <p className="text-blue-100 text-sm mt-0.5 font-medium">
-            {appointment.patient}
-          </p>
+        <div className="sticky top-0 border-b border-gray-100 bg-white px-6 py-5">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h3 className="text-base font-bold text-gray-900">
+                Record Treatment
+              </h3>
+              <p className="mt-0.5 text-sm font-medium text-gray-700">
+                {appointment.patient}
+              </p>
+              <p className="mt-1 text-xs text-gray-400">
+                {appointment.appointmentDateLabel} • Appointment{" "}
+                {appointment.appointment_id}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={saving}
+              className="flex h-8 w-8 items-center justify-center rounded-full text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600 disabled:cursor-not-allowed disabled:opacity-50"
+              aria-label="Close treatment modal"
+            >
+              <svg
+                className="h-4 w-4"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2.5}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M6 18L18 6M6 6l12 12"
+                />
+              </svg>
+            </button>
+          </div>
         </div>
 
-        {/* ── Body ── */}
-        <div className="px-6 py-6 space-y-6">
-          {/* Error Alert */}
+        <div className="space-y-6 px-6 py-6">
           {error && (
-            <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-sm text-red-700">
+            <div className="rounded-lg border border-red-100 bg-red-50 p-4 text-sm text-red-600">
               {error}
             </div>
           )}
 
-          {/* Success Alert */}
           {success && (
-            <div className="bg-green-50 border border-green-200 rounded-lg p-4 text-sm text-green-700">
-              Treatment recorded successfully!
+            <div className="rounded-lg border border-emerald-100 bg-emerald-50 p-4 text-sm text-emerald-700">
+              Treatments recorded successfully.
             </div>
           )}
 
-          {/* Procedure/Treatment Name */}
-          <div>
-            <label className={labelCls}>Procedure / Treatment *</label>
-            <select
-              value={form.treatment_name}
-              onChange={handleProcedureChange}
-              className={selectCls}
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h4 className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                Procedures
+              </h4>
+              <p className="mt-1 text-sm text-gray-500">
+                Add one or more procedures for this appointment.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={addProcedureCard}
               disabled={saving}
+              className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <option value="">Select a procedure...</option>
-              {PROCEDURE_OPTIONS.map((proc) => (
-                <option key={proc} value={proc}>
-                  {proc
-                    .split("_")
-                    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-                    .join(" ")}
-                </option>
-              ))}
-            </select>
+              + Add procedure
+            </button>
           </div>
 
-          {/* Description */}
-          <div>
-            <label className={labelCls}>Description</label>
-            <textarea
-              value={form.description}
-              onChange={(e) => handleFormChange("description", e.target.value)}
-              placeholder="Add treatment details..."
-              rows={3}
-              className={`${inputCls} resize-none`}
-              disabled={saving}
-            />
-          </div>
+          <div className="space-y-4">
+            {cards.map((card, index) => {
+              const meta = getProcedureMeta(card.procedure);
+              const summary = cardSummary(card);
 
-          {/* Tooth Codes Selection */}
-          <div>
-            <label className={labelCls}>Teeth Treated</label>
-            <div className="bg-slate-50 rounded-lg p-4 border border-slate-200">
-              <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2">
-                {TOOTH_CODES.map((code) => (
-                  <button
-                    key={code}
-                    type="button"
-                    onClick={() => handleToothToggle(code)}
-                    disabled={saving}
-                    className={`px-2 py-2 rounded text-xs font-semibold transition-colors ${
-                      form.tooth_codes.includes(code)
-                        ? "bg-blue-600 text-white border-blue-700"
-                        : "bg-white text-slate-700 border border-slate-300 hover:bg-slate-100"
-                    } ${saving ? "opacity-50 cursor-not-allowed" : ""}`}
-                  >
-                    {code}
-                  </button>
-                ))}
-              </div>
-              {form.tooth_codes.length > 0 && (
-                <p className="text-xs text-slate-600 mt-3">
-                  Selected: {form.tooth_codes.join(", ")}
-                </p>
-              )}
-            </div>
-          </div>
+              return (
+                <section
+                  key={card.id}
+                  className="overflow-hidden rounded-xl border border-gray-200 bg-white"
+                >
+                  <div className="flex items-start gap-3 border-b border-gray-100 bg-white px-5 py-4">
+                    <button
+                      type="button"
+                      onClick={() => toggleCard(card.id)}
+                      className="flex-1 text-left"
+                    >
+                      <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+                        <div>
+                          <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                            Procedure {index + 1}
+                          </p>
+                          <h5 className="mt-1 text-base font-semibold text-gray-900">
+                            {summary.procedureLabel}
+                          </h5>
+                        </div>
 
-          {/* Cost */}
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className={labelCls}>Cost (PHP)</label>
-              <input
-                type="number"
-                value={form.cost}
-                onChange={(e) => handleFormChange("cost", e.target.value)}
-                placeholder="0.00"
-                step="0.01"
-                min="0"
-                className={inputCls}
-                disabled={saving}
-              />
-            </div>
+                        <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+                          <span className="rounded-full border border-gray-200 bg-gray-50 px-3 py-1 text-gray-700">
+                            {summary.toothLabel}
+                          </span>
+                          <span className="rounded-full border border-gray-200 bg-gray-50 px-3 py-1 text-gray-700">
+                            {summary.priceLabel}
+                          </span>
+                          <span
+                            className={`rounded-full px-3 py-1 ${summary.badgeCls}`}
+                          >
+                            {summary.badgeLabel}
+                          </span>
+                          <span className="rounded-full border border-gray-200 bg-white px-3 py-1 text-gray-500">
+                            {card.isCollapsed ? "Expand" : "Collapse"}
+                          </span>
+                        </div>
+                      </div>
+                    </button>
 
-            <div>
-              <label className={labelCls}>Duration (minutes)</label>
-              <input
-                type="number"
-                value={form.duration_minutes}
-                onChange={(e) =>
-                  handleFormChange("duration_minutes", e.target.value)
-                }
-                placeholder="e.g., 30"
-                min="0"
-                className={inputCls}
-                disabled={saving}
-              />
-            </div>
-          </div>
+                    <button
+                      type="button"
+                      onClick={() => removeProcedureCard(card.id)}
+                      disabled={saving}
+                      aria-label={`Remove procedure ${index + 1}`}
+                      className="rounded-full border border-gray-200 px-2.5 py-1.5 text-sm font-bold text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-800 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      X
+                    </button>
+                  </div>
 
-          {/* Notes */}
-          <div>
-            <label className={labelCls}>Notes</label>
-            <textarea
-              value={form.notes}
-              onChange={(e) => handleFormChange("notes", e.target.value)}
-              placeholder="Any additional notes..."
-              rows={2}
-              className={`${inputCls} resize-none`}
-              disabled={saving}
-            />
+                  {!card.isCollapsed && (
+                    <div className="space-y-5 bg-white px-5 py-5">
+                      <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_220px]">
+                        <div>
+                          <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400">
+                            Procedure
+                          </label>
+                          <select
+                            value={card.procedure}
+                            onChange={(event) =>
+                              handleProcedureChange(card.id, event.target.value)
+                            }
+                            className={inputCls}
+                            disabled={saving}
+                          >
+                            <option value="">Select a procedure...</option>
+                            <optgroup label="Surface-relevant">
+                              {groupedProcedures.surface.map((option) => (
+                                <option key={option.value} value={option.value}>
+                                  {option.label}
+                                </option>
+                              ))}
+                            </optgroup>
+                            <optgroup label="No surface needed">
+                              {groupedProcedures.plain.map((option) => (
+                                <option key={option.value} value={option.value}>
+                                  {option.label}
+                                </option>
+                              ))}
+                            </optgroup>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400">
+                            Price
+                          </label>
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={card.price}
+                            onChange={(event) =>
+                              handlePriceChange(card.id, event.target.value)
+                            }
+                            className={inputCls}
+                            placeholder="0.00"
+                            disabled={saving}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-gray-100 bg-gray-50 px-4 py-3">
+                        <span
+                          className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                            meta?.requiresSurface
+                              ? "bg-emerald-100 text-emerald-800"
+                              : "bg-rose-100 text-rose-700"
+                          }`}
+                        >
+                          {meta?.requiresSurface
+                            ? "Surfaces required"
+                            : "No surfaces"}
+                        </span>
+                        <span className="text-sm text-gray-500">
+                          {card.selectedTeeth.length > 0
+                            ? `Selected teeth: ${card.selectedTeeth.join(", ")}`
+                            : "Select teeth from the grid below."}
+                        </span>
+                      </div>
+
+                      <div className="rounded-xl border border-gray-200 bg-white p-4">
+                        <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-400">
+                          Upper arch
+                        </p>
+                        <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
+                          {UPPER_TEETH.map((tooth) => {
+                            const active = card.selectedTeeth.includes(tooth);
+                            return (
+                              <button
+                                key={tooth}
+                                type="button"
+                                onClick={() => toggleToothSelection(card.id, tooth)}
+                                disabled={saving}
+                                className={`rounded-lg border px-3 py-2 text-sm font-semibold transition-colors ${
+                                  active
+                                    ? "border-emerald-600 bg-emerald-600 text-white"
+                                    : "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-50"
+                                }`}
+                              >
+                                {tooth}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        <p className="mb-3 mt-5 text-xs font-semibold uppercase tracking-wide text-gray-400">
+                          Lower arch
+                        </p>
+                        <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
+                          {LOWER_TEETH.map((tooth) => {
+                            const active = card.selectedTeeth.includes(tooth);
+                            return (
+                              <button
+                                key={tooth}
+                                type="button"
+                                onClick={() => toggleToothSelection(card.id, tooth)}
+                                disabled={saving}
+                                className={`rounded-lg border px-3 py-2 text-sm font-semibold transition-colors ${
+                                  active
+                                    ? "border-emerald-600 bg-emerald-600 text-white"
+                                    : "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-50"
+                                }`}
+                              >
+                                {tooth}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {meta?.requiresSurface && card.selectedTeeth.length > 0 && (
+                        <div className="rounded-xl border border-gray-200 bg-white p-4">
+                          <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                            Surface selectors
+                          </p>
+
+                          <div className="mt-4 space-y-3">
+                            {card.selectedTeeth.map((tooth) => {
+                              const surfaces = card.toothSurfaces[tooth] ?? [];
+                              return (
+                                <div
+                                  key={tooth}
+                                  className="rounded-xl border border-gray-100 bg-gray-50 p-3"
+                                >
+                                  <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                                    <div>
+                                      <p className="text-sm font-semibold text-gray-900">
+                                        Tooth {tooth}
+                                      </p>
+                                      <p className="text-xs text-gray-400">
+                                        {formatSurfaceLabel(surfaces)}
+                                      </p>
+                                    </div>
+
+                                    <div className="flex flex-wrap gap-2">
+                                      {getSurfaceOptions(tooth).map((surface) => {
+                                        const active = surfaces.includes(surface);
+                                        return (
+                                          <button
+                                            key={surface}
+                                            type="button"
+                                            onClick={() =>
+                                              toggleSurface(card.id, tooth, surface)
+                                            }
+                                            disabled={saving}
+                                            className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                                              active
+                                                ? "border-emerald-600 bg-emerald-600 text-white"
+                                                : "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-100"
+                                            }`}
+                                          >
+                                            {surface}
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </section>
+              );
+            })}
           </div>
         </div>
 
-        {/* ── Footer ── */}
-        <div className="sticky bottom-0 px-6 py-4 bg-slate-50 border-t border-slate-200 flex gap-3 justify-end">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={saving}
-            className="px-4 py-2.5 text-sm font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={saving || !form.treatment_name.trim()}
-            className="px-6 py-2.5 text-sm font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors active:scale-[0.98]"
-          >
-            {saving ? "Saving..." : "Record Treatment"}
-          </button>
+        <div className="sticky bottom-0 flex flex-col gap-4 border-t border-gray-100 bg-white px-6 py-4 md:flex-row md:items-center md:justify-between">
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            <span className="rounded-full border border-gray-200 bg-white px-4 py-2 font-semibold text-gray-700">
+              Subtotal: {formatCurrency(totals.subtotal)}
+            </span>
+            <span className="rounded-full bg-emerald-600 px-4 py-2 font-semibold text-white">
+              Grand total: {formatCurrency(totals.grandTotal)}
+            </span>
+          </div>
+
+          <div className="flex gap-3 md:justify-end">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={saving}
+              className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-500 transition-colors hover:bg-gray-50 hover:text-gray-700 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={saving || cards.length === 0}
+              className="rounded-lg bg-emerald-600 px-6 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {saving ? "Saving..." : "Save all treatments"}
+            </button>
+          </div>
         </div>
       </div>
     </div>

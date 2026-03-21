@@ -1,26 +1,61 @@
 "use client";
 
 import { useState } from "react";
-import { AppointmentView, getStatusStyle, formatLabel } from "../types";
+import {
+  AppointmentView,
+  DB_STATUS_VALUES,
+  formatLabel,
+  getStatusStyle,
+} from "../types";
+import RescheduleAppointmentModal from "./RescheduleAppointmentModal";
 import TreatmentRecordModal from "./TreatmentRecordModal";
 
 type Props = {
   appointment: AppointmentView;
   onClose: () => void;
+  onStatusUpdated: (status: string) => void;
+  onRescheduled: (updated: {
+    time: string;
+    duration: string;
+    durationMinutes: number;
+    type: string;
+    typeLabel: string;
+    status: string;
+    statusLabel: string;
+  }) => void;
 };
 
 export default function AppointmentDetailModal({
   appointment,
   onClose,
+  onStatusUpdated,
+  onRescheduled,
 }: Props) {
   const [showTreatmentModal, setShowTreatmentModal] = useState(false);
-  const s = getStatusStyle(appointment.status);
+  const [showRescheduleModal, setShowRescheduleModal] = useState(false);
+  const [currentStatus, setCurrentStatus] = useState(appointment.status);
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+  const [statusError, setStatusError] = useState<string | null>(null);
 
-  // Safely resolve display values with fallbacks
+  const statusStyle = getStatusStyle(currentStatus);
+  const isFutureAppointment = new Date(appointment.time).getTime() > Date.now();
+  const isPastAppointment = new Date(appointment.time).getTime() < Date.now();
+  const canRecordTreatment =
+    currentStatus === "in_progress" || currentStatus === "completed";
+  const canRescheduleAppointment = currentStatus !== "completed" && !isPastAppointment;
+
   const typeDisplay =
-    appointment.typeLabel || formatLabel(appointment.type) || "—";
+    appointment.typeLabel || formatLabel(appointment.type) || "-";
   const statusDisplay =
-    appointment.statusLabel || formatLabel(appointment.status) || "—";
+    getStatusStyle(currentStatus).label || formatLabel(currentStatus) || "-";
+  const appointmentDate = new Date(appointment.time);
+  const appointmentDateInput = `${appointmentDate.getFullYear()}-${String(
+    appointmentDate.getMonth() + 1,
+  ).padStart(2, "0")}-${String(appointmentDate.getDate()).padStart(2, "0")}`;
+  const appointmentTimeInput = `${String(appointmentDate.getHours()).padStart(
+    2,
+    "0",
+  )}:${String(appointmentDate.getMinutes()).padStart(2, "0")}`;
 
   const rows = [
     {
@@ -33,96 +68,208 @@ export default function AppointmentDetailModal({
         minute: "2-digit",
       }),
     },
-    { label: "Duration", value: appointment.duration || "—" },
+    { label: "Duration", value: appointment.duration || "-" },
     { label: "Type", value: typeDisplay },
   ];
 
+  const handleStatusUpdate = async (
+    nextStatus: (typeof DB_STATUS_VALUES)[number],
+  ) => {
+    const normalizedNextStatus = nextStatus.toLowerCase();
+    if (normalizedNextStatus === currentStatus) return;
+
+    setIsUpdatingStatus(true);
+    setStatusError(null);
+
+    const response = await fetch("/api/appointments/status", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        appointment_id: appointment.appointment_id,
+        status: normalizedNextStatus,
+      }),
+    });
+
+    if (!response.ok) {
+      const data = await response.json();
+      setStatusError(data.error || "Failed to update appointment status.");
+      setIsUpdatingStatus(false);
+      return;
+    }
+
+    setCurrentStatus(normalizedNextStatus);
+    onStatusUpdated(normalizedNextStatus);
+    setIsUpdatingStatus(false);
+  };
+
   return (
     <div
-      className="fixed inset-0 bg-black/30 backdrop-blur-[2px] flex items-center justify-center z-50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4 backdrop-blur-[2px]"
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl"
+        onClick={(event) => event.stopPropagation()}
       >
-        {/* ── Header ── */}
-        <div className="px-6 py-5" style={{ backgroundColor: s.event }}>
-          <h3 className="text-base font-bold text-white tracking-wide">
+        <div className="border-b border-gray-100 bg-white px-6 py-5">
+          <h3 className="text-base font-bold tracking-wide text-gray-900">
             Appointment Details
           </h3>
-          <p className="text-white/80 text-sm mt-0.5 font-medium">
+          <p className="mt-0.5 text-sm font-medium text-gray-600">
             {appointment.patient}
           </p>
         </div>
 
-        {/* ── Body ── */}
-        <div className="px-6 py-5 space-y-4">
-          {/* Info rows */}
+        <div className="space-y-4 px-6 py-5">
           {rows.map(({ label, value }) => (
             <div
               key={label}
-              className="flex justify-between items-start gap-4 text-sm"
+              className="flex items-start justify-between gap-4 text-sm"
             >
-              <span className="font-semibold shrink-0">{label}</span>
-              <span className="text-gray-800 font-medium text-right">
+              <span className="shrink-0 font-semibold">{label}</span>
+              <span className="text-right font-medium text-gray-800">
                 {value}
               </span>
             </div>
           ))}
 
-          {/* Status row with badge */}
-          <div className="flex justify-between items-center text-sm">
+          <div className="flex items-center justify-between text-sm">
             <span className="font-semibold">Status</span>
             <span
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${s.bg} ${s.text}`}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${statusStyle.bg} ${statusStyle.text}`}
             >
               <span
-                className="w-2 h-2 rounded-full flex-shrink-0"
-                style={{ backgroundColor: s.event }}
+                className="h-2 w-2 flex-shrink-0 rounded-full"
+                style={{ backgroundColor: statusStyle.event }}
               />
               {statusDisplay}
             </span>
           </div>
 
-          {/* Divider */}
           <div className="border-t border-gray-100" />
 
-          {/* Notes */}
+          <div>
+            <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide">
+              Update Status
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {DB_STATUS_VALUES.map((status) => {
+                const normalizedStatus = status.toLowerCase();
+                const style = getStatusStyle(normalizedStatus);
+                const active = normalizedStatus === currentStatus;
+                const disabledForFuture =
+                  isFutureAppointment && normalizedStatus !== "cancelled";
+
+                return (
+                  <button
+                    key={status}
+                    type="button"
+                    onClick={() => handleStatusUpdate(status)}
+                    disabled={isUpdatingStatus || active || disabledForFuture}
+                    className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-all ${
+                      active
+                        ? `${style.bg} ${style.text} border-transparent ring-2 ${style.ring}`
+                        : "border-gray-200 bg-white text-gray-500 hover:border-gray-300 hover:text-gray-700"
+                    } disabled:cursor-not-allowed disabled:opacity-60`}
+                  >
+                    <span
+                      className={`h-2 w-2 flex-shrink-0 rounded-full ${
+                        active ? style.dot : "bg-gray-300"
+                      }`}
+                    />
+                    {style.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {statusError && (
+              <div className="mt-3 rounded-lg border border-red-100 bg-red-50 px-3 py-2.5 text-xs text-red-600">
+                {statusError}
+              </div>
+            )}
+
+            {isFutureAppointment && (
+              <div className="mt-3 rounded-lg border border-amber-100 bg-amber-50 px-3 py-2.5 text-xs text-amber-700">
+                For future appointments, only the Cancelled status can be
+                selected.
+              </div>
+            )}
+          </div>
+
           {appointment.notes ? (
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide mb-1.5">
+              <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide">
                 Notes
               </p>
-              <p className="text-sm text-gray-700 leading-relaxed">
+              <p className="text-sm leading-relaxed text-gray-700">
                 {appointment.notes}
               </p>
             </div>
           ) : (
-            <p className="text-xs text-gray-400 italic">
+            <p className="text-xs italic text-gray-400">
               No notes for this appointment.
             </p>
           )}
+
+          {currentStatus !== "completed" && (
+            <button
+              type="button"
+              onClick={() => {
+                if (canRescheduleAppointment) {
+                  setShowRescheduleModal(true);
+                }
+              }}
+              disabled={!canRescheduleAppointment}
+              className={`w-full rounded-lg border px-4 py-2.5 text-sm font-semibold transition-colors ${
+                canRescheduleAppointment
+                  ? "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                  : "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400"
+              }`}
+            >
+              Reschedule Appointment
+            </button>
+          )}
+
+          {currentStatus !== "completed" && !canRescheduleAppointment && (
+            <div className="rounded-lg border border-amber-100 bg-amber-50 px-3 py-2.5 text-xs text-amber-700">
+              Past appointments can no longer be rescheduled.
+            </div>
+          )}
+
+          {!canRecordTreatment && (
+            <div className="rounded-lg border border-amber-100 bg-amber-50 px-3 py-2.5 text-xs text-amber-700">
+              Treatments can only be recorded when the appointment status is In
+              Progress or Completed.
+            </div>
+          )}
         </div>
 
-        {/* ── Footer ── */}
-        <div className="px-6 pb-6 flex gap-3">
+        <div className="flex gap-3 px-6 pb-6">
           <button
-            className="flex-1 py-2.5 bg-gray-400 text-white text-sm font-semibold rounded-xl hover:bg-gray-500 active:scale-[0.98] transition-all"
+            className="flex-1 rounded-xl bg-gray-400 py-2.5 text-sm font-semibold text-white transition-all hover:bg-gray-500 active:scale-[0.98]"
             onClick={onClose}
           >
             Close
           </button>
           <button
-            className="flex-1 py-2.5 bg-blue-600 text-white text-sm font-semibold rounded-xl hover:bg-blue-700 active:scale-[0.98] transition-all"
-            onClick={() => setShowTreatmentModal(true)}
+            className={`flex-1 rounded-xl py-2.5 text-sm font-semibold transition-all ${
+              canRecordTreatment
+                ? "bg-blue-600 text-white hover:bg-blue-700 active:scale-[0.98]"
+                : "cursor-not-allowed bg-gray-200 text-gray-400"
+            }`}
+            onClick={() => {
+              if (canRecordTreatment) {
+                setShowTreatmentModal(true);
+              }
+            }}
+            disabled={!canRecordTreatment}
           >
             Record Treatment
           </button>
         </div>
       </div>
 
-      {/* Treatment Record Modal */}
       {showTreatmentModal && (
         <TreatmentRecordModal
           appointment={{
@@ -130,10 +277,52 @@ export default function AppointmentDetailModal({
             patient_id: appointment.patient_id,
             doctor_id: appointment.doctor_id,
             patient: appointment.patient,
+            appointmentDateLabel: new Date(appointment.time).toLocaleString(
+              "en-US",
+              {
+                month: "long",
+                day: "numeric",
+                year: "numeric",
+                hour: "numeric",
+                minute: "2-digit",
+              },
+            ),
           }}
           onClose={() => setShowTreatmentModal(false)}
-          onSuccess={() => {
-            // Could refresh appointments here if needed
+          onSuccess={(nextStatus) => {
+            if (nextStatus) {
+              setCurrentStatus(nextStatus);
+              onStatusUpdated(nextStatus);
+            }
+          }}
+        />
+      )}
+
+      {showRescheduleModal && (
+        <RescheduleAppointmentModal
+          appointment={{
+            appointment_id: appointment.appointment_id,
+            patient: appointment.patient,
+            date: appointmentDateInput,
+            time: appointmentTimeInput,
+            durationMinutes: appointment.durationMinutes,
+            type: appointment.type,
+          }}
+          onClose={() => setShowRescheduleModal(false)}
+          onSuccess={(updated) => {
+            const nextTime = new Date(
+              `${updated.appointmentDate}T${updated.appointmentTime}`,
+            ).toISOString();
+            setCurrentStatus(updated.status);
+            onRescheduled({
+              time: nextTime,
+              duration: `${updated.durationMinutes} min`,
+              durationMinutes: updated.durationMinutes,
+              type: updated.type,
+              typeLabel: formatLabel(updated.type),
+              status: updated.status,
+              statusLabel: getStatusStyle(updated.status).label,
+            });
           }}
         />
       )}

@@ -7,6 +7,7 @@ import {
   AppointmentView,
   NewAppointmentForm,
   BLANK_FORM,
+  getStatusStyle,
   toViewAppointment,
 } from "@/app/doctor/appointment/types";
 
@@ -251,6 +252,48 @@ export default function AppointmentsClient() {
       {selectedAppointment && (
         <AppointmentDetailModal
           appointment={selectedAppointment}
+          onStatusUpdated={(status) => {
+            setAppointments((prev) =>
+              prev.map((item) =>
+                item.appointment_id === selectedAppointment.appointment_id
+                  ? {
+                      ...item,
+                      status,
+                      statusLabel: getStatusStyle(status).label,
+                    }
+                  : item,
+              ),
+            );
+            setSelectedAppointment((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    status,
+                    statusLabel: getStatusStyle(status).label,
+                  }
+                : prev,
+            );
+          }}
+          onRescheduled={(updated) => {
+            setAppointments((prev) =>
+              prev.map((item) =>
+                item.appointment_id === selectedAppointment.appointment_id
+                  ? {
+                      ...item,
+                      ...updated,
+                    }
+                  : item,
+              ),
+            );
+            setSelectedAppointment((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    ...updated,
+                  }
+                : prev,
+            );
+          }}
           onClose={() => setSelectedAppointment(null)}
         />
       )}

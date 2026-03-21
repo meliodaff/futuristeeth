@@ -3,11 +3,11 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../../../../lib/supabase/client";
 import {
-  NewAppointmentForm,
   APPOINTMENT_TYPES,
   DURATION_OPTIONS,
-  getStatusStyle,
   formatLabel,
+  getStatusStyle,
+  NewAppointmentForm,
 } from "../types";
 import { SearchDropdown } from "./SearchDropdown";
 
@@ -26,6 +26,7 @@ type PatientOption = {
   first_name: string;
   last_name: string;
 };
+
 type DoctorOption = {
   doctor_id: string;
   first_name: string;
@@ -33,15 +34,15 @@ type DoctorOption = {
 };
 
 const inputCls =
-  "w-full px-3 py-2.5 text-sm text-gray-800 bg-white border border-gray-200 rounded-lg " +
-  "placeholder:text-gray-300 focus:outline-none focus:border-gray-300 hover:border-gray-300 transition";
+  "w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-800 " +
+  "placeholder:text-gray-300 focus:border-gray-300 focus:outline-none hover:border-gray-300 transition";
 
 const selectCls =
-  "w-full px-3 py-2.5 text-sm text-gray-800 bg-white border border-gray-200 rounded-lg " +
-  "focus:outline-none focus:border-gray-300 hover:border-gray-300 transition";
+  "w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-800 " +
+  "focus:border-gray-300 focus:outline-none hover:border-gray-300 transition";
 
 const labelCls =
-  "block text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1.5";
+  "mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400";
 
 export default function AddAppointmentModal({
   form,
@@ -77,10 +78,10 @@ export default function AddAppointmentModal({
           setFetchError(`Doctors: ${error.message} (code: ${error.code})`);
         } else {
           setDoctors(
-            (data ?? []).map((d: Record<string, string>) => ({
-              doctor_id: d.doctor_id,
-              first_name: d.first_name ?? "",
-              last_name: d.last_name ?? "",
+            (data ?? []).map((doctor: Record<string, string>) => ({
+              doctor_id: doctor.doctor_id,
+              first_name: doctor.first_name ?? "",
+              last_name: doctor.last_name ?? "",
             })),
           );
         }
@@ -88,64 +89,41 @@ export default function AddAppointmentModal({
       });
   }, []);
 
-  const patientOptions = patients.map((p) => ({
-    id: p.patient_id,
-    primary: `${p.first_name} ${p.last_name}`,
-    secondary: p.patient_id.slice(0, 8) + "…",
+  const patientOptions = patients.map((patient) => ({
+    id: patient.patient_id,
+    primary: `${patient.first_name} ${patient.last_name}`,
+    secondary: `${patient.patient_id.slice(0, 8)}...`,
   }));
 
-  const doctorOptions = doctors.map((d) => ({
-    id: d.doctor_id,
-    primary: `Dr. ${d.first_name} ${d.last_name}`,
-    secondary: d.doctor_id.slice(0, 8) + "…",
+  const doctorOptions = doctors.map((doctor) => ({
+    id: doctor.doctor_id,
+    primary: `Dr. ${doctor.first_name} ${doctor.last_name}`,
+    secondary: `${doctor.doctor_id.slice(0, 8)}...`,
   }));
 
   return (
     <div
-      className="fixed inset-0 bg-black/40 backdrop-blur-[3px] flex items-end sm:items-center justify-center z-50 p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4 backdrop-blur-[2px]"
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl w-full sm:max-w-lg md:max-w-xl overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl"
+        onClick={(event) => event.stopPropagation()}
       >
-        {/* ── Header ── */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
-          <div>
-            <h3 className="text-base font-bold text-gray-900">
-              New Appointment
-            </h3>
-            <p className="text-xs text-gray-400 mt-0.5">
-              Fill in the details below to schedule
-            </p>
-          </div>
-          <button
-            onClick={onClose}
-            className="w-8 h-8 flex items-center justify-center rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
-          >
-            <svg
-              className="w-4 h-4"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2.5}
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M6 18L18 6M6 6l12 12"
-              />
-            </svg>
-          </button>
+        <div className="border-b border-gray-100 bg-white px-6 py-5">
+          <h3 className="text-base font-bold tracking-wide text-gray-900">
+            New Appointment
+          </h3>
+          <p className="mt-0.5 text-sm font-medium text-gray-600">
+            Fill in the details below to schedule.
+          </p>
         </div>
 
-        {/* ── Form body ── */}
-        <div className="px-6 py-5 space-y-4 overflow-y-auto max-h-[62vh] sm:max-h-[66vh]">
-          {/* Patient + Doctor */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="space-y-4 px-6 py-5">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <SearchDropdown
               label="Patient"
-              placeholder="Search patient…"
+              placeholder="Search patient..."
               value={form.patient_id}
               options={patientOptions}
               loading={loadingPatients}
@@ -154,7 +132,7 @@ export default function AddAppointmentModal({
             />
             <SearchDropdown
               label="Doctor"
-              placeholder="Search doctor…"
+              placeholder="Search doctor..."
               value={form.doctor_id}
               options={doctorOptions}
               loading={loadingDoctors}
@@ -163,52 +141,52 @@ export default function AddAppointmentModal({
             />
           </div>
 
-          <div className="border-t border-gray-100" />
-
-          {/* Date + Time */}
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className={labelCls}>
                 Date{" "}
-                <span className="text-red-400 normal-case tracking-normal">
+                <span className="normal-case tracking-normal text-red-400">
                   *
                 </span>
               </label>
               <input
                 type="date"
                 value={form.appointment_date}
-                onChange={(e) => onChange("appointment_date", e.target.value)}
+                onChange={(event) =>
+                  onChange("appointment_date", event.target.value)
+                }
                 className={inputCls}
               />
             </div>
             <div>
               <label className={labelCls}>
                 Time{" "}
-                <span className="text-red-400 normal-case tracking-normal">
+                <span className="normal-case tracking-normal text-red-400">
                   *
                 </span>
               </label>
               <input
                 type="time"
                 value={form.appointment_time}
-                onChange={(e) => onChange("appointment_time", e.target.value)}
+                onChange={(event) =>
+                  onChange("appointment_time", event.target.value)
+                }
                 className={inputCls}
               />
             </div>
           </div>
 
-          {/* Type + Duration */}
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className={labelCls}>Type</label>
               <select
                 value={form.type}
-                onChange={(e) => onChange("type", e.target.value)}
+                onChange={(event) => onChange("type", event.target.value)}
                 className={selectCls}
               >
-                {APPOINTMENT_TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {formatLabel(t)}
+                {APPOINTMENT_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {formatLabel(type)}
                   </option>
                 ))}
               </select>
@@ -217,43 +195,43 @@ export default function AddAppointmentModal({
               <label className={labelCls}>Duration</label>
               <select
                 value={form.duration_minutes}
-                onChange={(e) =>
-                  onChange("duration_minutes", Number(e.target.value))
+                onChange={(event) =>
+                  onChange("duration_minutes", Number(event.target.value))
                 }
                 className={selectCls}
               >
-                {DURATION_OPTIONS.map((d) => (
-                  <option key={d} value={d}>
-                    {d} min
+                {DURATION_OPTIONS.map((duration) => (
+                  <option key={duration} value={duration}>
+                    {duration} min
                   </option>
                 ))}
               </select>
             </div>
           </div>
 
-          <div className="border-t border-gray-100" />
-
-          {/* Status */}
           <div>
             <label className={labelCls}>Status</label>
-            <div className="flex gap-2 flex-wrap">
-              {(["Confirmed", "Cancelled"] as const).map((s) => {
-                const style = getStatusStyle(s);
+            <div className="flex flex-wrap gap-2">
+              {(["Confirmed", "Cancelled"] as const).map((status) => {
+                const style = getStatusStyle(status);
                 const active =
-                  (form.status as string).toLowerCase() === s.toLowerCase();
+                  (form.status as string).toLowerCase() === status.toLowerCase();
+
                 return (
                   <button
-                    key={s}
+                    key={status}
                     type="button"
-                    onClick={() => onChange("status", s)}
-                    className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold border transition-all ${
+                    onClick={() => onChange("status", status)}
+                    className={`flex items-center gap-2 rounded-lg border px-4 py-2 text-xs font-semibold transition-all ${
                       active
                         ? `${style.bg} ${style.text} border-transparent ring-2 ${style.ring}`
-                        : "bg-white text-gray-400 border-gray-200 hover:border-gray-300 hover:text-gray-600"
+                        : "border-gray-200 bg-white text-gray-500 hover:border-gray-300 hover:text-gray-700"
                     }`}
                   >
                     <span
-                      className={`w-2 h-2 rounded-full flex-shrink-0 ${active ? style.dot : "bg-gray-300"}`}
+                      className={`h-2 w-2 flex-shrink-0 rounded-full ${
+                        active ? style.dot : "bg-gray-300"
+                      }`}
                     />
                     {style.label}
                   </button>
@@ -262,165 +240,63 @@ export default function AddAppointmentModal({
             </div>
           </div>
 
-          <div className="border-t border-gray-100" />
-
-          {/* Reason */}
           <div>
             <label className={labelCls}>Reason / Chief Complaint</label>
             <input
               type="text"
-              placeholder="e.g. Annual checkup, follow-up on labs…"
+              placeholder="e.g. Annual checkup, follow-up on labs..."
               value={form.reason}
-              onChange={(e) => onChange("reason", e.target.value)}
+              onChange={(event) => onChange("reason", event.target.value)}
               className={inputCls}
             />
           </div>
 
-          {/* Receptionist Notes */}
           <div>
             <label className={labelCls}>Receptionist Notes</label>
             <textarea
               rows={3}
-              placeholder="Internal notes for staff…"
+              placeholder="Internal notes for staff..."
               value={form.receptionist_notes}
-              onChange={(e) => onChange("receptionist_notes", e.target.value)}
+              onChange={(event) =>
+                onChange("receptionist_notes", event.target.value)
+              }
               className={`${inputCls} resize-none`}
             />
           </div>
 
-          {/* Fetch error */}
           {fetchError && (
-            <div className="flex items-center gap-2 bg-amber-50 border border-amber-100 text-amber-700 text-xs rounded-lg px-3 py-2.5">
-              <svg
-                className="w-4 h-4 flex-shrink-0"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth={2}
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"
-                />
-              </svg>
-              Could not load data — {fetchError}. Check your RLS policies in
+            <div className="rounded-lg border border-amber-100 bg-amber-50 px-3 py-2.5 text-xs text-amber-700">
+              Could not load data - {fetchError}. Check your RLS policies in
               Supabase.
             </div>
           )}
 
-          {/* Save error */}
           {saveError && (
-            <div className="flex items-center gap-2 bg-red-50 border border-red-100 text-red-600 text-xs rounded-lg px-3 py-2.5">
-              <svg
-                className="w-4 h-4 flex-shrink-0"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth={2}
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"
-                />
-              </svg>
+            <div className="rounded-lg border border-red-100 bg-red-50 px-3 py-2.5 text-xs text-red-600">
               {saveError}
             </div>
           )}
 
-          {/* Success */}
           {saveSuccess && (
-            <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-100 text-emerald-700 text-xs rounded-lg px-3 py-2.5">
-              <svg
-                className="w-4 h-4 flex-shrink-0"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth={2}
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M5 13l4 4L19 7"
-                />
-              </svg>
-              Appointment saved! Updating calendar…
+            <div className="rounded-lg border border-emerald-100 bg-emerald-50 px-3 py-2.5 text-xs text-emerald-700">
+              Appointment saved! Updating calendar...
             </div>
           )}
         </div>
 
-        {/* ── Footer ── */}
-        <div className="px-6 py-4 bg-white border-t border-gray-100 flex items-center justify-end gap-3">
+        <div className="flex gap-3 px-6 pb-6">
           <button
             onClick={onClose}
-            className="px-5 py-2 text-sm font-medium text-gray-500 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 hover:text-gray-700 transition-colors"
+            className="flex-1 rounded-xl bg-gray-400 py-2.5 text-sm font-semibold text-white transition-all hover:bg-gray-500 active:scale-[0.98]"
           >
             Cancel
           </button>
           <button
             onClick={onSave}
             disabled={saving || saveSuccess}
-            className="flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 rounded-lg transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+            className="flex-1 rounded-xl bg-blue-600 py-2.5 text-sm font-semibold text-white transition-all hover:bg-blue-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {saving ? (
-              <>
-                <svg
-                  className="w-4 h-4 animate-spin"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                >
-                  <circle
-                    className="opacity-25"
-                    cx="12"
-                    cy="12"
-                    r="10"
-                    stroke="currentColor"
-                    strokeWidth="4"
-                  />
-                  <path
-                    className="opacity-75"
-                    fill="currentColor"
-                    d="M4 12a8 8 0 018-8v8H4z"
-                  />
-                </svg>
-                Saving…
-              </>
-            ) : saveSuccess ? (
-              <>
-                <svg
-                  className="w-4 h-4"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={2.5}
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M5 13l4 4L19 7"
-                  />
-                </svg>
-                Saved!
-              </>
-            ) : (
-              <>
-                <svg
-                  className="w-4 h-4"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
-                  />
-                </svg>
-                Save Appointment
-              </>
-            )}
+            {saving ? "Saving..." : saveSuccess ? "Saved!" : "Save Appointment"}
           </button>
         </div>
       </div>
