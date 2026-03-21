@@ -274,6 +274,26 @@ export default function AppointmentsClient() {
                 : prev,
             );
           }}
+          onRescheduled={(updated) => {
+            setAppointments((prev) =>
+              prev.map((item) =>
+                item.appointment_id === selectedAppointment.appointment_id
+                  ? {
+                      ...item,
+                      ...updated,
+                    }
+                  : item,
+              ),
+            );
+            setSelectedAppointment((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    ...updated,
+                  }
+                : prev,
+            );
+          }}
           onClose={() => setSelectedAppointment(null)}
         />
       )}

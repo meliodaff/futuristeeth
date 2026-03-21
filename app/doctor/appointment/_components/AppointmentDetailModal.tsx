@@ -7,33 +7,55 @@ import {
   formatLabel,
   getStatusStyle,
 } from "../types";
+import RescheduleAppointmentModal from "./RescheduleAppointmentModal";
 import TreatmentRecordModal from "./TreatmentRecordModal";
 
 type Props = {
   appointment: AppointmentView;
   onClose: () => void;
   onStatusUpdated: (status: string) => void;
+  onRescheduled: (updated: {
+    time: string;
+    duration: string;
+    durationMinutes: number;
+    type: string;
+    typeLabel: string;
+    status: string;
+    statusLabel: string;
+  }) => void;
 };
 
 export default function AppointmentDetailModal({
   appointment,
   onClose,
   onStatusUpdated,
+  onRescheduled,
 }: Props) {
   const [showTreatmentModal, setShowTreatmentModal] = useState(false);
+  const [showRescheduleModal, setShowRescheduleModal] = useState(false);
   const [currentStatus, setCurrentStatus] = useState(appointment.status);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [statusError, setStatusError] = useState<string | null>(null);
 
   const statusStyle = getStatusStyle(currentStatus);
   const isFutureAppointment = new Date(appointment.time).getTime() > Date.now();
+  const isPastAppointment = new Date(appointment.time).getTime() < Date.now();
   const canRecordTreatment =
     currentStatus === "in_progress" || currentStatus === "completed";
+  const canRescheduleAppointment = currentStatus !== "completed" && !isPastAppointment;
 
   const typeDisplay =
     appointment.typeLabel || formatLabel(appointment.type) || "-";
   const statusDisplay =
     getStatusStyle(currentStatus).label || formatLabel(currentStatus) || "-";
+  const appointmentDate = new Date(appointment.time);
+  const appointmentDateInput = `${appointmentDate.getFullYear()}-${String(
+    appointmentDate.getMonth() + 1,
+  ).padStart(2, "0")}-${String(appointmentDate.getDate()).padStart(2, "0")}`;
+  const appointmentTimeInput = `${String(appointmentDate.getHours()).padStart(
+    2,
+    "0",
+  )}:${String(appointmentDate.getMinutes()).padStart(2, "0")}`;
 
   const rows = [
     {
@@ -190,6 +212,31 @@ export default function AppointmentDetailModal({
             </p>
           )}
 
+          {currentStatus !== "completed" && (
+            <button
+              type="button"
+              onClick={() => {
+                if (canRescheduleAppointment) {
+                  setShowRescheduleModal(true);
+                }
+              }}
+              disabled={!canRescheduleAppointment}
+              className={`w-full rounded-lg border px-4 py-2.5 text-sm font-semibold transition-colors ${
+                canRescheduleAppointment
+                  ? "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                  : "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400"
+              }`}
+            >
+              Reschedule Appointment
+            </button>
+          )}
+
+          {currentStatus !== "completed" && !canRescheduleAppointment && (
+            <div className="rounded-lg border border-amber-100 bg-amber-50 px-3 py-2.5 text-xs text-amber-700">
+              Past appointments can no longer be rescheduled.
+            </div>
+          )}
+
           {!canRecordTreatment && (
             <div className="rounded-lg border border-amber-100 bg-amber-50 px-3 py-2.5 text-xs text-amber-700">
               Treatments can only be recorded when the appointment status is In
@@ -247,6 +294,35 @@ export default function AppointmentDetailModal({
               setCurrentStatus(nextStatus);
               onStatusUpdated(nextStatus);
             }
+          }}
+        />
+      )}
+
+      {showRescheduleModal && (
+        <RescheduleAppointmentModal
+          appointment={{
+            appointment_id: appointment.appointment_id,
+            patient: appointment.patient,
+            date: appointmentDateInput,
+            time: appointmentTimeInput,
+            durationMinutes: appointment.durationMinutes,
+            type: appointment.type,
+          }}
+          onClose={() => setShowRescheduleModal(false)}
+          onSuccess={(updated) => {
+            const nextTime = new Date(
+              `${updated.appointmentDate}T${updated.appointmentTime}`,
+            ).toISOString();
+            setCurrentStatus(updated.status);
+            onRescheduled({
+              time: nextTime,
+              duration: `${updated.durationMinutes} min`,
+              durationMinutes: updated.durationMinutes,
+              type: updated.type,
+              typeLabel: formatLabel(updated.type),
+              status: updated.status,
+              statusLabel: getStatusStyle(updated.status).label,
+            });
           }}
         />
       )}
