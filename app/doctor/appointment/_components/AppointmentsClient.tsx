@@ -252,8 +252,18 @@ export default function AppointmentsClient() {
       {selectedAppointment && (
         <AppointmentDetailModal
           appointment={selectedAppointment}
-          onStatusUpdated={async (status) => {
-            await loadAppointments();
+          onStatusUpdated={(status) => {
+            setAppointments((prev) =>
+              prev.map((item) =>
+                item.appointment_id === selectedAppointment.appointment_id
+                  ? {
+                      ...item,
+                      status,
+                      statusLabel: getStatusStyle(status).label,
+                    }
+                  : item,
+              ),
+            );
             setSelectedAppointment((prev) =>
               prev
                 ? {

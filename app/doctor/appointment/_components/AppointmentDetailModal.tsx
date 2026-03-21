@@ -84,11 +84,11 @@ export default function AppointmentDetailModal({
         className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="px-6 py-5" style={{ backgroundColor: statusStyle.event }}>
-          <h3 className="text-base font-bold tracking-wide text-white">
+        <div className="border-b border-gray-100 bg-white px-6 py-5">
+          <h3 className="text-base font-bold tracking-wide text-gray-900">
             Appointment Details
           </h3>
-          <p className="mt-0.5 text-sm font-medium text-white/80">
+          <p className="mt-0.5 text-sm font-medium text-gray-600">
             {appointment.patient}
           </p>
         </div>
@@ -228,8 +228,11 @@ export default function AppointmentDetailModal({
             ),
           }}
           onClose={() => setShowTreatmentModal(false)}
-          onSuccess={() => {
-            // Could refresh appointments here if needed
+          onSuccess={(nextStatus) => {
+            if (nextStatus) {
+              setCurrentStatus(nextStatus);
+              onStatusUpdated(nextStatus);
+            }
           }}
         />
       )}

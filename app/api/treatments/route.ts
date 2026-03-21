@@ -196,10 +196,29 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
 
+    const appointmentIdsToComplete = appointmentIds.filter(
+      (appointmentId) => appointmentStatusMap.get(appointmentId) === "in_progress",
+    );
+
+    if (appointmentIdsToComplete.length > 0) {
+      const { error: updateError } = await supabase
+        .from("appointments")
+        .update({ status: "Completed" })
+        .in("appointment_id", appointmentIdsToComplete);
+
+      if (updateError) {
+        return NextResponse.json(
+          { error: updateError.message },
+          { status: 400 },
+        );
+      }
+    }
+
     return NextResponse.json({
       success: true,
       message: "Treatment recorded successfully",
       data,
+      completedAppointmentIds: appointmentIdsToComplete,
     });
   } catch (err) {
     console.error("API error:", err);

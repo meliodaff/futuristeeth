@@ -11,7 +11,7 @@ type TreatmentRecordModalProps = {
     appointmentDateLabel: string;
   };
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess: (nextStatus?: string) => void;
 };
 
 type ProcedureGroupKey = "surface" | "plain";
@@ -392,11 +392,17 @@ export default function TreatmentRecordModal({
         throw new Error(data.error || "Failed to record treatments");
       }
 
+      const data = await response.json();
+      const nextStatus = Array.isArray(data.completedAppointmentIds)
+        && data.completedAppointmentIds.includes(appointment.appointment_id)
+        ? "completed"
+        : undefined;
+
       setSuccess(true);
       setSaving(false);
 
       setTimeout(() => {
-        onSuccess();
+        onSuccess(nextStatus);
         onClose();
       }, 900);
     } catch (err) {
