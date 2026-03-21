@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { supabase } from "../../../../lib/supabase/client";
 import {
   AppointmentView,
   DB_STATUS_VALUES,
@@ -27,6 +26,7 @@ export default function AppointmentDetailModal({
   const [statusError, setStatusError] = useState<string | null>(null);
 
   const statusStyle = getStatusStyle(currentStatus);
+  const isFutureAppointment = new Date(appointment.time).getTime() > Date.now();
   const canRecordTreatment =
     currentStatus === "in_progress" || currentStatus === "completed";
 
@@ -59,13 +59,18 @@ export default function AppointmentDetailModal({
     setIsUpdatingStatus(true);
     setStatusError(null);
 
-    const { error } = await supabase
-      .from("appointments")
-      .update({ status: nextStatus })
-      .eq("appointment_id", appointment.appointment_id);
+    const response = await fetch("/api/appointments/status", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        appointment_id: appointment.appointment_id,
+        status: normalizedNextStatus,
+      }),
+    });
 
-    if (error) {
-      setStatusError(error.message);
+    if (!response.ok) {
+      const data = await response.json();
+      setStatusError(data.error || "Failed to update appointment status.");
       setIsUpdatingStatus(false);
       return;
     }
@@ -130,13 +135,15 @@ export default function AppointmentDetailModal({
                 const normalizedStatus = status.toLowerCase();
                 const style = getStatusStyle(normalizedStatus);
                 const active = normalizedStatus === currentStatus;
+                const disabledForFuture =
+                  isFutureAppointment && normalizedStatus !== "cancelled";
 
                 return (
                   <button
                     key={status}
                     type="button"
                     onClick={() => handleStatusUpdate(status)}
-                    disabled={isUpdatingStatus || active}
+                    disabled={isUpdatingStatus || active || disabledForFuture}
                     className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-all ${
                       active
                         ? `${style.bg} ${style.text} border-transparent ring-2 ${style.ring}`
@@ -157,6 +164,13 @@ export default function AppointmentDetailModal({
             {statusError && (
               <div className="mt-3 rounded-lg border border-red-100 bg-red-50 px-3 py-2.5 text-xs text-red-600">
                 {statusError}
+              </div>
+            )}
+
+            {isFutureAppointment && (
+              <div className="mt-3 rounded-lg border border-amber-100 bg-amber-50 px-3 py-2.5 text-xs text-amber-700">
+                For future appointments, only the Cancelled status can be
+                selected.
               </div>
             )}
           </div>
