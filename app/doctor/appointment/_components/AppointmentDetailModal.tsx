@@ -15,6 +15,8 @@ export default function AppointmentDetailModal({
 }: Props) {
   const [showTreatmentModal, setShowTreatmentModal] = useState(false);
   const s = getStatusStyle(appointment.status);
+  const canRecordTreatment =
+    appointment.status === "in_progress" || appointment.status === "completed";
 
   // Safely resolve display values with fallbacks
   const typeDisplay =
@@ -103,6 +105,13 @@ export default function AppointmentDetailModal({
               No notes for this appointment.
             </p>
           )}
+
+          {!canRecordTreatment && (
+            <div className="rounded-lg border border-amber-100 bg-amber-50 px-3 py-2.5 text-xs text-amber-700">
+              Treatments can only be recorded when the appointment status is In
+              Progress or Completed.
+            </div>
+          )}
         </div>
 
         {/* ── Footer ── */}
@@ -114,8 +123,17 @@ export default function AppointmentDetailModal({
             Close
           </button>
           <button
-            className="flex-1 py-2.5 bg-blue-600 text-white text-sm font-semibold rounded-xl hover:bg-blue-700 active:scale-[0.98] transition-all"
-            onClick={() => setShowTreatmentModal(true)}
+            className={`flex-1 py-2.5 text-sm font-semibold rounded-xl transition-all ${
+              canRecordTreatment
+                ? "bg-blue-600 text-white hover:bg-blue-700 active:scale-[0.98]"
+                : "cursor-not-allowed bg-gray-200 text-gray-400"
+            }`}
+            onClick={() => {
+              if (canRecordTreatment) {
+                setShowTreatmentModal(true);
+              }
+            }}
+            disabled={!canRecordTreatment}
           >
             Record Treatment
           </button>

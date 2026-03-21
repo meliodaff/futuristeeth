@@ -27,6 +27,7 @@ const ALLOWED_SURFACES = new Set([
   "occlusal",
   "incisal",
 ]);
+const RECORDABLE_APPOINTMENT_STATUSES = new Set(["in_progress", "completed"]);
 
 export async function POST(request: NextRequest) {
   try {
@@ -137,6 +138,50 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           error: "Each treatment must include appointment_id and procedure.",
+        },
+        { status: 400 },
+      );
+    }
+
+    const appointmentIds = [
+      ...new Set(
+        treatmentsToInsert
+          .map((treatment) => String(treatment.appointment_id || "").trim())
+          .filter(Boolean),
+      ),
+    ];
+
+    const { data: appointmentRows, error: appointmentError } = await supabase
+      .from("appointments")
+      .select("appointment_id,status")
+      .in("appointment_id", appointmentIds);
+
+    if (appointmentError) {
+      return NextResponse.json(
+        { error: appointmentError.message },
+        { status: 400 },
+      );
+    }
+
+    const appointmentStatusMap = new Map(
+      ((appointmentRows as { appointment_id: string; status: string | null }[]) ??
+        []
+      ).map((row) => [
+        String(row.appointment_id),
+        String(row.status || "").toLowerCase(),
+      ]),
+    );
+
+    const invalidAppointmentId = appointmentIds.find((appointmentId) => {
+      const status = appointmentStatusMap.get(appointmentId);
+      return !status || !RECORDABLE_APPOINTMENT_STATUSES.has(status);
+    });
+
+    if (invalidAppointmentId) {
+      return NextResponse.json(
+        {
+          error:
+            "Treatments can only be recorded for appointments that are In Progress or Completed.",
         },
         { status: 400 },
       );
