@@ -167,7 +167,7 @@ export default function AddAppointmentModal({
     setLoadingAvailability(true);
     supabase
       .from("appointments")
-      .select("appointment_time, duration_minutes")
+      .select("appointment_time, duration_minutes, status")
       .eq("doctor_id", form.doctor_id)
       .eq("appointment_date", form.appointment_date)
       .then(({ data, error }) => {
@@ -175,7 +175,15 @@ export default function AddAppointmentModal({
           setFetchError(`Availability: ${error.message}`);
           setBookedAppointments([]);
         } else {
-          setBookedAppointments((data as BookedAppointment[]) ?? []);
+          // Only include active appointments that should block time slots
+          const activeAppointments = (data || []).filter((apt) => {
+            const status = String(apt.status || "").toLowerCase();
+            // Exclude cancelled, completed, and no-show appointments
+            return !["cancelled", "completed", "no_show"].includes(status);
+          });
+          setBookedAppointments(
+            (activeAppointments as BookedAppointment[]) ?? [],
+          );
         }
         setLoadingAvailability(false);
       });

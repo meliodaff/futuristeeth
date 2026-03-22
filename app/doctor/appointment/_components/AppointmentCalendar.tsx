@@ -13,6 +13,7 @@ type Props = {
   appointments: AppointmentView[];
   currentView: CalendarView;
   loading: boolean;
+  selectedDate?: string | null;
   onViewChange: (view: CalendarView) => void;
   onEventClick: (appointment: AppointmentView) => void;
   onDateClick: (dateStr: string) => void;
@@ -36,6 +37,7 @@ export default function AppointmentCalendar({
   appointments,
   currentView,
   loading,
+  selectedDate,
   onViewChange,
   onEventClick,
   onDateClick,
@@ -247,6 +249,16 @@ export default function AppointmentCalendar({
             border-radius: 50%; width: 26px; height: 26px;
             display: flex; align-items: center; justify-content: center;
             margin: 4px 6px; padding: 0; font-weight: 700;
+          }
+
+          /* Highlight selected date */
+          ${
+            selectedDate
+              ? `
+          .fc-day[data-date="${selectedDate}"] { background-color: #dbeafe !important; }
+          .fc-day[data-date="${selectedDate}"] .fc-daygrid-day-frame { background-color: #dbeafe !important; }
+          `
+              : ""
           }
 
           .fc .fc-daygrid-day-frame { min-height: 100px; }

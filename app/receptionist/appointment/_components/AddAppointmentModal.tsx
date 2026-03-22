@@ -21,9 +21,20 @@ type Props = {
   onChange: (field: keyof NewAppointmentForm, value: string | number) => void;
 };
 
-type PatientOption = { patient_id: string; first_name: string; last_name: string };
-type DoctorOption = { doctor_id: string; first_name: string; last_name: string };
-type BookedAppointment = { appointment_time: string; duration_minutes: number | null };
+type PatientOption = {
+  patient_id: string;
+  first_name: string;
+  last_name: string;
+};
+type DoctorOption = {
+  doctor_id: string;
+  first_name: string;
+  last_name: string;
+};
+type BookedAppointment = {
+  appointment_time: string;
+  duration_minutes: number | null;
+};
 
 const inputCls =
   "w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-800 " +
@@ -33,7 +44,8 @@ const selectCls =
   "w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-800 " +
   "focus:border-gray-300 focus:outline-none hover:border-gray-300 transition";
 
-const labelCls = "mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400";
+const labelCls =
+  "mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400";
 
 const normalizeDay = (value: string) => value.trim().toLowerCase();
 
@@ -70,7 +82,13 @@ const formatMinutesAsLabel = (totalMinutes: number) => {
 };
 
 export default function AddAppointmentModal({
-  form, saving, saveError, saveSuccess, onClose, onSave, onChange,
+  form,
+  saving,
+  saveError,
+  saveSuccess,
+  onClose,
+  onSave,
+  onChange,
 }: Props) {
   const [patients, setPatients] = useState<PatientOption[]>([]);
   const [doctors, setDoctors] = useState<
@@ -85,10 +103,15 @@ export default function AddAppointmentModal({
   const [loadingDoctors, setLoadingDoctors] = useState(true);
   const [loadingAvailability, setLoadingAvailability] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
-  const [bookedAppointments, setBookedAppointments] = useState<BookedAppointment[]>([]);
+  const [bookedAppointments, setBookedAppointments] = useState<
+    BookedAppointment[]
+  >([]);
 
   useEffect(() => {
-    supabase.from("patients").select("patient_id, first_name, last_name").order("first_name")
+    supabase
+      .from("patients")
+      .select("patient_id, first_name, last_name")
+      .order("first_name")
       .then(({ data, error }) => {
         if (error) setFetchError(`Patients: ${error.message}`);
         else setPatients(data ?? []);
@@ -103,15 +126,20 @@ export default function AddAppointmentModal({
       .order("first_name")
       .then(({ data, error }) => {
         if (error) setFetchError(`Doctors: ${error.message}`);
-        else setDoctors((data ?? []).map((d: Record<string, string>) => ({
-          doctor_id: d.doctor_id,
-          first_name: d.first_name ?? "",
-          last_name: d.last_name ?? "",
-          schedule_start: d.schedule_start ?? null,
-          schedule_end: d.schedule_end ?? null,
-          available_days: Array.isArray(d.available_days) ? d.available_days : null,
-          slot_duration: Number(d.slot_duration ?? 0) || null,
-        })));
+        else
+          setDoctors(
+            (data ?? []).map((d: Record<string, string>) => ({
+              doctor_id: d.doctor_id,
+              first_name: d.first_name ?? "",
+              last_name: d.last_name ?? "",
+              schedule_start: d.schedule_start ?? null,
+              schedule_end: d.schedule_end ?? null,
+              available_days: Array.isArray(d.available_days)
+                ? d.available_days
+                : null,
+              slot_duration: Number(d.slot_duration ?? 0) || null,
+            })),
+          );
         setLoadingDoctors(false);
       });
   }, []);
@@ -131,7 +159,7 @@ export default function AddAppointmentModal({
     setLoadingAvailability(true);
     supabase
       .from("appointments")
-      .select("appointment_time, duration_minutes")
+      .select("appointment_time, duration_minutes, status")
       .eq("doctor_id", form.doctor_id)
       .eq("appointment_date", form.appointment_date)
       .then(({ data, error }) => {
@@ -139,7 +167,15 @@ export default function AddAppointmentModal({
           setFetchError(`Availability: ${error.message}`);
           setBookedAppointments([]);
         } else {
-          setBookedAppointments((data as BookedAppointment[]) ?? []);
+          // Only include active appointments that should block time slots
+          const activeAppointments = (data || []).filter((apt) => {
+            const status = String(apt.status || "").toLowerCase();
+            // Exclude cancelled, completed, and no-show appointments
+            return !["cancelled", "completed", "no_show"].includes(status);
+          });
+          setBookedAppointments(
+            (activeAppointments as BookedAppointment[]) ?? [],
+          );
         }
         setLoadingAvailability(false);
       });
@@ -157,7 +193,9 @@ export default function AddAppointmentModal({
     secondary: `${d.doctor_id.slice(0, 8)}...`,
   }));
 
-  const selectedDoctor = doctors.find((doctor) => doctor.doctor_id === form.doctor_id);
+  const selectedDoctor = doctors.find(
+    (doctor) => doctor.doctor_id === form.doctor_id,
+  );
   const appointmentDayName = form.appointment_date
     ? normalizeDay(
         new Date(`${form.appointment_date}T00:00:00`).toLocaleDateString(
@@ -174,7 +212,11 @@ export default function AddAppointmentModal({
     );
 
   const availableTimeOptions = useMemo(() => {
-    if (!selectedDoctor || !form.appointment_date || !doctorIsAvailableOnSelectedDay) {
+    if (
+      !selectedDoctor ||
+      !form.appointment_date ||
+      !doctorIsAvailableOnSelectedDay
+    ) {
       return [];
     }
 
@@ -195,12 +237,17 @@ export default function AddAppointmentModal({
     const latestStart = scheduleEnd - duration;
     const options: { value: string; label: string; disabled: boolean }[] = [];
 
-    for (let current = scheduleStart; current <= latestStart; current += slotStep) {
+    for (
+      let current = scheduleStart;
+      current <= latestStart;
+      current += slotStep
+    ) {
       const candidateStart = current;
       const candidateEnd = current + duration;
       const overlaps = bookedAppointments.some((appointment) => {
         const bookedStart = parseTimeToMinutes(appointment.appointment_time);
-        const bookedEnd = bookedStart + Number(appointment.duration_minutes || 0);
+        const bookedEnd =
+          bookedStart + Number(appointment.duration_minutes || 0);
 
         return candidateStart < bookedEnd && candidateEnd > bookedStart;
       });
@@ -243,31 +290,50 @@ export default function AddAppointmentModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="border-b border-gray-100 bg-white px-6 py-5">
-          <h3 className="text-base font-bold tracking-wide text-gray-900">New Appointment</h3>
-          <p className="mt-0.5 text-sm font-medium text-gray-600">Fill in the details below to schedule.</p>
+          <h3 className="text-base font-bold tracking-wide text-gray-900">
+            New Appointment
+          </h3>
+          <p className="mt-0.5 text-sm font-medium text-gray-600">
+            Fill in the details below to schedule.
+          </p>
         </div>
 
         <div className="space-y-4 px-6 py-5">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <SearchDropdown
-              label="Patient" placeholder="Search patient..."
-              value={form.patient_id} options={patientOptions}
-              loading={loadingPatients} required
+              label="Patient"
+              placeholder="Search patient..."
+              value={form.patient_id}
+              options={patientOptions}
+              loading={loadingPatients}
+              required
               onSelect={(id) => onChange("patient_id", id)}
             />
             <SearchDropdown
-              label="Doctor" placeholder="Search doctor..."
-              value={form.doctor_id} options={doctorOptions}
-              loading={loadingDoctors} required
+              label="Doctor"
+              placeholder="Search doctor..."
+              value={form.doctor_id}
+              options={doctorOptions}
+              loading={loadingDoctors}
+              required
               onSelect={(id) => onChange("doctor_id", id)}
             />
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className={labelCls}>Date <span className="normal-case tracking-normal text-red-400">*</span></label>
-              <input type="date" value={form.appointment_date}
-                onChange={(e) => onChange("appointment_date", e.target.value)} className={inputCls} />
+              <label className={labelCls}>
+                Date{" "}
+                <span className="normal-case tracking-normal text-red-400">
+                  *
+                </span>
+              </label>
+              <input
+                type="date"
+                value={form.appointment_date}
+                onChange={(e) => onChange("appointment_date", e.target.value)}
+                className={inputCls}
+              />
             </div>
             <div>
               <label className={labelCls}>Duration</label>
@@ -294,7 +360,12 @@ export default function AddAppointmentModal({
           </div>
 
           <div>
-            <label className={labelCls}>Time <span className="normal-case tracking-normal text-red-400">*</span></label>
+            <label className={labelCls}>
+              Time{" "}
+              <span className="normal-case tracking-normal text-red-400">
+                *
+              </span>
+            </label>
             <div className="rounded-xl border border-gray-200 bg-gray-50/70 p-3">
               {!form.appointment_date ? (
                 <p className="text-sm text-gray-500">
@@ -305,10 +376,13 @@ export default function AddAppointmentModal({
                   This doctor is not available on the selected day.
                 </p>
               ) : loadingAvailability ? (
-                <p className="text-sm text-gray-500">Loading available times...</p>
+                <p className="text-sm text-gray-500">
+                  Loading available times...
+                </p>
               ) : availableTimeOptions.length === 0 ? (
                 <p className="text-sm text-gray-500">
-                  No available time slots match this doctor schedule and duration.
+                  No available time slots match this doctor schedule and
+                  duration.
                 </p>
               ) : (
                 <div className="flex flex-wrap gap-2">
@@ -319,7 +393,9 @@ export default function AddAppointmentModal({
                         key={option.value}
                         type="button"
                         disabled={option.disabled}
-                        onClick={() => onChange("appointment_time", option.value)}
+                        onClick={() =>
+                          onChange("appointment_time", option.value)
+                        }
                         className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-all ${
                           active
                             ? "border-blue-500 bg-blue-50 text-blue-700 shadow-sm"
@@ -334,16 +410,21 @@ export default function AddAppointmentModal({
                   })}
                 </div>
               )}
-
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className={labelCls}>Type</label>
-              <select value={form.type} onChange={(e) => onChange("type", e.target.value)} className={selectCls}>
+              <select
+                value={form.type}
+                onChange={(e) => onChange("type", e.target.value)}
+                className={selectCls}
+              >
                 {APPOINTMENT_TYPES.map((type) => (
-                  <option key={type} value={type}>{formatLabel(type)}</option>
+                  <option key={type} value={type}>
+                    {formatLabel(type)}
+                  </option>
                 ))}
               </select>
             </div>
@@ -351,16 +432,24 @@ export default function AddAppointmentModal({
 
           <div>
             <label className={labelCls}>Reason / Chief Complaint</label>
-            <input type="text" placeholder="e.g. Annual checkup, follow-up on labs..."
-              value={form.reason} onChange={(e) => onChange("reason", e.target.value)} className={inputCls} />
+            <input
+              type="text"
+              placeholder="e.g. Annual checkup, follow-up on labs..."
+              value={form.reason}
+              onChange={(e) => onChange("reason", e.target.value)}
+              className={inputCls}
+            />
           </div>
 
           <div>
             <label className={labelCls}>Receptionist Notes</label>
-            <textarea rows={3} placeholder="Internal notes for staff..."
+            <textarea
+              rows={3}
+              placeholder="Internal notes for staff..."
               value={form.receptionist_notes}
               onChange={(e) => onChange("receptionist_notes", e.target.value)}
-              className={`${inputCls} resize-none`} />
+              className={`${inputCls} resize-none`}
+            />
           </div>
 
           {fetchError && (
@@ -369,7 +458,9 @@ export default function AddAppointmentModal({
             </div>
           )}
           {saveError && (
-            <div className="rounded-lg border border-red-100 bg-red-50 px-3 py-2.5 text-xs text-red-600">{saveError}</div>
+            <div className="rounded-lg border border-red-100 bg-red-50 px-3 py-2.5 text-xs text-red-600">
+              {saveError}
+            </div>
           )}
           {saveSuccess && (
             <div className="rounded-lg border border-emerald-100 bg-emerald-50 px-3 py-2.5 text-xs text-emerald-700">
@@ -379,12 +470,17 @@ export default function AddAppointmentModal({
         </div>
 
         <div className="flex gap-3 px-6 pb-6">
-          <button onClick={onClose}
-            className="flex-1 rounded-xl bg-gray-400 py-2.5 text-sm font-semibold text-white transition-all hover:bg-gray-500 active:scale-[0.98]">
+          <button
+            onClick={onClose}
+            className="flex-1 rounded-xl bg-gray-400 py-2.5 text-sm font-semibold text-white transition-all hover:bg-gray-500 active:scale-[0.98]"
+          >
             Cancel
           </button>
-          <button onClick={onSave} disabled={saving || saveSuccess}
-            className="flex-1 rounded-xl bg-blue-600 py-2.5 text-sm font-semibold text-white transition-all hover:bg-blue-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60">
+          <button
+            onClick={onSave}
+            disabled={saving || saveSuccess}
+            className="flex-1 rounded-xl bg-blue-600 py-2.5 text-sm font-semibold text-white transition-all hover:bg-blue-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+          >
             {saving ? "Saving..." : saveSuccess ? "Saved!" : "Save Appointment"}
           </button>
         </div>

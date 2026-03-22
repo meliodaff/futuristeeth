@@ -13,6 +13,7 @@ type Props = {
   appointments: AppointmentView[];
   currentView: CalendarView;
   loading: boolean;
+  selectedDate?: string | null;
   onViewChange: (view: CalendarView) => void;
   onEventClick: (appointment: AppointmentView) => void;
   onDateClick: (dateStr: string) => void;
@@ -36,6 +37,7 @@ export default function AppointmentCalendar({
   appointments,
   currentView,
   loading,
+  selectedDate,
   onViewChange,
   onEventClick,
   onDateClick,
@@ -47,7 +49,10 @@ export default function AppointmentCalendar({
 
   const handleViewChange = (view: CalendarView) => {
     const api = getApi();
-    if (!api) { onViewChange(view); return; }
+    if (!api) {
+      onViewChange(view);
+      return;
+    }
     if (view === "timeGridDay" || view === "timeGridWeek") {
       api.changeView(view);
       api.today();
@@ -82,33 +87,126 @@ export default function AppointmentCalendar({
       <div className="flex flex-col gap-3 px-4 py-3 border-b border-gray-100">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-2">
-            <button onClick={handlePrev} title="Previous"
-              style={{ display:"inline-flex",alignItems:"center",justifyContent:"center",width:32,height:32,borderRadius:8,border:"1px solid #e5e7eb",background:"#fff",color:"#374151",cursor:"pointer",fontSize:16,transition:"background 0.15s" }}
-              onMouseEnter={(e) => (e.currentTarget.style.background="#f9fafb")}
-              onMouseLeave={(e) => (e.currentTarget.style.background="#fff")}
-            >‹</button>
-            <button onClick={handleNext} title="Next"
-              style={{ display:"inline-flex",alignItems:"center",justifyContent:"center",width:32,height:32,borderRadius:8,border:"1px solid #e5e7eb",background:"#fff",color:"#374151",cursor:"pointer",fontSize:16,transition:"background 0.15s" }}
-              onMouseEnter={(e) => (e.currentTarget.style.background="#f9fafb")}
-              onMouseLeave={(e) => (e.currentTarget.style.background="#fff")}
-            >›</button>
-            {title && <span style={{ fontSize:15,fontWeight:700,color:"#111827",marginLeft:4 }}>{title}</span>}
+            <button
+              onClick={handlePrev}
+              title="Previous"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                width: 32,
+                height: 32,
+                borderRadius: 8,
+                border: "1px solid #e5e7eb",
+                background: "#fff",
+                color: "#374151",
+                cursor: "pointer",
+                fontSize: 16,
+                transition: "background 0.15s",
+              }}
+              onMouseEnter={(e) =>
+                (e.currentTarget.style.background = "#f9fafb")
+              }
+              onMouseLeave={(e) => (e.currentTarget.style.background = "#fff")}
+            >
+              ‹
+            </button>
+            <button
+              onClick={handleNext}
+              title="Next"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                width: 32,
+                height: 32,
+                borderRadius: 8,
+                border: "1px solid #e5e7eb",
+                background: "#fff",
+                color: "#374151",
+                cursor: "pointer",
+                fontSize: 16,
+                transition: "background 0.15s",
+              }}
+              onMouseEnter={(e) =>
+                (e.currentTarget.style.background = "#f9fafb")
+              }
+              onMouseLeave={(e) => (e.currentTarget.style.background = "#fff")}
+            >
+              ›
+            </button>
+            {title && (
+              <span
+                style={{
+                  fontSize: 15,
+                  fontWeight: 700,
+                  color: "#111827",
+                  marginLeft: 4,
+                }}
+              >
+                {title}
+              </span>
+            )}
           </div>
 
-          <div style={{ display:"flex",border:"1px solid #e5e7eb",borderRadius:8,overflow:"hidden" }}>
+          <div
+            style={{
+              display: "flex",
+              border: "1px solid #e5e7eb",
+              borderRadius: 8,
+              overflow: "hidden",
+            }}
+          >
             {VIEW_BUTTONS.map(({ view, label }, i) => (
-              <button key={view} onClick={() => handleViewChange(view)}
-                style={{ padding:"6px 16px",fontSize:13,fontWeight:currentView===view?600:400,border:"none",borderRight:i<VIEW_BUTTONS.length-1?"1px solid #e5e7eb":"none",background:currentView===view?"#059669":"#ffffff",color:currentView===view?"#ffffff":"#374151",cursor:"pointer",transition:"background 0.15s",whiteSpace:"nowrap" }}
-              >{label}</button>
+              <button
+                key={view}
+                onClick={() => handleViewChange(view)}
+                style={{
+                  padding: "6px 16px",
+                  fontSize: 13,
+                  fontWeight: currentView === view ? 600 : 400,
+                  border: "none",
+                  borderRight:
+                    i < VIEW_BUTTONS.length - 1 ? "1px solid #e5e7eb" : "none",
+                  background: currentView === view ? "#059669" : "#ffffff",
+                  color: currentView === view ? "#ffffff" : "#374151",
+                  cursor: "pointer",
+                  transition: "background 0.15s",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {label}
+              </button>
             ))}
           </div>
         </div>
 
-        <div style={{ display:"flex",flexWrap:"wrap",gap:"8px 16px",alignItems:"center" }}>
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: "8px 16px",
+            alignItems: "center",
+          }}
+        >
           {LEGEND_ITEMS.map((item) => (
-            <div key={item.key} style={{ display:"flex",alignItems:"center",gap:6 }}>
-              <span style={{ display:"inline-block",width:9,height:9,borderRadius:"50%",background:item.color,flexShrink:0 }} />
-              <span style={{ fontSize:12,color:"#374151",fontWeight:500 }}>{item.label}</span>
+            <div
+              key={item.key}
+              style={{ display: "flex", alignItems: "center", gap: 6 }}
+            >
+              <span
+                style={{
+                  display: "inline-block",
+                  width: 9,
+                  height: 9,
+                  borderRadius: "50%",
+                  background: item.color,
+                  flexShrink: 0,
+                }}
+              />
+              <span style={{ fontSize: 12, color: "#374151", fontWeight: 500 }}>
+                {item.label}
+              </span>
             </div>
           ))}
         </div>
@@ -125,6 +223,16 @@ export default function AppointmentCalendar({
           .fc .fc-day-other .fc-daygrid-day-number { color:#d1d5db !important; }
           .fc .fc-day-today { background:#fff !important; }
           .fc .fc-day-today .fc-daygrid-day-number { background:#059669;color:#ffffff !important;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;margin:4px 6px;padding:0;font-weight:700; }
+          
+          /* Highlight selected date */
+          ${
+            selectedDate
+              ? `
+          .fc-day[data-date="${selectedDate}"] { background-color: #dbeafe !important; }
+          .fc-day[data-date="${selectedDate}"] .fc-daygrid-day-frame { background-color: #dbeafe !important; }
+          `
+              : ""
+          }
           .fc .fc-daygrid-day-frame { min-height:100px; }
           .fc .fc-daygrid-event-harness { margin-bottom:3px !important; }
           .fc .fc-daygrid-event { border-radius:5px !important;padding:0 !important;margin:0 4px 3px 4px !important;cursor:pointer;white-space:nowrap !important;overflow:visible !important; }
@@ -140,15 +248,22 @@ export default function AppointmentCalendar({
         {loading ? (
           <div className="p-4 animate-pulse">
             <div className="grid grid-cols-7 gap-1 mb-2">
-              {[...Array(7)].map((_, i) => <div key={i} className="h-5 rounded bg-gray-200" />)}
+              {[...Array(7)].map((_, i) => (
+                <div key={i} className="h-5 rounded bg-gray-200" />
+              ))}
             </div>
             <div className="space-y-1">
               {[...Array(5)].map((_, row) => (
                 <div key={row} className="grid grid-cols-7 gap-1">
                   {[...Array(7)].map((_, col) => (
-                    <div key={col} className="min-h-[72px] rounded-md border border-gray-100 p-1">
+                    <div
+                      key={col}
+                      className="min-h-[72px] rounded-md border border-gray-100 p-1"
+                    >
                       <div className="mb-1 ml-auto h-3 w-5 rounded bg-gray-200" />
-                      {(row * 7 + col) % 3 === 0 && <div className="mb-1 h-4 w-full rounded-sm bg-gray-200" />}
+                      {(row * 7 + col) % 3 === 0 && (
+                        <div className="mb-1 h-4 w-full rounded-sm bg-gray-200" />
+                      )}
                     </div>
                   ))}
                 </div>
@@ -164,7 +279,11 @@ export default function AppointmentCalendar({
             events={calendarEvents}
             height="auto"
             dayMaxEvents={3}
-            eventTimeFormat={{ hour:"numeric",minute:"2-digit",hour12:true }}
+            eventTimeFormat={{
+              hour: "numeric",
+              minute: "2-digit",
+              hour12: true,
+            }}
             displayEventTime={true}
             selectable={false}
             datesSet={({ view }) => setTitle(view.title)}

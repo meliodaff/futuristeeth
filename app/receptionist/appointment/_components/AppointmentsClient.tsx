@@ -217,6 +217,7 @@ export default function AppointmentsClient() {
     appointments,
     currentView,
     loading,
+    selectedDate,
     onViewChange: setCurrentView,
     onEventClick: setSelectedAppointment,
     onDateClick: (dateStr: string) =>
