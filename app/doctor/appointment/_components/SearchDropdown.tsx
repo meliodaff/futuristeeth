@@ -167,7 +167,9 @@ export function SearchDropdown({
         }}
         className={[
           "flex w-full items-center gap-2 rounded-lg border bg-white px-3 py-2.5 text-sm transition",
-          disabled ? "cursor-not-allowed bg-slate-50 opacity-50" : "cursor-pointer",
+          disabled
+            ? "cursor-not-allowed bg-slate-50 opacity-50"
+            : "cursor-pointer",
           open
             ? "border-slate-500 ring-1 ring-slate-500"
             : "border-slate-300 hover:border-slate-400",
@@ -351,7 +353,7 @@ export function SearchDropdown({
                   aria-selected={option.id === value}
                   onClick={() => handleSelect(option.id)}
                   className={[
-                    "flex cursor-pointer items-center gap-3 px-4 py-2.5 transition-colors",
+                    "flex cursor-pointer items-start gap-3 px-4 py-3 transition-colors",
                     index === focused ? "bg-teal-50" : "",
                     option.id === value ? "bg-teal-50" : "hover:bg-slate-50",
                   ].join(" ")}

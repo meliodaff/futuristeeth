@@ -43,7 +43,8 @@ export default function AppointmentsClient() {
   const [error, setError] = useState<string | null>(null);
   const [currentView, setCurrentView] = useState<CalendarView>("dayGridMonth");
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
-  const [selectedAppointment, setSelectedAppointment] = useState<AppointmentView | null>(null);
+  const [selectedAppointment, setSelectedAppointment] =
+    useState<AppointmentView | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [form, setForm] = useState<NewAppointmentForm>(BLANK_FORM);
   const [saving, setSaving] = useState(false);
@@ -55,27 +56,84 @@ export default function AppointmentsClient() {
     setError(null);
     const { data, error: err } = await supabase
       .from("appointments")
-      .select(`
-        appointment_id, patient_id, doctor_id,
-        appointment_date, appointment_time, duration_minutes,
-        type, status, reason, receptionist_notes,
-        patients (first_name, last_name)
-      `)
+      .select(
+        `
+        display_id,
+        appointment_id,
+        patient_id,
+        doctor_id,
+        booked_by,
+        rescheduled_by,
+        rescheduled_at,
+        appointment_date,
+        appointment_time,
+        duration_minutes,
+        type,
+        status,
+        reason,
+        receptionist_notes,
+        patients (first_name, last_name),
+        doctors (first_name, last_name),
+        receptionists (receptionist_id, first_name, last_name)
+      `,
+      )
       .order("appointment_date", { ascending: true })
       .order("appointment_time", { ascending: true });
 
-    if (err) { setError(err.message); setAppointments([]); }
-    else if (data) setAppointments(data.map(toViewAppointment));
+    if (err) {
+      console.error("Appointments query error:", err);
+      setError(err.message);
+      setAppointments([]);
+    } else if (data) {
+      // Fetch receptionist names separately for appointments where receptionists is null
+      const aptsWithMissingReceptionists = data.filter(
+        (apt) => apt.booked_by && !apt.receptionists,
+      );
+
+      if (aptsWithMissingReceptionists.length > 0) {
+        const bookedByIds = [
+          ...new Set(aptsWithMissingReceptionists.map((apt) => apt.booked_by)),
+        ];
+
+        const { data: receptionistData } = await supabase
+          .from("receptionists")
+          .select("receptionist_id, first_name, last_name")
+          .in("receptionist_id", bookedByIds);
+
+        // Enrich appointments with receptionist data
+        const receptionistMap = new Map(
+          (receptionistData || []).map((r) => [r.receptionist_id, r]),
+        );
+
+        data.forEach((apt) => {
+          if (
+            apt.booked_by &&
+            !apt.receptionists &&
+            receptionistMap.has(apt.booked_by)
+          ) {
+            apt.receptionists = receptionistMap.get(apt.booked_by);
+          }
+        });
+      }
+
+      setAppointments(data.map(toViewAppointment));
+    }
     setLoading(false);
   };
 
-  useEffect(() => { loadAppointments(); }, []);
+  useEffect(() => {
+    loadAppointments();
+  }, []);
 
   const sidebarAppointments = useMemo(() => {
-    if (selectedDate) return appointments.filter((a) => a.time.startsWith(selectedDate));
+    if (selectedDate)
+      return appointments.filter((a) => a.time.startsWith(selectedDate));
     const now = new Date();
     return appointments
-      .filter((a) => new Date(a.time) >= now && a.status?.toLowerCase() !== "cancelled")
+      .filter(
+        (a) =>
+          new Date(a.time) >= now && a.status?.toLowerCase() !== "cancelled",
+      )
       .slice(0, 8);
   }, [appointments, selectedDate]);
 
@@ -90,35 +148,60 @@ export default function AppointmentsClient() {
     setShowAddModal(true);
   };
 
-  const handleFormChange = (field: keyof NewAppointmentForm, value: string | number) =>
-    setForm((prev) => ({ ...prev, [field]: value }));
+  const handleFormChange = (
+    field: keyof NewAppointmentForm,
+    value: string | number,
+  ) => setForm((prev) => ({ ...prev, [field]: value }));
 
   const handleSave = async () => {
-    if (!form.patient_id.trim()) { setSaveError("Patient is required."); return; }
-    if (!form.doctor_id.trim()) { setSaveError("Doctor is required."); return; }
-    if (!form.appointment_date) { setSaveError("Date is required."); return; }
-    if (!form.appointment_time) { setSaveError("Time is required."); return; }
+    if (!form.patient_id.trim()) {
+      setSaveError("Patient is required.");
+      return;
+    }
+    if (!form.doctor_id.trim()) {
+      setSaveError("Doctor is required.");
+      return;
+    }
+    if (!form.appointment_date) {
+      setSaveError("Date is required.");
+      return;
+    }
+    if (!form.appointment_time) {
+      setSaveError("Time is required.");
+      return;
+    }
 
     setSaving(true);
     setSaveError(null);
-    const { error: insertErr } = await supabase.from("appointments").insert([{
-      patient_id: form.patient_id.trim(),
-      doctor_id: form.doctor_id.trim(),
-      appointment_date: form.appointment_date,
-      appointment_time: form.appointment_time.length === 5
-        ? form.appointment_time + ":00" : form.appointment_time,
-      duration_minutes: Number(form.duration_minutes),
-      type: form.type,
-      status: "Scheduled",
-      reason: form.reason.trim() || null,
-      receptionist_notes: form.receptionist_notes.trim() || null,
-    }]);
+    const { error: insertErr } = await supabase.from("appointments").insert([
+      {
+        patient_id: form.patient_id.trim(),
+        doctor_id: form.doctor_id.trim(),
+        appointment_date: form.appointment_date,
+        appointment_time:
+          form.appointment_time.length === 5
+            ? form.appointment_time + ":00"
+            : form.appointment_time,
+        duration_minutes: Number(form.duration_minutes),
+        type: form.type,
+        status: "scheduled",
+        reason: form.reason.trim() || null,
+        receptionist_notes: form.receptionist_notes.trim() || null,
+      },
+    ]);
 
-    if (insertErr) { setSaveError(insertErr.message); setSaving(false); return; }
+    if (insertErr) {
+      setSaveError(insertErr.message);
+      setSaving(false);
+      return;
+    }
     setSaveSuccess(true);
     setSaving(false);
     await loadAppointments();
-    setTimeout(() => { setShowAddModal(false); setSaveSuccess(false); }, 1200);
+    setTimeout(() => {
+      setShowAddModal(false);
+      setSaveSuccess(false);
+    }, 1200);
   };
 
   const sharedSidebarProps = {
@@ -131,7 +214,9 @@ export default function AppointmentsClient() {
   };
 
   const calendarProps = {
-    appointments, currentView, loading,
+    appointments,
+    currentView,
+    loading,
     onViewChange: setCurrentView,
     onEventClick: setSelectedAppointment,
     onDateClick: (dateStr: string) =>
@@ -141,15 +226,23 @@ export default function AppointmentsClient() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-emerald-900">Appointments</h1>
-        <p className="text-xs sm:text-sm text-gray-500 mt-0.5">Manage patient appointments</p>
+        <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-emerald-900">
+          Appointments
+        </h1>
+        <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
+          Manage patient appointments
+        </p>
       </div>
 
       {error && (
-        <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 text-amber-800 text-sm">{error}</div>
+        <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 text-amber-800 text-sm">
+          {error}
+        </div>
       )}
 
-      {breakpoint === null ? <AppointmentsSkeleton /> : (
+      {breakpoint === null ? (
+        <AppointmentsSkeleton />
+      ) : (
         <>
           {breakpoint === "desktop" && (
             <div className="flex flex-row gap-6">
@@ -178,19 +271,26 @@ export default function AppointmentsClient() {
             setAppointments((prev) =>
               prev.map((item) =>
                 item.appointment_id === selectedAppointment.appointment_id
-                  ? { ...item, status, statusLabel: getStatusStyle(status).label }
+                  ? {
+                      ...item,
+                      status,
+                      statusLabel: getStatusStyle(status).label,
+                    }
                   : item,
               ),
             );
             setSelectedAppointment((prev: AppointmentView | null) =>
-              prev ? { ...prev, status, statusLabel: getStatusStyle(status).label } : prev,
+              prev
+                ? { ...prev, status, statusLabel: getStatusStyle(status).label }
+                : prev,
             );
           }}
           onRescheduled={(updated) => {
             setAppointments((prev) =>
               prev.map((item) =>
                 item.appointment_id === selectedAppointment.appointment_id
-                  ? { ...item, ...updated } : item,
+                  ? { ...item, ...updated }
+                  : item,
               ),
             );
             setSelectedAppointment((prev: AppointmentView | null) =>

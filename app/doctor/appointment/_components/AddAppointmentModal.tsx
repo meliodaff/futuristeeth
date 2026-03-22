@@ -112,8 +112,13 @@ export default function AddAppointmentModal({
       .select("patient_id, first_name, last_name")
       .order("first_name")
       .then(({ data, error }) => {
-        if (error) setFetchError(`Patients: ${error.message}`);
-        else setPatients(data ?? []);
+        if (error) {
+          console.error("Patients fetch error:", error);
+          setFetchError(`Patients: ${error.message}`);
+        } else {
+          console.log("Patients loaded:", data);
+          setPatients(data ?? []);
+        }
         setLoadingPatients(false);
       });
 
@@ -125,8 +130,10 @@ export default function AddAppointmentModal({
       .order("first_name")
       .then(({ data, error }) => {
         if (error) {
+          console.error("Doctors fetch error:", error);
           setFetchError(`Doctors: ${error.message} (code: ${error.code})`);
         } else {
+          console.log("Doctors loaded:", data);
           setDoctors(
             (data ?? []).map((doctor: Record<string, string>) => ({
               doctor_id: doctor.doctor_id,
@@ -205,7 +212,11 @@ export default function AddAppointmentModal({
     );
 
   const availableTimeOptions = useMemo(() => {
-    if (!selectedDoctor || !form.appointment_date || !doctorIsAvailableOnSelectedDay) {
+    if (
+      !selectedDoctor ||
+      !form.appointment_date ||
+      !doctorIsAvailableOnSelectedDay
+    ) {
       return [];
     }
 
@@ -235,7 +246,8 @@ export default function AddAppointmentModal({
       const candidateEnd = current + duration;
       const overlaps = bookedAppointments.some((appointment) => {
         const bookedStart = parseTimeToMinutes(appointment.appointment_time);
-        const bookedEnd = bookedStart + Number(appointment.duration_minutes || 0);
+        const bookedEnd =
+          bookedStart + Number(appointment.duration_minutes || 0);
 
         return candidateStart < bookedEnd && candidateEnd > bookedStart;
       });
@@ -274,10 +286,10 @@ export default function AddAppointmentModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl"
+        className="w-full max-w-md rounded-2xl bg-white shadow-2xl flex flex-col max-h-[90vh]"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="border-b border-gray-100 bg-white px-6 py-5">
+        <div className="border-b border-gray-100 bg-white px-6 py-5 flex-shrink-0">
           <h3 className="text-base font-bold tracking-wide text-gray-900">
             New Appointment
           </h3>
@@ -286,179 +298,220 @@ export default function AddAppointmentModal({
           </p>
         </div>
 
-        <div className="space-y-4 px-6 py-5">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <SearchDropdown
-              label="Patient"
-              placeholder="Search patient..."
-              value={form.patient_id}
-              options={patientOptions}
-              loading={loadingPatients}
-              required
-              onSelect={(id) => onChange("patient_id", id)}
-            />
-            <SearchDropdown
-              label="Doctor"
-              placeholder="Search doctor..."
-              value={form.doctor_id}
-              options={doctorOptions}
-              loading={loadingDoctors}
-              required
-              onSelect={(id) => onChange("doctor_id", id)}
-            />
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className={labelCls}>
-                Date{" "}
-                <span className="normal-case tracking-normal text-red-400">
-                  *
-                </span>
-              </label>
-              <input
-                type="date"
-                value={form.appointment_date}
-                onChange={(event) =>
-                  onChange("appointment_date", event.target.value)
-                }
-                className={inputCls}
+        <div className="flex-1 overflow-y-auto">
+          <div className="space-y-4 px-6 py-5">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <SearchDropdown
+                label="Patient"
+                placeholder="Search patient..."
+                value={form.patient_id}
+                options={patientOptions}
+                loading={loadingPatients}
+                required
+                onSelect={(id) => onChange("patient_id", id)}
+              />
+              <SearchDropdown
+                label="Doctor"
+                placeholder="Search doctor..."
+                value={form.doctor_id}
+                options={doctorOptions}
+                loading={loadingDoctors}
+                required
+                onSelect={(id) => onChange("doctor_id", id)}
               />
             </div>
-            <div>
-              <label className={labelCls}>Duration</label>
-              <div className="flex flex-wrap gap-2">
-                {DURATION_OPTIONS.map((duration) => {
-                  const active = Number(form.duration_minutes) === duration;
-                  return (
-                    <button
-                      key={duration}
-                      type="button"
-                      onClick={() => onChange("duration_minutes", duration)}
-                      className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-all ${
-                        active
-                          ? "border-emerald-500 bg-emerald-50 text-emerald-700 shadow-sm"
-                          : "border-gray-200 bg-white text-gray-600 shadow-sm hover:border-gray-300 hover:text-gray-800"
-                      }`}
-                    >
-                      {duration} min
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
 
-          <div>
-            <label className={labelCls}>
-              Time{" "}
-              <span className="normal-case tracking-normal text-red-400">*</span>
-            </label>
-            <div className="rounded-xl border border-gray-200 bg-gray-50/70 p-3">
-              {!form.appointment_date ? (
-                <p className="text-sm text-gray-500">
-                  Select a date first to view available time slots.
-                </p>
-              ) : !doctorIsAvailableOnSelectedDay ? (
-                <p className="text-sm text-amber-700">
-                  This doctor is not available on the selected day.
-                </p>
-              ) : loadingAvailability ? (
-                <p className="text-sm text-gray-500">Loading available times...</p>
-              ) : availableTimeOptions.length === 0 ? (
-                <p className="text-sm text-gray-500">
-                  No available time slots match this doctor schedule and duration.
-                </p>
-              ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className={labelCls}>
+                  Date{" "}
+                  <span className="normal-case tracking-normal text-red-400">
+                    *
+                  </span>
+                </label>
+                <input
+                  type="date"
+                  value={form.appointment_date}
+                  onChange={(event) =>
+                    onChange("appointment_date", event.target.value)
+                  }
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label className={labelCls}>Duration</label>
                 <div className="flex flex-wrap gap-2">
-                  {availableTimeOptions.map((option) => {
-                    const active = form.appointment_time === option.value;
+                  {DURATION_OPTIONS.map((duration) => {
+                    const active = Number(form.duration_minutes) === duration;
                     return (
                       <button
-                        key={option.value}
+                        key={duration}
                         type="button"
-                        disabled={option.disabled}
-                        onClick={() => onChange("appointment_time", option.value)}
+                        onClick={() => onChange("duration_minutes", duration)}
                         className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-all ${
                           active
-                            ? "border-blue-500 bg-blue-50 text-blue-700 shadow-sm"
-                            : option.disabled
-                              ? "cursor-not-allowed border-gray-200 bg-gray-100 text-gray-400"
-                              : "border-gray-200 bg-white text-gray-600 shadow-sm hover:border-gray-300 hover:text-gray-800"
+                            ? "border-emerald-500 bg-emerald-50 text-emerald-700 shadow-sm"
+                            : "border-gray-200 bg-white text-gray-600 shadow-sm hover:border-gray-300 hover:text-gray-800"
                         }`}
                       >
-                        {option.label}
+                        {duration} min
                       </button>
                     );
                   })}
                 </div>
-              )}
-
+              </div>
             </div>
-          </div>
 
-          <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className={labelCls}>Type</label>
-              <select
-                value={form.type}
-                onChange={(event) => onChange("type", event.target.value)}
-                className={selectCls}
-              >
-                {APPOINTMENT_TYPES.map((type) => (
-                  <option key={type} value={type}>
-                    {formatLabel(type)}
-                  </option>
-                ))}
-              </select>
+              <label className={labelCls}>
+                Time{" "}
+                <span className="normal-case tracking-normal text-red-400">
+                  *
+                </span>
+              </label>
+              <div className="rounded-xl border border-gray-200 bg-gray-50/70 p-4">
+                {!form.appointment_date ? (
+                  <p className="text-sm text-gray-500">
+                    Select a date first to view available time slots.
+                  </p>
+                ) : !doctorIsAvailableOnSelectedDay ? (
+                  <p className="text-sm text-amber-700">
+                    This doctor is not available on the selected day.
+                  </p>
+                ) : loadingAvailability ? (
+                  <p className="text-sm text-gray-500">
+                    Loading available times...
+                  </p>
+                ) : availableTimeOptions.length === 0 ? (
+                  <p className="text-sm text-gray-500">
+                    No available time slots match this doctor schedule and
+                    duration.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {/* Available slots */}
+                    <div>
+                      <p className="mb-2 text-xs font-semibold text-gray-600">
+                        Available Slots:
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {availableTimeOptions
+                          .filter((opt) => !opt.disabled)
+                          .map((option) => {
+                            const active =
+                              form.appointment_time === option.value;
+                            return (
+                              <button
+                                key={option.value}
+                                type="button"
+                                onClick={() =>
+                                  onChange("appointment_time", option.value)
+                                }
+                                className={`rounded-lg border-2 px-3 py-2 text-xs font-semibold transition-all ${
+                                  active
+                                    ? "border-blue-500 bg-blue-50 text-blue-700 shadow-md"
+                                    : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:border-emerald-400 hover:shadow-sm"
+                                }`}
+                              >
+                                {option.label}
+                              </button>
+                            );
+                          })}
+                      </div>
+                    </div>
+
+                    {/* Blocked/Unavailable slots */}
+                    {availableTimeOptions.filter((opt) => opt.disabled).length >
+                      0 && (
+                      <div>
+                        <p className="mb-2 text-xs font-semibold text-gray-600">
+                          Unavailable (Booked):
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          {availableTimeOptions
+                            .filter((opt) => opt.disabled)
+                            .map((option) => (
+                              <button
+                                key={option.value}
+                                type="button"
+                                disabled
+                                className="cursor-not-allowed rounded-lg border-2 border-gray-200 bg-gray-100 px-3 py-2 text-xs font-semibold text-gray-400"
+                                title="This time slot is already booked"
+                              >
+                                {option.label}
+                              </button>
+                            ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className={labelCls}>Type</label>
+                <select
+                  value={form.type}
+                  onChange={(event) => onChange("type", event.target.value)}
+                  className={selectCls}
+                >
+                  {APPOINTMENT_TYPES.map((type) => (
+                    <option key={type} value={type}>
+                      {formatLabel(type)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className={labelCls}>Reason / Chief Complaint</label>
+              <input
+                type="text"
+                placeholder="e.g. Annual checkup, follow-up on labs..."
+                value={form.reason}
+                onChange={(event) => onChange("reason", event.target.value)}
+                className={inputCls}
+              />
+            </div>
+
+            <div>
+              <label className={labelCls}>Receptionist Notes</label>
+              <textarea
+                rows={3}
+                placeholder="Internal notes for staff..."
+                value={form.receptionist_notes}
+                onChange={(event) =>
+                  onChange("receptionist_notes", event.target.value)
+                }
+                className={`${inputCls} resize-none`}
+              />
+            </div>
+
+            {fetchError && (
+              <div className="rounded-lg border border-amber-100 bg-amber-50 px-3 py-2.5 text-xs text-amber-700">
+                Could not load data - {fetchError}. Check your RLS policies in
+                Supabase.
+              </div>
+            )}
+
+            {saveError && (
+              <div className="rounded-lg border border-red-100 bg-red-50 px-3 py-2.5 text-xs text-red-600">
+                {saveError}
+              </div>
+            )}
+
+            {saveSuccess && (
+              <div className="rounded-lg border border-emerald-100 bg-emerald-50 px-3 py-2.5 text-xs text-emerald-700">
+                Appointment saved! Updating calendar...
+              </div>
+            )}
           </div>
-
-          <div>
-            <label className={labelCls}>Reason / Chief Complaint</label>
-            <input
-              type="text"
-              placeholder="e.g. Annual checkup, follow-up on labs..."
-              value={form.reason}
-              onChange={(event) => onChange("reason", event.target.value)}
-              className={inputCls}
-            />
-          </div>
-
-          <div>
-            <label className={labelCls}>Receptionist Notes</label>
-            <textarea
-              rows={3}
-              placeholder="Internal notes for staff..."
-              value={form.receptionist_notes}
-              onChange={(event) =>
-                onChange("receptionist_notes", event.target.value)
-              }
-              className={`${inputCls} resize-none`}
-            />
-          </div>
-
-          {fetchError && (
-            <div className="rounded-lg border border-amber-100 bg-amber-50 px-3 py-2.5 text-xs text-amber-700">
-              Could not load data - {fetchError}. Check your RLS policies in
-              Supabase.
-            </div>
-          )}
-
-          {saveError && (
-            <div className="rounded-lg border border-red-100 bg-red-50 px-3 py-2.5 text-xs text-red-600">
-              {saveError}
-            </div>
-          )}
-
-          {saveSuccess && (
-            <div className="rounded-lg border border-emerald-100 bg-emerald-50 px-3 py-2.5 text-xs text-emerald-700">
-              Appointment saved! Updating calendar...
-            </div>
-          )}
         </div>
 
-        <div className="flex gap-3 px-6 pb-6">
+        <div className="border-t border-gray-100 flex gap-3 px-6 py-6 flex-shrink-0 bg-white">
           <button
             onClick={onClose}
             className="flex-1 rounded-xl bg-gray-400 py-2.5 text-sm font-semibold text-white transition-all hover:bg-gray-500 active:scale-[0.98]"

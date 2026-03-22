@@ -1,19 +1,20 @@
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 export type AppointmentStatus =
-  | "Confirmed"
-  | "Cancelled"
-  | "Scheduled"
-  | "Re_scheduled"
-  | "In_progress"
-  | "Completed"
-  | "No_show"
+  | "confirmed"
+  | "cancelled"
+  | "scheduled"
+  | "re_scheduled"
+  | "in_progress"
+  | "completed"
+  | "no_show"
   | string;
 
 export type AppointmentRecord = {
   appointment_id: string;
   patient_id: string;
   doctor_id: string;
+  booked_by?: string | null;
   appointment_date: string;
   appointment_time: string;
   duration_minutes: number;
@@ -25,6 +26,14 @@ export type AppointmentRecord = {
     | { first_name: string; last_name: string }
     | { first_name: any; last_name: any }[]
     | null;
+  doctors?: {
+    first_name: string;
+    last_name: string;
+  } | null;
+  receptionists?: {
+    first_name: string;
+    last_name: string;
+  } | null;
 };
 
 export type AppointmentView = {
@@ -34,6 +43,9 @@ export type AppointmentView = {
   patientId: string;
   patient_id: string;
   doctor_id: string;
+  doctor: string;
+  receptionist: string;
+  rescheduledAt?: string;
   time: string;
   duration: string;
   durationMinutes: number;
@@ -67,7 +79,7 @@ export const BLANK_FORM: NewAppointmentForm = {
   appointment_time: "",
   duration_minutes: 30,
   type: "checkup",
-  status: "Scheduled",
+  status: "scheduled",
   reason: "",
   receptionist_notes: "",
 };
@@ -197,15 +209,54 @@ const extractPatient = (patients: AppointmentRecord["patients"]) => {
   if (!patients) return { first_name: null, last_name: null };
   if (Array.isArray(patients)) {
     const p = patients[0];
-    return { first_name: p?.first_name ?? null, last_name: p?.last_name ?? null };
+    return {
+      first_name: p?.first_name ?? null,
+      last_name: p?.last_name ?? null,
+    };
   }
   return { first_name: patients.first_name, last_name: patients.last_name };
 };
 
+const getBookedByName = (r: AppointmentRecord): string => {
+  if (!r.booked_by) return "Unassigned";
+
+  // Try receptionist first (most common case per schema)
+  const receptionistData = Array.isArray(r.receptionists)
+    ? r.receptionists[0]
+    : r.receptionists;
+  if (receptionistData?.first_name || receptionistData?.last_name) {
+    return (
+      `${receptionistData.first_name ?? ""} ${receptionistData.last_name ?? ""}`.trim() ||
+      "Unassigned"
+    );
+  }
+
+  // Fall back to doctor if receptionist data not found (booked_by might be doctor_id)
+  const doctorData = Array.isArray(r.doctors) ? r.doctors[0] : r.doctors;
+  if (doctorData?.first_name || doctorData?.last_name) {
+    return (
+      `${doctorData.first_name ?? ""} ${doctorData.last_name ?? ""}`.trim() ||
+      "Unassigned"
+    );
+  }
+
+  return "Unassigned";
+};
+
 export const toViewAppointment = (r: AppointmentRecord): AppointmentView => {
   const { first_name, last_name } = extractPatient(r.patients);
+  const doctorData = Array.isArray(r.doctors) ? r.doctors[0] : r.doctors;
+  const doctorFirstName = doctorData?.first_name ?? "";
+  const doctorLastName = doctorData?.last_name ?? "";
+  const doctorName =
+    `${doctorFirstName} ${doctorLastName}`.trim() || "Unassigned";
   const statusKey = r.status?.toLowerCase() ?? "";
   const statusLabel = getStatusStyle(statusKey).label;
+
+  const rescheduledAtDate = r.rescheduled_at
+    ? new Date(r.rescheduled_at).toLocaleString()
+    : undefined;
+
   return {
     id: r.appointment_id,
     appointment_id: r.appointment_id,
@@ -213,6 +264,9 @@ export const toViewAppointment = (r: AppointmentRecord): AppointmentView => {
     patientId: r.patient_id,
     patient_id: r.patient_id,
     doctor_id: r.doctor_id,
+    doctor: doctorName,
+    receptionist: getBookedByName(r),
+    rescheduledAt: rescheduledAtDate,
     time: new Date(`${r.appointment_date}T${r.appointment_time}`).toISOString(),
     duration: `${r.duration_minutes} min`,
     durationMinutes: r.duration_minutes,

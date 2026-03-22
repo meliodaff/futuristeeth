@@ -73,6 +73,9 @@ export default function AppointmentsClient() {
         appointment_id,
         patient_id,
         doctor_id,
+        booked_by,
+        rescheduled_by,
+        rescheduled_at,
         appointment_date,
         appointment_time,
         duration_minutes,
@@ -83,16 +86,62 @@ export default function AppointmentsClient() {
         patients (
           first_name,
           last_name
+        ),
+        doctors (
+          first_name,
+          last_name
+        ),
+        receptionists (
+          receptionist_id,
+          first_name,
+          last_name
         )
       `,
       )
       .order("appointment_date", { ascending: true })
       .order("appointment_time", { ascending: true });
+    console.log("Appointments data:", data);
 
     if (err) {
+      console.error("Appointments query error:", err);
       setError(err.message);
       setAppointments([]);
-    } else if (data) setAppointments(data.map(toViewAppointment));
+    } else if (data) {
+      // Fetch receptionist names separately for appointments where receptionists is null
+      const aptsWithMissingReceptionists = data.filter(
+        (apt) => apt.booked_by && !apt.receptionists,
+      );
+
+      if (aptsWithMissingReceptionists.length > 0) {
+        const bookedByIds = [
+          ...new Set(aptsWithMissingReceptionists.map((apt) => apt.booked_by)),
+        ];
+
+        const { data: receptionistData } = await supabase
+          .from("receptionists")
+          .select("receptionist_id, first_name, last_name")
+          .in("receptionist_id", bookedByIds);
+
+        console.log("Receptionist fallback data:", receptionistData);
+
+        // Enrich appointments with receptionist data
+        const receptionistMap = new Map(
+          (receptionistData || []).map((r) => [r.receptionist_id, r]),
+        );
+
+        data.forEach((apt) => {
+          if (
+            apt.booked_by &&
+            !apt.receptionists &&
+            receptionistMap.has(apt.booked_by)
+          ) {
+            apt.receptionists = receptionistMap.get(apt.booked_by);
+          }
+        });
+      }
+
+      setAppointments(data.map(toViewAppointment));
+    }
     setLoading(false);
   };
 
@@ -163,7 +212,7 @@ export default function AppointmentsClient() {
             : form.appointment_time,
         duration_minutes: Number(form.duration_minutes),
         type: form.type,
-        status: "Scheduled",
+        status: "scheduled",
         reason: form.reason.trim() || null,
         receptionist_notes: form.receptionist_notes.trim() || null,
       },

@@ -1,13 +1,13 @@
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 export type AppointmentStatus =
-  | "Confirmed"
-  | "Cancelled"
-  | "Scheduled"
-  | "Re_scheduled"
-  | "In_progress"
-  | "Completed"
-  | "No_show"
+  | "confirmed"
+  | "cancelled"
+  | "scheduled"
+  | "re_scheduled"
+  | "in_progress"
+  | "completed"
+  | "no_show"
   | string;
 
 export type AppointmentRecord = {
@@ -15,6 +15,9 @@ export type AppointmentRecord = {
   appointment_id: string;
   patient_id: string;
   doctor_id: string;
+  booked_by?: string | null;
+  rescheduled_by?: string | null;
+  rescheduled_at?: string | null;
   appointment_date: string;
   appointment_time: string;
   duration_minutes: number;
@@ -32,6 +35,14 @@ export type AppointmentRecord = {
         last_name: any;
       }[]
     | null;
+  doctors?: {
+    first_name: string;
+    last_name: string;
+  } | null;
+  receptionists?: {
+    first_name: string;
+    last_name: string;
+  } | null;
 };
 
 export type AppointmentView = {
@@ -42,6 +53,10 @@ export type AppointmentView = {
   patientId: string;
   patient_id: string;
   doctor_id: string;
+  doctor: string;
+  receptionist: string;
+  rescheduledBy?: string;
+  rescheduledAt?: string;
   time: string;
   duration: string;
   durationMinutes: number;
@@ -64,7 +79,7 @@ export type NewAppointmentForm = {
   receptionist_notes: string;
 };
 
-export const DEFAULT_DOCTOR_ID = "83123f7e-b4bb-4477-80f0-d03d9958a20d";
+export const DEFAULT_DOCTOR_ID = "57233ea2-91f2-4238-a5f4-1f4cca609575";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -75,7 +90,7 @@ export const BLANK_FORM: NewAppointmentForm = {
   appointment_time: "",
   duration_minutes: 30,
   type: "checkup",
-  status: "Scheduled",
+  status: "scheduled",
   reason: "",
   receptionist_notes: "",
 };
@@ -96,12 +111,12 @@ export const DURATION_OPTIONS = [15, 30, 45, 60, 90, 120];
 // ─── Status styles ────────────────────────────────────────────────────────────
 // Color reference:
 
-//   Scheduled   #3B82F6  — Booked, not yet confirmed   (blue)
-//   Confirmed   #06B6D4  — Approved & ready            (cyan)
-//   In Progress #F97316  — Ongoing treatment
-//   Completed   #22C55E  — Finished successfully
-//   Cancelled   #EF4444  — Appointment canceled
-//   No Show     #6B7280  — Patient absent
+//   scheduled   #3B82F6  — Booked, not yet confirmed   (blue)
+//   confirmed   #06B6D4  — Approved & ready            (cyan)
+//   in_progress #F97316  — Ongoing treatment
+//   completed   #22C55E  — Finished successfully
+//   cancelled   #EF4444  — Appointment canceled
+//   no_show     #6B7280  — Patient absent
 
 export type StatusStyle = {
   bg: string;
@@ -172,12 +187,12 @@ export const STATUS_STYLES: Record<string, StatusStyle> = {
 };
 
 export const DB_STATUS_VALUES = [
-  "Confirmed",
-  "Cancelled",
-  "Scheduled",
-  "In_progress",
-  "Completed",
-  "No_show",
+  "confirmed",
+  "cancelled",
+  "scheduled",
+  "in_progress",
+  "completed",
+  "no_show",
 ] as const;
 export type DBStatus = (typeof DB_STATUS_VALUES)[number];
 
@@ -226,10 +241,47 @@ const extractPatient = (patients: AppointmentRecord["patients"]) => {
   return { first_name: patients.first_name, last_name: patients.last_name };
 };
 
+const getBookedByName = (r: AppointmentRecord): string => {
+  if (!r.booked_by) return "Unassigned";
+
+  // Try receptionist first (most common case per schema)
+  const receptionistData = Array.isArray(r.receptionists)
+    ? r.receptionists[0]
+    : r.receptionists;
+  if (receptionistData?.first_name || receptionistData?.last_name) {
+    return (
+      `${receptionistData.first_name ?? ""} ${receptionistData.last_name ?? ""}`.trim() ||
+      "Unassigned"
+    );
+  }
+
+  // Fall back to doctor if receptionist data not found (booked_by might be doctor_id)
+  const doctorData = Array.isArray(r.doctors) ? r.doctors[0] : r.doctors;
+  if (doctorData?.first_name || doctorData?.last_name) {
+    return (
+      `${doctorData.first_name ?? ""} ${doctorData.last_name ?? ""}`.trim() ||
+      "Unassigned"
+    );
+  }
+
+  return "Unassigned";
+};
+
 export const toViewAppointment = (r: AppointmentRecord): AppointmentView => {
   const { first_name, last_name } = extractPatient(r.patients);
+  const doctorData = Array.isArray(r.doctors) ? r.doctors[0] : r.doctors;
+  const doctorFirstName = doctorData?.first_name ?? "";
+  const doctorLastName = doctorData?.last_name ?? "";
+  const doctorName =
+    `${doctorFirstName} ${doctorLastName}`.trim() || "Unassigned";
+
   const statusKey = r.status?.toLowerCase() ?? "";
   const statusLabel = getStatusStyle(statusKey).label;
+
+  const rescheduledAtDate = r.rescheduled_at
+    ? new Date(r.rescheduled_at).toLocaleString()
+    : undefined;
+
   return {
     display_id: r.display_id,
     id: r.appointment_id,
@@ -238,6 +290,9 @@ export const toViewAppointment = (r: AppointmentRecord): AppointmentView => {
     patientId: r.patient_id,
     patient_id: r.patient_id,
     doctor_id: r.doctor_id,
+    doctor: doctorName,
+    receptionist: getBookedByName(r),
+    rescheduledAt: rescheduledAtDate,
     time: new Date(`${r.appointment_date}T${r.appointment_time}`).toISOString(),
     duration: `${r.duration_minutes} min`,
     durationMinutes: r.duration_minutes,

@@ -59,6 +59,8 @@ export default function AppointmentDetailModal({
   )}:${String(appointmentDate.getMinutes()).padStart(2, "0")}`;
 
   const rows = [
+    { label: "Doctor", value: appointment.doctor || "-" },
+    { label: "Booked By", value: appointment.receptionist || "-" },
     {
       label: "Date & Time",
       value: new Date(appointment.time).toLocaleString("en-US", {

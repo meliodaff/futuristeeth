@@ -72,7 +72,8 @@ export async function POST(request: NextRequest) {
     if (!patient_id || !doctor_id || incomingTreatments.length === 0) {
       return NextResponse.json(
         {
-          error: "Missing required fields: patient_id, doctor_id, and treatments",
+          error:
+            "Missing required fields: patient_id, doctor_id, and treatments",
         },
         { status: 400 },
       );
@@ -164,8 +165,11 @@ export async function POST(request: NextRequest) {
     }
 
     const appointmentStatusMap = new Map(
-      ((appointmentRows as { appointment_id: string; status: string | null }[]) ??
-        []
+      (
+        (appointmentRows as {
+          appointment_id: string;
+          status: string | null;
+        }[]) ?? []
       ).map((row) => [
         String(row.appointment_id),
         String(row.status || "").toLowerCase(),
@@ -197,13 +201,14 @@ export async function POST(request: NextRequest) {
     }
 
     const appointmentIdsToComplete = appointmentIds.filter(
-      (appointmentId) => appointmentStatusMap.get(appointmentId) === "in_progress",
+      (appointmentId) =>
+        appointmentStatusMap.get(appointmentId) === "in_progress",
     );
 
     if (appointmentIdsToComplete.length > 0) {
       const { error: updateError } = await supabase
         .from("appointments")
-        .update({ status: "Completed" })
+        .update({ status: "completed" })
         .in("appointment_id", appointmentIdsToComplete);
 
       if (updateError) {
