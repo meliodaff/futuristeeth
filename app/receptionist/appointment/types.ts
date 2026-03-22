@@ -1,0 +1,213 @@
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+export type AppointmentStatus =
+  | "Confirmed"
+  | "Cancelled"
+  | "Scheduled"
+  | "In_progress"
+  | "Completed"
+  | "No_show"
+  | string;
+
+export type AppointmentRecord = {
+  appointment_id: string;
+  patient_id: string;
+  doctor_id: string;
+  appointment_date: string;
+  appointment_time: string;
+  duration_minutes: number;
+  type: string;
+  status: AppointmentStatus;
+  reason?: string | null;
+  receptionist_notes?: string | null;
+  patients?:
+    | { first_name: string; last_name: string }
+    | { first_name: any; last_name: any }[]
+    | null;
+};
+
+export type AppointmentView = {
+  id: string;
+  appointment_id: string;
+  patient: string;
+  patientId: string;
+  patient_id: string;
+  doctor_id: string;
+  time: string;
+  duration: string;
+  durationMinutes: number;
+  type: string;
+  typeLabel: string;
+  status: string;
+  statusLabel: string;
+  notes?: string;
+};
+
+export type NewAppointmentForm = {
+  patient_id: string;
+  doctor_id: string;
+  appointment_date: string;
+  appointment_time: string;
+  duration_minutes: number;
+  type: string;
+  status: AppointmentStatus;
+  reason: string;
+  receptionist_notes: string;
+};
+
+// ─── Constants ────────────────────────────────────────────────────────────────
+
+export const BLANK_FORM: NewAppointmentForm = {
+  patient_id: "",
+  doctor_id: "",
+  appointment_date: "",
+  appointment_time: "",
+  duration_minutes: 30,
+  type: "checkup",
+  status: "Scheduled",
+  reason: "",
+  receptionist_notes: "",
+};
+
+export const APPOINTMENT_TYPES = [
+  "checkup",
+  "follow-up",
+  "consultation",
+  "emergency",
+  "procedure",
+  "lab",
+  "imaging",
+  "therapy",
+];
+
+export const DURATION_OPTIONS = [15, 30, 45, 60, 90, 120];
+
+// ─── Status styles ────────────────────────────────────────────────────────────
+
+export type StatusStyle = {
+  bg: string;
+  text: string;
+  dot: string;
+  event: string;
+  ring: string;
+  label: string;
+};
+
+export const STATUS_STYLES: Record<string, StatusStyle> = {
+  scheduled: {
+    bg: "bg-blue-50",
+    text: "text-blue-700",
+    dot: "bg-blue-500",
+    event: "#3B82F6",
+    ring: "ring-blue-200",
+    label: "Scheduled",
+  },
+  confirmed: {
+    bg: "bg-cyan-50",
+    text: "text-cyan-700",
+    dot: "bg-cyan-500",
+    event: "#06B6D4",
+    ring: "ring-cyan-200",
+    label: "Confirmed",
+  },
+  in_progress: {
+    bg: "bg-orange-50",
+    text: "text-orange-700",
+    dot: "bg-orange-500",
+    event: "#F97316",
+    ring: "ring-orange-200",
+    label: "In Progress",
+  },
+  completed: {
+    bg: "bg-green-50",
+    text: "text-green-700",
+    dot: "bg-green-500",
+    event: "#22C55E",
+    ring: "ring-green-200",
+    label: "Completed",
+  },
+  cancelled: {
+    bg: "bg-red-50",
+    text: "text-red-700",
+    dot: "bg-red-500",
+    event: "#EF4444",
+    ring: "ring-red-200",
+    label: "Cancelled",
+  },
+  no_show: {
+    bg: "bg-gray-50",
+    text: "text-gray-600",
+    dot: "bg-gray-400",
+    event: "#6B7280",
+    ring: "ring-gray-200",
+    label: "No Show",
+  },
+};
+
+export const DB_STATUS_VALUES = [
+  "Confirmed",
+  "Cancelled",
+  "Scheduled",
+  "In_progress",
+  "Completed",
+  "No_show",
+] as const;
+export type DBStatus = (typeof DB_STATUS_VALUES)[number];
+
+export const getStatusStyle = (status: string): StatusStyle =>
+  STATUS_STYLES[status?.toLowerCase()] ?? {
+    bg: "bg-slate-50",
+    text: "text-slate-600",
+    dot: "bg-slate-400",
+    event: "#94a3b8",
+    ring: "ring-slate-200",
+    label: status ?? "Unknown",
+  };
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+export const formatLabel = (value?: string | null): string => {
+  if (!value) return "";
+  return value.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+};
+
+export const formatPatientDisplay = (
+  firstName?: string | null,
+  lastName?: string | null,
+  fallbackId?: string,
+): string => {
+  if (firstName || lastName)
+    return `${firstName ?? ""} ${lastName ?? ""}`.trim();
+  return fallbackId ? `Patient ${fallbackId.slice(0, 8)}` : "Unknown Patient";
+};
+
+const extractPatient = (patients: AppointmentRecord["patients"]) => {
+  if (!patients) return { first_name: null, last_name: null };
+  if (Array.isArray(patients)) {
+    const p = patients[0];
+    return { first_name: p?.first_name ?? null, last_name: p?.last_name ?? null };
+  }
+  return { first_name: patients.first_name, last_name: patients.last_name };
+};
+
+export const toViewAppointment = (r: AppointmentRecord): AppointmentView => {
+  const { first_name, last_name } = extractPatient(r.patients);
+  const statusKey = r.status?.toLowerCase() ?? "";
+  const statusLabel = getStatusStyle(statusKey).label;
+  return {
+    id: r.appointment_id,
+    appointment_id: r.appointment_id,
+    patient: formatPatientDisplay(first_name, last_name, r.patient_id),
+    patientId: r.patient_id,
+    patient_id: r.patient_id,
+    doctor_id: r.doctor_id,
+    time: new Date(`${r.appointment_date}T${r.appointment_time}`).toISOString(),
+    duration: `${r.duration_minutes} min`,
+    durationMinutes: r.duration_minutes,
+    type: r.type,
+    typeLabel: formatLabel(r.type),
+    status: statusKey,
+    statusLabel,
+    notes: r.reason ?? r.receptionist_notes ?? undefined,
+  };
+};

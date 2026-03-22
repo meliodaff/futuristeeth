@@ -1,0 +1,214 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { supabase } from "@/lib/supabase/client";
+import {
+  AppointmentView,
+  NewAppointmentForm,
+  BLANK_FORM,
+  getStatusStyle,
+  toViewAppointment,
+} from "../types";
+import AppointmentCalendar from "./AppointmentCalendar";
+import AddAppointmentModal from "./AddAppointmentModal";
+import AppointmentSidebar from "@/app/doctor/appointment/_components/AppointmentSidebar";
+import AppointmentDetailModal from "@/app/doctor/appointment/_components/AppointmentDetailModal";
+import AppointmentsSkeleton from "@/app/doctor/appointment/_components/AppointmentsSkeleton";
+
+type CalendarView = "dayGridMonth" | "timeGridWeek" | "timeGridDay";
+type Breakpoint = "mobile" | "tablet" | "desktop";
+
+function useBreakpoint(): Breakpoint | null {
+  const [bp, setBp] = useState<Breakpoint | null>(null);
+  useEffect(() => {
+    const compute = (): Breakpoint => {
+      const w = window.innerWidth;
+      if (w < 768) return "mobile";
+      if (w < 1536) return "tablet";
+      return "desktop";
+    };
+    setBp(compute());
+    const handler = () => setBp(compute());
+    window.addEventListener("resize", handler);
+    return () => window.removeEventListener("resize", handler);
+  }, []);
+  return bp;
+}
+
+export default function AppointmentsClient() {
+  const breakpoint = useBreakpoint();
+  const [appointments, setAppointments] = useState<AppointmentView[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [currentView, setCurrentView] = useState<CalendarView>("dayGridMonth");
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [selectedAppointment, setSelectedAppointment] = useState<AppointmentView | null>(null);
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [form, setForm] = useState<NewAppointmentForm>(BLANK_FORM);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveSuccess, setSaveSuccess] = useState(false);
+
+  const loadAppointments = async () => {
+    setLoading(true);
+    setError(null);
+    const { data, error: err } = await supabase
+      .from("appointments")
+      .select(`
+        appointment_id, patient_id, doctor_id,
+        appointment_date, appointment_time, duration_minutes,
+        type, status, reason, receptionist_notes,
+        patients (first_name, last_name)
+      `)
+      .order("appointment_date", { ascending: true })
+      .order("appointment_time", { ascending: true });
+
+    if (err) { setError(err.message); setAppointments([]); }
+    else if (data) setAppointments(data.map(toViewAppointment));
+    setLoading(false);
+  };
+
+  useEffect(() => { loadAppointments(); }, []);
+
+  const sidebarAppointments = useMemo(() => {
+    if (selectedDate) return appointments.filter((a) => a.time.startsWith(selectedDate));
+    const now = new Date();
+    return appointments
+      .filter((a) => new Date(a.time) >= now && a.status?.toLowerCase() !== "cancelled")
+      .slice(0, 8);
+  }, [appointments, selectedDate]);
+
+  const openAddModal = (dateStr?: string) => {
+    setSaveError(null);
+    setSaveSuccess(false);
+    setForm({ ...BLANK_FORM, appointment_date: dateStr ?? "" });
+    setShowAddModal(true);
+  };
+
+  const handleFormChange = (field: keyof NewAppointmentForm, value: string | number) =>
+    setForm((prev) => ({ ...prev, [field]: value }));
+
+  const handleSave = async () => {
+    if (!form.patient_id.trim()) { setSaveError("Patient is required."); return; }
+    if (!form.doctor_id.trim()) { setSaveError("Doctor is required."); return; }
+    if (!form.appointment_date) { setSaveError("Date is required."); return; }
+    if (!form.appointment_time) { setSaveError("Time is required."); return; }
+
+    setSaving(true);
+    setSaveError(null);
+    const toDBEnum = (val: string) => val.charAt(0).toUpperCase() + val.slice(1).toLowerCase();
+
+    const { error: insertErr } = await supabase.from("appointments").insert([{
+      patient_id: form.patient_id.trim(),
+      doctor_id: form.doctor_id.trim(),
+      appointment_date: form.appointment_date,
+      appointment_time: form.appointment_time.length === 5
+        ? form.appointment_time + ":00" : form.appointment_time,
+      duration_minutes: Number(form.duration_minutes),
+      type: form.type,
+      status: toDBEnum(form.status as string),
+      reason: form.reason.trim() || null,
+      receptionist_notes: form.receptionist_notes.trim() || null,
+    }]);
+
+    if (insertErr) { setSaveError(insertErr.message); setSaving(false); return; }
+    setSaveSuccess(true);
+    setSaving(false);
+    await loadAppointments();
+    setTimeout(() => { setShowAddModal(false); setSaveSuccess(false); }, 1200);
+  };
+
+  const sharedSidebarProps = {
+    appointments: sidebarAppointments,
+    selectedDate,
+    loading,
+    onAppointmentClick: setSelectedAppointment,
+    onClearDate: () => setSelectedDate(null),
+    onAddClick: () => openAddModal(selectedDate ?? undefined),
+  };
+
+  const calendarProps = {
+    appointments, currentView, loading,
+    onViewChange: setCurrentView,
+    onEventClick: setSelectedAppointment,
+    onDateClick: (dateStr: string) =>
+      setSelectedDate((prev) => (prev === dateStr ? null : dateStr)),
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-emerald-900">Appointments</h1>
+        <p className="text-xs sm:text-sm text-gray-500 mt-0.5">Manage patient appointments</p>
+      </div>
+
+      {error && (
+        <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 text-amber-800 text-sm">{error}</div>
+      )}
+
+      {breakpoint === null ? <AppointmentsSkeleton /> : (
+        <>
+          {breakpoint === "desktop" && (
+            <div className="flex flex-row gap-6">
+              <AppointmentCalendar {...calendarProps} />
+              <AppointmentSidebar variant="list" {...sharedSidebarProps} />
+            </div>
+          )}
+          {breakpoint === "tablet" && (
+            <div className="flex flex-col gap-4">
+              <AppointmentCalendar {...calendarProps} />
+              <AppointmentSidebar variant="cards" {...sharedSidebarProps} />
+            </div>
+          )}
+          {breakpoint === "mobile" && (
+            <div className="flex flex-col gap-4">
+              <AppointmentCalendar {...calendarProps} />
+            </div>
+          )}
+        </>
+      )}
+
+      {selectedAppointment && (
+        <AppointmentDetailModal
+          appointment={selectedAppointment}
+          onStatusUpdated={(status) => {
+            setAppointments((prev) =>
+              prev.map((item) =>
+                item.appointment_id === selectedAppointment.appointment_id
+                  ? { ...item, status, statusLabel: getStatusStyle(status).label }
+                  : item,
+              ),
+            );
+            setSelectedAppointment((prev: AppointmentView | null) =>
+              prev ? { ...prev, status, statusLabel: getStatusStyle(status).label } : prev,
+            );
+          }}
+          onRescheduled={(updated) => {
+            setAppointments((prev) =>
+              prev.map((item) =>
+                item.appointment_id === selectedAppointment.appointment_id
+                  ? { ...item, ...updated } : item,
+              ),
+            );
+            setSelectedAppointment((prev: AppointmentView | null) =>
+              prev ? { ...prev, ...updated } : prev,
+            );
+          }}
+          onClose={() => setSelectedAppointment(null)}
+        />
+      )}
+
+      {showAddModal && (
+        <AddAppointmentModal
+          form={form}
+          saving={saving}
+          saveError={saveError}
+          saveSuccess={saveSuccess}
+          onClose={() => setShowAddModal(false)}
+          onSave={handleSave}
+          onChange={handleFormChange}
+        />
+      )}
+    </div>
+  );
+}
