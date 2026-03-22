@@ -280,10 +280,17 @@ export default function AppointmentsClient() {
 
     setSaving(true);
     setSaveError(null);
+
+    // Get current user ID
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+
     const { error: insertErr } = await supabase.from("appointments").insert([
       {
         patient_id: form.patient_id.trim(),
         doctor_id: form.doctor_id.trim(),
+        booked_by: session?.user?.id || null,
         appointment_date: form.appointment_date,
         appointment_time:
           form.appointment_time.length === 5
@@ -394,6 +401,7 @@ export default function AppointmentsClient() {
             );
           }}
           onRescheduled={(updated) => {
+            // Reload appointments to get enriched rescheduledBy data
             setAppointments((prev) =>
               prev.map((item) =>
                 item.appointment_id === selectedAppointment.appointment_id
@@ -404,6 +412,12 @@ export default function AppointmentsClient() {
             setSelectedAppointment((prev: AppointmentView | null) =>
               prev ? { ...prev, ...updated } : prev,
             );
+            // Reload all appointments to enrich rescheduledBy with name
+            loadAppointments();
+            // Auto-close modal after reschedule
+            setTimeout(() => {
+              setSelectedAppointment(null);
+            }, 1500);
           }}
           onClose={() => setSelectedAppointment(null)}
         />

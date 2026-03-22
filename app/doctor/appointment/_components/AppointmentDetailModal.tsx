@@ -22,6 +22,8 @@ type Props = {
     typeLabel: string;
     status: string;
     statusLabel: string;
+    rescheduledBy?: string;
+    rescheduledAt?: string;
   }) => void;
 };
 
@@ -347,6 +349,8 @@ export default function AppointmentDetailModal({
               typeLabel: formatLabel(updated.type),
               status: updated.status,
               statusLabel: getStatusStyle(updated.status).label,
+              rescheduledBy: updated.rescheduledBy,
+              rescheduledAt: updated.rescheduledAt,
             });
           }}
         />

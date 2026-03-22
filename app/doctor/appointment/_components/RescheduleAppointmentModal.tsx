@@ -23,6 +23,8 @@ type RescheduleAppointmentModalProps = {
     durationMinutes: number;
     type: string;
     status: string;
+    rescheduledBy?: string;
+    rescheduledAt?: string;
   }) => void;
 };
 
@@ -43,10 +45,9 @@ export default function RescheduleAppointmentModal({
   onSuccess,
 }: RescheduleAppointmentModalProps) {
   const today = new Date();
-  const minDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(
-    2,
-    "0",
-  )}-${String(today.getDate()).padStart(2, "0")}`;
+  const minDate = `${today.getFullYear()}-${String(
+    today.getMonth() + 1,
+  ).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
 
   const [form, setForm] = useState({
     appointment_date: appointment.date,
@@ -103,6 +104,7 @@ export default function RescheduleAppointmentModal({
     }
 
     const data = await response.json();
+
     setSaving(false);
     onSuccess({
       appointmentDate: data.appointment.appointment_date,
@@ -110,6 +112,8 @@ export default function RescheduleAppointmentModal({
       durationMinutes: data.appointment.duration_minutes,
       type: data.appointment.type,
       status: data.appointment.status,
+      rescheduledBy: "",
+      rescheduledAt: new Date().toISOString(),
     });
     onClose();
   };
