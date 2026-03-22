@@ -12,13 +12,13 @@ const ALLOWED_STATUSES = new Set([
 ]);
 
 const DB_STATUS_BY_NORMALIZED: Record<string, string> = {
-  confirmed: "Confirmed",
-  cancelled: "Cancelled",
-  scheduled: "Scheduled",
+  confirmed: "confirmed",
+  cancelled: "cancelled",
+  scheduled: "scheduled",
   re_scheduled: "re_scheduled",
-  in_progress: "In_progress",
-  completed: "Completed",
-  no_show: "No_show",
+  in_progress: "in_progress",
+  completed: "completed",
+  no_show: "no_show",
 };
 
 export async function POST(request: NextRequest) {
@@ -76,7 +76,8 @@ export async function POST(request: NextRequest) {
       `${appointment.appointment_date}T${appointment.appointment_time}`,
     ).getTime();
     const isFutureAppointment =
-      Number.isFinite(appointmentTimestamp) && appointmentTimestamp > Date.now();
+      Number.isFinite(appointmentTimestamp) &&
+      appointmentTimestamp > Date.now();
 
     if (isFutureAppointment && requestedStatus !== "cancelled") {
       return NextResponse.json(
@@ -104,8 +105,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     return NextResponse.json(
       {
-        error:
-          error instanceof Error ? error.message : "Internal server error",
+        error: error instanceof Error ? error.message : "Internal server error",
       },
       { status: 500 },
     );
