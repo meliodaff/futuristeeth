@@ -7,6 +7,7 @@ import {
   AppointmentView,
   NewAppointmentForm,
   BLANK_FORM,
+  DEFAULT_DOCTOR_ID,
   getStatusStyle,
   toViewAppointment,
 } from "@/app/doctor/appointment/types";
@@ -116,7 +117,11 @@ export default function AppointmentsClient() {
   const openAddModal = (dateStr?: string) => {
     setSaveError(null);
     setSaveSuccess(false);
-    setForm({ ...BLANK_FORM, appointment_date: dateStr ?? "" });
+    setForm({
+      ...BLANK_FORM,
+      doctor_id: DEFAULT_DOCTOR_ID,
+      appointment_date: dateStr ?? "",
+    });
     setShowAddModal(true);
   };
 
@@ -146,9 +151,6 @@ export default function AppointmentsClient() {
     setSaving(true);
     setSaveError(null);
 
-    const toDBEnum = (val: string) =>
-      val.charAt(0).toUpperCase() + val.slice(1).toLowerCase();
-
     const { error: insertErr } = await supabase.from("appointments").insert([
       {
         patient_id: form.patient_id.trim(),
@@ -160,7 +162,7 @@ export default function AppointmentsClient() {
             : form.appointment_time,
         duration_minutes: Number(form.duration_minutes),
         type: form.type,
-        status: toDBEnum(form.status as string),
+        status: "Scheduled",
         reason: form.reason.trim() || null,
         receptionist_notes: form.receptionist_notes.trim() || null,
       },

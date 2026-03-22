@@ -56,11 +56,13 @@ export type NewAppointmentForm = {
   receptionist_notes: string;
 };
 
+export const DEFAULT_DOCTOR_ID = "83123f7e-b4bb-4477-80f0-d03d9958a20d";
+
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 export const BLANK_FORM: NewAppointmentForm = {
   patient_id: "",
-  doctor_id: "",
+  doctor_id: DEFAULT_DOCTOR_ID,
   appointment_date: "",
   appointment_time: "",
   duration_minutes: 30,
