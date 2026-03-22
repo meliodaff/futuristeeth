@@ -39,7 +39,7 @@ export default function OutstandingBills({
             Outstanding Bills
           </h2>
           <Link
-            href="/doctor/billing"
+            href="/doctor/billing/invoices"
             className="text-emerald-600 hover:text-emerald-700 text-xs font-medium"
           >
             View All →

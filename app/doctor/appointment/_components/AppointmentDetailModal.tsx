@@ -168,9 +168,9 @@ export default function AppointmentDetailModal({
                     disabled={isUpdatingStatus || active || disabledForFuture}
                     className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-all ${
                       active
-                        ? `${style.bg} ${style.text} border-transparent ring-2 ${style.ring}`
-                        : "border-gray-200 bg-white text-gray-500 hover:border-gray-300 hover:text-gray-700"
-                    } disabled:cursor-not-allowed disabled:opacity-60`}
+                        ? `${style.bg} ${style.text} border-transparent ring-2 shadow-sm ${style.ring}`
+                        : "border-gray-200 bg-white text-gray-500 shadow-sm hover:border-gray-300 hover:text-gray-700 hover:shadow"
+                    } disabled:cursor-not-allowed disabled:opacity-60 disabled:shadow-none`}
                   >
                     <span
                       className={`h-2 w-2 flex-shrink-0 rounded-full ${

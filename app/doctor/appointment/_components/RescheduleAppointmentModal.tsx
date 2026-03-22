@@ -197,8 +197,8 @@ export default function RescheduleAppointmentModal({
           </div>
 
           <div className="rounded-lg border border-amber-100 bg-amber-50 px-3 py-2.5 text-xs text-amber-700">
-            Rescheduling keeps the same appointment record and resets its status
-            to Scheduled.
+            Rescheduling keeps the same appointment record and sets its status
+            to Re Scheduled.
           </div>
 
           {isPastSelection && (

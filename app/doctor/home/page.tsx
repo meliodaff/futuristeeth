@@ -109,7 +109,10 @@ export default async function HomePage() {
     appointmentsData?.filter((apt) => apt.status === "completed").length || 0;
   const remainingAppointments =
     appointmentsData?.filter(
-      (apt) => apt.status === "scheduled" || apt.status === "in-progress",
+      (apt) =>
+        apt.status === "scheduled" ||
+        apt.status === "re_scheduled" ||
+        apt.status === "in-progress",
     ).length || 0;
   const cancelledAppointments =
     appointmentsData?.filter((apt) => apt.status === "cancelled").length || 0;
@@ -158,6 +161,7 @@ export default async function HomePage() {
     ?.filter(
       (apt) =>
         apt.status === "scheduled" ||
+        apt.status === "re_scheduled" ||
         apt.status === "confirmed" ||
         apt.status === "in-progress",
     )

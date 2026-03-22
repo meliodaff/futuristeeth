@@ -4,6 +4,7 @@ export type AppointmentStatus =
   | "Confirmed"
   | "Cancelled"
   | "Scheduled"
+  | "Re_scheduled"
   | "In_progress"
   | "Completed"
   | "No_show"
@@ -115,6 +116,14 @@ export const STATUS_STYLES: Record<string, StatusStyle> = {
     event: "#3B82F6",
     ring: "ring-blue-200",
     label: "Scheduled",
+  },
+  re_scheduled: {
+    bg: "bg-violet-50",
+    text: "text-violet-700",
+    dot: "bg-violet-500",
+    event: "#8B5CF6",
+    ring: "ring-violet-200",
+    label: "Re Scheduled",
   },
   confirmed: {
     bg: "bg-cyan-50",

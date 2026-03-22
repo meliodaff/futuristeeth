@@ -31,6 +31,12 @@ function StatusBadge({ status }: { status: string }) {
       dot: "bg-[#3B82F6]",
       label: "Scheduled",
     },
+    re_scheduled: {
+      bg: "bg-[#8B5CF6]/10",
+      text: "text-[#8B5CF6]",
+      dot: "bg-[#8B5CF6]",
+      label: "Re Scheduled",
+    },
     pending: {
       bg: "bg-[#EAB308]/10",
       text: "text-[#EAB308]",

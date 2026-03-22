@@ -24,6 +24,14 @@ const VIEW_BUTTONS: { view: CalendarView; label: string }[] = [
   { view: "dayGridMonth", label: "Month" },
 ];
 
+const LEGEND_ITEMS = [
+  ...Object.entries(STATUS_STYLES).map(([key, style]) => ({
+    key,
+    label: formatLabel(key),
+    color: style.event,
+  })),
+];
+
 export default function AppointmentCalendar({
   appointments,
   currentView,
@@ -188,9 +196,9 @@ export default function AppointmentCalendar({
             alignItems: "center",
           }}
         >
-          {Object.entries(STATUS_STYLES).map(([key, s]) => (
+          {LEGEND_ITEMS.map((item) => (
             <div
-              key={key}
+              key={item.key}
               style={{ display: "flex", alignItems: "center", gap: 6 }}
             >
               <span
@@ -199,12 +207,12 @@ export default function AppointmentCalendar({
                   width: 9,
                   height: 9,
                   borderRadius: "50%",
-                  background: s.event,
+                  background: item.color,
                   flexShrink: 0,
                 }}
               />
               <span style={{ fontSize: 12, color: "#374151", fontWeight: 500 }}>
-                {formatLabel(key)}
+                {item.label}
               </span>
             </div>
           ))}

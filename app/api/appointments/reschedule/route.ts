@@ -112,7 +112,7 @@ export async function POST(request: NextRequest) {
         appointment_time: normalizedTime,
         duration_minutes: durationMinutes,
         type,
-        status: "Scheduled",
+        status: "re_scheduled",
       })
       .eq("appointment_id", appointmentId);
 
@@ -128,7 +128,7 @@ export async function POST(request: NextRequest) {
         appointment_time: normalizedTime,
         duration_minutes: durationMinutes,
         type,
-        status: "scheduled",
+        status: "re_scheduled",
       },
     });
   } catch (error) {

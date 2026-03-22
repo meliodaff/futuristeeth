@@ -14,6 +14,11 @@ function StatusBadge({ status }: { status: string }) {
       text: "text-black",
       label: "Scheduled",
     },
+    re_scheduled: {
+      bg: "bg-violet-100",
+      text: "text-black",
+      label: "Re Scheduled",
+    },
     confirmed: {
       bg: "bg-green-100",
       text: "text-black",
