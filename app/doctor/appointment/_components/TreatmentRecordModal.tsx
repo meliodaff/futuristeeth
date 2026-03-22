@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 
 type TreatmentRecordModalProps = {
   appointment: {
+    display_id: string;
     appointment_id: string;
     patient_id: string;
     doctor_id: string;
@@ -200,7 +201,9 @@ const isAnteriorTooth = (tooth: string) =>
   ["1", "2", "3"].includes(tooth.charAt(1));
 
 const getSurfaceOptions = (tooth: string): SurfaceCode[] =>
-  isAnteriorTooth(tooth) ? ["M", "I", "D", "B", "L"] : ["M", "O", "D", "B", "L"];
+  isAnteriorTooth(tooth)
+    ? ["M", "I", "D", "B", "L"]
+    : ["M", "O", "D", "B", "L"];
 
 export default function TreatmentRecordModal({
   appointment,
@@ -221,7 +224,10 @@ export default function TreatmentRecordModal({
   );
 
   const totals = useMemo(() => {
-    const subtotal = cards.reduce((sum, card) => sum + parsePrice(card.price), 0);
+    const subtotal = cards.reduce(
+      (sum, card) => sum + parsePrice(card.price),
+      0,
+    );
     return { subtotal, grandTotal: subtotal };
   }, [cards]);
 
@@ -258,9 +264,7 @@ export default function TreatmentRecordModal({
   const toggleCard = (cardId: string) => {
     setCards((prev) =>
       prev.map((card) =>
-        card.id === cardId
-          ? { ...card, isCollapsed: !card.isCollapsed }
-          : card,
+        card.id === cardId ? { ...card, isCollapsed: !card.isCollapsed } : card,
       ),
     );
   };
@@ -393,10 +397,11 @@ export default function TreatmentRecordModal({
       }
 
       const data = await response.json();
-      const nextStatus = Array.isArray(data.completedAppointmentIds)
-        && data.completedAppointmentIds.includes(appointment.appointment_id)
-        ? "completed"
-        : undefined;
+      const nextStatus =
+        Array.isArray(data.completedAppointmentIds) &&
+        data.completedAppointmentIds.includes(appointment.appointment_id)
+          ? "completed"
+          : undefined;
 
       setSuccess(true);
       setSaving(false);
@@ -422,7 +427,9 @@ export default function TreatmentRecordModal({
     return {
       procedureLabel: meta?.label ?? "Procedure not selected",
       toothLabel: toothCount === 1 ? "1 tooth" : `${toothCount} teeth`,
-      priceLabel: card.price ? formatCurrency(parsePrice(card.price)) : "No price",
+      priceLabel: card.price
+        ? formatCurrency(parsePrice(card.price))
+        : "No price",
       badgeLabel: meta?.requiresSurface ? "Surfaces required" : "No surfaces",
       badgeCls: meta?.requiresSurface
         ? "bg-emerald-100 text-emerald-800"
@@ -450,7 +457,7 @@ export default function TreatmentRecordModal({
               </p>
               <p className="mt-1 text-xs text-gray-400">
                 {appointment.appointmentDateLabel} • Appointment{" "}
-                {appointment.appointment_id}
+                {appointment.display_id}
               </p>
             </div>
 
@@ -648,7 +655,9 @@ export default function TreatmentRecordModal({
                               <button
                                 key={tooth}
                                 type="button"
-                                onClick={() => toggleToothSelection(card.id, tooth)}
+                                onClick={() =>
+                                  toggleToothSelection(card.id, tooth)
+                                }
                                 disabled={saving}
                                 className={`rounded-lg border px-3 py-2 text-sm font-semibold transition-colors ${
                                   active
@@ -672,7 +681,9 @@ export default function TreatmentRecordModal({
                               <button
                                 key={tooth}
                                 type="button"
-                                onClick={() => toggleToothSelection(card.id, tooth)}
+                                onClick={() =>
+                                  toggleToothSelection(card.id, tooth)
+                                }
                                 disabled={saving}
                                 className={`rounded-lg border px-3 py-2 text-sm font-semibold transition-colors ${
                                   active
@@ -687,59 +698,68 @@ export default function TreatmentRecordModal({
                         </div>
                       </div>
 
-                      {meta?.requiresSurface && card.selectedTeeth.length > 0 && (
-                        <div className="rounded-xl border border-gray-200 bg-white p-4">
-                          <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
-                            Surface selectors
-                          </p>
+                      {meta?.requiresSurface &&
+                        card.selectedTeeth.length > 0 && (
+                          <div className="rounded-xl border border-gray-200 bg-white p-4">
+                            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                              Surface selectors
+                            </p>
 
-                          <div className="mt-4 space-y-3">
-                            {card.selectedTeeth.map((tooth) => {
-                              const surfaces = card.toothSurfaces[tooth] ?? [];
-                              return (
-                                <div
-                                  key={tooth}
-                                  className="rounded-xl border border-gray-100 bg-gray-50 p-3"
-                                >
-                                  <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                                    <div>
-                                      <p className="text-sm font-semibold text-gray-900">
-                                        Tooth {tooth}
-                                      </p>
-                                      <p className="text-xs text-gray-400">
-                                        {formatSurfaceLabel(surfaces)}
-                                      </p>
-                                    </div>
+                            <div className="mt-4 space-y-3">
+                              {card.selectedTeeth.map((tooth) => {
+                                const surfaces =
+                                  card.toothSurfaces[tooth] ?? [];
+                                return (
+                                  <div
+                                    key={tooth}
+                                    className="rounded-xl border border-gray-100 bg-gray-50 p-3"
+                                  >
+                                    <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                                      <div>
+                                        <p className="text-sm font-semibold text-gray-900">
+                                          Tooth {tooth}
+                                        </p>
+                                        <p className="text-xs text-gray-400">
+                                          {formatSurfaceLabel(surfaces)}
+                                        </p>
+                                      </div>
 
-                                    <div className="flex flex-wrap gap-2">
-                                      {getSurfaceOptions(tooth).map((surface) => {
-                                        const active = surfaces.includes(surface);
-                                        return (
-                                          <button
-                                            key={surface}
-                                            type="button"
-                                            onClick={() =>
-                                              toggleSurface(card.id, tooth, surface)
-                                            }
-                                            disabled={saving}
-                                            className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
-                                              active
-                                                ? "border-emerald-600 bg-emerald-600 text-white"
-                                                : "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-100"
-                                            }`}
-                                          >
-                                            {surface}
-                                          </button>
-                                        );
-                                      })}
+                                      <div className="flex flex-wrap gap-2">
+                                        {getSurfaceOptions(tooth).map(
+                                          (surface) => {
+                                            const active =
+                                              surfaces.includes(surface);
+                                            return (
+                                              <button
+                                                key={surface}
+                                                type="button"
+                                                onClick={() =>
+                                                  toggleSurface(
+                                                    card.id,
+                                                    tooth,
+                                                    surface,
+                                                  )
+                                                }
+                                                disabled={saving}
+                                                className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                                                  active
+                                                    ? "border-emerald-600 bg-emerald-600 text-white"
+                                                    : "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-100"
+                                                }`}
+                                              >
+                                                {surface}
+                                              </button>
+                                            );
+                                          },
+                                        )}
+                                      </div>
                                     </div>
                                   </div>
-                                </div>
-                              );
-                            })}
+                                );
+                              })}
+                            </div>
                           </div>
-                        </div>
-                      )}
+                        )}
                     </div>
                   )}
                 </section>

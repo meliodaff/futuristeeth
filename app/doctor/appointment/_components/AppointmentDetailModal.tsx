@@ -42,7 +42,8 @@ export default function AppointmentDetailModal({
   const isPastAppointment = new Date(appointment.time).getTime() < Date.now();
   const canRecordTreatment =
     currentStatus === "in_progress" || currentStatus === "completed";
-  const canRescheduleAppointment = currentStatus !== "completed" && !isPastAppointment;
+  const canRescheduleAppointment =
+    currentStatus !== "completed" && !isPastAppointment;
 
   const typeDisplay =
     appointment.typeLabel || formatLabel(appointment.type) || "-";
@@ -273,6 +274,7 @@ export default function AppointmentDetailModal({
       {showTreatmentModal && (
         <TreatmentRecordModal
           appointment={{
+            display_id: appointment.display_id,
             appointment_id: appointment.appointment_id,
             patient_id: appointment.patient_id,
             doctor_id: appointment.doctor_id,

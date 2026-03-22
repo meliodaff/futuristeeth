@@ -69,6 +69,7 @@ export default function AppointmentsClient() {
       .from("appointments")
       .select(
         `
+        display_id,
         appointment_id,
         patient_id,
         doctor_id,
