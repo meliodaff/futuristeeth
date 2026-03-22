@@ -73,7 +73,6 @@ export default function AppointmentsClient() {
         reason,
         receptionist_notes,
         patients (first_name, last_name),
-        doctors (first_name, last_name),
         receptionists (receptionist_id, first_name, last_name)
       `,
       )
@@ -85,6 +84,7 @@ export default function AppointmentsClient() {
       setError(err.message);
       setAppointments([]);
     } else if (data) {
+      console.log(data);
       // Fetch receptionist names separately for appointments where receptionists is null
       const aptsWithMissingReceptionists = data.filter(
         (apt) => apt.booked_by && !apt.receptionists,
@@ -112,6 +112,72 @@ export default function AppointmentsClient() {
             receptionistMap.has(apt.booked_by)
           ) {
             apt.receptionists = receptionistMap.get(apt.booked_by);
+          }
+        });
+      }
+
+      // Fetch doctor names separately for appointments where doctors is null
+      const aptsWithMissingDoctors = data.filter(
+        (apt) => apt.doctor_id && !apt.doctors,
+      );
+
+      if (aptsWithMissingDoctors.length > 0) {
+        const doctorIds = [
+          ...new Set(aptsWithMissingDoctors.map((apt) => apt.doctor_id)),
+        ];
+
+        const { data: doctorData } = await supabase
+          .from("doctors")
+          .select("doctor_id, first_name, last_name")
+          .in("doctor_id", doctorIds);
+
+        // Enrich appointments with doctor data
+        const doctorMap = new Map(
+          (doctorData || []).map((d) => [d.doctor_id, d]),
+        );
+
+        data.forEach((apt) => {
+          if (apt.doctor_id && !apt.doctors && doctorMap.has(apt.doctor_id)) {
+            apt.doctors = doctorMap.get(apt.doctor_id);
+          }
+        });
+      }
+
+      // Fetch rescheduler names for appointments with rescheduled_by
+      const aptsWithRescheduledBy = data.filter(
+        (apt) => apt.rescheduled_by && !apt.rescheduledBy,
+      );
+
+      if (aptsWithRescheduledBy.length > 0) {
+        const rescheduledByIds = [
+          ...new Set(aptsWithRescheduledBy.map((apt) => apt.rescheduled_by)),
+        ];
+
+        // Try fetching from doctors table first
+        const { data: doctorsData } = await supabase
+          .from("doctors")
+          .select("user_id, first_name, last_name")
+          .in("user_id", rescheduledByIds);
+
+        // Then fetch from receptionists table
+        const { data: receptionistsData } = await supabase
+          .from("receptionists")
+          .select("user_id, first_name, last_name")
+          .in("user_id", rescheduledByIds);
+
+        // Create a map combining both doctors and receptionists
+        const reschedulerMap = new Map();
+        (doctorsData || []).forEach((d) => reschedulerMap.set(d.user_id, d));
+        (receptionistsData || []).forEach((r) =>
+          reschedulerMap.set(r.user_id, r),
+        );
+
+        // Add rescheduledBy name to appointments
+        data.forEach((apt) => {
+          if (apt.rescheduled_by && reschedulerMap.has(apt.rescheduled_by)) {
+            const person = reschedulerMap.get(apt.rescheduled_by);
+            apt.rescheduledBy =
+              `${person.first_name} ${person.last_name}`.trim();
           }
         });
       }

@@ -12,22 +12,6 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // Get receptionist_id for the current user
-    const { data: receptionistData, error: receptionistError } = await supabase
-      .from("receptionists")
-      .select("receptionist_id")
-      .eq("user_id", user.id)
-      .maybeSingle();
-
-    if (receptionistError) {
-      return NextResponse.json(
-        { error: receptionistError.message },
-        { status: 400 },
-      );
-    }
-
-    const receptionistId = receptionistData?.receptionist_id || null;
-
     const body = await request.json();
     const appointmentId = String(body.appointment_id || "").trim();
     const appointmentDate = String(body.appointment_date || "").trim();
@@ -132,7 +116,7 @@ export async function POST(request: NextRequest) {
         duration_minutes: durationMinutes,
         type,
         status: "re_scheduled",
-        rescheduled_by: receptionistId,
+        rescheduled_by: user.id,
         rescheduled_at: new Date().toISOString(),
       })
       .eq("appointment_id", appointmentId);

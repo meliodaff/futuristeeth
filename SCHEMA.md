@@ -40,7 +40,7 @@
   - PK: `appointment_id` (uuid)
   - Display ID: `APT-001`, `APT-002`, etc.
   - FK: patient_id, doctor_id, booked_by (receptionist), cancelled_by (user)
-  - Fields: appointment_date, appointment_time, duration_minutes, type, status, reason, receptionist_notes, cancellation_reason, cancelled_at, confirmed_at, completed_at
+  - Fields: appointment_date, appointment_time, duration_minutes, type, status, reason, receptionist_notes, cancellation_reason, cancelled_at, confirmed_at, completed_at, rescheduled_by, rescheduled_at
   - Constraint: UNIQUE(doctor_id, appointment_date, appointment_time) — no double-booking
 
 - **doctor_notes** — Clinical notes linked to appointments
