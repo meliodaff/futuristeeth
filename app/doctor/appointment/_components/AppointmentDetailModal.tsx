@@ -60,7 +60,26 @@ export default function AppointmentDetailModal({
 
   const rows = [
     { label: "Doctor", value: appointment.doctor || "-" },
-    { label: "Booked By", value: appointment.receptionist || "-" },
+    ...(currentStatus === "re_scheduled"
+      ? [
+          {
+            label: "Rescheduled By",
+            value: appointment.rescheduledBy || "-",
+          },
+          {
+            label: "Rescheduled At",
+            value: appointment.rescheduledAt
+              ? new Date(appointment.rescheduledAt).toLocaleString("en-US", {
+                  weekday: "short",
+                  month: "long",
+                  day: "numeric",
+                  hour: "numeric",
+                  minute: "2-digit",
+                })
+              : "-",
+          },
+        ]
+      : [{ label: "Booked By", value: appointment.receptionist || "-" }]),
     {
       label: "Date & Time",
       value: new Date(appointment.time).toLocaleString("en-US", {

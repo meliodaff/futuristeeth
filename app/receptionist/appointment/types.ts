@@ -15,6 +15,8 @@ export type AppointmentRecord = {
   patient_id: string;
   doctor_id: string;
   booked_by?: string | null;
+  rescheduled_by?: string | null;
+  rescheduled_at?: string | null;
   appointment_date: string;
   appointment_time: string;
   duration_minutes: number;
@@ -34,6 +36,7 @@ export type AppointmentRecord = {
     first_name: string;
     last_name: string;
   } | null;
+  rescheduledBy?: string;
 };
 
 export type AppointmentView = {
@@ -45,6 +48,7 @@ export type AppointmentView = {
   doctor_id: string;
   doctor: string;
   receptionist: string;
+  rescheduledBy?: string;
   rescheduledAt?: string;
   time: string;
   duration: string;
@@ -266,6 +270,7 @@ export const toViewAppointment = (r: AppointmentRecord): AppointmentView => {
     doctor_id: r.doctor_id,
     doctor: doctorName,
     receptionist: getBookedByName(r),
+    rescheduledBy: r.rescheduledBy,
     rescheduledAt: rescheduledAtDate,
     time: new Date(`${r.appointment_date}T${r.appointment_time}`).toISOString(),
     duration: `${r.duration_minutes} min`,

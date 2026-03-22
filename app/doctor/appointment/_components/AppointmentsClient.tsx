@@ -103,7 +103,53 @@ export default function AppointmentsClient() {
       setError(err.message);
       setAppointments([]);
     } else if (data) {
-      // Fetch receptionist names separately for appointments where receptionists is null
+      // Fetch booked_by names separately (can be either receptionist or doctor)
+      const aptsWithMissingBookedBy = data.filter(
+        (apt) => apt.booked_by && !apt.receptionists && !apt.doctors,
+      );
+
+      if (aptsWithMissingBookedBy.length > 0) {
+        const bookedByIds = [
+          ...new Set(aptsWithMissingBookedBy.map((apt) => apt.booked_by)),
+        ];
+
+        // Try fetching from both receptionists and doctors tables
+        const { data: receptionistData } = await supabase
+          .from("receptionists")
+          .select("receptionist_id, first_name, last_name")
+          .in("receptionist_id", bookedByIds);
+
+        const { data: doctorData } = await supabase
+          .from("doctors")
+          .select("user_id, first_name, last_name")
+          .in("user_id", bookedByIds);
+
+        console.log("Booked by fallback data:", {
+          receptionistData,
+          doctorData,
+        });
+
+        // Enrich appointments with booked_by data
+        data.forEach((apt) => {
+          if (apt.booked_by && !apt.receptionists && !apt.doctors) {
+            const foundReceptionist = (receptionistData || []).find(
+              (r) => r.receptionist_id === apt.booked_by,
+            );
+            if (foundReceptionist) {
+              apt.receptionists = foundReceptionist;
+            } else {
+              const foundDoctor = (doctorData || []).find(
+                (d) => d.user_id === apt.booked_by,
+              );
+              if (foundDoctor) {
+                apt.doctors = foundDoctor;
+              }
+            }
+          }
+        });
+      }
+
+      // Fetch receptionist names separately for appointments where receptionists is null (legacy)
       const aptsWithMissingReceptionists = data.filter(
         (apt) => apt.booked_by && !apt.receptionists,
       );

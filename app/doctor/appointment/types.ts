@@ -292,6 +292,7 @@ export const toViewAppointment = (r: AppointmentRecord): AppointmentView => {
     doctor_id: r.doctor_id,
     doctor: doctorName,
     receptionist: getBookedByName(r),
+    rescheduledBy: r.rescheduledBy,
     rescheduledAt: rescheduledAtDate,
     time: new Date(`${r.appointment_date}T${r.appointment_time}`).toISOString(),
     duration: `${r.duration_minutes} min`,
