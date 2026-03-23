@@ -104,6 +104,17 @@ export default function AppointmentsTable({
     patient_id: apt.patient_id,
     display_id: apt.display_id || "—",
     appointment_date: apt.appointment_date,
+    doctor_name:
+      [
+        Array.isArray(apt.doctors)
+          ? apt.doctors[0]?.first_name
+          : apt.doctors?.first_name,
+        Array.isArray(apt.doctors)
+          ? apt.doctors[0]?.last_name
+          : apt.doctors?.last_name,
+      ]
+        .filter(Boolean)
+        .join(" ") || "Unassigned",
     patient_name:
       [
         Array.isArray(apt.patients)
@@ -187,14 +198,14 @@ export default function AppointmentsTable({
 
   return (
     <div className="bg-white border border-slate-200 rounded-lg overflow-hidden shadow-sm">
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+      <div>
+        <table className="w-full table-fixed text-sm">
           <thead>
             <tr className="bg-slate-50 border-b border-slate-200">
-              <th className="px-4 sm:px-6 py-3 text-left font-semibold text-black">
+              <th className="w-[88px] px-3 sm:px-4 py-3 text-left font-semibold text-black whitespace-nowrap">
                 Apt ID
               </th>
-              <th className="px-4 sm:px-6 py-3 text-left">
+              <th className="w-[86px] px-3 sm:px-4 py-3 text-left whitespace-nowrap">
                 <button
                   onClick={() => handleSort("time")}
                   className="flex items-center gap-2 hover:text-black font-semibold text-black"
@@ -202,7 +213,7 @@ export default function AppointmentsTable({
                   Time <SortIcon column="time" />
                 </button>
               </th>
-              <th className="px-4 sm:px-6 py-3 text-left">
+              <th className="px-3 sm:px-4 py-3 text-left whitespace-nowrap">
                 <button
                   onClick={() => handleSort("patient_name")}
                   className="flex items-center gap-2 hover:text-black font-semibold text-black"
@@ -210,7 +221,15 @@ export default function AppointmentsTable({
                   Patient Name <SortIcon column="patient_name" />
                 </button>
               </th>
-              <th className="px-4 sm:px-6 py-3 text-left">
+              <th className="hidden md:table-cell px-3 sm:px-4 py-3 text-left whitespace-nowrap">
+                <button
+                  onClick={() => handleSort("doctor_name")}
+                  className="flex items-center gap-2 hover:text-black font-semibold text-black"
+                >
+                  Doctor <SortIcon column="doctor_name" />
+                </button>
+              </th>
+              <th className="hidden xl:table-cell px-3 sm:px-4 py-3 text-left whitespace-nowrap">
                 <button
                   onClick={() => handleSort("patient_age")}
                   className="flex items-center gap-2 hover:text-black font-semibold text-black"
@@ -218,7 +237,7 @@ export default function AppointmentsTable({
                   Age <SortIcon column="patient_age" />
                 </button>
               </th>
-              <th className="px-4 sm:px-6 py-3 text-left">
+              <th className="hidden lg:table-cell px-3 sm:px-4 py-3 text-left whitespace-nowrap">
                 <button
                   onClick={() => handleSort("appointment_type")}
                   className="flex items-center gap-2 hover:text-black font-semibold text-black"
@@ -226,7 +245,7 @@ export default function AppointmentsTable({
                   Type <SortIcon column="appointment_type" />
                 </button>
               </th>
-              <th className="px-4 sm:px-6 py-3 text-left">
+              <th className="w-[120px] px-3 sm:px-4 py-3 text-left whitespace-nowrap">
                 <button
                   onClick={() => handleSort("status")}
                   className="flex items-center gap-2 hover:text-black font-semibold text-black"
@@ -242,40 +261,60 @@ export default function AppointmentsTable({
                 key={appointment.id}
                 className="hover:bg-slate-50 transition-colors"
               >
-                <td className="px-4 sm:px-6 py-3 font-semibold">
+                <td className="px-3 sm:px-4 py-3 font-semibold whitespace-nowrap align-top">
                   <button
                     onClick={() =>
                       router.push(
                         `/doctor/appointment?appointmentId=${appointment.id}`,
                       )
                     }
-                    className="text-blue-700 hover:text-blue-900 hover:underline font-semibold"
+                    className="text-blue-700 hover:text-blue-900 hover:underline font-semibold cursor-pointer"
                   >
                     {appointment.display_id || "—"}
                   </button>
                 </td>
-                <td className="px-4 sm:px-6 py-3 text-black font-medium">
+                <td className="px-3 sm:px-4 py-3 text-black font-medium whitespace-nowrap align-top">
                   {appointment.time}
                 </td>
-                <td className="px-4 sm:px-6 py-3 text-black">
+                <td className="px-3 sm:px-4 py-3 text-black align-top">
                   {appointment.patient_id ? (
                     <Link
                       href={`/doctor/patients/${appointment.patient_id}`}
-                      className="font-medium text-blue-700 hover:text-blue-800 underline"
+                      className="block truncate font-medium text-blue-700 hover:text-blue-800 underline"
+                      title={appointment.patient_name}
                     >
                       {appointment.patient_name}
                     </Link>
                   ) : (
-                    <span>{appointment.patient_name}</span>
+                    <span
+                      className="block truncate"
+                      title={appointment.patient_name}
+                    >
+                      {appointment.patient_name}
+                    </span>
                   )}
+                  <p
+                    className="mt-0.5 text-xs text-slate-500 md:hidden truncate"
+                    title={appointment.doctor_name}
+                  >
+                    Dr: {appointment.doctor_name}
+                  </p>
                 </td>
-                <td className="px-4 sm:px-6 py-3 text-black">
+                <td className="hidden md:table-cell px-3 sm:px-4 py-3 text-black font-medium max-w-[160px] align-top">
+                  <span
+                    className="block truncate"
+                    title={appointment.doctor_name}
+                  >
+                    {appointment.doctor_name}
+                  </span>
+                </td>
+                <td className="hidden xl:table-cell px-3 sm:px-4 py-3 text-black whitespace-nowrap align-top">
                   {appointment.patient_age}
                 </td>
-                <td className="px-4 sm:px-6 py-3 text-black">
+                <td className="hidden lg:table-cell px-3 sm:px-4 py-3 text-black whitespace-nowrap align-top">
                   {formatAppointmentType(appointment.appointment_type)}
                 </td>
-                <td className="px-4 sm:px-6 py-3">
+                <td className="px-3 sm:px-4 py-3 whitespace-nowrap align-top">
                   <StatusBadge status={appointment.status} />
                 </td>
               </tr>

@@ -4,6 +4,7 @@ import {
   FaCheckCircle,
   FaTimesCircle,
 } from "react-icons/fa";
+import Link from "next/link";
 import { IoMdPeople } from "react-icons/io";
 import { FaChartLine, FaClock } from "react-icons/fa6";
 import { getCurrentUser } from "@/app/actions/auth";
@@ -13,23 +14,49 @@ import NextAppointmentCard from "./_components/NextAppointmentCard";
 import PendingNotes from "./_components/PendingNotes";
 import OutstandingBills from "./_components/OutstandingBills";
 
-export default async function HomePage() {
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ scope?: string }>;
+}) {
   const user = await getCurrentUser();
+  const resolvedSearchParams = (await searchParams) ?? {};
+  const scope = resolvedSearchParams.scope === "all" ? "all" : "mine";
   const supabase = await createServerSupabaseClient();
   const doctorRecord = Array.isArray(user?.doctors)
     ? user?.doctors?.[0]
     : user?.doctors;
   const doctorId = doctorRecord?.doctor_id ?? "";
+  const canViewAllDoctors =
+    user?.role === "doctor" || user?.role === "receptionist";
 
-  // Get today's date range
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const tomorrow = new Date(today);
-  tomorrow.setDate(tomorrow.getDate() + 1);
+  // Use clinic timezone so "today" is stable regardless of server timezone.
+  const clinicToday = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Manila",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
 
-  const toDateStr = (d: Date) => d.toLocaleDateString("en-CA"); // gives YYYY-MM-DD
-  const queryDateStart = toDateStr(today);
-  const queryDateEnd = toDateStr(tomorrow);
+  const appointmentsQuery = supabase
+    .from("appointments")
+    .select(
+      "appointment_id, patient_id, display_id, appointment_date, appointment_time, duration_minutes, type, status, patients(first_name, last_name, date_of_birth, display_id), doctors(first_name, last_name)",
+    )
+    .eq("appointment_date", clinicToday)
+    .order("appointment_time", { ascending: true });
+
+  const pendingNotesQuery = supabase
+    .from("appointments")
+    .select("*, patients(first_name), doctor_notes(note_text)")
+    .eq("status", "completed")
+    .eq("appointment_date", clinicToday);
+
+  // By default show only the current doctor's appointments; allow All when permitted.
+  if (!canViewAllDoctors || scope === "mine") {
+    appointmentsQuery.eq("doctor_id", doctorId);
+    pendingNotesQuery.eq("doctor_id", doctorId);
+  }
 
   // Fetch all data in parallel
   const [
@@ -37,22 +64,8 @@ export default async function HomePage() {
     { data: pendingNotesList = [] },
     { data: outstandingBillsData = [] },
   ] = await Promise.all([
-    supabase
-      .from("appointments")
-      .select(
-        "appointment_id, patient_id, display_id, appointment_date, appointment_time, duration_minutes, type, status, patients(first_name, last_name, date_of_birth, display_id)",
-      )
-      .eq("doctor_id", doctorId)
-      .gte("appointment_date", queryDateStart)
-      .lt("appointment_date", queryDateEnd)
-      .order("appointment_time", { ascending: true }),
-    supabase
-      .from("appointments")
-      .select("*, patients(first_name), doctor_notes(note_text)")
-      .eq("doctor_id", doctorId)
-      .eq("status", "completed")
-      .gte("appointment_date", queryDateStart)
-      .lt("appointment_date", queryDateEnd),
+    appointmentsQuery,
+    pendingNotesQuery,
     supabase
       .from("bills")
       .select(
@@ -215,9 +228,40 @@ export default async function HomePage() {
 
       {/* Today's Appointment Stats */}
       <div>
-        <h2 className="text-lg font-bold text-emerald-900 mb-3">
-          Today's Appointments
-        </h2>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-bold text-emerald-900">
+            Today's Appointments
+          </h2>
+
+          <div className="inline-flex rounded-lg border border-slate-200 bg-white p-1 shadow-sm">
+            <Link
+              href="/doctor/home?scope=mine"
+              className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                scope === "mine"
+                  ? "bg-emerald-600 text-white"
+                  : "text-slate-600 hover:bg-slate-50"
+              }`}
+            >
+              Mine
+            </Link>
+            <Link
+              href="/doctor/home?scope=all"
+              className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                scope === "all"
+                  ? "bg-emerald-600 text-white"
+                  : "text-slate-600 hover:bg-slate-50"
+              } ${!canViewAllDoctors ? "pointer-events-none opacity-50" : ""}`}
+              aria-disabled={!canViewAllDoctors}
+              title={
+                canViewAllDoctors
+                  ? "Show appointments from all doctors"
+                  : "Not allowed for this account"
+              }
+            >
+              All Doctors
+            </Link>
+          </div>
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
           {stats.map((stat) => {
             const Icon = stat.icon;
