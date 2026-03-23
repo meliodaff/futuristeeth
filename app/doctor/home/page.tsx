@@ -40,7 +40,7 @@ export default async function HomePage() {
     supabase
       .from("appointments")
       .select(
-        "appointment_id, patient_id, display_id, appointment_date, appointment_time, type, status, patients(first_name, last_name, date_of_birth, display_id)",
+        "appointment_id, patient_id, display_id, appointment_date, appointment_time, duration_minutes, type, status, patients(first_name, last_name, date_of_birth, display_id)",
       )
       .eq("doctor_id", doctorId)
       .gte("appointment_date", queryDateStart)
@@ -63,6 +63,7 @@ export default async function HomePage() {
       .limit(5),
   ]);
 
+  console.log(appointments);
   // Filter for completed appointments without notes
   const appointmentsNeedingNotes = (pendingNotesList || [])
     .filter(
@@ -191,6 +192,9 @@ export default async function HomePage() {
           ? nextAppointment.patients[0]?.display_id
           : (nextAppointment.patients as any)?.display_id,
         appointment_type: nextAppointment.type,
+        appointment_date: nextAppointment.appointment_date,
+        appointment_time: nextAppointment.appointment_time,
+        duration_minutes: nextAppointment.duration_minutes || 30,
         time: new Date(
           `${nextAppointment.appointment_date}T${nextAppointment.appointment_time}`,
         ).toLocaleTimeString("en-PH", {

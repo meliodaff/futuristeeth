@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 interface CreateAppointmentInput {
@@ -52,6 +53,10 @@ export async function createAppointment(input: CreateAppointmentInput) {
     return { error: insertErr.message };
   }
 
+  // Revalidate cache
+  revalidatePath("/doctor/home");
+  revalidatePath("/doctor/appointment");
+
   return { success: true };
 }
 
@@ -68,10 +73,25 @@ export async function markAppointmentInProgress(appointmentId: string) {
     return { error: "Authentication failed. Please log in again." };
   }
 
+  // Fetch doctor_id for current user
+  const { data: userDoctorData, error: doctorFetchErr } = await supabase
+    .from("doctors")
+    .select("doctor_id")
+    .eq("user_id", user.id)
+    .single();
+
+  if (doctorFetchErr || !userDoctorData) {
+    return { error: "Doctor profile not found." };
+  }
+
+  const userDoctorId = userDoctorData.doctor_id;
+
   // Fetch appointment details
   const { data: appointment, error: fetchErr } = await supabase
     .from("appointments")
-    .select("appointment_date, appointment_time, status, doctor_id")
+    .select(
+      "appointment_date, appointment_time, duration_minutes, status, doctor_id",
+    )
     .eq("appointment_id", appointmentId)
     .single();
 
@@ -89,28 +109,35 @@ export async function markAppointmentInProgress(appointmentId: string) {
   }
 
   // Validate doctor authorization
-  if (appointment.doctor_id !== user.id) {
+  if (appointment.doctor_id !== userDoctorId) {
     return { error: "You are not authorized to start this appointment." };
   }
 
-  // Validate time window: -15 minutes to +30 minutes
+  // Validate time window: -15 minutes to +15 minutes after end
   const appointmentDateTime = new Date(
     `${appointment.appointment_date}T${appointment.appointment_time}`,
   );
   const now = new Date();
 
-  const minutesBefore = (appointmentDateTime.getTime() - now.getTime()) / 60000;
-  const minutesAfter = (now.getTime() - appointmentDateTime.getTime()) / 60000;
+  const durationMinutes = appointment.duration_minutes || 0;
+  const appointmentEndTime = new Date(
+    appointmentDateTime.getTime() + durationMinutes * 60000,
+  );
 
-  if (minutesBefore > 15) {
+  const windowStart = new Date(appointmentDateTime.getTime() - 15 * 60000);
+  const windowEnd = new Date(appointmentEndTime.getTime() + 15 * 60000);
+
+  if (now < windowStart) {
+    const minutesBeforeWindow = (windowStart.getTime() - now.getTime()) / 60000;
     return {
-      error: `Appointment starts in ${Math.ceil(minutesBefore)} minutes. Please wait.`,
+      error: `Appointment window opens in ${Math.ceil(minutesBeforeWindow)} minutes.`,
     };
   }
 
-  if (minutesAfter > 30) {
+  if (now > windowEnd) {
+    const minutesAfterWindow = (now.getTime() - windowEnd.getTime()) / 60000;
     return {
-      error: "Appointment start time has passed by more than 30 minutes.",
+      error: `Appointment window ended ${Math.ceil(minutesAfterWindow)} minutes ago.`,
     };
   }
 
@@ -123,6 +150,10 @@ export async function markAppointmentInProgress(appointmentId: string) {
   if (updateErr) {
     return { error: updateErr.message };
   }
+
+  // Revalidate cache
+  revalidatePath("/doctor/home");
+  revalidatePath("/doctor/appointment");
 
   return { success: true };
 }

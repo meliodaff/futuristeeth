@@ -27,6 +27,9 @@ export default function NextAppointmentCard({
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [appointmentStatus, setAppointmentStatus] = useState(
+    appointment?.status || "",
+  );
 
   const formatAppointmentType = (type?: string) => {
     if (!type) return "\u2014";
@@ -44,7 +47,7 @@ export default function NextAppointmentCard({
 
     // Check status
     if (
-      !["scheduled", "confirmed", "re_scheduled"].includes(appointment.status)
+      !["scheduled", "confirmed", "re_scheduled"].includes(appointmentStatus)
     ) {
       return false;
     }
@@ -73,9 +76,9 @@ export default function NextAppointmentCard({
     }
 
     if (
-      !["scheduled", "confirmed", "re_scheduled"].includes(appointment.status)
+      !["scheduled", "confirmed", "re_scheduled"].includes(appointmentStatus)
     ) {
-      return `Cannot start appointment with status: ${appointment.status}`;
+      return `Cannot start appointment with status: ${appointmentStatus}`;
     }
 
     const appointmentDateTime = new Date(
@@ -120,8 +123,10 @@ export default function NextAppointmentCard({
     }
 
     setIsLoading(false);
-    // Redirect or refresh would typically happen here
-    window.location.reload();
+    // Update local status state
+    setAppointmentStatus("in_progress");
+    // Refresh server component data to update appointments table
+    router.refresh();
   };
 
   const handleViewAppointment = () => {

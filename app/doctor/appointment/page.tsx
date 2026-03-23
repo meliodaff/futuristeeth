@@ -12,7 +12,7 @@ export default async function AppointmentsPage({
   searchParams,
 }: AppointmentsPageProps) {
   const params = await searchParams;
-  
+
   return (
     <Suspense fallback={<AppointmentsSkeleton />}>
       <AppointmentsClient initialAppointmentId={params.appointmentId} />

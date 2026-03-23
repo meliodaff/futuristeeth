@@ -60,7 +60,7 @@ export default function AppointmentsTable({
   appointments: any[];
 }) {
   const router = useRouter();
-  
+
   const formatAppointmentType = (type?: string) => {
     if (!type) return "\u2014";
     return type
