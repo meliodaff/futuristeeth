@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../../../../lib/supabase/client";
+import { createAppointment } from "@/app/actions/appointments";
 
 import {
   AppointmentView,
@@ -84,11 +85,6 @@ export default function AppointmentsClient() {
         reason,
         receptionist_notes,
         patients (
-          first_name,
-          last_name
-        ),
-        receptionists (
-          receptionist_id,
           first_name,
           last_name
         )
@@ -313,31 +309,20 @@ export default function AppointmentsClient() {
     setSaving(true);
     setSaveError(null);
 
-    // Get current user ID
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
+    // Call Server Action to create appointment
+    const result = await createAppointment({
+      patient_id: form.patient_id,
+      doctor_id: form.doctor_id,
+      appointment_date: form.appointment_date,
+      appointment_time: form.appointment_time,
+      duration_minutes: Number(form.duration_minutes),
+      type: form.type,
+      reason: form.reason.trim() || null,
+      receptionist_notes: form.receptionist_notes.trim() || null,
+    });
 
-    const { error: insertErr } = await supabase.from("appointments").insert([
-      {
-        patient_id: form.patient_id.trim(),
-        doctor_id: form.doctor_id.trim(),
-        booked_by: session?.user?.id || null,
-        appointment_date: form.appointment_date,
-        appointment_time:
-          form.appointment_time.length === 5
-            ? form.appointment_time + ":00"
-            : form.appointment_time,
-        duration_minutes: Number(form.duration_minutes),
-        type: form.type,
-        status: "scheduled",
-        reason: form.reason.trim() || null,
-        receptionist_notes: form.receptionist_notes.trim() || null,
-      },
-    ]);
-
-    if (insertErr) {
-      setSaveError(insertErr.message);
+    if (result.error) {
+      setSaveError(result.error);
       setSaving(false);
       return;
     }
