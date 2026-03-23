@@ -76,7 +76,6 @@ export default async function HomePage({
       .limit(5),
   ]);
 
-  console.log(appointments);
   // Filter for completed appointments without notes
   const appointmentsNeedingNotes = (pendingNotesList || [])
     .filter(

@@ -73,27 +73,30 @@ export async function markAppointmentInProgress(appointmentId: string) {
     return { error: "Authentication failed. Please log in again." };
   }
 
-  // Fetch doctor_id for current user
-  const { data: userDoctorData, error: doctorFetchErr } = await supabase
-    .from("doctors")
-    .select("doctor_id")
-    .eq("user_id", user.id)
-    .single();
+  // Fetch doctor profile and appointment details in parallel to reduce latency.
+  const [doctorResult, appointmentResult] = await Promise.all([
+    supabase
+      .from("doctors")
+      .select("doctor_id")
+      .eq("user_id", user.id)
+      .single(),
+    supabase
+      .from("appointments")
+      .select(
+        "appointment_date, appointment_time, duration_minutes, status, doctor_id",
+      )
+      .eq("appointment_id", appointmentId)
+      .single(),
+  ]);
+
+  const { data: userDoctorData, error: doctorFetchErr } = doctorResult;
+  const { data: appointment, error: fetchErr } = appointmentResult;
 
   if (doctorFetchErr || !userDoctorData) {
     return { error: "Doctor profile not found." };
   }
 
   const userDoctorId = userDoctorData.doctor_id;
-
-  // Fetch appointment details
-  const { data: appointment, error: fetchErr } = await supabase
-    .from("appointments")
-    .select(
-      "appointment_date, appointment_time, duration_minutes, status, doctor_id",
-    )
-    .eq("appointment_id", appointmentId)
-    .single();
 
   if (fetchErr || !appointment) {
     return { error: "Appointment not found." };
