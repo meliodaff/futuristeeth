@@ -132,10 +132,10 @@ export default function AppointmentDetailModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl"
+        className="w-full max-w-2xl overflow-hidden rounded-2xl bg-white shadow-2xl"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="border-b border-gray-100 bg-white px-6 py-5">
+        <div className="border-b border-gray-100 bg-white px-6 py-4">
           <h3 className="text-base font-bold tracking-wide text-gray-900">
             Appointment Details
           </h3>
@@ -144,7 +144,7 @@ export default function AppointmentDetailModal({
           </p>
         </div>
 
-        <div className="space-y-4 px-6 py-5">
+        <div className="max-h-[60vh] space-y-3 overflow-y-auto px-6 py-4">
           {rows.map(({ label, value }) => (
             <div
               key={label}
@@ -269,7 +269,7 @@ export default function AppointmentDetailModal({
           )}
         </div>
 
-        <div className="flex gap-3 px-6 pb-6">
+        <div className="flex gap-3 px-6 pb-4 pt-3">
           <button
             className="flex-1 rounded-xl bg-gray-400 py-2.5 text-sm font-semibold text-white transition-all hover:bg-gray-500 active:scale-[0.98]"
             onClick={onClose}
