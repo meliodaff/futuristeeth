@@ -39,7 +39,7 @@ export default function NextAppointmentCard({
       .join(" ");
   };
 
-  // Calculate if button should be enabled (15 mins before start to 15 mins after end)
+  // Calculate if button should be enabled (15 mins before start to 30 mins after end)
   const isButtonEnabled = () => {
     if (!appointment?.appointment_date || !appointment?.appointment_time) {
       return false;
@@ -57,14 +57,14 @@ export default function NextAppointmentCard({
     );
     const now = new Date();
 
-    // Calculate window: 15 mins before start to 15 mins after end
+    // Calculate window: 15 mins before start to 30 mins after end
     const durationMinutes = appointment.duration_minutes || 0;
     const appointmentEndTime = new Date(
       appointmentDateTime.getTime() + durationMinutes * 60000,
     );
 
     const windowStart = new Date(appointmentDateTime.getTime() - 15 * 60000);
-    const windowEnd = new Date(appointmentEndTime.getTime() + 15 * 60000);
+    const windowEnd = new Date(appointmentEndTime.getTime() + 30 * 60000);
 
     // Check if current time is within the window
     return now >= windowStart && now <= windowEnd;
@@ -92,7 +92,7 @@ export default function NextAppointmentCard({
     );
 
     const windowStart = new Date(appointmentDateTime.getTime() - 15 * 60000);
-    const windowEnd = new Date(appointmentEndTime.getTime() + 15 * 60000);
+    const windowEnd = new Date(appointmentEndTime.getTime() + 30 * 60000);
 
     const minutesBeforeWindow = (windowStart.getTime() - now.getTime()) / 60000;
     const minutesAfterWindow = (now.getTime() - windowEnd.getTime()) / 60000;

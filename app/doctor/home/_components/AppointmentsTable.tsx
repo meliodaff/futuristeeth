@@ -35,6 +35,11 @@ function StatusBadge({ status }: { status: string }) {
       text: "text-black",
       label: "Cancelled",
     },
+    in_progress: {
+      bg: "bg-amber-100",
+      text: "text-black",
+      label: "In Progress",
+    },
     "in-progress": {
       bg: "bg-amber-100",
       text: "text-black",
