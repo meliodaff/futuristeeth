@@ -105,8 +105,6 @@ export default function AppointmentDetailModal({
     setIsUpdatingStatus(true);
     setStatusError(null);
 
-    console.log(normalizedNextStatus);
-
     const response = await fetch("/api/appointments/status", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

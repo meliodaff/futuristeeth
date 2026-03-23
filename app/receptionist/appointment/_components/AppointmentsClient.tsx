@@ -20,6 +20,37 @@ import AppointmentsSkeleton from "@/app/doctor/appointment/_components/Appointme
 type CalendarView = "dayGridMonth" | "timeGridWeek" | "timeGridDay";
 type Breakpoint = "mobile" | "tablet" | "desktop";
 
+// Extended appointment type for enriched data from Supabase
+interface EnrichedAppointment {
+  display_id: string;
+  appointment_id: string;
+  patient_id: string;
+  doctor_id: string;
+  booked_by: string | null;
+  rescheduled_by: string | null;
+  rescheduled_at: string | null;
+  appointment_date: string;
+  appointment_time: string;
+  duration_minutes: number;
+  type: string;
+  status: string;
+  reason: string | null;
+  receptionist_notes: string | null;
+  patients: Array<{ first_name: string; last_name: string }>;
+  receptionists?: {
+    receptionist_id: string;
+    first_name: string;
+    last_name: string;
+  } | null;
+  doctors?: {
+    user_id?: string;
+    doctor_id?: string;
+    first_name: string;
+    last_name: string;
+  } | null;
+  rescheduledBy?: string;
+}
+
 function useBreakpoint(): Breakpoint | null {
   const [bp, setBp] = useState<Breakpoint | null>(null);
   useEffect(() => {
@@ -55,7 +86,7 @@ export default function AppointmentsClient() {
   const loadAppointments = async () => {
     setLoading(true);
     setError(null);
-    const { data, error: err } = await supabase
+    const { data: rawData, error: err } = await supabase
       .from("appointments")
       .select(
         `
@@ -79,12 +110,13 @@ export default function AppointmentsClient() {
       .order("appointment_date", { ascending: true })
       .order("appointment_time", { ascending: true });
 
+    const data = rawData as EnrichedAppointment[] | null;
+
     if (err) {
       console.error("Appointments query error:", err);
       setError(err.message);
       setAppointments([]);
     } else if (data) {
-      console.log(data);
       // Fetch receptionist names separately for appointments where receptionists is null
       const aptsWithMissingReceptionists = data.filter(
         (apt) => apt.booked_by && !apt.receptionists,

@@ -26,8 +26,6 @@ export async function createAppointment(input: CreateAppointmentInput) {
     return { error: "Authentication failed. Please log in again." };
   }
 
-  console.log(user);
-
   // Format appointment time
   const appointmentTime =
     input.appointment_time.length === 5
