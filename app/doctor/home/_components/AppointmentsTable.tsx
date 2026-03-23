@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import React, { useState } from "react";
 
 // Status Badge Component
@@ -58,6 +59,8 @@ export default function AppointmentsTable({
 }: {
   appointments: any[];
 }) {
+  const router = useRouter();
+  
   const formatAppointmentType = (type?: string) => {
     if (!type) return "\u2014";
     return type
@@ -235,7 +238,16 @@ export default function AppointmentsTable({
                 className="hover:bg-slate-50 transition-colors"
               >
                 <td className="px-4 sm:px-6 py-3 font-semibold">
-                  {appointment.display_id || "—"}
+                  <button
+                    onClick={() =>
+                      router.push(
+                        `/doctor/appointment?appointmentId=${appointment.id}`,
+                      )
+                    }
+                    className="text-blue-700 hover:text-blue-900 hover:underline font-semibold"
+                  >
+                    {appointment.display_id || "—"}
+                  </button>
                 </td>
                 <td className="px-4 sm:px-6 py-3 text-black font-medium">
                   {appointment.time}

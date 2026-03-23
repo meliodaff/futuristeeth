@@ -1,7 +1,10 @@
 "use client";
 
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { IoArrowForward } from "react-icons/io5";
 import { FaClock, FaTooth } from "react-icons/fa";
+import { markAppointmentInProgress } from "@/app/actions/appointments";
 
 interface NextAppointmentProps {
   appointment?: {
@@ -12,18 +15,118 @@ interface NextAppointmentProps {
     appointment_type: string;
     time: string;
     status: string;
+    appointment_date?: string;
+    appointment_time?: string;
+    duration_minutes?: number;
   };
 }
 
 export default function NextAppointmentCard({
   appointment,
 }: NextAppointmentProps) {
+  const router = useRouter();
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
   const formatAppointmentType = (type?: string) => {
     if (!type) return "\u2014";
     return type
       .split("_")
       .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
       .join(" ");
+  };
+
+  // Calculate if button should be enabled (15 mins before start to 15 mins after end)
+  const isButtonEnabled = () => {
+    if (!appointment?.appointment_date || !appointment?.appointment_time) {
+      return false;
+    }
+
+    // Check status
+    if (
+      !["scheduled", "confirmed", "re_scheduled"].includes(appointment.status)
+    ) {
+      return false;
+    }
+
+    const appointmentDateTime = new Date(
+      `${appointment.appointment_date}T${appointment.appointment_time}`,
+    );
+    const now = new Date();
+
+    // Calculate window: 15 mins before start to 15 mins after end
+    const durationMinutes = appointment.duration_minutes || 0;
+    const appointmentEndTime = new Date(
+      appointmentDateTime.getTime() + durationMinutes * 60000,
+    );
+
+    const windowStart = new Date(appointmentDateTime.getTime() - 15 * 60000);
+    const windowEnd = new Date(appointmentEndTime.getTime() + 15 * 60000);
+
+    // Check if current time is within the window
+    return now >= windowStart && now <= windowEnd;
+  };
+
+  const getDisabledTooltip = () => {
+    if (!appointment?.appointment_date || !appointment?.appointment_time) {
+      return "Missing appointment details";
+    }
+
+    if (
+      !["scheduled", "confirmed", "re_scheduled"].includes(appointment.status)
+    ) {
+      return `Cannot start appointment with status: ${appointment.status}`;
+    }
+
+    const appointmentDateTime = new Date(
+      `${appointment.appointment_date}T${appointment.appointment_time}`,
+    );
+    const now = new Date();
+
+    const durationMinutes = appointment.duration_minutes || 0;
+    const appointmentEndTime = new Date(
+      appointmentDateTime.getTime() + durationMinutes * 60000,
+    );
+
+    const windowStart = new Date(appointmentDateTime.getTime() - 15 * 60000);
+    const windowEnd = new Date(appointmentEndTime.getTime() + 15 * 60000);
+
+    const minutesBeforeWindow = (windowStart.getTime() - now.getTime()) / 60000;
+    const minutesAfterWindow = (now.getTime() - windowEnd.getTime()) / 60000;
+
+    if (minutesBeforeWindow > 0) {
+      return `Appointment window opens in ${Math.ceil(minutesBeforeWindow)} minutes`;
+    }
+
+    if (minutesAfterWindow > 0) {
+      return `Appointment window ended ${Math.ceil(minutesAfterWindow)} minutes ago`;
+    }
+
+    return "Button should be enabled";
+  };
+
+  const handleStartAppointment = async () => {
+    if (!appointment?.id || !isButtonEnabled()) return;
+
+    setIsLoading(true);
+    setError(null);
+
+    const result = await markAppointmentInProgress(appointment.id);
+
+    if (result.error) {
+      setError(result.error);
+      setIsLoading(false);
+      return;
+    }
+
+    setIsLoading(false);
+    // Redirect or refresh would typically happen here
+    window.location.reload();
+  };
+
+  const handleViewAppointment = () => {
+    if (!appointment?.id) return;
+    router.push(`/doctor/appointment?appointmentId=${appointment.id}`);
   };
 
   if (!appointment) {
@@ -59,7 +162,10 @@ export default function NextAppointmentCard({
           )}
         </div>
         {appointment.display_id && (
-          <p className="text-emerald-100 text-sm mb-3">
+          <p
+            onClick={handleViewAppointment}
+            className="text-emerald-100 text-sm mb-3 cursor-pointer hover:text-white hover:underline transition-colors"
+          >
             {appointment.display_id}
           </p>
         )}
@@ -78,8 +184,29 @@ export default function NextAppointmentCard({
         </div>
       </div>
 
-      <button className="bg-white text-emerald-600 px-3 py-2 rounded text-sm font-semibold hover:bg-emerald-50 transition-colors flex items-center gap-1 group w-full justify-center relative z-10">
-        In Progress
+      {/* Error Message */}
+      {error && (
+        <div className="mb-4 p-2 bg-red-100/20 border border-red-200 rounded text-red-100 text-xs relative z-10">
+          {error}
+        </div>
+      )}
+
+      {/* In Progress Button */}
+      <button
+        onClick={handleStartAppointment}
+        disabled={!isButtonEnabled() || isLoading}
+        title={
+          !isButtonEnabled()
+            ? getDisabledTooltip()
+            : "Mark appointment as in progress"
+        }
+        className={`px-3 py-2 rounded text-sm font-semibold flex items-center gap-1 group w-full justify-center relative z-10 transition-colors ${
+          isButtonEnabled()
+            ? "bg-white text-emerald-600 hover:bg-emerald-50"
+            : "bg-gray-300 text-gray-600 cursor-not-allowed opacity-60"
+        }`}
+      >
+        {isLoading ? "Starting..." : "In Progress"}
         <IoArrowForward className="text-xs group-hover:translate-x-0.5 transition-transform" />
       </button>
     </div>

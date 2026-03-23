@@ -74,7 +74,11 @@ function useBreakpoint(): Breakpoint | null {
   return bp;
 }
 
-export default function AppointmentsClient() {
+export default function AppointmentsClient({
+  initialAppointmentId,
+}: {
+  initialAppointmentId?: string;
+}) {
   const breakpoint = useBreakpoint();
 
   // ── State ────────────────────────────────────────────────────────────────
@@ -277,6 +281,20 @@ export default function AppointmentsClient() {
   useEffect(() => {
     loadAppointments();
   }, []);
+
+  // Auto-open detail modal if appointmentId is in query params
+  useEffect(() => {
+    if (!initialAppointmentId || loading || appointments.length === 0) {
+      return;
+    }
+
+    const appointmentToOpen = appointments.find(
+      (apt) => apt.id === initialAppointmentId,
+    );
+    if (appointmentToOpen) {
+      setSelectedAppointment(appointmentToOpen);
+    }
+  }, [initialAppointmentId, appointments, loading]);
 
   // ── Derived data ─────────────────────────────────────────────────────────
   const sidebarAppointments = useMemo(() => {

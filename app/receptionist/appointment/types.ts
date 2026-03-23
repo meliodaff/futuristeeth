@@ -11,11 +11,13 @@ export type AppointmentStatus =
   | string;
 
 export type AppointmentRecord = {
+  display_id: string;
   appointment_id: string;
   patient_id: string;
   doctor_id: string;
   booked_by?: string | null;
   rescheduled_by?: string | null;
+  rescheduledBy?: string;
   rescheduled_at?: string | null;
   appointment_date: string;
   appointment_time: string;
@@ -36,10 +38,10 @@ export type AppointmentRecord = {
     first_name: string;
     last_name: string;
   } | null;
-  rescheduledBy?: string;
 };
 
 export type AppointmentView = {
+  display_id: string;
   id: string;
   appointment_id: string;
   patient: string;
@@ -262,6 +264,7 @@ export const toViewAppointment = (r: AppointmentRecord): AppointmentView => {
     : undefined;
 
   return {
+    display_id: r.display_id,
     id: r.appointment_id,
     appointment_id: r.appointment_id,
     patient: formatPatientDisplay(first_name, last_name, r.patient_id),

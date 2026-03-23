@@ -17,6 +17,7 @@ export type AppointmentRecord = {
   doctor_id: string;
   booked_by?: string | null;
   rescheduled_by?: string | null;
+  rescheduledBy?: string; // Enriched field added by client
   rescheduled_at?: string | null;
   appointment_date: string;
   appointment_time: string;
