@@ -65,8 +65,9 @@ export default function AllAppointmentsTable({
     direction: "asc",
   });
 
-  // Transform appointments
-  const transformedAppointments = (appointments || []).map((apt: any) => ({
+  const transformedAppointments = (appointments || [])
+    .filter((apt: any) => apt.status === "pending") // Show only pending (unconfirmed) appointments
+    .map((apt: any) => ({
     id: apt.appointment_id || apt.id,
     patient_id: apt.patient_id,
     display_id: apt.display_id || "—",
@@ -309,7 +310,7 @@ export default function AllAppointmentsTable({
                   <StatusBadge status={appointment.status} />
                 </td>
                 <td className="px-4 py-3 text-center whitespace-nowrap">
-                  {appointment.status === "scheduled" ? (
+                  {appointment.status === "pending" ? (
                     <button
                       onClick={() => handleAcceptSchedule(appointment.id)}
                       disabled={acceptingId === appointment.id}
@@ -331,7 +332,7 @@ export default function AllAppointmentsTable({
 
       {sortedAppointments.length === 0 && (
         <div className="px-4 py-8 text-center text-slate-600">
-          No appointments found
+          No pending appointments awaiting confirmation
         </div>
       )}
     </div>

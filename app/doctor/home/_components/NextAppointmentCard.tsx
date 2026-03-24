@@ -128,7 +128,7 @@ export default function NextAppointmentCard({
 
   // Calculate if In Progress button should be enabled (15 mins before start up to appointment end time)
   const isButtonEnabled = () => {
-    const actionableStatuses = ["scheduled", "confirmed", "re_scheduled"];
+    const actionableStatuses = ["pending", "confirmed", "re_scheduled"];
     const isActionableStatus = actionableStatuses.includes(appointmentStatus);
 
     if (!isActionableStatus) {
@@ -146,7 +146,7 @@ export default function NextAppointmentCard({
     }
 
     if (
-      !["scheduled", "confirmed", "re_scheduled"].includes(appointmentStatus)
+      !["pending", "confirmed", "re_scheduled"].includes(appointmentStatus)
     ) {
       return `Cannot start appointment with status: ${appointmentStatus}`;
     }
@@ -269,7 +269,7 @@ export default function NextAppointmentCard({
     );
   }
 
-  const actionableStatuses = ["scheduled", "confirmed", "re_scheduled"];
+  const actionableStatuses = ["pending", "confirmed", "re_scheduled"];
   const isActionableStatus = actionableStatuses.includes(appointmentStatus);
   const isPastWindow = getAppointmentWindowState().isPastWindow;
   const showPastActions = isActionableStatus && isPastWindow;

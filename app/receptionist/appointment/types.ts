@@ -3,7 +3,7 @@
 export type AppointmentStatus =
   | "confirmed"
   | "cancelled"
-  | "scheduled"
+  | "pending"
   | "re_scheduled"
   | "in_progress"
   | "completed"
@@ -85,7 +85,7 @@ export const BLANK_FORM: NewAppointmentForm = {
   appointment_time: "",
   duration_minutes: 30,
   type: "checkup",
-  status: "confirmed",
+  status: "pending",
   reason: "",
   receptionist_notes: "",
 };
@@ -115,13 +115,13 @@ export type StatusStyle = {
 };
 
 export const STATUS_STYLES: Record<string, StatusStyle> = {
-  scheduled: {
+  pending: {
     bg: "bg-blue-50",
     text: "text-blue-700",
     dot: "bg-blue-500",
     event: "#3B82F6",
     ring: "ring-blue-200",
-    label: "Scheduled",
+    label: "Pending",
   },
   re_scheduled: {
     bg: "bg-violet-50",
@@ -176,7 +176,7 @@ export const STATUS_STYLES: Record<string, StatusStyle> = {
 export const DB_STATUS_VALUES = [
   "Confirmed",
   "Cancelled",
-  "Scheduled",
+  "Pending",
   "Re_scheduled",
   "In_progress",
   "Completed",

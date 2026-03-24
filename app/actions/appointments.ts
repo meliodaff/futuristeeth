@@ -125,7 +125,7 @@ export async function markAppointmentInProgress(appointmentId: string) {
 
   // Validate status
   if (
-    !["scheduled", "confirmed", "re_scheduled"].includes(appointment.status)
+    !["pending", "confirmed", "re_scheduled"].includes(appointment.status)
   ) {
     return {
       error: `Cannot start appointment with status: ${appointment.status}`,

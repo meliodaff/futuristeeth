@@ -25,11 +25,11 @@ function StatusBadge({ status }: { status: string }) {
       dot: "bg-[#22C55E]",
       label: "Completed",
     },
-    scheduled: {
+    pending: {
       bg: "bg-[#3B82F6]/10",
       text: "text-[#3B82F6]",
       dot: "bg-[#3B82F6]",
-      label: "Scheduled",
+      label: "Pending",
     },
     re_scheduled: {
       bg: "bg-[#8B5CF6]/10",
@@ -63,7 +63,7 @@ function StatusBadge({ status }: { status: string }) {
     },
   };
 
-  const config = statusConfig[status] || statusConfig.scheduled;
+  const config = statusConfig[status] || statusConfig.pending;
 
   return (
     <span

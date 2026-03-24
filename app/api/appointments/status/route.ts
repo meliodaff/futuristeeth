@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 const ALLOWED_STATUSES = new Set([
   "confirmed",
   "cancelled",
-  "scheduled",
+  "pending",
   "re_scheduled",
   "in_progress",
   "completed",
@@ -15,7 +15,7 @@ const ALLOWED_STATUSES = new Set([
 const DB_STATUS_BY_NORMALIZED: Record<string, string> = {
   confirmed: "confirmed",
   cancelled: "cancelled",
-  scheduled: "scheduled",
+  pending: "pending",
   re_scheduled: "re_scheduled",
   in_progress: "in_progress",
   completed: "completed",
