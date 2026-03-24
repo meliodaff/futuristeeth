@@ -116,7 +116,7 @@ export async function markAppointmentInProgress(appointmentId: string) {
     return { error: "You are not authorized to start this appointment." };
   }
 
-  // Validate time window: -15 minutes to +30 minutes after end
+  // Validate time window: -15 minutes before start up to appointment end time
   const appointmentDateTime = new Date(
     `${appointment.appointment_date}T${appointment.appointment_time}`,
   );
@@ -128,7 +128,7 @@ export async function markAppointmentInProgress(appointmentId: string) {
   );
 
   const windowStart = new Date(appointmentDateTime.getTime() - 15 * 60000);
-  const windowEnd = new Date(appointmentEndTime.getTime() + 30 * 60000);
+  const windowEnd = appointmentEndTime;
 
   if (now < windowStart) {
     const minutesBeforeWindow = (windowStart.getTime() - now.getTime()) / 60000;
