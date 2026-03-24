@@ -33,6 +33,15 @@ export default function AllAppointmentsTable({
   const [acceptingId, setAcceptingId] = useState<string | null>(null);
   const [acceptError, setAcceptError] = useState<string | null>(null);
 
+  // Filter state
+  const [filters, setFilters] = useState({
+    doctor: "",
+    patient: "",
+    type: "",
+    dateFrom: "",
+    dateTo: "",
+  });
+
   const [sortConfig, setSortConfig] = useState<{
     key: string;
     direction: "asc" | "desc";
@@ -70,18 +79,59 @@ export default function AllAppointmentsTable({
       };
     });
 
-  const sortedAppointments = [...transformedAppointments].sort((a, b) => {
-    let aValue: any = a[sortConfig.key as keyof typeof a];
-    let bValue: any = b[sortConfig.key as keyof typeof b];
+  const sortedAppointments = [...transformedAppointments]
+    .filter((apt) => {
+      // Filter by doctor
+      if (
+        filters.doctor &&
+        !apt.doctor_name.toLowerCase().includes(filters.doctor.toLowerCase())
+      ) {
+        return false;
+      }
 
-    if (aValue < bValue) {
-      return sortConfig.direction === "asc" ? -1 : 1;
-    }
-    if (aValue > bValue) {
-      return sortConfig.direction === "asc" ? 1 : -1;
-    }
-    return 0;
-  });
+      // Filter by patient
+      if (
+        filters.patient &&
+        !apt.patient_name.toLowerCase().includes(filters.patient.toLowerCase())
+      ) {
+        return false;
+      }
+
+      // Filter by appointment type
+      if (
+        filters.type &&
+        !apt.appointment_type.toLowerCase().includes(filters.type.toLowerCase())
+      ) {
+        return false;
+      }
+
+      // Filter by date range
+      if (filters.dateFrom) {
+        const aptDate = new Date(apt.date);
+        const fromDate = new Date(filters.dateFrom);
+        if (aptDate < fromDate) return false;
+      }
+
+      if (filters.dateTo) {
+        const aptDate = new Date(apt.date);
+        const toDate = new Date(filters.dateTo);
+        if (aptDate > toDate) return false;
+      }
+
+      return true;
+    })
+    .sort((a, b) => {
+      let aValue: any = a[sortConfig.key as keyof typeof a];
+      let bValue: any = b[sortConfig.key as keyof typeof b];
+
+      if (aValue < bValue) {
+        return sortConfig.direction === "asc" ? -1 : 1;
+      }
+      if (aValue > bValue) {
+        return sortConfig.direction === "asc" ? 1 : -1;
+      }
+      return 0;
+    });
 
   const handleSort = (key: string) => {
     setSortConfig({
@@ -142,6 +192,79 @@ export default function AllAppointmentsTable({
           {acceptError}
         </div>
       )}
+
+      {/* Filters Section */}
+      <div className="border-b border-slate-200 bg-slate-50 px-4 py-4">
+        <div className="flex flex-col gap-4">
+          <h3 className="text-sm font-semibold text-slate-900">Filters</h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3">
+            {/* Doctor Filter */}
+            <input
+              type="text"
+              placeholder="Doctor name..."
+              value={filters.doctor}
+              onChange={(e) => setFilters({ ...filters, doctor: e.target.value })}
+              className="px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+
+            {/* Patient Filter */}
+            <input
+              type="text"
+              placeholder="Patient name..."
+              value={filters.patient}
+              onChange={(e) =>
+                setFilters({ ...filters, patient: e.target.value })
+              }
+              className="px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+
+            {/* Type Filter */}
+            <input
+              type="text"
+              placeholder="Appointment type..."
+              value={filters.type}
+              onChange={(e) => setFilters({ ...filters, type: e.target.value })}
+              className="px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+
+            {/* Date From Filter */}
+            <input
+              type="date"
+              value={filters.dateFrom}
+              onChange={(e) =>
+                setFilters({ ...filters, dateFrom: e.target.value })
+              }
+              className="px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+
+            {/* Date To Filter */}
+            <input
+              type="date"
+              value={filters.dateTo}
+              onChange={(e) => setFilters({ ...filters, dateTo: e.target.value })}
+              className="px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+
+          {/* Clear Filters Button */}
+          {Object.values(filters).some((val) => val) && (
+            <button
+              onClick={() =>
+                setFilters({
+                  doctor: "",
+                  patient: "",
+                  type: "",
+                  dateFrom: "",
+                  dateTo: "",
+                })
+              }
+              className="text-xs font-medium text-blue-600 hover:text-blue-700 self-start"
+            >
+              Clear all filters
+            </button>
+          )}
+        </div>
+      </div>
 
       <div>
         <table className="w-full text-sm">
