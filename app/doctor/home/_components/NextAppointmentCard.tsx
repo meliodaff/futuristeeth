@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { IoArrowForward } from "react-icons/io5";
 import { FaClock, FaTooth } from "react-icons/fa";
@@ -27,10 +27,50 @@ export default function NextAppointmentCard({
   const router = useRouter();
   const [isStarting, setIsStarting] = useState(false);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+  const [isCheckingTreatment, setIsCheckingTreatment] = useState(false);
+  const [hasRecordedTreatment, setHasRecordedTreatment] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [appointmentStatus, setAppointmentStatus] = useState(
     appointment?.status || "",
   );
+
+  useEffect(() => {
+    if (!appointment?.id) {
+      setHasRecordedTreatment(false);
+      return;
+    }
+
+    let isCancelled = false;
+
+    const checkExistingTreatment = async () => {
+      setIsCheckingTreatment(true);
+
+      try {
+        const response = await fetch(
+          `/api/treatments?appointment_id=${encodeURIComponent(appointment.id)}`,
+        );
+        const data = await response.json();
+
+        if (!isCancelled && response.ok) {
+          setHasRecordedTreatment(Boolean(data.hasTreatment));
+        }
+      } catch {
+        if (!isCancelled) {
+          setHasRecordedTreatment(false);
+        }
+      } finally {
+        if (!isCancelled) {
+          setIsCheckingTreatment(false);
+        }
+      }
+    };
+
+    checkExistingTreatment();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [appointment?.id]);
 
   const formatAppointmentType = (type?: string) => {
     if (!type) return "\u2014";
@@ -190,12 +230,14 @@ export default function NextAppointmentCard({
   };
 
   const handleRecordTreatment = async () => {
-    if (!appointment?.id) return;
+    if (!appointment?.id || hasRecordedTreatment) return;
 
     const result = await updateAppointmentStatus("in_progress");
     if (!result.ok) return;
 
-    router.push(`/doctor/appointment?appointmentId=${appointment.id}`);
+    router.push(
+      `/doctor/appointment?appointmentId=${appointment.id}&openTreatment=1`,
+    );
   };
 
   const handleViewAppointment = () => {
@@ -275,16 +317,28 @@ export default function NextAppointmentCard({
         <div className="space-y-2 relative z-10">
           <button
             onClick={handleRecordTreatment}
-            disabled={isUpdatingStatus}
+            disabled={
+              isUpdatingStatus || isCheckingTreatment || hasRecordedTreatment
+            }
             className={`px-3 py-2 rounded text-sm font-semibold flex items-center gap-1 group w-full justify-center transition-colors ${
-              isUpdatingStatus
+              isUpdatingStatus || isCheckingTreatment || hasRecordedTreatment
                 ? "bg-gray-300 text-gray-600 cursor-not-allowed opacity-60"
                 : "bg-white text-emerald-600 hover:bg-emerald-50"
             }`}
           >
-            {isUpdatingStatus ? "Updating..." : "Record Treatment"}
+            {isUpdatingStatus
+              ? "Updating..."
+              : isCheckingTreatment
+                ? "Checking..."
+                : "Record Treatment"}
             <IoArrowForward className="text-xs group-hover:translate-x-0.5 transition-transform" />
           </button>
+
+          {hasRecordedTreatment && (
+            <p className="text-xs text-emerald-100/95 rounded border border-emerald-200/30 bg-emerald-700/25 px-2.5 py-1.5">
+              Treatment already recorded for this appointment.
+            </p>
+          )}
 
           <button
             onClick={handleMarkNoShow}

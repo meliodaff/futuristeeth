@@ -29,6 +29,52 @@ const ALLOWED_SURFACES = new Set([
 ]);
 const RECORDABLE_APPOINTMENT_STATUSES = new Set(["in_progress", "completed"]);
 
+export async function GET(request: NextRequest) {
+  try {
+    const supabase = await createServerSupabaseClient();
+
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const appointmentId = request.nextUrl.searchParams
+      .get("appointment_id")
+      ?.trim();
+
+    if (!appointmentId) {
+      return NextResponse.json(
+        { error: "Missing required query param: appointment_id" },
+        { status: 400 },
+      );
+    }
+
+    const { count, error } = await supabase
+      .from("treatments")
+      .select("treatment_id", { count: "exact", head: true })
+      .eq("appointment_id", appointmentId);
+
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+
+    return NextResponse.json({
+      success: true,
+      appointment_id: appointmentId,
+      hasTreatment: (count ?? 0) > 0,
+      count: count ?? 0,
+    });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Internal server error" },
+      { status: 500 },
+    );
+  }
+}
+
 export async function POST(request: NextRequest) {
   try {
     const supabase = await createServerSupabaseClient();

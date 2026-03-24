@@ -76,8 +76,10 @@ function useBreakpoint(): Breakpoint | null {
 
 export default function AppointmentsClient({
   initialAppointmentId,
+  initialOpenTreatment,
 }: {
   initialAppointmentId?: string;
+  initialOpenTreatment?: boolean;
 }) {
   const breakpoint = useBreakpoint();
 
@@ -89,6 +91,9 @@ export default function AppointmentsClient({
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [selectedAppointment, setSelectedAppointment] =
     useState<AppointmentView | null>(null);
+  const [shouldAutoOpenTreatment, setShouldAutoOpenTreatment] = useState(
+    Boolean(initialOpenTreatment),
+  );
 
   // Add modal
   const [showAddModal, setShowAddModal] = useState(false);
@@ -293,8 +298,9 @@ export default function AppointmentsClient({
     );
     if (appointmentToOpen) {
       setSelectedAppointment(appointmentToOpen);
+      setShouldAutoOpenTreatment(Boolean(initialOpenTreatment));
     }
-  }, [initialAppointmentId, appointments, loading]);
+  }, [initialAppointmentId, initialOpenTreatment, appointments, loading]);
 
   // ── Derived data ─────────────────────────────────────────────────────────
   const sidebarAppointments = useMemo(() => {
@@ -447,6 +453,7 @@ export default function AppointmentsClient({
       {selectedAppointment && (
         <AppointmentDetailModal
           appointment={selectedAppointment}
+          autoOpenTreatment={shouldAutoOpenTreatment}
           onStatusUpdated={(status) => {
             setAppointments((prev) =>
               prev.map((item) =>
@@ -497,6 +504,7 @@ export default function AppointmentsClient({
             }, 1500);
           }}
           onClose={() => setSelectedAppointment(null)}
+          onAutoOpenTreatmentHandled={() => setShouldAutoOpenTreatment(false)}
         />
       )}
 
