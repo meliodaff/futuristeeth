@@ -884,8 +884,8 @@ export default async function PatientProfileDetailsPage({
           normalizeMedicalValue(row.treatment_notes) ||
           normalizeMedicalValue(row.notes) ||
           normalizeMedicalValue(row.description) ||
-          "-",
-        clinicalNote: normalizeMedicalValue(row.doctor_note_text) || "-",
+          "",
+        clinicalNote: normalizeMedicalValue(row.doctor_note_text) || "",
       };
     })
     .sort(
