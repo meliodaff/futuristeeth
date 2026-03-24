@@ -145,9 +145,7 @@ export default function NextAppointmentCard({
       return "Missing appointment details";
     }
 
-    if (
-      !["pending", "confirmed", "re_scheduled"].includes(appointmentStatus)
-    ) {
+    if (!["pending", "confirmed", "re_scheduled"].includes(appointmentStatus)) {
       return `Cannot start appointment with status: ${appointmentStatus}`;
     }
 

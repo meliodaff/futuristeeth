@@ -16,7 +16,7 @@ import AddAppointmentModal from "./AddAppointmentModal";
 import AppointmentSidebar from "@/app/doctor/appointment/_components/AppointmentSidebar";
 import AppointmentDetailModal from "@/app/doctor/appointment/_components/AppointmentDetailModal";
 import AppointmentsSkeleton from "@/app/doctor/appointment/_components/AppointmentsSkeleton";
-import AllAppointmentsTable from "@/app/doctor/appointment/_components/AllAppointmentsTable";
+import AllAppointmentsTable from "@/app/doctor/appointment/_components/PendingAppointmentsTable";
 
 type CalendarView = "dayGridMonth" | "timeGridWeek" | "timeGridDay";
 type Breakpoint = "mobile" | "tablet" | "desktop";

@@ -18,7 +18,7 @@ import AppointmentSidebar from "@/app/doctor/appointment/_components/Appointment
 import AppointmentDetailModal from "@/app/doctor/appointment/_components/AppointmentDetailModal";
 import AddAppointmentModal from "@/app/doctor/appointment/_components/AddAppointmentModal";
 import AppointmentsSkeleton from "@/app/doctor/appointment/_components/AppointmentsSkeleton";
-import AllAppointmentsTable from "@/app/doctor/appointment/_components/AllAppointmentsTable";
+import AllAppointmentsTable from "@/app/doctor/appointment/_components/PendingAppointmentsTable";
 
 type CalendarView = "dayGridMonth" | "timeGridWeek" | "timeGridDay";
 type Breakpoint = "mobile" | "tablet" | "desktop";
@@ -449,7 +449,7 @@ export default function AppointmentsClient({
               : "border-transparent text-slate-600 hover:text-slate-900"
           }`}
         >
-          All Appointments
+          Pending Appointments
         </button>
       </div>
 

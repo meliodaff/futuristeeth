@@ -33,104 +33,46 @@ export default function AllAppointmentsTable({
   const [acceptingId, setAcceptingId] = useState<string | null>(null);
   const [acceptError, setAcceptError] = useState<string | null>(null);
 
-  const formatAppointmentType = (type?: string) => {
-    if (!type) return "—";
-    return type
-      .split("_")
-      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-      .join(" ");
-  };
-
-  const getAge = (dob?: string) => {
-    if (!dob) return 0;
-    const birthDate = new Date(dob);
-    if (Number.isNaN(birthDate.getTime())) return 0;
-    const today = new Date();
-    let age = today.getFullYear() - birthDate.getFullYear();
-    const monthDiff = today.getMonth() - birthDate.getMonth();
-    if (
-      monthDiff < 0 ||
-      (monthDiff === 0 && today.getDate() < birthDate.getDate())
-    ) {
-      age--;
-    }
-    return Math.max(age, 0);
-  };
-
   const [sortConfig, setSortConfig] = useState<{
     key: string;
     direction: "asc" | "desc";
   }>({
-    key: "appointment_date",
+    key: "date",
     direction: "asc",
   });
 
   const transformedAppointments = (appointments || [])
     .filter((apt: any) => apt.status === "pending") // Show only pending (unconfirmed) appointments
-    .map((apt: any) => ({
-    id: apt.appointment_id || apt.id,
-    patient_id: apt.patient_id,
-    display_id: apt.display_id || "—",
-    appointment_date: apt.appointment_date,
-    appointment_time: apt.appointment_time,
-    doctor_name:
-      [
-        Array.isArray(apt.doctors)
-          ? apt.doctors[0]?.first_name
-          : apt.doctors?.first_name,
-        Array.isArray(apt.doctors)
-          ? apt.doctors[0]?.last_name
-          : apt.doctors?.last_name,
-      ]
-        .filter(Boolean)
-        .join(" ") || "Unassigned",
-    patient_name:
-      [
-        Array.isArray(apt.patients)
-          ? apt.patients[0]?.first_name
-          : apt.patients?.first_name,
-        Array.isArray(apt.patients)
-          ? apt.patients[0]?.last_name
-          : apt.patients?.last_name,
-      ]
-        .filter(Boolean)
-        .join(" ") || "Unknown Patient",
-    patient_age: getAge(
-      Array.isArray(apt.patients)
-        ? apt.patients[0]?.date_of_birth
-        : apt.patients?.date_of_birth,
-    ),
-    appointment_type: apt.type,
-    status: apt.status,
-    time: apt.appointment_time
-      ? new Date(`2000-01-01T${apt.appointment_time}`).toLocaleTimeString(
-          "en-PH",
-          {
-            hour: "numeric",
-            minute: "2-digit",
-            hour12: true,
-          },
-        )
-      : "—",
-  }));
+    .map((apt: any) => {
+      // Parse the ISO datetime to extract date and time
+      const dateObj = new Date(apt.time);
+      const dateStr = dateObj.toLocaleDateString("en-US", {
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      });
+      const timeStr = dateObj.toLocaleTimeString("en-US", {
+        hour: "numeric",
+        minute: "2-digit",
+        hour12: true,
+      });
 
-  const timeToMinutes = (timeStr: string): number => {
-    const [time, period] = timeStr.split(" ");
-    const [hours, minutes] = time.split(":").map(Number);
-    let totalMinutes = hours * 60 + minutes;
-    if (period === "PM" && hours !== 12) totalMinutes += 12 * 60;
-    if (period === "AM" && hours === 12) totalMinutes = minutes;
-    return totalMinutes;
-  };
+      return {
+        id: apt.appointment_id || apt.id,
+        patient_id: apt.patient_id,
+        display_id: apt.display_id || "—",
+        date: dateStr,
+        time: timeStr,
+        doctor_name: apt.doctor || "Unassigned",
+        patient_name: apt.patient || "Unknown Patient",
+        appointment_type: apt.typeLabel || apt.type || "—",
+        status: apt.status,
+      };
+    });
 
   const sortedAppointments = [...transformedAppointments].sort((a, b) => {
     let aValue: any = a[sortConfig.key as keyof typeof a];
     let bValue: any = b[sortConfig.key as keyof typeof b];
-
-    if (sortConfig.key === "time") {
-      aValue = timeToMinutes(aValue);
-      bValue = timeToMinutes(bValue);
-    }
 
     if (aValue < bValue) {
       return sortConfig.direction === "asc" ? -1 : 1;
@@ -210,10 +152,10 @@ export default function AllAppointmentsTable({
               </th>
               <th className="px-4 py-3 text-left whitespace-nowrap">
                 <button
-                  onClick={() => handleSort("appointment_date")}
+                  onClick={() => handleSort("date")}
                   className="flex items-center gap-2 hover:text-black font-semibold text-black"
                 >
-                  Date <SortIcon column="appointment_date" />
+                  Date <SortIcon column="date" />
                 </button>
               </th>
               <th className="px-4 py-3 text-left whitespace-nowrap">
@@ -280,7 +222,7 @@ export default function AllAppointmentsTable({
                   </button>
                 </td>
                 <td className="px-4 py-3 text-black whitespace-nowrap">
-                  {appointment.appointment_date}
+                  {appointment.date}
                 </td>
                 <td className="px-4 py-3 text-black font-medium whitespace-nowrap">
                   {appointment.time}
@@ -304,7 +246,7 @@ export default function AllAppointmentsTable({
                   {appointment.doctor_name}
                 </td>
                 <td className="hidden lg:table-cell px-4 py-3 text-black whitespace-nowrap">
-                  {formatAppointmentType(appointment.appointment_type)}
+                  {appointment.appointment_type}
                 </td>
                 <td className="px-4 py-3 whitespace-nowrap">
                   <StatusBadge status={appointment.status} />
