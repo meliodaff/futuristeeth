@@ -1,5 +1,6 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 
 const ALLOWED_STATUSES = new Set([
   "confirmed",
@@ -97,6 +98,9 @@ export async function POST(request: NextRequest) {
     if (updateError) {
       return NextResponse.json({ error: updateError.message }, { status: 400 });
     }
+
+    revalidatePath("/doctor/home");
+    revalidatePath("/doctor/appointment");
 
     return NextResponse.json({
       success: true,

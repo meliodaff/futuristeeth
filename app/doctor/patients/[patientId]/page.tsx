@@ -143,6 +143,7 @@ type TreatmentRecord = {
   notes?: string | null;
   treatment_notes?: string | null;
   description?: string | null;
+  doctor_note_text?: string | null;
 };
 
 type TreatmentLoadResult = {
@@ -552,8 +553,40 @@ async function loadTreatments(
     return { data: [], errorMessage: error.message };
   }
 
+  const treatmentRows = (data as TreatmentRecord[] | null) ?? [];
+
+  const { data: doctorNotesData, error: doctorNotesError } = await supabase
+    .from("doctor_notes")
+    .select("appointment_id,note_text")
+    .in("appointment_id", appointmentIds);
+
+  if (doctorNotesError) {
+    return { data: treatmentRows, errorMessage: doctorNotesError.message };
+  }
+
+  const doctorNoteByAppointment = new Map<string, string>();
+  (doctorNotesData || []).forEach((row: any) => {
+    const appointmentId = String(row.appointment_id || "").trim();
+    const noteText = String(row.note_text || "").trim();
+
+    if (!appointmentId || !noteText) return;
+    if (!doctorNoteByAppointment.has(appointmentId)) {
+      doctorNoteByAppointment.set(appointmentId, noteText);
+    }
+  });
+
+  const enrichedTreatments = treatmentRows.map((row) => {
+    const appointmentId = String(row.appointment_id || "").trim();
+    return {
+      ...row,
+      doctor_note_text: appointmentId
+        ? (doctorNoteByAppointment.get(appointmentId) ?? null)
+        : null,
+    };
+  });
+
   return {
-    data: (data as TreatmentRecord[] | null) ?? [],
+    data: enrichedTreatments,
     errorMessage: null,
   };
 }
@@ -852,6 +885,7 @@ export default async function PatientProfileDetailsPage({
           normalizeMedicalValue(row.notes) ||
           normalizeMedicalValue(row.description) ||
           "-",
+        clinicalNote: normalizeMedicalValue(row.doctor_note_text) || "-",
       };
     })
     .sort(

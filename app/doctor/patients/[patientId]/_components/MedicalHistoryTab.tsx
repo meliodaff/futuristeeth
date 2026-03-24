@@ -23,6 +23,7 @@ type MedicalHistoryTabProps = {
     doctor: string;
     cost: number;
     notes: string;
+    clinicalNote: string;
   }>;
 };
 
@@ -520,12 +521,27 @@ export default function MedicalHistoryTab({
                           >
                             <td
                               colSpan={8}
-                              className="bg-slate-50/60 px-4 py-3 text-sm text-slate-700"
+                              className="bg-slate-50/60 px-4 py-4"
                             >
-                              <span className="font-medium text-slate-800">
-                                Treatment Notes:
-                              </span>{" "}
-                              {item.notes || "-"}
+                              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                                <div className="rounded-lg border border-slate-200 bg-white p-3">
+                                  <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                                    Treatment Notes
+                                  </p>
+                                  <p className="mt-1.5 text-sm leading-relaxed text-slate-700 whitespace-pre-wrap">
+                                    {item.notes || "-"}
+                                  </p>
+                                </div>
+
+                                <div className="rounded-lg border border-cyan-200 bg-cyan-50/60 p-3">
+                                  <p className="text-[11px] font-semibold uppercase tracking-wide text-cyan-700">
+                                    Clinical Note
+                                  </p>
+                                  <p className="mt-1.5 text-sm leading-relaxed text-slate-700 whitespace-pre-wrap">
+                                    {item.clinicalNote || "-"}
+                                  </p>
+                                </div>
+                              </div>
                             </td>
                           </tr>
                         )}

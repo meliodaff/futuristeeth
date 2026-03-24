@@ -7,6 +7,7 @@ import {
   formatLabel,
   getStatusStyle,
 } from "../types";
+import { supabase } from "@/lib/supabase/client";
 import RescheduleAppointmentModal from "./RescheduleAppointmentModal";
 import TreatmentRecordModal from "./TreatmentRecordModal";
 
@@ -41,6 +42,8 @@ export default function AppointmentDetailModal({
   const [showRescheduleModal, setShowRescheduleModal] = useState(false);
   const [isCheckingTreatment, setIsCheckingTreatment] = useState(false);
   const [hasRecordedTreatment, setHasRecordedTreatment] = useState(false);
+  const [isLoadingDoctorNote, setIsLoadingDoctorNote] = useState(false);
+  const [doctorNoteText, setDoctorNoteText] = useState<string | null>(null);
   const [currentStatus, setCurrentStatus] = useState(appointment.status);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [statusError, setStatusError] = useState<string | null>(null);
@@ -87,6 +90,39 @@ export default function AppointmentDetailModal({
       isCancelled = true;
     };
   }, [appointment.appointment_id]);
+
+  useEffect(() => {
+    let isCancelled = false;
+
+    const loadDoctorNote = async () => {
+      setIsLoadingDoctorNote(true);
+
+      const { data, error } = await supabase
+        .from("doctor_notes")
+        .select("note_text")
+        .eq("appointment_id", appointment.appointment_id)
+        .eq("doctor_id", appointment.doctor_id)
+        .limit(1);
+
+      if (isCancelled) return;
+
+      if (error) {
+        setDoctorNoteText(null);
+        setIsLoadingDoctorNote(false);
+        return;
+      }
+
+      const noteText = String(data?.[0]?.note_text || "").trim();
+      setDoctorNoteText(noteText || null);
+      setIsLoadingDoctorNote(false);
+    };
+
+    loadDoctorNote();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [appointment.appointment_id, appointment.doctor_id]);
 
   useEffect(() => {
     if (!autoOpenTreatment || isCheckingTreatment) return;
@@ -292,6 +328,23 @@ export default function AppointmentDetailModal({
             </p>
           )}
 
+          <div>
+            <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide">
+              Clinical Note
+            </p>
+            {isLoadingDoctorNote ? (
+              <p className="text-sm text-gray-500">Loading clinical note...</p>
+            ) : doctorNoteText ? (
+              <p className="text-sm leading-relaxed text-gray-700 whitespace-pre-wrap">
+                {doctorNoteText}
+              </p>
+            ) : (
+              <p className="text-xs italic text-gray-400">
+                No clinical note recorded yet.
+              </p>
+            )}
+          </div>
+
           {currentStatus !== "completed" && (
             <button
               type="button"
@@ -381,6 +434,9 @@ export default function AppointmentDetailModal({
               setCurrentStatus(nextStatus);
               onStatusUpdated(nextStatus);
             }
+
+            setShowTreatmentModal(false);
+            onClose();
           }}
         />
       )}

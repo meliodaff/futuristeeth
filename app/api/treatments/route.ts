@@ -92,6 +92,7 @@ export async function POST(request: NextRequest) {
 
     const patient_id = body.patient_id;
     const doctor_id = body.doctor_id;
+    const doctorNoteText = String(body.doctor_note_text || "").trim();
     const incomingTreatments: IncomingTreatmentPayload[] = Array.isArray(
       body.treatments,
     )
@@ -235,6 +236,57 @@ export async function POST(request: NextRequest) {
         },
         { status: 400 },
       );
+    }
+
+    if (doctorNoteText) {
+      for (const appointmentId of appointmentIds) {
+        const { data: existingNotes, error: noteLookupError } = await supabase
+          .from("doctor_notes")
+          .select("note_id")
+          .eq("appointment_id", appointmentId)
+          .eq("doctor_id", doctor_id)
+          .limit(1);
+
+        if (noteLookupError) {
+          return NextResponse.json(
+            { error: noteLookupError.message },
+            { status: 400 },
+          );
+        }
+
+        const existingNoteId = existingNotes?.[0]?.note_id;
+
+        if (existingNoteId) {
+          const { error: noteUpdateError } = await supabase
+            .from("doctor_notes")
+            .update({ note_text: doctorNoteText, is_private: true })
+            .eq("note_id", existingNoteId);
+
+          if (noteUpdateError) {
+            return NextResponse.json(
+              { error: noteUpdateError.message },
+              { status: 400 },
+            );
+          }
+        } else {
+          const { error: noteInsertError } = await supabase
+            .from("doctor_notes")
+            .insert({
+              appointment_id: appointmentId,
+              patient_id,
+              doctor_id,
+              note_text: doctorNoteText,
+              is_private: true,
+            });
+
+          if (noteInsertError) {
+            return NextResponse.json(
+              { error: noteInsertError.message },
+              { status: 400 },
+            );
+          }
+        }
+      }
     }
 
     const { data, error } = await supabase
