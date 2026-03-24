@@ -1,17 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   AppointmentView,
   DB_STATUS_VALUES,
   formatLabel,
   getStatusStyle,
 } from "../types";
+import { supabase } from "@/lib/supabase/client";
 import RescheduleAppointmentModal from "./RescheduleAppointmentModal";
 import TreatmentRecordModal from "./TreatmentRecordModal";
 
 type Props = {
   appointment: AppointmentView;
+  autoOpenTreatment?: boolean;
+  onAutoOpenTreatmentHandled?: () => void;
   onClose: () => void;
   onStatusUpdated: (status: string) => void;
   onRescheduled: (updated: {
@@ -29,12 +32,18 @@ type Props = {
 
 export default function AppointmentDetailModal({
   appointment,
+  autoOpenTreatment = false,
+  onAutoOpenTreatmentHandled,
   onClose,
   onStatusUpdated,
   onRescheduled,
 }: Props) {
   const [showTreatmentModal, setShowTreatmentModal] = useState(false);
   const [showRescheduleModal, setShowRescheduleModal] = useState(false);
+  const [isCheckingTreatment, setIsCheckingTreatment] = useState(false);
+  const [hasRecordedTreatment, setHasRecordedTreatment] = useState(false);
+  const [isLoadingDoctorNote, setIsLoadingDoctorNote] = useState(false);
+  const [doctorNoteText, setDoctorNoteText] = useState<string | null>(null);
   const [currentStatus, setCurrentStatus] = useState(appointment.status);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [statusError, setStatusError] = useState<string | null>(null);
@@ -46,6 +55,89 @@ export default function AppointmentDetailModal({
     currentStatus === "in_progress" || currentStatus === "completed";
   const canRescheduleAppointment =
     currentStatus !== "completed" && !isPastAppointment;
+  const canOpenTreatmentModal =
+    canRecordTreatment && !isCheckingTreatment && !hasRecordedTreatment;
+
+  useEffect(() => {
+    let isCancelled = false;
+
+    const checkExistingTreatment = async () => {
+      setIsCheckingTreatment(true);
+
+      try {
+        const response = await fetch(
+          `/api/treatments?appointment_id=${encodeURIComponent(appointment.appointment_id)}`,
+        );
+        const data = await response.json();
+
+        if (!isCancelled && response.ok) {
+          setHasRecordedTreatment(Boolean(data.hasTreatment));
+        }
+      } catch {
+        if (!isCancelled) {
+          setHasRecordedTreatment(false);
+        }
+      } finally {
+        if (!isCancelled) {
+          setIsCheckingTreatment(false);
+        }
+      }
+    };
+
+    checkExistingTreatment();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [appointment.appointment_id]);
+
+  useEffect(() => {
+    let isCancelled = false;
+
+    const loadDoctorNote = async () => {
+      setIsLoadingDoctorNote(true);
+
+      const { data, error } = await supabase
+        .from("doctor_notes")
+        .select("note_text")
+        .eq("appointment_id", appointment.appointment_id)
+        .eq("doctor_id", appointment.doctor_id)
+        .limit(1);
+
+      if (isCancelled) return;
+
+      if (error) {
+        setDoctorNoteText(null);
+        setIsLoadingDoctorNote(false);
+        return;
+      }
+
+      const noteText = String(data?.[0]?.note_text || "").trim();
+      setDoctorNoteText(noteText || null);
+      setIsLoadingDoctorNote(false);
+    };
+
+    loadDoctorNote();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [appointment.appointment_id, appointment.doctor_id]);
+
+  useEffect(() => {
+    if (!autoOpenTreatment || isCheckingTreatment) return;
+
+    if (canOpenTreatmentModal) {
+      setShowTreatmentModal(true);
+    }
+
+    onAutoOpenTreatmentHandled?.();
+  }, [
+    autoOpenTreatment,
+    canOpenTreatmentModal,
+    isCheckingTreatment,
+    onAutoOpenTreatmentHandled,
+  ]);
 
   const typeDisplay =
     appointment.typeLabel || formatLabel(appointment.type) || "-";
@@ -163,7 +255,7 @@ export default function AppointmentDetailModal({
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${statusStyle.bg} ${statusStyle.text}`}
             >
               <span
-                className="h-2 w-2 flex-shrink-0 rounded-full"
+                className="h-2 w-2 shrink-0 rounded-full"
                 style={{ backgroundColor: statusStyle.event }}
               />
               {statusDisplay}
@@ -182,7 +274,9 @@ export default function AppointmentDetailModal({
                 const style = getStatusStyle(normalizedStatus);
                 const active = normalizedStatus === currentStatus;
                 const disabledForFuture =
-                  isFutureAppointment && normalizedStatus !== "cancelled";
+                  isFutureAppointment &&
+                  normalizedStatus !== "cancelled" &&
+                  normalizedStatus !== "confirmed";
 
                 return (
                   <button
@@ -197,7 +291,7 @@ export default function AppointmentDetailModal({
                     } disabled:cursor-not-allowed disabled:opacity-60 disabled:shadow-none`}
                   >
                     <span
-                      className={`h-2 w-2 flex-shrink-0 rounded-full ${
+                      className={`h-2 w-2 shrink-0 rounded-full ${
                         active ? style.dot : "bg-gray-300"
                       }`}
                     />
@@ -215,8 +309,8 @@ export default function AppointmentDetailModal({
 
             {isFutureAppointment && (
               <div className="mt-3 rounded-lg border border-amber-100 bg-amber-50 px-3 py-2.5 text-xs text-amber-700">
-                For future appointments, only the Cancelled status can be
-                selected.
+                For future appointments, you can select Confirmed or Cancelled
+                status.
               </div>
             )}
           </div>
@@ -235,6 +329,23 @@ export default function AppointmentDetailModal({
               No notes for this appointment.
             </p>
           )}
+
+          <div>
+            <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide">
+              Clinical Note
+            </p>
+            {isLoadingDoctorNote ? (
+              <p className="text-sm text-gray-500">Loading clinical note...</p>
+            ) : doctorNoteText ? (
+              <p className="text-sm leading-relaxed text-gray-700 whitespace-pre-wrap">
+                {doctorNoteText}
+              </p>
+            ) : (
+              <p className="text-xs italic text-gray-400">
+                No clinical note recorded yet.
+              </p>
+            )}
+          </div>
 
           {currentStatus !== "completed" && (
             <button
@@ -267,6 +378,12 @@ export default function AppointmentDetailModal({
               Progress or Completed.
             </div>
           )}
+
+          {hasRecordedTreatment && (
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs text-emerald-700">
+              This appointment already has recorded treatment.
+            </div>
+          )}
         </div>
 
         <div className="flex gap-3 px-6 pb-4 pt-3">
@@ -278,18 +395,18 @@ export default function AppointmentDetailModal({
           </button>
           <button
             className={`flex-1 rounded-xl py-2.5 text-sm font-semibold transition-all ${
-              canRecordTreatment
+              canOpenTreatmentModal
                 ? "bg-blue-600 text-white hover:bg-blue-700 active:scale-[0.98]"
                 : "cursor-not-allowed bg-gray-200 text-gray-400"
             }`}
             onClick={() => {
-              if (canRecordTreatment) {
+              if (canOpenTreatmentModal) {
                 setShowTreatmentModal(true);
               }
             }}
-            disabled={!canRecordTreatment}
+            disabled={!canOpenTreatmentModal}
           >
-            Record Treatment
+            {isCheckingTreatment ? "Checking..." : "Record Treatment"}
           </button>
         </div>
       </div>
@@ -319,6 +436,9 @@ export default function AppointmentDetailModal({
               setCurrentStatus(nextStatus);
               onStatusUpdated(nextStatus);
             }
+
+            setShowTreatmentModal(false);
+            onClose();
           }}
         />
       )}

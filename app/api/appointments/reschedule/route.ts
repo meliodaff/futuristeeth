@@ -88,6 +88,7 @@ export async function POST(request: NextRequest) {
         .eq("doctor_id", existingAppointment.doctor_id)
         .eq("appointment_date", appointmentDate)
         .eq("appointment_time", normalizedTime)
+        .eq("status", "confirmed")
         .neq("appointment_id", appointmentId)
         .maybeSingle();
 
@@ -102,7 +103,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           error:
-            "This doctor already has another appointment scheduled at that date and time.",
+            "This time slot is unavailable. A confirmed appointment already exists at that date and time.",
         },
         { status: 400 },
       );

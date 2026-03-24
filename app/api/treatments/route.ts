@@ -29,6 +29,52 @@ const ALLOWED_SURFACES = new Set([
 ]);
 const RECORDABLE_APPOINTMENT_STATUSES = new Set(["in_progress", "completed"]);
 
+export async function GET(request: NextRequest) {
+  try {
+    const supabase = await createServerSupabaseClient();
+
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const appointmentId = request.nextUrl.searchParams
+      .get("appointment_id")
+      ?.trim();
+
+    if (!appointmentId) {
+      return NextResponse.json(
+        { error: "Missing required query param: appointment_id" },
+        { status: 400 },
+      );
+    }
+
+    const { count, error } = await supabase
+      .from("treatments")
+      .select("treatment_id", { count: "exact", head: true })
+      .eq("appointment_id", appointmentId);
+
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+
+    return NextResponse.json({
+      success: true,
+      appointment_id: appointmentId,
+      hasTreatment: (count ?? 0) > 0,
+      count: count ?? 0,
+    });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Internal server error" },
+      { status: 500 },
+    );
+  }
+}
+
 export async function POST(request: NextRequest) {
   try {
     const supabase = await createServerSupabaseClient();
@@ -46,6 +92,7 @@ export async function POST(request: NextRequest) {
 
     const patient_id = body.patient_id;
     const doctor_id = body.doctor_id;
+    const doctorNoteText = String(body.doctor_note_text || "").trim();
     const incomingTreatments: IncomingTreatmentPayload[] = Array.isArray(
       body.treatments,
     )
@@ -189,6 +236,57 @@ export async function POST(request: NextRequest) {
         },
         { status: 400 },
       );
+    }
+
+    if (doctorNoteText) {
+      for (const appointmentId of appointmentIds) {
+        const { data: existingNotes, error: noteLookupError } = await supabase
+          .from("doctor_notes")
+          .select("note_id")
+          .eq("appointment_id", appointmentId)
+          .eq("doctor_id", doctor_id)
+          .limit(1);
+
+        if (noteLookupError) {
+          return NextResponse.json(
+            { error: noteLookupError.message },
+            { status: 400 },
+          );
+        }
+
+        const existingNoteId = existingNotes?.[0]?.note_id;
+
+        if (existingNoteId) {
+          const { error: noteUpdateError } = await supabase
+            .from("doctor_notes")
+            .update({ note_text: doctorNoteText, is_private: true })
+            .eq("note_id", existingNoteId);
+
+          if (noteUpdateError) {
+            return NextResponse.json(
+              { error: noteUpdateError.message },
+              { status: 400 },
+            );
+          }
+        } else {
+          const { error: noteInsertError } = await supabase
+            .from("doctor_notes")
+            .insert({
+              appointment_id: appointmentId,
+              patient_id,
+              doctor_id,
+              note_text: doctorNoteText,
+              is_private: true,
+            });
+
+          if (noteInsertError) {
+            return NextResponse.json(
+              { error: noteInsertError.message },
+              { status: 400 },
+            );
+          }
+        }
+      }
     }
 
     const { data, error } = await supabase

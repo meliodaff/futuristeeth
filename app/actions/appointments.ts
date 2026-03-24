@@ -33,6 +33,27 @@ export async function createAppointment(input: CreateAppointmentInput) {
       ? input.appointment_time + ":00"
       : input.appointment_time;
 
+  // Check for conflicts with confirmed appointments only
+  const { data: conflictingAppointment, error: conflictError } = await supabase
+    .from("appointments")
+    .select("appointment_id")
+    .eq("doctor_id", input.doctor_id)
+    .eq("appointment_date", input.appointment_date)
+    .eq("appointment_time", appointmentTime)
+    .eq("status", "confirmed")
+    .maybeSingle();
+
+  if (conflictError) {
+    return { error: conflictError.message };
+  }
+
+  if (conflictingAppointment) {
+    return {
+      error:
+        "This time slot is no longer available. Another confirmed appointment exists at this time.",
+    };
+  }
+
   // Insert appointment
   const { error: insertErr } = await supabase.from("appointments").insert([
     {
@@ -43,7 +64,7 @@ export async function createAppointment(input: CreateAppointmentInput) {
       appointment_time: appointmentTime,
       duration_minutes: input.duration_minutes,
       type: input.type,
-      status: "scheduled",
+      status: "confirmed",
       reason: input.reason?.trim() || null,
       receptionist_notes: input.receptionist_notes?.trim() || null,
     },
@@ -103,9 +124,7 @@ export async function markAppointmentInProgress(appointmentId: string) {
   }
 
   // Validate status
-  if (
-    !["scheduled", "confirmed", "re_scheduled"].includes(appointment.status)
-  ) {
+  if (!["pending", "confirmed", "re_scheduled"].includes(appointment.status)) {
     return {
       error: `Cannot start appointment with status: ${appointment.status}`,
     };
@@ -116,7 +135,7 @@ export async function markAppointmentInProgress(appointmentId: string) {
     return { error: "You are not authorized to start this appointment." };
   }
 
-  // Validate time window: -15 minutes to +30 minutes after end
+  // Validate time window: -15 minutes before start up to appointment end time
   const appointmentDateTime = new Date(
     `${appointment.appointment_date}T${appointment.appointment_time}`,
   );
@@ -128,7 +147,7 @@ export async function markAppointmentInProgress(appointmentId: string) {
   );
 
   const windowStart = new Date(appointmentDateTime.getTime() - 15 * 60000);
-  const windowEnd = new Date(appointmentEndTime.getTime() + 30 * 60000);
+  const windowEnd = appointmentEndTime;
 
   if (now < windowStart) {
     const minutesBeforeWindow = (windowStart.getTime() - now.getTime()) / 60000;

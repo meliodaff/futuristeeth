@@ -162,7 +162,7 @@
 
 **Appointments:**
 
-- `appointment_status` — scheduled, confirmed, in_progress, completed, cancelled, no_show, re_scheduled
+- `appointment_status` — pending, confirmed, in_progress, completed, cancelled, no_show, re_scheduled
 - `appointment_type` — checkup, cleaning, filling, extraction, crown, root_canal, orthodontics, dentures, whitening, implant, veneer, other
 
 **Clinical:**

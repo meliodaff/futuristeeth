@@ -23,6 +23,7 @@ type MedicalHistoryTabProps = {
     doctor: string;
     cost: number;
     notes: string;
+    clinicalNote: string;
   }>;
 };
 
@@ -103,6 +104,20 @@ const toNullable = (value: string) => {
   return trimmed === "" ? null : trimmed;
 };
 
+const hasText = (value?: string | null) => {
+  const normalized = String(value || "")
+    .trim()
+    .toLowerCase();
+
+  if (!normalized) return false;
+  if (normalized === "-") return false;
+  if (normalized === "n/a") return false;
+  if (normalized === "na") return false;
+  if (normalized === "none") return false;
+
+  return true;
+};
+
 export default function MedicalHistoryTab({
   patientId,
   bloodType,
@@ -152,6 +167,9 @@ export default function MedicalHistoryTab({
   const [expandedTreatmentIds, setExpandedTreatmentIds] = useState<
     Record<string, boolean>
   >({});
+  const [selectedClinicalNote, setSelectedClinicalNote] = useState<
+    string | null
+  >(null);
 
   const treatmentTypeOptions = useMemo(() => {
     const unique = Array.from(
@@ -322,6 +340,13 @@ export default function MedicalHistoryTab({
       minimumFractionDigits: 2,
     }).format(value || 0);
 
+  const getClinicalPreview = (value: string) => {
+    const normalized = String(value || "").trim();
+    if (!normalized || normalized === "-") return "No clinical note yet";
+    if (normalized.length <= 56) return normalized;
+    return `${normalized.slice(0, 56)}...`;
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
@@ -475,6 +500,8 @@ export default function MedicalHistoryTab({
                   filteredTreatments.map((item) => {
                     const toggleId = item.treatmentId || item.appointmentId;
                     const isExpanded = expandedTreatmentIds[toggleId];
+                    const hasTreatmentNotes = hasText(item.notes);
+                    const hasClinicalNote = hasText(item.clinicalNote);
 
                     return (
                       <Fragment key={`treatment-${toggleId}`}>
@@ -504,13 +531,44 @@ export default function MedicalHistoryTab({
                             {formatAmount(item.cost)}
                           </td>
                           <td className="px-4 py-3 text-sm">
-                            <button
-                              type="button"
-                              onClick={() => toggleTreatmentRow(toggleId)}
-                              className="rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-700 hover:bg-slate-100"
-                            >
-                              {isExpanded ? "Hide Notes" : "View Notes"}
-                            </button>
+                            <div className="space-y-2">
+                              <p
+                                className="text-xs text-slate-600 max-w-52 truncate"
+                                title={
+                                  item.clinicalNote || "No clinical note yet"
+                                }
+                              >
+                                Clinical:{" "}
+                                {getClinicalPreview(item.clinicalNote)}
+                              </p>
+                              <div className="flex flex-wrap gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => toggleTreatmentRow(toggleId)}
+                                  disabled={!hasTreatmentNotes}
+                                  className="rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
+                                >
+                                  {!hasTreatmentNotes
+                                    ? "No Notes"
+                                    : isExpanded
+                                      ? "Hide Notes"
+                                      : "View Notes"}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setSelectedClinicalNote(
+                                      item.clinicalNote ||
+                                        "No clinical note yet.",
+                                    )
+                                  }
+                                  disabled={!hasClinicalNote}
+                                  className="rounded-md border border-cyan-300 bg-cyan-50 px-2 py-1 text-xs text-cyan-700 hover:bg-cyan-100 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-cyan-50"
+                                >
+                                  Full Clinical Note
+                                </button>
+                              </div>
+                            </div>
                           </td>
                         </tr>
                         {isExpanded && (
@@ -520,12 +578,27 @@ export default function MedicalHistoryTab({
                           >
                             <td
                               colSpan={8}
-                              className="bg-slate-50/60 px-4 py-3 text-sm text-slate-700"
+                              className="bg-slate-50/60 px-4 py-4"
                             >
-                              <span className="font-medium text-slate-800">
-                                Treatment Notes:
-                              </span>{" "}
-                              {item.notes || "-"}
+                              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                                <div className="rounded-lg border border-slate-200 bg-white p-3">
+                                  <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                                    Treatment Notes
+                                  </p>
+                                  <p className="mt-1.5 text-sm leading-relaxed text-slate-700 whitespace-pre-wrap">
+                                    {item.notes || "-"}
+                                  </p>
+                                </div>
+
+                                <div className="rounded-lg border border-cyan-200 bg-cyan-50/60 p-3">
+                                  <p className="text-[11px] font-semibold uppercase tracking-wide text-cyan-700">
+                                    Clinical Note
+                                  </p>
+                                  <p className="mt-1.5 text-sm leading-relaxed text-slate-700 whitespace-pre-wrap">
+                                    {item.clinicalNote || "-"}
+                                  </p>
+                                </div>
+                              </div>
                             </td>
                           </tr>
                         )}
@@ -538,6 +611,36 @@ export default function MedicalHistoryTab({
           </div>
         </div>
       </div>
+
+      {selectedClinicalNote && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
+          onClick={() => setSelectedClinicalNote(null)}
+        >
+          <div
+            className="w-full max-w-xl rounded-xl border border-slate-200 bg-white shadow-xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+              <h3 className="text-base font-semibold text-slate-900">
+                Clinical Note
+              </h3>
+              <button
+                type="button"
+                onClick={() => setSelectedClinicalNote(null)}
+                className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+              >
+                Close
+              </button>
+            </div>
+            <div className="max-h-[60vh] overflow-y-auto px-4 py-4">
+              <p className="text-sm leading-relaxed whitespace-pre-wrap text-slate-700">
+                {selectedClinicalNote}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {isEditOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">

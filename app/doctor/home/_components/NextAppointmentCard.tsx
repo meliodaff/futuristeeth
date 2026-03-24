@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { IoArrowForward } from "react-icons/io5";
 import { FaClock, FaTooth } from "react-icons/fa";
@@ -25,11 +25,60 @@ export default function NextAppointmentCard({
   appointment,
 }: NextAppointmentProps) {
   const router = useRouter();
-  const [isLoading, setIsLoading] = useState(false);
+  const [isRefreshing, startRefresh] = useTransition();
+  const [isStarting, setIsStarting] = useState(false);
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+  const [isCheckingTreatment, setIsCheckingTreatment] = useState(false);
+  const [hasRecordedTreatment, setHasRecordedTreatment] = useState(false);
+  const [showNoShowModal, setShowNoShowModal] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [appointmentStatus, setAppointmentStatus] = useState(
     appointment?.status || "",
   );
+
+  useEffect(() => {
+    setAppointmentStatus(appointment?.status || "");
+    setError(null);
+    setShowNoShowModal(false);
+  }, [appointment?.id, appointment?.status]);
+
+  useEffect(() => {
+    if (!appointment?.id) {
+      setHasRecordedTreatment(false);
+      return;
+    }
+
+    let isCancelled = false;
+
+    const checkExistingTreatment = async () => {
+      setIsCheckingTreatment(true);
+
+      try {
+        const response = await fetch(
+          `/api/treatments?appointment_id=${encodeURIComponent(appointment.id)}`,
+        );
+        const data = await response.json();
+
+        if (!isCancelled && response.ok) {
+          setHasRecordedTreatment(Boolean(data.hasTreatment));
+        }
+      } catch {
+        if (!isCancelled) {
+          setHasRecordedTreatment(false);
+        }
+      } finally {
+        if (!isCancelled) {
+          setIsCheckingTreatment(false);
+        }
+      }
+    };
+
+    checkExistingTreatment();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [appointment?.id]);
 
   const formatAppointmentType = (type?: string) => {
     if (!type) return "\u2014";
@@ -39,17 +88,17 @@ export default function NextAppointmentCard({
       .join(" ");
   };
 
-  // Calculate if button should be enabled (15 mins before start to 30 mins after end)
-  const isButtonEnabled = () => {
+  const getAppointmentWindowState = () => {
     if (!appointment?.appointment_date || !appointment?.appointment_time) {
-      return false;
-    }
-
-    // Check status
-    if (
-      !["scheduled", "confirmed", "re_scheduled"].includes(appointmentStatus)
-    ) {
-      return false;
+      return {
+        hasDetails: false,
+        withinWindow: false,
+        isPastWindow: false,
+        appointmentDateTime: null,
+        windowStart: null,
+        windowEnd: null,
+        now: new Date(),
+      };
     }
 
     const appointmentDateTime = new Date(
@@ -57,45 +106,53 @@ export default function NextAppointmentCard({
     );
     const now = new Date();
 
-    // Calculate window: 15 mins before start to 30 mins after end
+    // Calculate window: 15 mins before start up to appointment end time
     const durationMinutes = appointment.duration_minutes || 0;
     const appointmentEndTime = new Date(
       appointmentDateTime.getTime() + durationMinutes * 60000,
     );
 
     const windowStart = new Date(appointmentDateTime.getTime() - 15 * 60000);
-    const windowEnd = new Date(appointmentEndTime.getTime() + 30 * 60000);
+    const windowEnd = appointmentEndTime;
 
-    // Check if current time is within the window
-    return now >= windowStart && now <= windowEnd;
+    return {
+      hasDetails: true,
+      withinWindow: now >= windowStart && now <= windowEnd,
+      isPastWindow: now > windowEnd,
+      appointmentDateTime,
+      windowStart,
+      windowEnd,
+      now,
+    };
+  };
+
+  // Calculate if In Progress button should be enabled (15 mins before start up to appointment end time)
+  const isButtonEnabled = () => {
+    const actionableStatuses = ["pending", "confirmed", "re_scheduled"];
+    const isActionableStatus = actionableStatuses.includes(appointmentStatus);
+
+    if (!isActionableStatus) {
+      return false;
+    }
+
+    return getAppointmentWindowState().withinWindow;
   };
 
   const getDisabledTooltip = () => {
-    if (!appointment?.appointment_date || !appointment?.appointment_time) {
+    const windowState = getAppointmentWindowState();
+
+    if (!windowState.hasDetails) {
       return "Missing appointment details";
     }
 
-    if (
-      !["scheduled", "confirmed", "re_scheduled"].includes(appointmentStatus)
-    ) {
+    if (!["pending", "confirmed", "re_scheduled"].includes(appointmentStatus)) {
       return `Cannot start appointment with status: ${appointmentStatus}`;
     }
 
-    const appointmentDateTime = new Date(
-      `${appointment.appointment_date}T${appointment.appointment_time}`,
-    );
-    const now = new Date();
-
-    const durationMinutes = appointment.duration_minutes || 0;
-    const appointmentEndTime = new Date(
-      appointmentDateTime.getTime() + durationMinutes * 60000,
-    );
-
-    const windowStart = new Date(appointmentDateTime.getTime() - 15 * 60000);
-    const windowEnd = new Date(appointmentEndTime.getTime() + 30 * 60000);
-
-    const minutesBeforeWindow = (windowStart.getTime() - now.getTime()) / 60000;
-    const minutesAfterWindow = (now.getTime() - windowEnd.getTime()) / 60000;
+    const minutesBeforeWindow =
+      (windowState.windowStart!.getTime() - windowState.now.getTime()) / 60000;
+    const minutesAfterWindow =
+      (windowState.now.getTime() - windowState.windowEnd!.getTime()) / 60000;
 
     if (minutesBeforeWindow > 0) {
       return `Appointment window opens in ${Math.ceil(minutesBeforeWindow)} minutes`;
@@ -111,22 +168,88 @@ export default function NextAppointmentCard({
   const handleStartAppointment = async () => {
     if (!appointment?.id || !isButtonEnabled()) return;
 
-    setIsLoading(true);
+    setIsStarting(true);
     setError(null);
 
     const result = await markAppointmentInProgress(appointment.id);
 
     if (result.error) {
       setError(result.error);
-      setIsLoading(false);
+      setIsStarting(false);
       return;
     }
 
-    setIsLoading(false);
+    setIsStarting(false);
     // Update local status state
     setAppointmentStatus("in_progress");
     // Refresh server component data to update appointments table
-    router.refresh();
+    startRefresh(() => {
+      router.refresh();
+    });
+  };
+
+  const updateAppointmentStatus = async (nextStatus: string) => {
+    if (!appointment?.id) {
+      return { ok: false };
+    }
+
+    setIsUpdatingStatus(true);
+    setError(null);
+
+    try {
+      const response = await fetch("/api/appointments/status", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          appointment_id: appointment.id,
+          status: nextStatus,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        setError(data.error || "Failed to update appointment status.");
+        setIsUpdatingStatus(false);
+        return { ok: false };
+      }
+
+      setAppointmentStatus(nextStatus);
+      setIsUpdatingStatus(false);
+      startRefresh(() => {
+        router.refresh();
+      });
+      return { ok: true };
+    } catch {
+      setError("Failed to update appointment status.");
+      setIsUpdatingStatus(false);
+      return { ok: false };
+    }
+  };
+
+  const handleMarkNoShow = () => {
+    if (!appointment?.id) return;
+    setShowNoShowModal(true);
+  };
+
+  const handleConfirmNoShow = async () => {
+    if (!appointment?.id) return;
+
+    const result = await updateAppointmentStatus("no_show");
+    if (result.ok) {
+      setShowNoShowModal(false);
+    }
+  };
+
+  const handleRecordTreatment = async () => {
+    if (!appointment?.id || hasRecordedTreatment) return;
+
+    const result = await updateAppointmentStatus("in_progress");
+    if (!result.ok) return;
+
+    router.push(
+      `/doctor/appointment?appointmentId=${appointment.id}&openTreatment=1`,
+    );
   };
 
   const handleViewAppointment = () => {
@@ -144,76 +267,183 @@ export default function NextAppointmentCard({
     );
   }
 
-  return (
-    <div className="bg-linear-to-br from-emerald-500 to-emerald-600 rounded-lg p-6 text-white shadow-lg h-full min-h-60 flex flex-col justify-between relative overflow-hidden">
-      {/* Background Tooth Icon */}
-      <div className="absolute top-6 right-8 text-emerald-200 text-7xl opacity-20">
-        <FaTooth />
-      </div>
+  const actionableStatuses = ["pending", "confirmed", "re_scheduled"];
+  const isActionableStatus = actionableStatuses.includes(appointmentStatus);
+  const isPastWindow = getAppointmentWindowState().isPastWindow;
+  const showPastActions = isActionableStatus && isPastWindow;
 
-      {/* Content */}
-      <div className="relative z-10">
-        <p className="text-emerald-100 text-xs font-semibold uppercase tracking-wide mb-1">
-          Up Next
-        </p>
-        <div className="flex items-baseline gap-2 mb-3">
-          <h3 className="text-lg font-bold line-clamp-2">
-            {appointment.patient_name}
-          </h3>
-          {appointment.patient_display_id && (
-            <span className="text-emerald-100 text-xs bg-emerald-400/30 px-2 py-0.5 rounded">
-              {appointment.patient_display_id}
-            </span>
+  return (
+    <>
+      <div className="bg-linear-to-br from-emerald-500 to-emerald-600 rounded-lg p-6 text-white shadow-lg h-full min-h-60 flex flex-col justify-between relative overflow-hidden">
+        {/* Background Tooth Icon */}
+        <div className="absolute top-6 right-8 text-emerald-200 text-7xl opacity-20">
+          <FaTooth />
+        </div>
+
+        {/* Content */}
+        <div className="relative z-10">
+          <p className="text-emerald-100 text-xs font-semibold uppercase tracking-wide mb-1">
+            Up Next
+          </p>
+          <div className="flex items-baseline gap-2 mb-3">
+            <h3 className="text-lg font-bold line-clamp-2">
+              {appointment.patient_name}
+            </h3>
+            {appointment.patient_display_id && (
+              <span className="text-emerald-100 text-xs bg-emerald-400/30 px-2 py-0.5 rounded">
+                {appointment.patient_display_id}
+              </span>
+            )}
+          </div>
+          {appointment.display_id && (
+            <p
+              onClick={handleViewAppointment}
+              className="text-emerald-100 text-sm mb-3 cursor-pointer hover:text-white hover:underline transition-colors"
+            >
+              {appointment.display_id}
+            </p>
           )}
         </div>
-        {appointment.display_id && (
-          <p
-            onClick={handleViewAppointment}
-            className="text-emerald-100 text-sm mb-3 cursor-pointer hover:text-white hover:underline transition-colors"
+
+        <div className="space-y-2 mb-4 relative z-10">
+          <div className="flex items-center gap-2">
+            <FaClock className="text-emerald-100 text-sm" />
+            <span className="text-emerald-50 text-sm">{appointment.time}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <FaTooth className="text-emerald-100 text-sm" />
+            <span className="text-emerald-50 text-sm line-clamp-1">
+              {formatAppointmentType(appointment.appointment_type)}
+            </span>
+          </div>
+        </div>
+
+        {/* Error Message */}
+        {error && (
+          <div className="mb-4 p-2 bg-red-100/20 border border-red-200 rounded text-red-100 text-xs relative z-10">
+            {error}
+          </div>
+        )}
+
+        {/* Actions */}
+        {showPastActions ? (
+          <div className="space-y-2 relative z-10">
+            <button
+              onClick={handleRecordTreatment}
+              disabled={
+                isUpdatingStatus ||
+                isCheckingTreatment ||
+                hasRecordedTreatment ||
+                isRefreshing
+              }
+              className={`px-3 py-2 rounded text-sm font-semibold flex items-center gap-1 group w-full justify-center transition-colors ${
+                isUpdatingStatus ||
+                isCheckingTreatment ||
+                hasRecordedTreatment ||
+                isRefreshing
+                  ? "bg-gray-300 text-gray-600 cursor-not-allowed opacity-60"
+                  : "bg-white text-emerald-600 hover:bg-emerald-50"
+              }`}
+            >
+              {isUpdatingStatus
+                ? "Updating..."
+                : isCheckingTreatment
+                  ? "Checking..."
+                  : "Record Treatment"}
+              <IoArrowForward className="text-xs group-hover:translate-x-0.5 transition-transform" />
+            </button>
+
+            {hasRecordedTreatment && (
+              <p className="text-xs text-emerald-100/95 rounded border border-emerald-200/30 bg-emerald-700/25 px-2.5 py-1.5">
+                Treatment already recorded for this appointment.
+              </p>
+            )}
+
+            <button
+              onClick={handleMarkNoShow}
+              disabled={isUpdatingStatus || isRefreshing}
+              className="px-3 py-2 rounded text-sm font-semibold w-full border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 transition-colors disabled:bg-gray-300 disabled:text-gray-600 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              Mark as No Show
+            </button>
+          </div>
+        ) : (
+          <button
+            onClick={handleStartAppointment}
+            disabled={!isButtonEnabled() || isStarting || isRefreshing}
+            title={
+              !isButtonEnabled()
+                ? getDisabledTooltip()
+                : "Mark appointment as in progress"
+            }
+            className={`px-3 py-2 rounded text-sm font-semibold flex items-center gap-1 group w-full justify-center relative z-10 transition-colors ${
+              isButtonEnabled()
+                ? "bg-white text-emerald-600 hover:bg-emerald-50"
+                : "bg-gray-300 text-gray-600 cursor-not-allowed opacity-60"
+            }`}
           >
-            {appointment.display_id}
-          </p>
+            {isStarting
+              ? "Starting..."
+              : isRefreshing
+                ? "Refreshing..."
+                : "In Progress"}
+            <IoArrowForward className="text-xs group-hover:translate-x-0.5 transition-transform" />
+          </button>
+        )}
+
+        {isRefreshing && (
+          <div className="absolute inset-0 z-20 bg-emerald-900/20 backdrop-blur-[1px] flex items-center justify-center">
+            <div className="rounded-lg bg-white/95 text-emerald-700 text-xs font-semibold px-3 py-2 shadow">
+              Refreshing next appointment...
+            </div>
+          </div>
         )}
       </div>
 
-      <div className="space-y-2 mb-4 relative z-10">
-        <div className="flex items-center gap-2">
-          <FaClock className="text-emerald-100 text-sm" />
-          <span className="text-emerald-50 text-sm">{appointment.time}</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <FaTooth className="text-emerald-100 text-sm" />
-          <span className="text-emerald-50 text-sm line-clamp-1">
-            {formatAppointmentType(appointment.appointment_type)}
-          </span>
-        </div>
-      </div>
+      {showNoShowModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4"
+          onClick={() => {
+            if (!isUpdatingStatus) {
+              setShowNoShowModal(false);
+            }
+          }}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-white shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="border-b border-gray-100 px-5 py-4">
+              <h3 className="text-base font-bold text-gray-900">
+                Mark As No Show
+              </h3>
+              <p className="mt-1 text-sm text-gray-600">
+                Mark this appointment as No Show? This means the patient did not
+                attend.
+              </p>
+            </div>
 
-      {/* Error Message */}
-      {error && (
-        <div className="mb-4 p-2 bg-red-100/20 border border-red-200 rounded text-red-100 text-xs relative z-10">
-          {error}
+            <div className="flex justify-end gap-2 px-5 py-4">
+              <button
+                type="button"
+                onClick={() => setShowNoShowModal(false)}
+                disabled={isUpdatingStatus}
+                className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmNoShow}
+                disabled={isUpdatingStatus}
+                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {isUpdatingStatus ? "Updating..." : "Confirm No Show"}
+              </button>
+            </div>
+          </div>
         </div>
       )}
-
-      {/* In Progress Button */}
-      <button
-        onClick={handleStartAppointment}
-        disabled={!isButtonEnabled() || isLoading}
-        title={
-          !isButtonEnabled()
-            ? getDisabledTooltip()
-            : "Mark appointment as in progress"
-        }
-        className={`px-3 py-2 rounded text-sm font-semibold flex items-center gap-1 group w-full justify-center relative z-10 transition-colors ${
-          isButtonEnabled()
-            ? "bg-white text-emerald-600 hover:bg-emerald-50"
-            : "bg-gray-300 text-gray-600 cursor-not-allowed opacity-60"
-        }`}
-      >
-        {isLoading ? "Starting..." : "In Progress"}
-        <IoArrowForward className="text-xs group-hover:translate-x-0.5 transition-transform" />
-      </button>
-    </div>
+    </>
   );
 }

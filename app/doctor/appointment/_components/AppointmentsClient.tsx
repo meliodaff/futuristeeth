@@ -18,6 +18,7 @@ import AppointmentSidebar from "@/app/doctor/appointment/_components/Appointment
 import AppointmentDetailModal from "@/app/doctor/appointment/_components/AppointmentDetailModal";
 import AddAppointmentModal from "@/app/doctor/appointment/_components/AddAppointmentModal";
 import AppointmentsSkeleton from "@/app/doctor/appointment/_components/AppointmentsSkeleton";
+import AllAppointmentsTable from "@/app/doctor/appointment/_components/PendingAppointmentsTable";
 
 type CalendarView = "dayGridMonth" | "timeGridWeek" | "timeGridDay";
 type Breakpoint = "mobile" | "tablet" | "desktop";
@@ -76,8 +77,10 @@ function useBreakpoint(): Breakpoint | null {
 
 export default function AppointmentsClient({
   initialAppointmentId,
+  initialOpenTreatment,
 }: {
   initialAppointmentId?: string;
+  initialOpenTreatment?: boolean;
 }) {
   const breakpoint = useBreakpoint();
 
@@ -89,6 +92,10 @@ export default function AppointmentsClient({
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [selectedAppointment, setSelectedAppointment] =
     useState<AppointmentView | null>(null);
+  const [shouldAutoOpenTreatment, setShouldAutoOpenTreatment] = useState(
+    Boolean(initialOpenTreatment),
+  );
+  const [viewMode, setViewMode] = useState<"calendar" | "table">("calendar");
 
   // Add modal
   const [showAddModal, setShowAddModal] = useState(false);
@@ -135,143 +142,150 @@ export default function AppointmentsClient({
       setError(err.message);
       setAppointments([]);
     } else if (data) {
-      // Fetch booked_by names separately (can be either receptionist or doctor)
-      const aptsWithMissingBookedBy = data.filter(
-        (apt) => apt.booked_by && !apt.receptionists && !apt.doctors,
-      );
+      // Identify all IDs we need to fetch in parallel
+      const bookedByIds = [
+        ...new Set(
+          data
+            .filter(
+              (apt) => apt.booked_by && !apt.receptionists && !apt.doctors,
+            )
+            .map((apt) => apt.booked_by),
+        ),
+      ];
 
-      if (aptsWithMissingBookedBy.length > 0) {
-        const bookedByIds = [
-          ...new Set(aptsWithMissingBookedBy.map((apt) => apt.booked_by)),
-        ];
+      const doctorIds = [
+        ...new Set(
+          data
+            .filter((apt) => apt.doctor_id && !apt.doctors)
+            .map((apt) => apt.doctor_id),
+        ),
+      ];
 
-        // Try fetching from both receptionists and doctors tables
-        const { data: receptionistData } = await supabase
-          .from("receptionists")
-          .select("receptionist_id, first_name, last_name")
-          .in("receptionist_id", bookedByIds);
+      const rescheduledByIds = [
+        ...new Set(
+          data
+            .filter((apt) => apt.rescheduled_by && !apt.rescheduledBy)
+            .map((apt) => apt.rescheduled_by),
+        ),
+      ];
 
-        const { data: doctorData } = await supabase
-          .from("doctors")
-          .select("user_id, first_name, last_name")
-          .in("user_id", bookedByIds);
+      const receptionistIds = [
+        ...new Set(
+          data
+            .filter((apt) => apt.booked_by && !apt.receptionists)
+            .map((apt) => apt.booked_by),
+        ),
+      ];
 
-        // Enrich appointments with booked_by data
-        data.forEach((apt) => {
-          if (apt.booked_by && !apt.receptionists && !apt.doctors) {
-            const foundReceptionist = (receptionistData || []).find(
-              (r) => r.receptionist_id === apt.booked_by,
+      // Fetch all related data in parallel
+      const [
+        bookedByReceptionists,
+        bookedByDoctors,
+        doctors,
+        rescheduledDoctors,
+        rescheduledReceptionists,
+        legacyReceptionists,
+      ] = await Promise.all([
+        bookedByIds.length > 0
+          ? supabase
+              .from("receptionists")
+              .select("receptionist_id, first_name, last_name")
+              .in("receptionist_id", bookedByIds)
+              .then((res) => res.data)
+          : Promise.resolve([]),
+        bookedByIds.length > 0
+          ? supabase
+              .from("doctors")
+              .select("user_id, first_name, last_name")
+              .in("user_id", bookedByIds)
+              .then((res) => res.data)
+          : Promise.resolve([]),
+        doctorIds.length > 0
+          ? supabase
+              .from("doctors")
+              .select("doctor_id, first_name, last_name")
+              .in("doctor_id", doctorIds)
+              .then((res) => res.data)
+          : Promise.resolve([]),
+        rescheduledByIds.length > 0
+          ? supabase
+              .from("doctors")
+              .select("user_id, first_name, last_name")
+              .in("user_id", rescheduledByIds)
+              .then((res) => res.data)
+          : Promise.resolve([]),
+        rescheduledByIds.length > 0
+          ? supabase
+              .from("receptionists")
+              .select("user_id, first_name, last_name")
+              .in("user_id", rescheduledByIds)
+              .then((res) => res.data)
+          : Promise.resolve([]),
+        receptionistIds.length > 0
+          ? supabase
+              .from("receptionists")
+              .select("receptionist_id, first_name, last_name")
+              .in("receptionist_id", receptionistIds)
+              .then((res) => res.data)
+          : Promise.resolve([]),
+      ]);
+
+      // Enrich appointments with fetched data
+      // Enrich booked_by data (can be either receptionist or doctor)
+      data.forEach((apt) => {
+        if (apt.booked_by && !apt.receptionists && !apt.doctors) {
+          const foundReceptionist = (bookedByReceptionists || []).find(
+            (r) => r.receptionist_id === apt.booked_by,
+          );
+          if (foundReceptionist) {
+            apt.receptionists = foundReceptionist;
+          } else {
+            const foundDoctor = (bookedByDoctors || []).find(
+              (d) => d.user_id === apt.booked_by,
             );
-            if (foundReceptionist) {
-              apt.receptionists = foundReceptionist;
-            } else {
-              const foundDoctor = (doctorData || []).find(
-                (d) => d.user_id === apt.booked_by,
-              );
-              if (foundDoctor) {
-                apt.doctors = foundDoctor;
-              }
+            if (foundDoctor) {
+              apt.doctors = foundDoctor;
             }
           }
-        });
-      }
+        }
+      });
 
-      // Fetch receptionist names separately for appointments where receptionists is null (legacy)
-      const aptsWithMissingReceptionists = data.filter(
-        (apt) => apt.booked_by && !apt.receptionists,
+      // Enrich receptionist data (legacy)
+      const receptionistMap = new Map(
+        (legacyReceptionists || []).map((r) => [r.receptionist_id, r]),
       );
+      data.forEach((apt) => {
+        if (
+          apt.booked_by &&
+          !apt.receptionists &&
+          receptionistMap.has(apt.booked_by)
+        ) {
+          apt.receptionists = receptionistMap.get(apt.booked_by);
+        }
+      });
 
-      if (aptsWithMissingReceptionists.length > 0) {
-        const bookedByIds = [
-          ...new Set(aptsWithMissingReceptionists.map((apt) => apt.booked_by)),
-        ];
+      // Enrich doctor data
+      const doctorMap = new Map((doctors || []).map((d) => [d.doctor_id, d]));
+      data.forEach((apt) => {
+        if (apt.doctor_id && !apt.doctors && doctorMap.has(apt.doctor_id)) {
+          apt.doctors = doctorMap.get(apt.doctor_id);
+        }
+      });
 
-        const { data: receptionistData } = await supabase
-          .from("receptionists")
-          .select("receptionist_id, first_name, last_name")
-          .in("receptionist_id", bookedByIds);
-
-        // Enrich appointments with receptionist data
-        const receptionistMap = new Map(
-          (receptionistData || []).map((r) => [r.receptionist_id, r]),
-        );
-
-        data.forEach((apt) => {
-          if (
-            apt.booked_by &&
-            !apt.receptionists &&
-            receptionistMap.has(apt.booked_by)
-          ) {
-            apt.receptionists = receptionistMap.get(apt.booked_by);
-          }
-        });
-      }
-
-      // Fetch doctor names separately for appointments where doctors is null
-      const aptsWithMissingDoctors = data.filter(
-        (apt) => apt.doctor_id && !apt.doctors,
+      // Enrich rescheduler data
+      const reschedulerMap = new Map();
+      (rescheduledDoctors || []).forEach((d) =>
+        reschedulerMap.set(d.user_id, d),
       );
-
-      if (aptsWithMissingDoctors.length > 0) {
-        const doctorIds = [
-          ...new Set(aptsWithMissingDoctors.map((apt) => apt.doctor_id)),
-        ];
-
-        const { data: doctorData } = await supabase
-          .from("doctors")
-          .select("doctor_id, first_name, last_name")
-          .in("doctor_id", doctorIds);
-
-        // Enrich appointments with doctor data
-        const doctorMap = new Map(
-          (doctorData || []).map((d) => [d.doctor_id, d]),
-        );
-
-        data.forEach((apt) => {
-          if (apt.doctor_id && !apt.doctors && doctorMap.has(apt.doctor_id)) {
-            apt.doctors = doctorMap.get(apt.doctor_id);
-          }
-        });
-      }
-
-      // Fetch rescheduler names for appointments with rescheduled_by
-      const aptsWithRescheduledBy = data.filter(
-        (apt) => apt.rescheduled_by && !apt.rescheduledBy,
+      (rescheduledReceptionists || []).forEach((r) =>
+        reschedulerMap.set(r.user_id, r),
       );
-
-      if (aptsWithRescheduledBy.length > 0) {
-        const rescheduledByIds = [
-          ...new Set(aptsWithRescheduledBy.map((apt) => apt.rescheduled_by)),
-        ];
-
-        // Try fetching from doctors table first
-        const { data: doctorsData } = await supabase
-          .from("doctors")
-          .select("user_id, first_name, last_name")
-          .in("user_id", rescheduledByIds);
-
-        // Then fetch from receptionists table
-        const { data: receptionistsData } = await supabase
-          .from("receptionists")
-          .select("user_id, first_name, last_name")
-          .in("user_id", rescheduledByIds);
-
-        // Create a map combining both doctors and receptionists
-        const reschedulerMap = new Map();
-        (doctorsData || []).forEach((d) => reschedulerMap.set(d.user_id, d));
-        (receptionistsData || []).forEach((r) =>
-          reschedulerMap.set(r.user_id, r),
-        );
-
-        // Add rescheduledBy name to appointments
-        data.forEach((apt) => {
-          if (apt.rescheduled_by && reschedulerMap.has(apt.rescheduled_by)) {
-            const person = reschedulerMap.get(apt.rescheduled_by);
-            apt.rescheduledBy =
-              `${person.first_name} ${person.last_name}`.trim();
-          }
-        });
-      }
+      data.forEach((apt) => {
+        if (apt.rescheduled_by && reschedulerMap.has(apt.rescheduled_by)) {
+          const person = reschedulerMap.get(apt.rescheduled_by);
+          apt.rescheduledBy = `${person.first_name} ${person.last_name}`.trim();
+        }
+      });
 
       setAppointments(data.map(toViewAppointment));
     }
@@ -293,8 +307,9 @@ export default function AppointmentsClient({
     );
     if (appointmentToOpen) {
       setSelectedAppointment(appointmentToOpen);
+      setShouldAutoOpenTreatment(Boolean(initialOpenTreatment));
     }
-  }, [initialAppointmentId, appointments, loading]);
+  }, [initialAppointmentId, initialOpenTreatment, appointments, loading]);
 
   // ── Derived data ─────────────────────────────────────────────────────────
   const sidebarAppointments = useMemo(() => {
@@ -414,31 +429,79 @@ export default function AppointmentsClient({
         </div>
       )}
 
+      {/* View Mode Tabs */}
+      <div className="flex gap-2 border-b border-slate-200">
+        <button
+          onClick={() => setViewMode("calendar")}
+          className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
+            viewMode === "calendar"
+              ? "border-blue-600 text-blue-600"
+              : "border-transparent text-slate-600 hover:text-slate-900"
+          }`}
+        >
+          Calendar
+        </button>
+        <button
+          onClick={() => setViewMode("table")}
+          className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
+            viewMode === "table"
+              ? "border-blue-600 text-blue-600"
+              : "border-transparent text-slate-600 hover:text-slate-900"
+          }`}
+        >
+          Pending Appointments
+        </button>
+      </div>
+
       {breakpoint === null ? (
         <AppointmentsSkeleton />
       ) : (
         <>
-          {/* ── Desktop ── */}
-          {breakpoint === "desktop" && (
-            <div className="flex flex-row gap-6">
-              <AppointmentCalendar {...calendarProps} />
-              <AppointmentSidebar variant="list" {...sharedSidebarProps} />
-            </div>
+          {viewMode === "calendar" && (
+            <>
+              {/* ── Desktop ── */}
+              {breakpoint === "desktop" && (
+                <div className="flex flex-row gap-6">
+                  <AppointmentCalendar {...calendarProps} />
+                  <AppointmentSidebar variant="list" {...sharedSidebarProps} />
+                </div>
+              )}
+
+              {/* ── Tablet ── */}
+              {breakpoint === "tablet" && (
+                <div className="flex flex-col gap-4">
+                  <AppointmentCalendar {...calendarProps} />
+                  <AppointmentSidebar variant="cards" {...sharedSidebarProps} />
+                </div>
+              )}
+
+              {/* ── Mobile ── */}
+              {breakpoint === "mobile" && (
+                <div className="flex flex-col gap-4">
+                  <AppointmentCalendar {...calendarProps} />
+                </div>
+              )}
+            </>
           )}
 
-          {/* ── Tablet ── */}
-          {breakpoint === "tablet" && (
-            <div className="flex flex-col gap-4">
-              <AppointmentCalendar {...calendarProps} />
-              <AppointmentSidebar variant="cards" {...sharedSidebarProps} />
-            </div>
-          )}
-
-          {/* ── Mobile ── */}
-          {breakpoint === "mobile" && (
-            <div className="flex flex-col gap-4">
-              <AppointmentCalendar {...calendarProps} />
-            </div>
+          {viewMode === "table" && (
+            <AllAppointmentsTable
+              appointments={appointments}
+              onAppointmentUpdated={(appointmentId, newStatus) => {
+                setAppointments((prev) =>
+                  prev.map((apt) =>
+                    apt.appointment_id === appointmentId
+                      ? {
+                          ...apt,
+                          status: newStatus,
+                          statusLabel: getStatusStyle(newStatus).label,
+                        }
+                      : apt,
+                  ),
+                );
+                loadAppointments();
+              }}
+            />
           )}
         </>
       )}
@@ -447,6 +510,7 @@ export default function AppointmentsClient({
       {selectedAppointment && (
         <AppointmentDetailModal
           appointment={selectedAppointment}
+          autoOpenTreatment={shouldAutoOpenTreatment}
           onStatusUpdated={(status) => {
             setAppointments((prev) =>
               prev.map((item) =>
@@ -497,6 +561,7 @@ export default function AppointmentsClient({
             }, 1500);
           }}
           onClose={() => setSelectedAppointment(null)}
+          onAutoOpenTreatmentHandled={() => setShouldAutoOpenTreatment(false)}
         />
       )}
 

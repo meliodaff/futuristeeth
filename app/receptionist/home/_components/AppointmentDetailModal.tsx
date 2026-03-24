@@ -25,11 +25,11 @@ function StatusBadge({ status }: { status: string }) {
       dot: "bg-[#22C55E]",
       label: "Completed",
     },
-    scheduled: {
+    pending: {
       bg: "bg-[#3B82F6]/10",
       text: "text-[#3B82F6]",
       dot: "bg-[#3B82F6]",
-      label: "Scheduled",
+      label: "Pending",
     },
     re_scheduled: {
       bg: "bg-[#8B5CF6]/10",
@@ -63,7 +63,7 @@ function StatusBadge({ status }: { status: string }) {
     },
   };
 
-  const config = statusConfig[status] || statusConfig.scheduled;
+  const config = statusConfig[status] || statusConfig.pending;
 
   return (
     <span
@@ -111,7 +111,6 @@ export default function AppointmentDetailModal({
 
         {/* Modal Body */}
         <div className="space-y-3 p-5">
-
           {/* Patient Info */}
           <div className="rounded-lg bg-gray-50 px-4 py-3">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-2">
@@ -132,7 +131,9 @@ export default function AppointmentDetailModal({
               </div>
               <div className="flex items-center gap-2 text-sm">
                 <span className="text-[#3B82F6] shrink-0 text-xs">🎂</span>
-                <span className="text-gray-500 w-24 shrink-0">Date of Birth</span>
+                <span className="text-gray-500 w-24 shrink-0">
+                  Date of Birth
+                </span>
                 <span className="font-medium text-gray-900">{patientDOB}</span>
               </div>
             </div>

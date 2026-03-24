@@ -3,57 +3,22 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useState } from "react";
+import { formatLabel, getStatusStyle } from "@/app/doctor/appointment/types";
 
 // Status Badge Component
 function StatusBadge({ status }: { status: string }) {
-  const statusConfig: Record<
-    string,
-    { bg: string; text: string; label: string }
-  > = {
-    scheduled: {
-      bg: "bg-blue-100",
-      text: "text-black",
-      label: "Scheduled",
-    },
-    re_scheduled: {
-      bg: "bg-violet-100",
-      text: "text-black",
-      label: "Re Scheduled",
-    },
-    confirmed: {
-      bg: "bg-green-100",
-      text: "text-black",
-      label: "Confirmed",
-    },
-    completed: {
-      bg: "bg-emerald-100",
-      text: "text-black",
-      label: "Completed",
-    },
-    cancelled: {
-      bg: "bg-red-100",
-      text: "text-black",
-      label: "Cancelled",
-    },
-    in_progress: {
-      bg: "bg-amber-100",
-      text: "text-black",
-      label: "In Progress",
-    },
-    "in-progress": {
-      bg: "bg-amber-100",
-      text: "text-black",
-      label: "In Progress",
-    },
-  };
-
-  const config = statusConfig[status] || statusConfig.scheduled;
+  const normalizedStatus = String(status || "")
+    .trim()
+    .toLowerCase()
+    .replace(/-/g, "_");
+  const style = getStatusStyle(normalizedStatus);
+  const label = style.label || formatLabel(normalizedStatus) || "Unknown";
 
   return (
     <span
-      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${config.bg} ${config.text}`}
+      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${style.bg} ${style.text}`}
     >
-      {config.label}
+      {label}
     </span>
   );
 }

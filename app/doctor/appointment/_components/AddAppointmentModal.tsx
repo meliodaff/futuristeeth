@@ -51,6 +51,7 @@ const labelCls =
 type BookedAppointment = {
   appointment_time: string;
   duration_minutes: number | null;
+  status: string;
 };
 
 const normalizeDay = (value: string) => value.trim().toLowerCase();
@@ -252,13 +253,15 @@ export default function AddAppointmentModal({
     ) {
       const candidateStart = current;
       const candidateEnd = current + duration;
-      const overlaps = bookedAppointments.some((appointment) => {
-        const bookedStart = parseTimeToMinutes(appointment.appointment_time);
-        const bookedEnd =
-          bookedStart + Number(appointment.duration_minutes || 0);
+      const overlaps = bookedAppointments
+        .filter((apt) => apt.status === "confirmed") // Only block confirmed appointments
+        .some((appointment) => {
+          const bookedStart = parseTimeToMinutes(appointment.appointment_time);
+          const bookedEnd =
+            bookedStart + Number(appointment.duration_minutes || 0);
 
-        return candidateStart < bookedEnd && candidateEnd > bookedStart;
-      });
+          return candidateStart < bookedEnd && candidateEnd > bookedStart;
+        });
 
       options.push({
         value: formatMinutesAsTime(candidateStart),

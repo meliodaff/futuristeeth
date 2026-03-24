@@ -125,7 +125,7 @@ export default async function HomePage({
       (apt) =>
         apt.status === "scheduled" ||
         apt.status === "re_scheduled" ||
-        apt.status === "in-progress",
+        apt.status === "in_progress",
     ).length || 0;
   const cancelledAppointments =
     appointmentsData?.filter((apt) => apt.status === "cancelled").length || 0;
@@ -176,7 +176,7 @@ export default async function HomePage({
         apt.status === "scheduled" ||
         apt.status === "re_scheduled" ||
         apt.status === "confirmed" ||
-        apt.status === "in-progress",
+        apt.status === "in_progress",
     )
     .sort(
       (a, b) =>

@@ -42,6 +42,7 @@ type ProcedureCard = {
   id: string;
   procedure: string;
   price: string;
+  notes: string;
   selectedTeeth: string[];
   toothSurfaces: Record<string, SurfaceCode[]>;
   isCollapsed: boolean;
@@ -174,6 +175,7 @@ const createProcedureCard = (): ProcedureCard => ({
   id: makeCardId(),
   procedure: "",
   price: "",
+  notes: "",
   selectedTeeth: [],
   toothSurfaces: {},
   isCollapsed: false,
@@ -211,6 +213,7 @@ export default function TreatmentRecordModal({
   onSuccess,
 }: TreatmentRecordModalProps) {
   const [cards, setCards] = useState<ProcedureCard[]>([createProcedureCard()]);
+  const [encounterNote, setEncounterNote] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
@@ -284,6 +287,10 @@ export default function TreatmentRecordModal({
     updateCard(cardId, (card) => ({ ...card, price: value }));
   };
 
+  const handleNotesChange = (cardId: string, value: string) => {
+    updateCard(cardId, (card) => ({ ...card, notes: value }));
+  };
+
   const toggleToothSelection = (cardId: string, tooth: string) => {
     updateCard(cardId, (card) => {
       const isSelected = card.selectedTeeth.includes(tooth);
@@ -354,6 +361,7 @@ export default function TreatmentRecordModal({
   const buildSavePayload = () => ({
     patient_id: appointment.patient_id,
     doctor_id: appointment.doctor_id,
+    doctor_note_text: encounterNote.trim() || null,
     treatments: cards.map((card) => {
       const meta = getProcedureMeta(card.procedure);
       const teeth: ToothSelection[] = card.selectedTeeth.map((tooth) => ({
@@ -370,6 +378,7 @@ export default function TreatmentRecordModal({
         procedure: card.procedure,
         teeth,
         price: parsePrice(card.price),
+        notes: card.notes.trim() || null,
       };
     }),
   });
@@ -407,8 +416,8 @@ export default function TreatmentRecordModal({
       setSaving(false);
 
       setTimeout(() => {
+        // Parent handles full modal stack teardown (treatment + detail modal).
         onSuccess(nextStatus);
-        onClose();
       }, 900);
     } catch (err) {
       setError(err instanceof Error ? err.message : "An error occurred");
@@ -517,6 +526,20 @@ export default function TreatmentRecordModal({
             </button>
           </div>
 
+          <div className="rounded-xl border border-gray-200 bg-white p-4">
+            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400">
+              Encounter Clinical Note
+            </label>
+            <textarea
+              value={encounterNote}
+              onChange={(event) => setEncounterNote(event.target.value)}
+              className={inputCls}
+              placeholder="Overall clinical summary for this appointment."
+              rows={3}
+              disabled={saving}
+            />
+          </div>
+
           <div className="space-y-4">
             {cards.map((card, index) => {
               const meta = getProcedureMeta(card.procedure);
@@ -623,6 +646,22 @@ export default function TreatmentRecordModal({
                             disabled={saving}
                           />
                         </div>
+                      </div>
+
+                      <div>
+                        <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400">
+                          Notes
+                        </label>
+                        <textarea
+                          value={card.notes}
+                          onChange={(event) =>
+                            handleNotesChange(card.id, event.target.value)
+                          }
+                          className={inputCls}
+                          placeholder="Add notes for this procedure (optional)"
+                          rows={3}
+                          disabled={saving}
+                        />
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 rounded-lg border border-gray-100 bg-gray-50 px-4 py-3">

@@ -1,10 +1,11 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 
 const ALLOWED_STATUSES = new Set([
   "confirmed",
   "cancelled",
-  "scheduled",
+  "pending",
   "re_scheduled",
   "in_progress",
   "completed",
@@ -14,7 +15,7 @@ const ALLOWED_STATUSES = new Set([
 const DB_STATUS_BY_NORMALIZED: Record<string, string> = {
   confirmed: "confirmed",
   cancelled: "cancelled",
-  scheduled: "scheduled",
+  pending: "pending",
   re_scheduled: "re_scheduled",
   in_progress: "in_progress",
   completed: "completed",
@@ -79,11 +80,15 @@ export async function POST(request: NextRequest) {
       Number.isFinite(appointmentTimestamp) &&
       appointmentTimestamp > Date.now();
 
-    if (isFutureAppointment && requestedStatus !== "cancelled") {
+    if (
+      isFutureAppointment &&
+      requestedStatus !== "cancelled" &&
+      requestedStatus !== "confirmed"
+    ) {
       return NextResponse.json(
         {
           error:
-            "For future appointments, only the Cancelled status can be selected.",
+            "For future appointments, only the Confirmed or Cancelled status can be selected.",
         },
         { status: 400 },
       );
@@ -97,6 +102,9 @@ export async function POST(request: NextRequest) {
     if (updateError) {
       return NextResponse.json({ error: updateError.message }, { status: 400 });
     }
+
+    revalidatePath("/doctor/home");
+    revalidatePath("/doctor/appointment");
 
     return NextResponse.json({
       success: true,

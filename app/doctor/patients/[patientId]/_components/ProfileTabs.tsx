@@ -80,6 +80,7 @@ type ProfileTabsProps = {
     doctor: string;
     cost: number;
     notes: string;
+    clinicalNote: string;
   }>;
   oralChart: {
     chartId: string;
