@@ -85,7 +85,7 @@ export const BLANK_FORM: NewAppointmentForm = {
   appointment_time: "",
   duration_minutes: 30,
   type: "checkup",
-  status: "scheduled",
+  status: "confirmed",
   reason: "",
   receptionist_notes: "",
 };

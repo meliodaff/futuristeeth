@@ -33,6 +33,27 @@ export async function createAppointment(input: CreateAppointmentInput) {
       ? input.appointment_time + ":00"
       : input.appointment_time;
 
+  // Check for conflicts with confirmed appointments only
+  const { data: conflictingAppointment, error: conflictError } = await supabase
+    .from("appointments")
+    .select("appointment_id")
+    .eq("doctor_id", input.doctor_id)
+    .eq("appointment_date", input.appointment_date)
+    .eq("appointment_time", appointmentTime)
+    .eq("status", "confirmed")
+    .maybeSingle();
+
+  if (conflictError) {
+    return { error: conflictError.message };
+  }
+
+  if (conflictingAppointment) {
+    return {
+      error:
+        "This time slot is no longer available. Another confirmed appointment exists at this time.",
+    };
+  }
+
   // Insert appointment
   const { error: insertErr } = await supabase.from("appointments").insert([
     {
@@ -43,7 +64,7 @@ export async function createAppointment(input: CreateAppointmentInput) {
       appointment_time: appointmentTime,
       duration_minutes: input.duration_minutes,
       type: input.type,
-      status: "scheduled",
+      status: "confirmed",
       reason: input.reason?.trim() || null,
       receptionist_notes: input.receptionist_notes?.trim() || null,
     },

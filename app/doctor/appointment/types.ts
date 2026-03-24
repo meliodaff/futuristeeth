@@ -91,7 +91,7 @@ export const BLANK_FORM: NewAppointmentForm = {
   appointment_time: "",
   duration_minutes: 30,
   type: "checkup",
-  status: "scheduled",
+  status: "confirmed",
   reason: "",
   receptionist_notes: "",
 };
@@ -112,7 +112,7 @@ export const DURATION_OPTIONS = [15, 30, 45, 60, 90, 120];
 // ─── Status styles ────────────────────────────────────────────────────────────
 // Color reference:
 
-//   scheduled   #3B82F6  — Booked, not yet confirmed   (blue)
+//   scheduled   #3B82F6  — Pending doctor/receptionist acceptance (blue)
 //   confirmed   #06B6D4  — Approved & ready            (cyan)
 //   in_progress #F97316  — Ongoing treatment
 //   completed   #22C55E  — Finished successfully

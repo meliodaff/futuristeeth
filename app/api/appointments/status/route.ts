@@ -80,11 +80,15 @@ export async function POST(request: NextRequest) {
       Number.isFinite(appointmentTimestamp) &&
       appointmentTimestamp > Date.now();
 
-    if (isFutureAppointment && requestedStatus !== "cancelled") {
+    if (
+      isFutureAppointment &&
+      requestedStatus !== "cancelled" &&
+      requestedStatus !== "confirmed"
+    ) {
       return NextResponse.json(
         {
           error:
-            "For future appointments, only the Cancelled status can be selected.",
+            "For future appointments, only the Confirmed or Cancelled status can be selected.",
         },
         { status: 400 },
       );

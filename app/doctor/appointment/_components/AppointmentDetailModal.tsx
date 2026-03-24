@@ -274,7 +274,9 @@ export default function AppointmentDetailModal({
                 const style = getStatusStyle(normalizedStatus);
                 const active = normalizedStatus === currentStatus;
                 const disabledForFuture =
-                  isFutureAppointment && normalizedStatus !== "cancelled";
+                  isFutureAppointment &&
+                  normalizedStatus !== "cancelled" &&
+                  normalizedStatus !== "confirmed";
 
                 return (
                   <button
@@ -307,8 +309,8 @@ export default function AppointmentDetailModal({
 
             {isFutureAppointment && (
               <div className="mt-3 rounded-lg border border-amber-100 bg-amber-50 px-3 py-2.5 text-xs text-amber-700">
-                For future appointments, only the Cancelled status can be
-                selected.
+                For future appointments, you can select Confirmed or Cancelled
+                status.
               </div>
             )}
           </div>
