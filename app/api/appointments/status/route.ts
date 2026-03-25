@@ -99,13 +99,14 @@ export async function POST(request: NextRequest) {
     let autoCancelledConflicts = 0;
 
     if (requestedStatus === "confirmed") {
-      const { data: sameSlotAppointments, error: sameSlotError } = await supabase
-        .from("appointments")
-        .select("appointment_id,status")
-        .eq("doctor_id", appointment.doctor_id)
-        .eq("appointment_date", appointment.appointment_date)
-        .eq("appointment_time", appointment.appointment_time)
-        .neq("appointment_id", appointmentId);
+      const { data: sameSlotAppointments, error: sameSlotError } =
+        await supabase
+          .from("appointments")
+          .select("appointment_id,status")
+          .eq("doctor_id", appointment.doctor_id)
+          .eq("appointment_date", appointment.appointment_date)
+          .eq("appointment_time", appointment.appointment_time)
+          .neq("appointment_id", appointmentId);
 
       if (sameSlotError) {
         return NextResponse.json(
@@ -115,7 +116,11 @@ export async function POST(request: NextRequest) {
       }
 
       const slotRows = sameSlotAppointments || [];
-      const blockingStatuses = new Set(["confirmed", "in_progress", "re_scheduled"]);
+      const blockingStatuses = new Set([
+        "confirmed",
+        "in_progress",
+        "re_scheduled",
+      ]);
       const hasBlockingConflict = slotRows.some((row: any) =>
         blockingStatuses.has(String(row.status || "").toLowerCase()),
       );
@@ -132,7 +137,9 @@ export async function POST(request: NextRequest) {
       }
 
       const pendingConflictIds = slotRows
-        .filter((row: any) => String(row.status || "").toLowerCase() === "pending")
+        .filter(
+          (row: any) => String(row.status || "").toLowerCase() === "pending",
+        )
         .map((row: any) => row.appointment_id)
         .filter(Boolean);
 

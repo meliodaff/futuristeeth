@@ -119,14 +119,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { data: pendingConflicts, error: pendingConflictError } = await supabase
-      .from("appointments")
-      .select("appointment_id")
-      .eq("doctor_id", existingAppointment.doctor_id)
-      .eq("appointment_date", appointmentDate)
-      .eq("appointment_time", normalizedTime)
-      .eq("status", "pending")
-      .neq("appointment_id", appointmentId);
+    const { data: pendingConflicts, error: pendingConflictError } =
+      await supabase
+        .from("appointments")
+        .select("appointment_id")
+        .eq("doctor_id", existingAppointment.doctor_id)
+        .eq("appointment_date", appointmentDate)
+        .eq("appointment_time", normalizedTime)
+        .eq("status", "pending")
+        .neq("appointment_id", appointmentId);
 
     if (pendingConflictError) {
       return NextResponse.json(

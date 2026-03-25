@@ -101,13 +101,17 @@ export const BLANK_FORM: NewAppointmentForm = {
 
 export const APPOINTMENT_TYPES = [
   "checkup",
-  "follow-up",
-  "consultation",
-  "emergency",
-  "procedure",
-  "lab",
-  "imaging",
-  "therapy",
+  "cleaning",
+  "filling",
+  "extraction",
+  "crown",
+  "root_canal",
+  "orthodontics",
+  "dentures",
+  "whitening",
+  "implant",
+  "veneer",
+  "other",
 ];
 
 export const DURATION_OPTIONS = [15, 30, 45, 60, 90, 120];

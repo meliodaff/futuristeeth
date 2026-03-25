@@ -143,7 +143,9 @@ export default function RescheduleAppointmentModal({
 
     supabase
       .from("doctors")
-      .select("doctor_id,schedule_start,schedule_end,available_days,slot_duration")
+      .select(
+        "doctor_id,schedule_start,schedule_end,available_days,slot_duration",
+      )
       .eq("doctor_id", appointment.doctor_id)
       .maybeSingle()
       .then(({ data }) => {
@@ -184,7 +186,11 @@ export default function RescheduleAppointmentModal({
         }
         setLoadingAvailability(false);
       });
-  }, [appointment.appointment_id, appointment.doctor_id, form.appointment_date]);
+  }, [
+    appointment.appointment_id,
+    appointment.doctor_id,
+    form.appointment_date,
+  ]);
 
   const appointmentDayName = form.appointment_date
     ? normalizeDay(
@@ -203,7 +209,11 @@ export default function RescheduleAppointmentModal({
     );
 
   const availableTimeOptions = useMemo(() => {
-    if (!doctorSchedule || !form.appointment_date || !doctorIsAvailableOnSelectedDay) {
+    if (
+      !doctorSchedule ||
+      !form.appointment_date ||
+      !doctorIsAvailableOnSelectedDay
+    ) {
       return [];
     }
 
@@ -224,7 +234,11 @@ export default function RescheduleAppointmentModal({
     const latestStart = scheduleEnd - duration;
     const options: { value: string; label: string; disabled: boolean }[] = [];
 
-    for (let current = scheduleStart; current <= latestStart; current += slotStep) {
+    for (
+      let current = scheduleStart;
+      current <= latestStart;
+      current += slotStep
+    ) {
       const candidateStart = current;
       const candidateEnd = current + duration;
 
@@ -495,10 +509,13 @@ export default function RescheduleAppointmentModal({
                   This doctor is not available on the selected day.
                 </p>
               ) : loadingAvailability ? (
-                <p className="text-sm text-gray-500">Loading available times...</p>
+                <p className="text-sm text-gray-500">
+                  Loading available times...
+                </p>
               ) : availableTimeOptions.length === 0 ? (
                 <p className="text-sm text-gray-500">
-                  No available time slots match this doctor schedule and duration.
+                  No available time slots match this doctor schedule and
+                  duration.
                 </p>
               ) : (
                 <div className="space-y-3">
@@ -532,7 +549,8 @@ export default function RescheduleAppointmentModal({
                     </div>
                   </div>
 
-                  {availableTimeOptions.filter((opt) => opt.disabled).length > 0 && (
+                  {availableTimeOptions.filter((opt) => opt.disabled).length >
+                    0 && (
                     <div>
                       <p className="mb-2 text-xs font-semibold text-gray-600">
                         Unavailable (Booked):
@@ -594,7 +612,8 @@ export default function RescheduleAppointmentModal({
             </div>
           )}
 
-          {!isCheckingAvailability && !isTimeUnavailable &&
+          {!isCheckingAvailability &&
+            !isTimeUnavailable &&
             form.appointment_date &&
             form.appointment_time &&
             !isPastSelection && (
