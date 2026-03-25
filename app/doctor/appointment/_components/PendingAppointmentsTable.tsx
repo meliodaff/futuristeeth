@@ -1,8 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { formatLabel, getStatusStyle } from "@/app/doctor/appointment/types";
+
+const normalizeFacebookUrl = (value?: string) => {
+  const trimmed = String(value || "").trim();
+  if (!trimmed) return "";
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+};
 
 // Status Badge Component
 function StatusBadge({ status }: { status: string }) {
@@ -30,8 +37,27 @@ export default function AllAppointmentsTable({
   onAppointmentUpdated?: (appointmentId: string, newStatus: string) => void;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const isReceptionistView = pathname?.startsWith("/receptionist");
+  const appointmentBasePath = isReceptionistView
+    ? "/receptionist/appointment"
+    : "/doctor/appointment";
+  const patientBasePath = isReceptionistView
+    ? "/receptionist/patients"
+    : "/doctor/patients";
+
+  const openAppointment = (appointmentId: string) => {
+    router.push(`${appointmentBasePath}?appointmentId=${appointmentId}`);
+  };
+
   const [acceptingId, setAcceptingId] = useState<string | null>(null);
   const [acceptError, setAcceptError] = useState<string | null>(null);
+  const [confirmAcceptTarget, setConfirmAcceptTarget] = useState<{
+    id: string;
+    display_id: string;
+    patient_name: string;
+    conflict_count: number;
+  } | null>(null);
 
   // Filter state
   const [filters, setFilters] = useState({
@@ -53,6 +79,48 @@ export default function AllAppointmentsTable({
   const transformedAppointments = (appointments || [])
     .filter((apt: any) => apt.status === "pending") // Show only pending (unconfirmed) appointments
     .map((apt: any) => {
+      const hasScheduleConflict = (appointments || []).some((other: any) => {
+        if (!other) return false;
+        const otherId = other.appointment_id || other.id;
+        const aptId = apt.appointment_id || apt.id;
+        if (!otherId || !aptId || otherId === aptId) return false;
+
+        const sameDoctor =
+          String(other.doctor_id || "") === String(apt.doctor_id || "") ||
+          String(other.doctor || "") === String(apt.doctor || "");
+
+        const sameTime = String(other.time || "") === String(apt.time || "");
+        const otherStatus = String(other.status || "").toLowerCase();
+        const blocksSchedule = [
+          "confirmed",
+          "in_progress",
+          "re_scheduled",
+          "pending",
+        ].includes(otherStatus);
+
+        return sameDoctor && sameTime && blocksSchedule;
+      });
+      const conflictCount = (appointments || []).filter((other: any) => {
+        if (!other) return false;
+        const otherId = other.appointment_id || other.id;
+        const aptId = apt.appointment_id || apt.id;
+        if (!otherId || !aptId || otherId === aptId) return false;
+
+        const sameDoctor =
+          String(other.doctor_id || "") === String(apt.doctor_id || "") ||
+          String(other.doctor || "") === String(apt.doctor || "");
+        const sameTime = String(other.time || "") === String(apt.time || "");
+        const otherStatus = String(other.status || "").toLowerCase();
+
+        return (
+          sameDoctor &&
+          sameTime &&
+          ["confirmed", "in_progress", "re_scheduled", "pending"].includes(
+            otherStatus,
+          )
+        );
+      }).length;
+
       // Parse the ISO datetime to extract date and time
       const dateObj = new Date(apt.time);
       const dateStr = dateObj.toLocaleDateString("en-US", {
@@ -74,6 +142,9 @@ export default function AllAppointmentsTable({
         time: timeStr,
         doctor_name: apt.doctor || "Unassigned",
         patient_name: apt.patient || "Unknown Patient",
+        facebook_link: normalizeFacebookUrl(apt.facebookLink),
+        has_schedule_conflict: hasScheduleConflict,
+        conflict_count: conflictCount,
         appointment_type: apt.typeLabel || apt.type || "—",
         status: apt.status,
       };
@@ -165,6 +236,7 @@ export default function AllAppointmentsTable({
       }
 
       onAppointmentUpdated?.(appointmentId, "confirmed");
+      setConfirmAcceptTarget(null);
       setAcceptingId(null);
     } catch (error) {
       setAcceptError(
@@ -203,7 +275,9 @@ export default function AllAppointmentsTable({
               type="text"
               placeholder="Doctor name..."
               value={filters.doctor}
-              onChange={(e) => setFilters({ ...filters, doctor: e.target.value })}
+              onChange={(e) =>
+                setFilters({ ...filters, doctor: e.target.value })
+              }
               className="px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
 
@@ -241,7 +315,9 @@ export default function AllAppointmentsTable({
             <input
               type="date"
               value={filters.dateTo}
-              onChange={(e) => setFilters({ ...filters, dateTo: e.target.value })}
+              onChange={(e) =>
+                setFilters({ ...filters, dateTo: e.target.value })
+              }
               className="px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
@@ -334,11 +410,7 @@ export default function AllAppointmentsTable({
               >
                 <td className="px-4 py-3 font-semibold whitespace-nowrap">
                   <button
-                    onClick={() =>
-                      router.push(
-                        `/doctor/appointment?appointmentId=${appointment.id}`,
-                      )
-                    }
+                    onClick={() => openAppointment(appointment.id)}
                     className="text-blue-700 hover:text-blue-900 hover:underline font-semibold"
                   >
                     {appointment.display_id}
@@ -353,7 +425,7 @@ export default function AllAppointmentsTable({
                 <td className="px-4 py-3 text-black">
                   {appointment.patient_id ? (
                     <a
-                      href={`/doctor/patients/${appointment.patient_id}`}
+                      href={`${patientBasePath}/${appointment.patient_id}`}
                       className="text-blue-700 hover:text-blue-800 underline"
                       title={appointment.patient_name}
                     >
@@ -372,22 +444,59 @@ export default function AllAppointmentsTable({
                   {appointment.appointment_type}
                 </td>
                 <td className="px-4 py-3 whitespace-nowrap">
-                  <StatusBadge status={appointment.status} />
+                  <div className="flex items-center gap-2">
+                    <StatusBadge status={appointment.status} />
+                    {appointment.has_schedule_conflict && (
+                      <span className="inline-flex items-center rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-700">
+                        Schedule Conflict
+                      </span>
+                    )}
+                  </div>
                 </td>
                 <td className="px-4 py-3 text-center whitespace-nowrap">
-                  {appointment.status === "pending" ? (
+                  <div className="inline-flex items-center gap-2">
                     <button
-                      onClick={() => handleAcceptSchedule(appointment.id)}
-                      disabled={acceptingId === appointment.id}
-                      className="px-3 py-1.5 bg-emerald-600 text-white text-xs font-medium rounded-md hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed transition-colors"
+                      onClick={() => openAppointment(appointment.id)}
+                      className="px-3 py-1.5 bg-slate-600 text-white text-xs font-medium rounded-md hover:bg-slate-700 transition-colors"
                     >
-                      {acceptingId === appointment.id
-                        ? "Accepting..."
-                        : "Accept"}
+                      Edit
                     </button>
-                  ) : (
-                    <span className="text-xs text-slate-500">—</span>
-                  )}
+
+                    {appointment.has_schedule_conflict &&
+                    appointment.facebook_link ? (
+                      <a
+                        href={appointment.facebook_link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-3 py-1.5 bg-blue-600 text-white text-xs font-medium rounded-md hover:bg-blue-700 transition-colors"
+                        title="Open patient Facebook conversation"
+                      >
+                        Facebook
+                      </a>
+                    ) : null}
+
+                    {appointment.status === "pending" ? (
+                      <button
+                        onClick={() =>
+                          setConfirmAcceptTarget({
+                            id: appointment.id,
+                            display_id: appointment.display_id,
+                            patient_name: appointment.patient_name,
+                            conflict_count: appointment.conflict_count,
+                          })
+                        }
+                        disabled={acceptingId === appointment.id}
+                        className="px-3 py-1.5 bg-emerald-600 text-white text-xs font-medium rounded-md hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed transition-colors"
+                      >
+                        {acceptingId === appointment.id
+                          ? "Accepting..."
+                          : "Accept"}
+                      </button>
+                    ) : !appointment.has_schedule_conflict ||
+                      !appointment.facebook_link ? (
+                      <span className="text-xs text-slate-500">—</span>
+                    ) : null}
+                  </div>
                 </td>
               </tr>
             ))}
@@ -398,6 +507,57 @@ export default function AllAppointmentsTable({
       {sortedAppointments.length === 0 && (
         <div className="px-4 py-8 text-center text-slate-600">
           No pending appointments awaiting confirmation
+        </div>
+      )}
+
+      {confirmAcceptTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-md rounded-xl bg-white shadow-xl">
+            <div className="border-b border-slate-200 px-5 py-4">
+              <h3 className="text-base font-semibold text-slate-900">
+                Confirm Appointment Acceptance
+              </h3>
+              <p className="mt-1 text-sm text-slate-600">
+                Accept {confirmAcceptTarget.display_id} for{" "}
+                {confirmAcceptTarget.patient_name}?
+              </p>
+            </div>
+
+            <div className="px-5 py-4">
+              {confirmAcceptTarget.conflict_count > 0 ? (
+                <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                  This slot has {confirmAcceptTarget.conflict_count} conflicting
+                  appointment
+                  {confirmAcceptTarget.conflict_count > 1 ? "s" : ""}. On
+                  accept, this appointment will be confirmed and the other
+                  pending conflict(s) in the same slot will be cancelled.
+                </div>
+              ) : (
+                <p className="text-xs text-slate-600">
+                  This will set the appointment status to Confirmed.
+                </p>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2 border-t border-slate-200 px-5 py-3">
+              <button
+                onClick={() => setConfirmAcceptTarget(null)}
+                disabled={Boolean(acceptingId)}
+                className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => handleAcceptSchedule(confirmAcceptTarget.id)}
+                disabled={acceptingId === confirmAcceptTarget.id}
+                className="rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-60"
+              >
+                {acceptingId === confirmAcceptTarget.id
+                  ? "Accepting..."
+                  : "Confirm Accept"}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

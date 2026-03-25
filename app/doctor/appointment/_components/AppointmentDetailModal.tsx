@@ -447,7 +447,9 @@ export default function AppointmentDetailModal({
         <RescheduleAppointmentModal
           appointment={{
             appointment_id: appointment.appointment_id,
+            doctor_id: appointment.doctor_id,
             patient: appointment.patient,
+            facebookLink: appointment.facebookLink,
             date: appointmentDateInput,
             time: appointmentTimeInput,
             durationMinutes: appointment.durationMinutes,
