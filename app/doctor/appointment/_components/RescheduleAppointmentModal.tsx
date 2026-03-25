@@ -249,9 +249,12 @@ export default function RescheduleAppointmentModal({
       const overlaps = bookedAppointments
         .filter((apt) => {
           const status = String(apt.status || "").toLowerCase();
-          return ["pending", "confirmed", "in_progress", "re_scheduled"].includes(
-            status,
-          );
+          return [
+            "pending",
+            "confirmed",
+            "in_progress",
+            "re_scheduled",
+          ].includes(status);
         })
         .some((booked) => {
           const bookedStart = parseTimeToMinutes(booked.appointment_time);
@@ -595,7 +598,7 @@ export default function RescheduleAppointmentModal({
 
           <div className="rounded-lg border border-amber-100 bg-amber-50 px-3 py-2.5 text-xs text-amber-700">
             Rescheduling keeps the same appointment record and sets its status
-            to Re Scheduled.
+            to Confirmed.
           </div>
 
           {isPastSelection && (

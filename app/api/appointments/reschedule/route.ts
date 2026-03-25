@@ -101,13 +101,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { data: slotAppointments, error: slotAppointmentsError } = await supabase
-      .from("appointments")
-      .select("appointment_id,appointment_time,duration_minutes,status")
-      .eq("doctor_id", existingAppointment.doctor_id)
-      .eq("appointment_date", appointmentDate)
-      .neq("appointment_id", appointmentId)
-      .in("status", ["pending", "confirmed", "in_progress", "re_scheduled"]);
+    const { data: slotAppointments, error: slotAppointmentsError } =
+      await supabase
+        .from("appointments")
+        .select("appointment_id,appointment_time,duration_minutes,status")
+        .eq("doctor_id", existingAppointment.doctor_id)
+        .eq("appointment_date", appointmentDate)
+        .neq("appointment_id", appointmentId)
+        .in("status", ["pending", "confirmed", "in_progress", "re_scheduled"]);
 
     if (slotAppointmentsError) {
       return NextResponse.json(
@@ -173,7 +174,7 @@ export async function POST(request: NextRequest) {
         appointment_time: normalizedTime,
         duration_minutes: durationMinutes,
         type,
-        status: "re_scheduled",
+        status: "confirmed",
         rescheduled_by: user.id,
         rescheduled_at: new Date().toISOString(),
       })
@@ -193,7 +194,7 @@ export async function POST(request: NextRequest) {
         appointment_time: normalizedTime,
         duration_minutes: durationMinutes,
         type,
-        status: "re_scheduled",
+        status: "confirmed",
       },
     });
   } catch (error) {
