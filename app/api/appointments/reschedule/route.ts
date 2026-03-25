@@ -18,6 +18,7 @@ export async function POST(request: NextRequest) {
     const appointmentTime = String(body.appointment_time || "").trim();
     const type = String(body.type || "").trim();
     const durationMinutes = Number(body.duration_minutes);
+    const validateOnly = Boolean(body.validate_only);
 
     if (!appointmentId || !appointmentDate || !appointmentTime || !type) {
       return NextResponse.json(
@@ -108,6 +109,7 @@ export async function POST(request: NextRequest) {
 
       return NextResponse.json(
         {
+          available: false,
           conflict: true,
           patient_facebook_link: patientData?.facebook_link ?? null,
           error:
@@ -115,6 +117,32 @@ export async function POST(request: NextRequest) {
         },
         { status: 400 },
       );
+    }
+
+    const { data: pendingConflicts, error: pendingConflictError } = await supabase
+      .from("appointments")
+      .select("appointment_id")
+      .eq("doctor_id", existingAppointment.doctor_id)
+      .eq("appointment_date", appointmentDate)
+      .eq("appointment_time", normalizedTime)
+      .eq("status", "pending")
+      .neq("appointment_id", appointmentId);
+
+    if (pendingConflictError) {
+      return NextResponse.json(
+        { error: pendingConflictError.message },
+        { status: 400 },
+      );
+    }
+
+    const pendingConflictCount = (pendingConflicts || []).length;
+
+    if (validateOnly) {
+      return NextResponse.json({
+        success: true,
+        available: true,
+        pending_conflict_count: pendingConflictCount,
+      });
     }
 
     const { error: updateError } = await supabase
@@ -136,6 +164,8 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
+      available: true,
+      pending_conflict_count: pendingConflictCount,
       appointment: {
         appointment_id: appointmentId,
         appointment_date: appointmentDate,
