@@ -115,7 +115,6 @@ export default function RescheduleAppointmentModal({
     null,
   );
   const [isTimeUnavailable, setIsTimeUnavailable] = useState(false);
-  const [pendingConflictCount, setPendingConflictCount] = useState(0);
   const [doctorSchedule, setDoctorSchedule] = useState<DoctorSchedule | null>(
     null,
   );
@@ -135,6 +134,11 @@ export default function RescheduleAppointmentModal({
     form.appointment_date && form.appointment_time
       ? new Date(`${form.appointment_date}T${form.appointment_time}`).getTime()
       : Number.NaN;
+  const isNoRescheduleChange =
+    form.appointment_date === appointment.date &&
+    form.appointment_time === appointment.time &&
+    Number(form.duration_minutes) === Number(appointment.durationMinutes) &&
+    form.type === appointment.type;
   const isPastSelection =
     Number.isFinite(proposedTimestamp) && proposedTimestamp < Date.now();
 
@@ -243,7 +247,12 @@ export default function RescheduleAppointmentModal({
       const candidateEnd = current + duration;
 
       const overlaps = bookedAppointments
-        .filter((apt) => String(apt.status || "").toLowerCase() === "confirmed")
+        .filter((apt) => {
+          const status = String(apt.status || "").toLowerCase();
+          return ["pending", "confirmed", "in_progress", "re_scheduled"].includes(
+            status,
+          );
+        })
         .some((booked) => {
           const bookedStart = parseTimeToMinutes(booked.appointment_time);
           const bookedEnd = bookedStart + Number(booked.duration_minutes || 0);
@@ -287,7 +296,7 @@ export default function RescheduleAppointmentModal({
 
   const checkAvailability = async () => {
     if (!form.appointment_date || !form.appointment_time) {
-      return { unavailable: false, pendingConflicts: 0 };
+      return { unavailable: false };
     }
 
     const payload = {
@@ -320,24 +329,19 @@ export default function RescheduleAppointmentModal({
           Boolean(data.conflict) ||
             /time slot|unavailable|already exists/i.test(message),
         );
-        setPendingConflictCount(Number(data.pending_conflict_count || 0));
         return {
           unavailable:
             Boolean(data.conflict) ||
             /time slot|unavailable|already exists/i.test(message),
-          pendingConflicts: Number(data.pending_conflict_count || 0),
         };
       }
 
       setIsTimeUnavailable(false);
-      const pendingConflicts = Number(data.pending_conflict_count || 0);
-      setPendingConflictCount(pendingConflicts);
-      return { unavailable: false, pendingConflicts };
+      return { unavailable: false };
     } catch {
       setAvailabilityError("Failed to validate selected schedule.");
       setIsTimeUnavailable(false);
-      setPendingConflictCount(0);
-      return { unavailable: false, pendingConflicts: 0 };
+      return { unavailable: false };
     } finally {
       setIsCheckingAvailability(false);
     }
@@ -348,7 +352,6 @@ export default function RescheduleAppointmentModal({
       setIsCheckingAvailability(false);
       setAvailabilityError(null);
       setIsTimeUnavailable(false);
-      setPendingConflictCount(0);
       return;
     }
 
@@ -376,23 +379,18 @@ export default function RescheduleAppointmentModal({
       return;
     }
 
+    if (isNoRescheduleChange) {
+      setError(
+        "No changes detected. Update date, time, duration, or type to reschedule.",
+      );
+      return;
+    }
+
     const validation = await checkAvailability();
 
     if (validation.unavailable) {
       setError("Selected schedule is unavailable. Please choose another time.");
       return;
-    }
-
-    if (validation.pendingConflicts > 0) {
-      const proceed = window.confirm(
-        `There ${validation.pendingConflicts === 1 ? "is" : "are"} ${validation.pendingConflicts} pending appointment${
-          validation.pendingConflicts === 1 ? "" : "s"
-        } in this slot. Do you want to continue rescheduling anyway?`,
-      );
-
-      if (!proceed) {
-        return;
-      }
     }
 
     setSaving(true);
@@ -445,7 +443,7 @@ export default function RescheduleAppointmentModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl"
+        className="w-full max-w-3xl rounded-2xl bg-white shadow-2xl flex max-h-[85vh] flex-col overflow-hidden"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="border-b border-gray-100 bg-white px-6 py-5">
@@ -457,7 +455,7 @@ export default function RescheduleAppointmentModal({
           </p>
         </div>
 
-        <div className="space-y-4 px-6 py-5">
+        <div className="flex-1 overflow-y-auto space-y-4 px-6 py-5">
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className={labelCls}>Date</label>
@@ -628,14 +626,6 @@ export default function RescheduleAppointmentModal({
             </div>
           )}
 
-          {!isTimeUnavailable && pendingConflictCount > 0 && (
-            <div className="rounded-lg border border-amber-100 bg-amber-50 px-3 py-2.5 text-xs text-amber-700">
-              This slot currently has {pendingConflictCount} pending appointment
-              {pendingConflictCount > 1 ? "s" : ""}. You will be asked to
-              confirm before proceeding.
-            </div>
-          )}
-
           {error && (
             <div className="rounded-lg border border-red-100 bg-red-50 px-3 py-2.5 text-xs text-red-600">
               {error}
@@ -670,7 +660,12 @@ export default function RescheduleAppointmentModal({
           </button>
           <button
             onClick={handleSave}
-            disabled={saving || isPastSelection || isTimeUnavailable}
+            disabled={
+              saving ||
+              isPastSelection ||
+              isTimeUnavailable ||
+              isNoRescheduleChange
+            }
             className="flex-1 rounded-xl bg-blue-600 py-2.5 text-sm font-semibold text-white transition-all hover:bg-blue-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {saving ? "Saving..." : "Save Reschedule"}

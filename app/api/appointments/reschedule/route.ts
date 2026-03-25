@@ -82,25 +82,63 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { data: conflictingAppointment, error: conflictError } =
-      await supabase
-        .from("appointments")
-        .select("appointment_id")
-        .eq("doctor_id", existingAppointment.doctor_id)
-        .eq("appointment_date", appointmentDate)
-        .eq("appointment_time", normalizedTime)
-        .eq("status", "confirmed")
-        .neq("appointment_id", appointmentId)
-        .maybeSingle();
+    const toMinutes = (value?: string | null) => {
+      if (!value) return Number.NaN;
+      const [hours, minutes] = value.slice(0, 5).split(":").map(Number);
+      if (!Number.isFinite(hours) || !Number.isFinite(minutes)) {
+        return Number.NaN;
+      }
+      return hours * 60 + minutes;
+    };
 
-    if (conflictError) {
+    const proposedStart = toMinutes(normalizedTime);
+    const proposedEnd = proposedStart + durationMinutes;
+
+    if (!Number.isFinite(proposedStart) || !Number.isFinite(proposedEnd)) {
       return NextResponse.json(
-        { error: conflictError.message },
+        { error: "Invalid appointment time provided." },
         { status: 400 },
       );
     }
 
-    if (conflictingAppointment) {
+    const { data: slotAppointments, error: slotAppointmentsError } = await supabase
+      .from("appointments")
+      .select("appointment_id,appointment_time,duration_minutes,status")
+      .eq("doctor_id", existingAppointment.doctor_id)
+      .eq("appointment_date", appointmentDate)
+      .neq("appointment_id", appointmentId)
+      .in("status", ["pending", "confirmed", "in_progress", "re_scheduled"]);
+
+    if (slotAppointmentsError) {
+      return NextResponse.json(
+        { error: slotAppointmentsError.message },
+        { status: 400 },
+      );
+    }
+
+    const overlappingAppointments = (slotAppointments || []).filter((row) => {
+      const rowStart = toMinutes(String(row.appointment_time || ""));
+      const rowDuration = Number(row.duration_minutes || 0);
+      const rowEnd = rowStart + rowDuration;
+
+      if (!Number.isFinite(rowStart) || !Number.isFinite(rowEnd)) {
+        return false;
+      }
+
+      return proposedStart < rowEnd && proposedEnd > rowStart;
+    });
+
+    const blockingConflict = overlappingAppointments.find((row) =>
+      ["pending", "confirmed", "in_progress", "re_scheduled"].includes(
+        String(row.status || "").toLowerCase(),
+      ),
+    );
+
+    const pendingConflictCount = overlappingAppointments.filter(
+      (row) => String(row.status || "").toLowerCase() === "pending",
+    ).length;
+
+    if (blockingConflict) {
       const { data: patientData } = await supabase
         .from("patients")
         .select("facebook_link")
@@ -111,32 +149,14 @@ export async function POST(request: NextRequest) {
         {
           available: false,
           conflict: true,
+          pending_conflict_count: pendingConflictCount,
           patient_facebook_link: patientData?.facebook_link ?? null,
           error:
-            "This time slot is unavailable. A confirmed appointment already exists at that date and time.",
+            "This time slot is unavailable. It overlaps with an existing active appointment.",
         },
         { status: 400 },
       );
     }
-
-    const { data: pendingConflicts, error: pendingConflictError } =
-      await supabase
-        .from("appointments")
-        .select("appointment_id")
-        .eq("doctor_id", existingAppointment.doctor_id)
-        .eq("appointment_date", appointmentDate)
-        .eq("appointment_time", normalizedTime)
-        .eq("status", "pending")
-        .neq("appointment_id", appointmentId);
-
-    if (pendingConflictError) {
-      return NextResponse.json(
-        { error: pendingConflictError.message },
-        { status: 400 },
-      );
-    }
-
-    const pendingConflictCount = (pendingConflicts || []).length;
 
     if (validateOnly) {
       return NextResponse.json({
