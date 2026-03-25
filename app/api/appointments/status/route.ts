@@ -55,7 +55,9 @@ export async function POST(request: NextRequest) {
 
     const { data: appointment, error: appointmentError } = await supabase
       .from("appointments")
-      .select("appointment_id,appointment_date,appointment_time,status")
+      .select(
+        "appointment_id,doctor_id,appointment_date,appointment_time,status",
+      )
       .eq("appointment_id", appointmentId)
       .maybeSingle();
 
@@ -94,6 +96,63 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    let autoCancelledConflicts = 0;
+
+    if (requestedStatus === "confirmed") {
+      const { data: sameSlotAppointments, error: sameSlotError } = await supabase
+        .from("appointments")
+        .select("appointment_id,status")
+        .eq("doctor_id", appointment.doctor_id)
+        .eq("appointment_date", appointment.appointment_date)
+        .eq("appointment_time", appointment.appointment_time)
+        .neq("appointment_id", appointmentId);
+
+      if (sameSlotError) {
+        return NextResponse.json(
+          { error: sameSlotError.message },
+          { status: 400 },
+        );
+      }
+
+      const slotRows = sameSlotAppointments || [];
+      const blockingStatuses = new Set(["confirmed", "in_progress", "re_scheduled"]);
+      const hasBlockingConflict = slotRows.some((row: any) =>
+        blockingStatuses.has(String(row.status || "").toLowerCase()),
+      );
+
+      if (hasBlockingConflict) {
+        return NextResponse.json(
+          {
+            conflict: true,
+            error:
+              "This schedule slot already has an active appointment. Please reschedule the selected appointment.",
+          },
+          { status: 409 },
+        );
+      }
+
+      const pendingConflictIds = slotRows
+        .filter((row: any) => String(row.status || "").toLowerCase() === "pending")
+        .map((row: any) => row.appointment_id)
+        .filter(Boolean);
+
+      if (pendingConflictIds.length > 0) {
+        const { error: cancelConflictsError } = await supabase
+          .from("appointments")
+          .update({ status: "cancelled" })
+          .in("appointment_id", pendingConflictIds);
+
+        if (cancelConflictsError) {
+          return NextResponse.json(
+            { error: cancelConflictsError.message },
+            { status: 400 },
+          );
+        }
+
+        autoCancelledConflicts = pendingConflictIds.length;
+      }
+    }
+
     const { error: updateError } = await supabase
       .from("appointments")
       .update({ status: DB_STATUS_BY_NORMALIZED[requestedStatus] })
@@ -105,10 +164,13 @@ export async function POST(request: NextRequest) {
 
     revalidatePath("/doctor/home");
     revalidatePath("/doctor/appointment");
+    revalidatePath("/receptionist/home");
+    revalidatePath("/receptionist/appointment");
 
     return NextResponse.json({
       success: true,
       status: requestedStatus,
+      auto_cancelled_conflicts: autoCancelledConflicts,
     });
   } catch (error) {
     return NextResponse.json(
