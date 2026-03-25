@@ -174,7 +174,7 @@ export async function POST(request: NextRequest) {
         appointment_time: normalizedTime,
         duration_minutes: durationMinutes,
         type,
-        status: "confirmed",
+        status: "re_scheduled",
         rescheduled_by: user.id,
         rescheduled_at: new Date().toISOString(),
       })
@@ -194,7 +194,7 @@ export async function POST(request: NextRequest) {
         appointment_time: normalizedTime,
         duration_minutes: durationMinutes,
         type,
-        status: "confirmed",
+        status: "re_scheduled",
       },
     });
   } catch (error) {
