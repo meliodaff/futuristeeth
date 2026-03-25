@@ -37,7 +37,11 @@ interface EnrichedAppointment {
   status: string;
   reason: string | null;
   receptionist_notes: string | null;
-  patients: Array<{ first_name: string; last_name: string }>;
+  patients: Array<{
+    first_name: string;
+    last_name: string;
+    facebook_link?: string | null;
+  }>;
   receptionists?: {
     receptionist_id: string;
     first_name: string;
@@ -106,7 +110,7 @@ export default function AppointmentsClient() {
         status,
         reason,
         receptionist_notes,
-        patients (first_name, last_name)
+        patients (first_name, last_name, facebook_link)
       `,
       )
       .order("appointment_date", { ascending: true })

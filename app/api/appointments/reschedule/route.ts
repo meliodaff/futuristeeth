@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
       await supabase
         .from("appointments")
         .select(
-          "appointment_id,doctor_id,status,appointment_date,appointment_time,duration_minutes,type,reason,receptionist_notes",
+          "appointment_id,patient_id,doctor_id,status,appointment_date,appointment_time,duration_minutes,type,reason,receptionist_notes",
         )
         .eq("appointment_id", appointmentId)
         .maybeSingle();
@@ -100,8 +100,16 @@ export async function POST(request: NextRequest) {
     }
 
     if (conflictingAppointment) {
+      const { data: patientData } = await supabase
+        .from("patients")
+        .select("facebook_link")
+        .eq("patient_id", existingAppointment.patient_id)
+        .maybeSingle();
+
       return NextResponse.json(
         {
+          conflict: true,
+          patient_facebook_link: patientData?.facebook_link ?? null,
           error:
             "This time slot is unavailable. A confirmed appointment already exists at that date and time.",
         },

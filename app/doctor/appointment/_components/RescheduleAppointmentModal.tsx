@@ -11,6 +11,7 @@ type RescheduleAppointmentModalProps = {
   appointment: {
     appointment_id: string;
     patient: string;
+    facebookLink?: string;
     date: string;
     time: string;
     durationMinutes: number;
@@ -57,6 +58,14 @@ export default function RescheduleAppointmentModal({
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showFacebookCta, setShowFacebookCta] = useState(false);
+
+  const facebookUrl = (() => {
+    const trimmed = String(appointment.facebookLink || "").trim();
+    if (!trimmed) return "";
+    if (/^https?:\/\//i.test(trimmed)) return trimmed;
+    return `https://${trimmed}`;
+  })();
 
   const proposedTimestamp =
     form.appointment_date && form.appointment_time
@@ -83,6 +92,7 @@ export default function RescheduleAppointmentModal({
 
     setSaving(true);
     setError(null);
+    setShowFacebookCta(false);
 
     const response = await fetch("/api/appointments/reschedule", {
       method: "POST",
@@ -98,7 +108,13 @@ export default function RescheduleAppointmentModal({
 
     if (!response.ok) {
       const data = await response.json();
-      setError(data.error || "Failed to reschedule appointment.");
+      const errorMessage = data.error || "Failed to reschedule appointment.";
+      setError(errorMessage);
+      setShowFacebookCta(
+        Boolean(facebookUrl) &&
+          (Boolean(data.conflict) ||
+            /time slot|unavailable|already exists/i.test(errorMessage)),
+      );
       setSaving(false);
       return;
     }
@@ -214,6 +230,23 @@ export default function RescheduleAppointmentModal({
           {error && (
             <div className="rounded-lg border border-red-100 bg-red-50 px-3 py-2.5 text-xs text-red-600">
               {error}
+            </div>
+          )}
+
+          {showFacebookCta && (
+            <div className="rounded-lg border border-blue-100 bg-blue-50 px-3 py-3 text-xs text-blue-700">
+              <p className="mb-2">
+                This slot is conflicting. Contact the patient directly on
+                Facebook to coordinate a new time.
+              </p>
+              <a
+                href={facebookUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+              >
+                Open Facebook Link
+              </a>
             </div>
           )}
         </div>

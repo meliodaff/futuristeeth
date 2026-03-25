@@ -4,6 +4,13 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { formatLabel, getStatusStyle } from "@/app/doctor/appointment/types";
 
+const normalizeFacebookUrl = (value?: string) => {
+  const trimmed = String(value || "").trim();
+  if (!trimmed) return "";
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+};
+
 // Status Badge Component
 function StatusBadge({ status }: { status: string }) {
   const normalizedStatus = String(status || "")
@@ -53,6 +60,28 @@ export default function AllAppointmentsTable({
   const transformedAppointments = (appointments || [])
     .filter((apt: any) => apt.status === "pending") // Show only pending (unconfirmed) appointments
     .map((apt: any) => {
+      const hasScheduleConflict = (appointments || []).some((other: any) => {
+        if (!other) return false;
+        const otherId = other.appointment_id || other.id;
+        const aptId = apt.appointment_id || apt.id;
+        if (!otherId || !aptId || otherId === aptId) return false;
+
+        const sameDoctor =
+          String(other.doctor_id || "") === String(apt.doctor_id || "") ||
+          String(other.doctor || "") === String(apt.doctor || "");
+
+        const sameTime = String(other.time || "") === String(apt.time || "");
+        const otherStatus = String(other.status || "").toLowerCase();
+        const blocksSchedule = [
+          "confirmed",
+          "in_progress",
+          "re_scheduled",
+          "pending",
+        ].includes(otherStatus);
+
+        return sameDoctor && sameTime && blocksSchedule;
+      });
+
       // Parse the ISO datetime to extract date and time
       const dateObj = new Date(apt.time);
       const dateStr = dateObj.toLocaleDateString("en-US", {
@@ -74,6 +103,8 @@ export default function AllAppointmentsTable({
         time: timeStr,
         doctor_name: apt.doctor || "Unassigned",
         patient_name: apt.patient || "Unknown Patient",
+        facebook_link: normalizeFacebookUrl(apt.facebookLink),
+        has_schedule_conflict: hasScheduleConflict,
         appointment_type: apt.typeLabel || apt.type || "—",
         status: apt.status,
       };
@@ -203,7 +234,9 @@ export default function AllAppointmentsTable({
               type="text"
               placeholder="Doctor name..."
               value={filters.doctor}
-              onChange={(e) => setFilters({ ...filters, doctor: e.target.value })}
+              onChange={(e) =>
+                setFilters({ ...filters, doctor: e.target.value })
+              }
               className="px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
 
@@ -241,7 +274,9 @@ export default function AllAppointmentsTable({
             <input
               type="date"
               value={filters.dateTo}
-              onChange={(e) => setFilters({ ...filters, dateTo: e.target.value })}
+              onChange={(e) =>
+                setFilters({ ...filters, dateTo: e.target.value })
+              }
               className="px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
@@ -372,22 +407,45 @@ export default function AllAppointmentsTable({
                   {appointment.appointment_type}
                 </td>
                 <td className="px-4 py-3 whitespace-nowrap">
-                  <StatusBadge status={appointment.status} />
+                  <div className="flex items-center gap-2">
+                    <StatusBadge status={appointment.status} />
+                    {appointment.has_schedule_conflict && (
+                      <span className="inline-flex items-center rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-700">
+                        Schedule Conflict
+                      </span>
+                    )}
+                  </div>
                 </td>
                 <td className="px-4 py-3 text-center whitespace-nowrap">
-                  {appointment.status === "pending" ? (
-                    <button
-                      onClick={() => handleAcceptSchedule(appointment.id)}
-                      disabled={acceptingId === appointment.id}
-                      className="px-3 py-1.5 bg-emerald-600 text-white text-xs font-medium rounded-md hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed transition-colors"
-                    >
-                      {acceptingId === appointment.id
-                        ? "Accepting..."
-                        : "Accept"}
-                    </button>
-                  ) : (
-                    <span className="text-xs text-slate-500">—</span>
-                  )}
+                  <div className="inline-flex items-center gap-2">
+                    {appointment.has_schedule_conflict &&
+                    appointment.facebook_link ? (
+                      <a
+                        href={appointment.facebook_link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-3 py-1.5 bg-blue-600 text-white text-xs font-medium rounded-md hover:bg-blue-700 transition-colors"
+                        title="Open patient Facebook conversation"
+                      >
+                        Facebook
+                      </a>
+                    ) : null}
+
+                    {appointment.status === "pending" ? (
+                      <button
+                        onClick={() => handleAcceptSchedule(appointment.id)}
+                        disabled={acceptingId === appointment.id}
+                        className="px-3 py-1.5 bg-emerald-600 text-white text-xs font-medium rounded-md hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed transition-colors"
+                      >
+                        {acceptingId === appointment.id
+                          ? "Accepting..."
+                          : "Accept"}
+                      </button>
+                    ) : !appointment.has_schedule_conflict ||
+                      !appointment.facebook_link ? (
+                      <span className="text-xs text-slate-500">—</span>
+                    ) : null}
+                  </div>
                 </td>
               </tr>
             ))}

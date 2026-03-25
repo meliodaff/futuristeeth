@@ -30,10 +30,12 @@ export type AppointmentRecord = {
     | {
         first_name: string;
         last_name: string;
+        facebook_link?: string | null;
       }
     | {
         first_name: any;
         last_name: any;
+        facebook_link?: any;
       }[]
     | null;
   doctors?: {
@@ -53,6 +55,7 @@ export type AppointmentView = {
   patient: string;
   patientId: string;
   patient_id: string;
+  facebookLink?: string;
   doctor_id: string;
   doctor: string;
   receptionist: string;
@@ -231,15 +234,21 @@ export const formatPatientDisplay = (
 };
 
 const extractPatient = (patients: AppointmentRecord["patients"]) => {
-  if (!patients) return { first_name: null, last_name: null };
+  if (!patients)
+    return { first_name: null, last_name: null, facebook_link: null };
   if (Array.isArray(patients)) {
     const p = patients[0];
     return {
       first_name: p?.first_name ?? null,
       last_name: p?.last_name ?? null,
+      facebook_link: p?.facebook_link ?? null,
     };
   }
-  return { first_name: patients.first_name, last_name: patients.last_name };
+  return {
+    first_name: patients.first_name,
+    last_name: patients.last_name,
+    facebook_link: patients.facebook_link ?? null,
+  };
 };
 
 const getBookedByName = (r: AppointmentRecord): string => {
@@ -269,7 +278,7 @@ const getBookedByName = (r: AppointmentRecord): string => {
 };
 
 export const toViewAppointment = (r: AppointmentRecord): AppointmentView => {
-  const { first_name, last_name } = extractPatient(r.patients);
+  const { first_name, last_name, facebook_link } = extractPatient(r.patients);
   const doctorData = Array.isArray(r.doctors) ? r.doctors[0] : r.doctors;
   const doctorFirstName = doctorData?.first_name ?? "";
   const doctorLastName = doctorData?.last_name ?? "";
@@ -290,6 +299,7 @@ export const toViewAppointment = (r: AppointmentRecord): AppointmentView => {
     patient: formatPatientDisplay(first_name, last_name, r.patient_id),
     patientId: r.patient_id,
     patient_id: r.patient_id,
+    facebookLink: typeof facebook_link === "string" ? facebook_link.trim() : "",
     doctor_id: r.doctor_id,
     doctor: doctorName,
     receptionist: getBookedByName(r),
