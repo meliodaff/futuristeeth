@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import SignupForm from "./_components/SignupForm";
+import SignupForm from "./_components/signup/SignupForm";
 
 export default function SignupPage() {
   const router = useRouter();
