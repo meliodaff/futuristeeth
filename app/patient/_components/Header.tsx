@@ -2,9 +2,10 @@
 
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { IoSettings, IoLogOut, IoNotifications, IoMoon } from "react-icons/io5";
 import { FaSun } from "react-icons/fa";
-import { logoutUser } from "@/app/actions/auth";
+import { createBrowserClient } from "@supabase/ssr";
 
 interface HeaderProps {
   patientName?: string;
@@ -17,6 +18,7 @@ export default function Header({
   dateFormatted,
   profileImage,
 }: HeaderProps) {
+  const router = useRouter();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState(false);
@@ -65,10 +67,19 @@ export default function Header({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  // ✅ Logout using browser Supabase client directly — no API route needed
   const handleLogout = async () => {
     setIsLoggingOut(true);
     setIsDropdownOpen(false);
-    await logoutUser();
+
+    const supabase = createBrowserClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
+    );
+
+    await supabase.auth.signOut();
+    router.push("/login");
+    router.refresh();
   };
 
   return (
@@ -83,7 +94,7 @@ export default function Header({
             </p>
           </div>
 
-          {/* RIGHT: Date, Time, Dark Mode, Notifications, Profile */}
+          {/* RIGHT */}
           <div className="flex items-center gap-2 flex-shrink-0">
             {/* Date & Time */}
             <div className="hidden sm:block text-right">
@@ -96,7 +107,7 @@ export default function Header({
             {/* Dark Mode Toggle */}
             <button
               onClick={() => setIsDarkMode(!isDarkMode)}
-              className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors focus:outline-none focus:ring-2 focus:ring-gray-400"
+              className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors"
               aria-label="Toggle dark mode"
             >
               {isDarkMode ? <FaSun className="w-5 h-5 text-black" /> : <IoMoon className="w-5 h-5 text-black" />}
@@ -106,7 +117,7 @@ export default function Header({
             <div className="relative" ref={notificationRef}>
               <button
                 onClick={() => setIsNotificationOpen(!isNotificationOpen)}
-                className="relative p-1.5 rounded-lg hover:bg-gray-100 transition-colors focus:outline-none focus:ring-2 focus:ring-gray-400"
+                className="relative p-1.5 rounded-lg hover:bg-gray-100 transition-colors"
                 aria-label="Notifications"
               >
                 <IoNotifications className="w-5 h-5 text-black" />
@@ -123,18 +134,13 @@ export default function Header({
                     <p className="text-xs font-semibold text-black">Notifications</p>
                   </div>
                   <div className="overflow-y-auto max-h-72">
-                    {mockNotifications.map((notification) => (
-                      <div
-                        key={notification.id}
-                        className={`px-3 py-2 border-b border-gray-100 hover:bg-gray-50 transition-colors cursor-pointer ${!notification.read ? "bg-gray-50" : ""}`}
-                      >
+                    {mockNotifications.map((n) => (
+                      <div key={n.id} className={`px-3 py-2 border-b border-gray-100 hover:bg-gray-50 cursor-pointer ${!n.read ? "bg-gray-50" : ""}`}>
                         <div className="flex items-start gap-2">
-                          {!notification.read && (
-                            <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 mt-1 flex-shrink-0" />
-                          )}
+                          {!n.read && <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 mt-1 flex-shrink-0" />}
                           <div className="flex-1 min-w-0">
-                            <p className="text-xs text-black font-medium">{notification.message}</p>
-                            <p className="text-xs text-gray-600 mt-0.5">{notification.time}</p>
+                            <p className="text-xs text-black font-medium">{n.message}</p>
+                            <p className="text-xs text-gray-500 mt-0.5">{n.time}</p>
                           </div>
                         </div>
                       </div>
@@ -148,9 +154,8 @@ export default function Header({
             <div className="relative" ref={dropdownRef}>
               <button
                 onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                className="flex items-center p-1 rounded-lg hover:bg-gray-100 transition-colors focus:outline-none focus:ring-2 focus:ring-gray-400"
+                className="flex items-center p-1 rounded-lg hover:bg-gray-100 transition-colors"
                 aria-label="Profile menu"
-                aria-expanded={isDropdownOpen}
               >
                 <div className="w-8 h-8 rounded-full bg-gradient-to-br from-emerald-400 to-green-500 flex items-center justify-center text-white font-bold shadow-sm overflow-hidden">
                   {profileImage ? (
@@ -162,7 +167,7 @@ export default function Header({
               </button>
 
               {isDropdownOpen && (
-                <div className="absolute right-0 mt-1 w-44 bg-white rounded-lg shadow-lg border border-gray-200 overflow-hidden">
+                <div className="absolute right-0 mt-1 w-44 bg-white rounded-lg shadow-lg border border-gray-200 overflow-hidden z-50">
                   <div className="px-3 py-2 border-b border-gray-200 bg-gray-50">
                     <p className="text-xs font-semibold text-black truncate">{patientName}</p>
                     <p className="text-xs text-emerald-600">Patient</p>

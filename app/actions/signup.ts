@@ -1,8 +1,8 @@
 "use server";
 
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { createClient } from "@supabase/supabase-js";
 import { sendOtpEmail } from "@/lib/email/mailer";
-import crypto from "crypto";
 
 export interface SignupFormData {
   firstName: string;
@@ -16,22 +16,36 @@ export interface SignupFormData {
   city: string;
   province: string;
   zipCode: string;
-  facebookLink?: string; // optional — user may leave it blank
+  facebookLink?: string;
 }
 
-// ⚠️ Update values to match your exact gender_type enum in Supabase
 function normalizeGender(gender: string): string {
   const map: Record<string, string> = {
     male: "male",
     female: "female",
     other: "other",
     "prefer not to say": "other",
+    prefer_not_to_say: "other",
   };
   return map[gender.toLowerCase()] ?? gender.toLowerCase();
 }
 
 function generateOtpCode(): string {
   return Math.floor(100000 + Math.random() * 900000).toString();
+}
+
+// ✅ Admin client uses SERVICE ROLE KEY — can confirm emails, bypass RLS
+function createAdminClient() {
+  return createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    {
+      auth: {
+        autoRefreshToken: false,
+        persistSession: false,
+      },
+    }
+  );
 }
 
 export async function sendOtpEmailAction(email: string) {
@@ -82,15 +96,11 @@ export async function sendOtpEmailAction(email: string) {
         .eq("email", email)
         .eq("code", otpCode);
       return {
-        error:
-          emailResult.error || "Failed to send OTP email. Please try again.",
+        error: emailResult.error || "Failed to send OTP email. Please try again.",
       };
     }
 
-    return {
-      success: true,
-      message: `OTP sent to ${email}. Valid for 1 hour.`,
-    };
+    return { success: true, message: `OTP sent to ${email}. Valid for 1 hour.` };
   } catch (error) {
     console.error("❌ Send OTP error:", error);
     return { error: "Something went wrong. Please try again." };
@@ -166,17 +176,16 @@ export async function verifyOtpAction(email: string, code: string) {
 /**
  * Creates patient account after OTP verification.
  *
- * ✅ NO supabase.auth.signUp() — no email rate limits
- * ✅ user_id is generated and properly linked to patients table
- * ✅ Phone stored as 09XXXXXXXXX to match existing data pattern
- * ✅ role is always "patient" for self-signup
- * ✅ facebookLink saved from form if provided
+ * ✅ Uses admin client to create Supabase Auth user with email_confirm: true
+ *    — OTP already verified the email so no need for Supabase email confirmation
+ * ✅ Patient can immediately log in after signup
  */
 export async function createPatientAccountAction(
   formData: SignupFormData,
   email: string
 ) {
   const supabase = await createServerSupabaseClient();
+  const adminClient = createAdminClient();
 
   try {
     // Double-check email not already registered
@@ -184,23 +193,45 @@ export async function createPatientAccountAction(
       .from("users")
       .select("user_id")
       .eq("email", email)
-      .single();
+      .maybeSingle();
 
     if (existingUser) {
       return { error: "Email already registered" };
     }
 
-    // Generate UUID — same format as your existing user_ids
-    const userId = crypto.randomUUID();
+    // ✅ Create Supabase Auth user via admin API
+    // email_confirm: true — skips email confirmation since OTP already verified it
+    const { data: authData, error: authError } =
+      await adminClient.auth.admin.createUser({
+        email,
+        password: formData.password,
+        email_confirm: true, // ✅ KEY: marks email as already confirmed
+        user_metadata: {
+          role: "patient",
+          first_name: formData.firstName,
+          last_name: formData.lastName,
+        },
+      });
+
+    if (authError) {
+      console.error("❌ Auth admin createUser error:", authError);
+      return { error: `Authentication setup failed: ${authError.message}` };
+    }
+
+    if (!authData.user) {
+      return { error: "Failed to create auth account" };
+    }
+
+    const userId = authData.user.id;
     const now = new Date().toISOString();
 
-    // ✅ Ensure phone is stored as 09XXXXXXXXX (not +63)
+    // Normalize phone to 09XXXXXXXXX
     let phone = formData.phone;
     if (phone.startsWith("+63")) {
       phone = "0" + phone.slice(3);
     }
 
-    // Step 1: Insert into users table
+    // Insert into users table
     const { error: userInsertError } = await supabase.from("users").insert({
       user_id: userId,
       email,
@@ -213,15 +244,13 @@ export async function createPatientAccountAction(
 
     if (userInsertError) {
       console.error("❌ User insert error:", userInsertError);
-      return {
-        error: `Failed to create user record: ${userInsertError.message}`,
-      };
+      await adminClient.auth.admin.deleteUser(userId);
+      return { error: `Failed to create user record: ${userInsertError.message}` };
     }
 
-    // Step 2: Normalize gender to match DB enum
+    // Insert into patients table
     const normalizedGender = normalizeGender(formData.gender);
 
-    // Step 3: Insert into patients table with user_id linked
     const { data: patientData, error: patientInsertError } = await supabase
       .from("patients")
       .insert({
@@ -236,7 +265,7 @@ export async function createPatientAccountAction(
         city: formData.city,
         province: formData.province,
         zip_code: formData.zipCode,
-        facebook_link: formData.facebookLink?.trim() || "", // ✅ save user's Facebook link, fallback to empty string
+        facebook_link: formData.facebookLink?.trim() || "",
         created_at: now,
         updated_at: now,
       })
@@ -245,14 +274,12 @@ export async function createPatientAccountAction(
 
     if (patientInsertError) {
       console.error("❌ Patient insert error:", patientInsertError);
-      // Cleanup users row if patients insert fails
       await supabase.from("users").delete().eq("user_id", userId);
-      return {
-        error: `Failed to create patient record: ${patientInsertError.message}`,
-      };
+      await adminClient.auth.admin.deleteUser(userId);
+      return { error: `Failed to create patient record: ${patientInsertError.message}` };
     }
 
-    console.log("✅ Patient account created:", {
+    console.log("✅ Patient account created and confirmed:", {
       userId,
       patientId: patientData.patient_id,
     });
