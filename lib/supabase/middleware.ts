@@ -37,7 +37,6 @@ export async function updateSession(request: NextRequest) {
     },
   );
 
-  // Refresh session if needed
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -54,7 +53,7 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
 
-  // 2. Authenticated users — check role-based access
+  // 2. Authenticated users — role-based access control
   if (user) {
     const { data: userData } = await supabase
       .from("users")
@@ -66,10 +65,7 @@ export async function updateSession(request: NextRequest) {
 
     // Doctor trying to access receptionist or patient pages
     if (role === "doctor" && !pathname.startsWith("/doctor")) {
-      if (
-        pathname.startsWith("/receptionist") ||
-        pathname.startsWith("/patient")
-      ) {
+      if (pathname.startsWith("/receptionist") || pathname.startsWith("/patient")) {
         return NextResponse.redirect(new URL("/doctor/home", request.url));
       }
     }
@@ -77,39 +73,38 @@ export async function updateSession(request: NextRequest) {
     // Receptionist trying to access doctor or patient pages
     if (role === "receptionist" && !pathname.startsWith("/receptionist")) {
       if (pathname.startsWith("/doctor") || pathname.startsWith("/patient")) {
-        return NextResponse.redirect(
-          new URL("/receptionist/dashboard", request.url),
-        );
+        return NextResponse.redirect(new URL("/receptionist/dashboard", request.url));
       }
     }
 
     // Patient trying to access doctor or receptionist pages
     if (role === "patient" && !pathname.startsWith("/patient")) {
-      if (
-        pathname.startsWith("/doctor") ||
-        pathname.startsWith("/receptionist")
-      ) {
-        return NextResponse.redirect(
-          new URL("/patient/dashboard", request.url),
-        );
+      if (pathname.startsWith("/doctor") || pathname.startsWith("/receptionist")) {
+        return NextResponse.redirect(new URL("/patient/home", request.url));
       }
     }
 
-    // Authenticated user visiting /login — redirect to their dashboard
+    // Authenticated user visiting /login — redirect to their home
     if (pathname === "/login") {
       if (role === "doctor") {
         return NextResponse.redirect(new URL("/doctor/home", request.url));
       } else if (role === "receptionist") {
-        return NextResponse.redirect(
-          new URL("/receptionist/home", request.url),
-        );
+        return NextResponse.redirect(new URL("/receptionist/home", request.url));
       } else if (role === "patient") {
-        return NextResponse.redirect(
-          new URL("/patient/dashboard", request.url),
-        );
+        return NextResponse.redirect(new URL("/patient/home", request.url));
       }
     }
   }
 
   return response;
 }
+
+export async function middleware(request: NextRequest) {
+  return await updateSession(request);
+}
+
+export const config = {
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+  ],
+};

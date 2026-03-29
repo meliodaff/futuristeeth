@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { IoEye, IoEyeOff } from "react-icons/io5";
+import { FaFacebook } from "react-icons/fa";
 import {
   getProvinces,
   getCitiesByProvince,
@@ -105,7 +106,7 @@ export default function DetailsStep({
         />
       </div>
 
-      {/* Phone - Fully supports 0971xxxxxxx */}
+      {/* Phone */}
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">
           Phone Number *
@@ -291,6 +292,31 @@ export default function DetailsStep({
           className="w-full px-3 py-2 border border-gray-300 rounded-lg bg-gray-100 cursor-not-allowed focus:outline-none"
           placeholder="-- Auto-filled from city selection --"
         />
+      </div>
+
+      {/* Facebook Link */}
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">
+          Facebook Profile Link{" "}
+          <span className="text-xs text-gray-500">(Optional)</span>
+        </label>
+        <div className="relative">
+          <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+            <FaFacebook size={18} className="text-blue-600" />
+          </div>
+          <input
+            type="url"
+            name="facebookLink"
+            value={formData.facebookLink}
+            onChange={onInputChange}
+            placeholder="https://www.facebook.com/yourprofile"
+            className={`${inputClass} pl-9`}
+            disabled={isLoading}
+          />
+        </div>
+        <p className="text-xs text-gray-500 mt-1">
+          Must be a valid Facebook URL (e.g. https://www.facebook.com/yourname)
+        </p>
       </div>
 
       {/* Submit */}

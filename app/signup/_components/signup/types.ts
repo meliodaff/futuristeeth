@@ -6,6 +6,7 @@ export type ErrorType = "otp" | "account" | "general" | "";
 
 export interface FormState extends SignupFormData {
   confirmPassword: string;
+  facebookLink: string;
 }
 
 export const INITIAL_FORM_STATE: FormState = {
@@ -21,4 +22,5 @@ export const INITIAL_FORM_STATE: FormState = {
   city: "",
   province: "",
   zipCode: "",
+  facebookLink: "",
 };

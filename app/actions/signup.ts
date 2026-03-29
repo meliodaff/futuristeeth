@@ -16,9 +16,10 @@ export interface SignupFormData {
   city: string;
   province: string;
   zipCode: string;
+  facebookLink?: string; // optional — user may leave it blank
 }
 
-// ⚠️ Check your Supabase gender_type enum values and update this map to match exactly
+// ⚠️ Update values to match your exact gender_type enum in Supabase
 function normalizeGender(gender: string): string {
   const map: Record<string, string> = {
     male: "male",
@@ -42,7 +43,6 @@ export async function sendOtpEmailAction(email: string) {
       return { error: "Invalid email format" };
     }
 
-    // Check if email already exists
     const { data: existingUser, error: checkError } = await supabase
       .from("users")
       .select("user_id")
@@ -166,10 +166,11 @@ export async function verifyOtpAction(email: string, code: string) {
 /**
  * Creates patient account after OTP verification.
  *
- * ✅ NO supabase.auth.signUp() — avoids email rate limits entirely
- * ✅ NO extra packages — uses built-in crypto.randomUUID()
- * ✅ Inserts directly into users + patients tables
- * ✅ Role is always "patient" for self-signup
+ * ✅ NO supabase.auth.signUp() — no email rate limits
+ * ✅ user_id is generated and properly linked to patients table
+ * ✅ Phone stored as 09XXXXXXXXX to match existing data pattern
+ * ✅ role is always "patient" for self-signup
+ * ✅ facebookLink saved from form if provided
  */
 export async function createPatientAccountAction(
   formData: SignupFormData,
@@ -189,16 +190,22 @@ export async function createPatientAccountAction(
       return { error: "Email already registered" };
     }
 
-    // Generate UUID using built-in Node.js crypto — no extra package needed
+    // Generate UUID — same format as your existing user_ids
     const userId = crypto.randomUUID();
     const now = new Date().toISOString();
+
+    // ✅ Ensure phone is stored as 09XXXXXXXXX (not +63)
+    let phone = formData.phone;
+    if (phone.startsWith("+63")) {
+      phone = "0" + phone.slice(3);
+    }
 
     // Step 1: Insert into users table
     const { error: userInsertError } = await supabase.from("users").insert({
       user_id: userId,
       email,
-      password_hash: formData.password, // matches your existing data pattern
-      role: "patient",                  // always patient on self-signup
+      password_hash: formData.password,
+      role: "patient",
       is_active: true,
       created_at: now,
       updated_at: now,
@@ -214,7 +221,7 @@ export async function createPatientAccountAction(
     // Step 2: Normalize gender to match DB enum
     const normalizedGender = normalizeGender(formData.gender);
 
-    // Step 3: Insert into patients table linked via user_id
+    // Step 3: Insert into patients table with user_id linked
     const { data: patientData, error: patientInsertError } = await supabase
       .from("patients")
       .insert({
@@ -222,14 +229,14 @@ export async function createPatientAccountAction(
         first_name: formData.firstName,
         last_name: formData.lastName,
         email,
-        phone: formData.phone,
+        phone,
         date_of_birth: formData.dateOfBirth,
         gender: normalizedGender,
         address: formData.address,
         city: formData.city,
         province: formData.province,
         zip_code: formData.zipCode,
-        facebook_link: "",  // ✅ required by DB, empty by default
+        facebook_link: formData.facebookLink?.trim() || "", // ✅ save user's Facebook link, fallback to empty string
         created_at: now,
         updated_at: now,
       })

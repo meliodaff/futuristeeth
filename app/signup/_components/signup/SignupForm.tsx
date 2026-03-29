@@ -34,7 +34,7 @@ export default function SignupForm({ onSuccess }: SignupFormProps) {
   const otpIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const resendIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
-  // OTP countdown
+  // OTP countdown timer
   useEffect(() => {
     if (currentStep !== "otp") return;
 
@@ -53,7 +53,7 @@ export default function SignupForm({ onSuccess }: SignupFormProps) {
     };
   }, [currentStep]);
 
-  // Resend cooldown
+  // Resend cooldown timer
   useEffect(() => {
     if (resendCooldown <= 0 || currentStep !== "otp") return;
 
@@ -73,6 +73,7 @@ export default function SignupForm({ onSuccess }: SignupFormProps) {
     };
   }, [resendCooldown, currentStep]);
 
+  // Cleanup on unmount
   useEffect(() => {
     return () => {
       if (otpIntervalRef.current) clearInterval(otpIntervalRef.current);
@@ -90,59 +91,125 @@ export default function SignupForm({ onSuccess }: SignupFormProps) {
     setErrorType("account");
   }, []);
 
-  // ─── Improved Validation (Full 0971 support) ─────────────────────────────
+  // ─── Form Validation ─────────────────────────────────────────────────────
   const validateForm = useCallback((): boolean => {
     clearError();
 
-    if (!formData.firstName?.trim()) return setError("First name is required"), false;
-    if (!formData.lastName?.trim()) return setError("Last name is required"), false;
-
+    if (!formData.firstName?.trim()) {
+      setError("First name is required");
+      return false;
+    }
+    if (!formData.lastName?.trim()) {
+      setError("Last name is required");
+      return false;
+    }
     if (!formData.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
-      return setError("Please enter a valid email address"), false;
+      setError("Please enter a valid email address");
+      return false;
     }
 
-    // Phone Validation - Supports 0971, 0917, 0999, etc.
-    if (!formData.phone) return setError("Phone number is required"), false;
+    // Phone validation — supports all PH prefixes including 0971
+    if (!formData.phone) {
+      setError("Phone number is required");
+      return false;
+    }
     if (!/^\d{11}$/.test(formData.phone)) {
-      return setError("Phone number must be exactly 11 digits (e.g. 09712345678)"), false;
+      setError("Phone number must be exactly 11 digits (e.g. 09171234567)");
+      return false;
     }
     if (!formData.phone.startsWith("09")) {
-      return setError("Mobile number must start with 09"), false;
+      setError("Mobile number must start with 09");
+      return false;
     }
-
-    // Valid Philippine mobile prefixes (includes 0971)
     const validPrefixes = ["090","091","092","093","094","095","096","097","098","099"];
     if (!validPrefixes.includes(formData.phone.substring(0, 3))) {
-      return setError("Please enter a valid Philippine mobile number"), false;
+      setError("Please enter a valid Philippine mobile number");
+      return false;
     }
 
+    // Password validation
     if (!formData.password || formData.password.length < 8) {
-      return setError("Password must be at least 8 characters long"), false;
+      setError("Password must be at least 8 characters long");
+      return false;
     }
-    if (!/[A-Z]/.test(formData.password)) return setError("Password must contain at least one uppercase letter"), false;
-    if (!/[a-z]/.test(formData.password)) return setError("Password must contain at least one lowercase letter"), false;
-    if (!/[0-9]/.test(formData.password)) return setError("Password must contain at least one number"), false;
+    if (!/[A-Z]/.test(formData.password)) {
+      setError("Password must contain at least one uppercase letter");
+      return false;
+    }
+    if (!/[a-z]/.test(formData.password)) {
+      setError("Password must contain at least one lowercase letter");
+      return false;
+    }
+    if (!/[0-9]/.test(formData.password)) {
+      setError("Password must contain at least one number");
+      return false;
+    }
     if (formData.password !== formData.confirmPassword) {
-      return setError("Passwords do not match"), false;
+      setError("Passwords do not match");
+      return false;
     }
 
     // Age validation (18+)
-    if (!formData.dateOfBirth) return setError("Date of birth is required"), false;
+    if (!formData.dateOfBirth) {
+      setError("Date of birth is required");
+      return false;
+    }
     const birthDate = new Date(formData.dateOfBirth);
     const today = new Date();
     let age = today.getFullYear() - birthDate.getFullYear();
     if (today < new Date(birthDate.setFullYear(today.getFullYear()))) age--;
-    if (age < 18) return setError("You must be at least 18 years old"), false;
+    if (age < 18) {
+      setError("You must be at least 18 years old to register");
+      return false;
+    }
 
     if (!formData.gender || formData.gender === "-- Select Gender --") {
-      return setError("Please select your gender"), false;
+      setError("Please select your gender");
+      return false;
     }
-    if (!formData.address?.trim()) return setError("Street address is required"), false;
+    if (!formData.address?.trim()) {
+      setError("Street address is required");
+      return false;
+    }
     if (!formData.province || formData.province === "-- Select Province --") {
-      return setError("Please select your province"), false;
+      setError("Please select your province");
+      return false;
     }
     if (!formData.city || formData.city === "-- Select City --") {
-      return setError("Please select your city"), false;
+      setError("Please select your city");
+      return false;
+    }
+
+    // Facebook link validation (optional field)
+    if (formData.facebookLink && formData.facebookLink.trim() !== "") {
+      const fbUrl = formData.facebookLink.trim();
+
+      // Must be a valid URL
+      try {
+        const url = new URL(fbUrl);
+
+        // Must use http or https
+        if (url.protocol !== "http:" && url.protocol !== "https:") {
+          setError("Facebook link must start with http:// or https://");
+          return false;
+        }
+
+        // Must be a facebook.com domain
+        const validFbDomains = ["facebook.com", "www.facebook.com", "m.facebook.com", "fb.com", "www.fb.com"];
+        if (!validFbDomains.includes(url.hostname)) {
+          setError("Please enter a valid Facebook profile URL (e.g. https://www.facebook.com/yourname)");
+          return false;
+        }
+
+        // Must have a path beyond just "/"
+        if (url.pathname === "/" || url.pathname === "") {
+          setError("Facebook link must point to a specific profile, not just the homepage");
+          return false;
+        }
+      } catch {
+        setError("Please enter a valid Facebook URL (e.g. https://www.facebook.com/yourname)");
+        return false;
+      }
     }
 
     return true;
@@ -184,6 +251,7 @@ export default function SignupForm({ onSuccess }: SignupFormProps) {
     setResendCooldown(30);
   }, []);
 
+  // ─── Send OTP ────────────────────────────────────────────────────────────
   const handleSendOtp = useCallback(async () => {
     if (!validateForm()) return;
 
@@ -196,7 +264,6 @@ export default function SignupForm({ onSuccess }: SignupFormProps) {
         setError(result.error);
         return;
       }
-
       setCurrentStep("otp");
       resetOtpState();
     } catch {
@@ -206,6 +273,7 @@ export default function SignupForm({ onSuccess }: SignupFormProps) {
     }
   }, [formData.email, validateForm, clearError, resetOtpState]);
 
+  // ─── Verify OTP & Create Account ─────────────────────────────────────────
   const handleVerifyOtp = useCallback(async () => {
     if (otpCode.length !== 6) {
       setError("OTP must be 6 digits");
@@ -220,38 +288,46 @@ export default function SignupForm({ onSuccess }: SignupFormProps) {
     clearError();
 
     try {
+      // Step 1: Verify OTP
       const verifyResult = await verifyOtpAction(formData.email, otpCode);
       if (verifyResult.error) {
         setError(verifyResult.error);
         return;
       }
 
-      // Convert to international format: 09712345678 → +639712345678
-      const internationalPhone = `+63${formData.phone.slice(1)}`;
-
-      const submitData = { ...formData, phone: internationalPhone };
-
-      const createResult = await createPatientAccountAction(submitData, formData.email);
+      // Step 2: Create account
+      const createResult = await createPatientAccountAction(formData, formData.email);
 
       if (createResult.error) {
         const msg = createResult.error.toLowerCase();
-        if (msg.includes("already") || msg.includes("exists") || msg.includes("duplicate")) {
-          setAccountError("An account with this email or phone already exists. Please log in instead.");
+        if (
+          msg.includes("already") ||
+          msg.includes("exists") ||
+          msg.includes("duplicate")
+        ) {
+          setAccountError(
+            "An account with this email already exists. Please log in instead."
+          );
         } else {
-          setAccountError("Failed to create account. Please go back and check your details.");
+          setAccountError(
+            `Failed to create account: ${createResult.error}`
+          );
         }
         return;
       }
 
+      // Success!
       setCurrentStep("success");
       if (onSuccess) setTimeout(onSuccess, 2000);
-    } catch {
-      setError("Failed to verify OTP. Please try again.");
+    } catch (err) {
+      console.error("Verify OTP error:", err);
+      setError("Something went wrong. Please try again.");
     } finally {
       setIsLoading(false);
     }
   }, [otpCode, otpTimeLeft, formData, clearError, setAccountError, onSuccess]);
 
+  // ─── Resend OTP ──────────────────────────────────────────────────────────
   const handleResendOtp = useCallback(async () => {
     if (!canResendOtp || isLoading) return;
 
@@ -273,6 +349,7 @@ export default function SignupForm({ onSuccess }: SignupFormProps) {
     }
   }, [canResendOtp, isLoading, formData.email, clearError, resetOtpState]);
 
+  // ─── Back to Details ─────────────────────────────────────────────────────
   const handleBackToDetails = useCallback(() => {
     setCurrentStep("details");
     clearError();
