@@ -51,7 +51,6 @@ type BillRow = {
   appointment_id: string;
   total_amount: number | null;
   amount_paid: number | null;
-  balance: number | null;
   payment_status: string | null;
 };
 
@@ -364,7 +363,6 @@ export async function POST(request: NextRequest) {
       description: string;
       quantity: number;
       unit_price: number;
-      total_price: number;
     }> = [];
 
     const affectedBillIds = new Set<string>();
@@ -414,7 +412,6 @@ export async function POST(request: NextRequest) {
             discount: 0,
             total_amount: billTotal,
             amount_paid: 0,
-            balance: billTotal,
             payment_status: billTotal > 0 ? "unpaid" : "paid",
             issued_at: issuedAtIso,
             due_date: appointmentDate || issuedAtIso,
@@ -449,7 +446,6 @@ export async function POST(request: NextRequest) {
           description: String(treatment.treatment_name || "Treatment"),
           quantity: 1,
           unit_price: unitPrice,
-          total_price: unitPrice,
         });
       });
     }
@@ -470,7 +466,7 @@ export async function POST(request: NextRequest) {
     for (const billId of affectedBillIds) {
       const { data: lineItems, error: lineItemsError } = await supabase
         .from("bill_items")
-        .select("total_price")
+        .select("quantity,unit_price,total_price")
         .eq("bill_id", billId);
 
       if (lineItemsError) {
@@ -481,8 +477,20 @@ export async function POST(request: NextRequest) {
       }
 
       const totalAmount = (
-        (lineItems as { total_price: number | null }[] | null) ?? []
-      ).reduce((sum, row) => sum + (Number(row.total_price) || 0), 0);
+        (
+          lineItems as {
+            quantity: number | null;
+            unit_price: number | null;
+            total_price: number | null;
+          }[] | null
+        ) ?? []
+      ).reduce(
+        (sum, row) =>
+          sum +
+          (Number(row.total_price) ||
+            (Number(row.quantity) || 0) * (Number(row.unit_price) || 0)),
+        0,
+      );
 
       const { data: existingBill, error: existingBillError } = await supabase
         .from("bills")
@@ -507,7 +515,6 @@ export async function POST(request: NextRequest) {
         .update({
           subtotal: totalAmount,
           total_amount: totalAmount,
-          balance,
           payment_status: paymentStatus,
         })
         .eq("bill_id", billId);
