@@ -466,7 +466,7 @@ export async function POST(request: NextRequest) {
     for (const billId of affectedBillIds) {
       const { data: lineItems, error: lineItemsError } = await supabase
         .from("bill_items")
-        .select("quantity,unit_price,total_price")
+        .select("quantity,unit_price")
         .eq("bill_id", billId);
 
       if (lineItemsError) {
@@ -477,18 +477,15 @@ export async function POST(request: NextRequest) {
       }
 
       const totalAmount = (
-        (
-          lineItems as {
-            quantity: number | null;
-            unit_price: number | null;
-            total_price: number | null;
-          }[] | null
-        ) ?? []
+        (lineItems as
+          | {
+              quantity: number | null;
+              unit_price: number | null;
+            }[]
+          | null) ?? []
       ).reduce(
         (sum, row) =>
-          sum +
-          (Number(row.total_price) ||
-            (Number(row.quantity) || 0) * (Number(row.unit_price) || 0)),
+          sum + (Number(row.quantity) || 0) * (Number(row.unit_price) || 0),
         0,
       );
 
