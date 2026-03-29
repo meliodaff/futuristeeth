@@ -202,6 +202,14 @@ export default function AddAppointmentModal({
     secondary: `${doctor.doctor_id.slice(0, 8)}...`,
   }));
 
+  const todayDate = useMemo(() => {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }, []);
+
   const selectedDoctor = doctors.find(
     (doctor) => doctor.doctor_id === form.doctor_id,
   );
@@ -343,8 +351,14 @@ export default function AddAppointmentModal({
                 <input
                   type="date"
                   value={form.appointment_date}
+                  min={todayDate}
                   onChange={(event) =>
-                    onChange("appointment_date", event.target.value)
+                    onChange(
+                      "appointment_date",
+                      event.target.value < todayDate
+                        ? todayDate
+                        : event.target.value,
+                    )
                   }
                   className={inputCls}
                 />

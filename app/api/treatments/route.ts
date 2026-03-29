@@ -28,6 +28,32 @@ const ALLOWED_SURFACES = new Set([
   "incisal",
 ]);
 const RECORDABLE_APPOINTMENT_STATUSES = new Set(["in_progress", "completed"]);
+const REUSABLE_BILL_STATUSES = new Set(["unpaid", "partial"]);
+
+type InsertedTreatmentRow = {
+  treatment_id: string;
+  appointment_id: string;
+  patient_id: string;
+  treatment_name: string | null;
+  cost: number | null;
+};
+
+type AppointmentContextRow = {
+  appointment_id: string;
+  status: string | null;
+  patient_id: string | null;
+  booked_by: string | null;
+  appointment_date: string | null;
+};
+
+type BillRow = {
+  bill_id: string;
+  appointment_id: string;
+  total_amount: number | null;
+  amount_paid: number | null;
+  balance: number | null;
+  payment_status: string | null;
+};
 
 export async function GET(request: NextRequest) {
   try {
@@ -201,7 +227,7 @@ export async function POST(request: NextRequest) {
 
     const { data: appointmentRows, error: appointmentError } = await supabase
       .from("appointments")
-      .select("appointment_id,status")
+      .select("appointment_id,status,patient_id,booked_by,appointment_date")
       .in("appointment_id", appointmentIds);
 
     if (appointmentError) {
@@ -211,13 +237,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const appointmentContextRows =
+      (appointmentRows as AppointmentContextRow[] | null) ?? [];
+
     const appointmentStatusMap = new Map(
-      (
-        (appointmentRows as {
-          appointment_id: string;
-          status: string | null;
-        }[]) ?? []
-      ).map((row) => [
+      appointmentContextRows.map((row) => [
         String(row.appointment_id),
         String(row.status || "").toLowerCase(),
       ]),
@@ -291,11 +315,209 @@ export async function POST(request: NextRequest) {
 
     const { data, error } = await supabase
       .from("treatments")
-      .insert(treatmentsToInsert);
+      .insert(treatmentsToInsert)
+      .select("treatment_id,appointment_id,patient_id,treatment_name,cost");
 
     if (error) {
       console.error("Supabase error:", error);
       return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+
+    const insertedTreatments = (data as InsertedTreatmentRow[] | null) ?? [];
+
+    const reusableBillsByAppointment = new Map<string, BillRow>();
+    const { data: existingBills, error: existingBillsError } = await supabase
+      .from("bills")
+      .select(
+        "bill_id,appointment_id,total_amount,amount_paid,balance,payment_status,issued_at",
+      )
+      .in("appointment_id", appointmentIds)
+      .order("issued_at", { ascending: false });
+
+    if (existingBillsError) {
+      return NextResponse.json(
+        { error: existingBillsError.message },
+        { status: 400 },
+      );
+    }
+
+    ((existingBills as BillRow[] | null) ?? []).forEach((row) => {
+      const appointmentId = String(row.appointment_id || "").trim();
+      const loweredStatus = String(row.payment_status || "").toLowerCase();
+
+      if (!appointmentId || !REUSABLE_BILL_STATUSES.has(loweredStatus)) {
+        return;
+      }
+
+      if (!reusableBillsByAppointment.has(appointmentId)) {
+        reusableBillsByAppointment.set(appointmentId, row);
+      }
+    });
+
+    const appointmentContextById = new Map(
+      appointmentContextRows.map((row) => [String(row.appointment_id), row]),
+    );
+
+    const billItemsToInsert: Array<{
+      bill_id: string;
+      treatment_id: string;
+      description: string;
+      quantity: number;
+      unit_price: number;
+      total_price: number;
+    }> = [];
+
+    const affectedBillIds = new Set<string>();
+
+    for (const appointmentId of appointmentIds) {
+      const appointmentTreatments = insertedTreatments.filter(
+        (treatment) => String(treatment.appointment_id) === appointmentId,
+      );
+
+      if (appointmentTreatments.length === 0) {
+        continue;
+      }
+
+      let billId =
+        reusableBillsByAppointment.get(appointmentId)?.bill_id ?? null;
+
+      if (!billId) {
+        const appointmentContext = appointmentContextById.get(appointmentId);
+        const billTotal = appointmentTreatments.reduce(
+          (sum, treatment) => sum + (Number(treatment.cost) || 0),
+          0,
+        );
+
+        const fallbackPatientId = String(
+          appointmentContext?.patient_id || patient_id || "",
+        ).trim();
+
+        if (!fallbackPatientId) {
+          return NextResponse.json(
+            {
+              error: "Unable to determine patient_id while auto-creating bill.",
+            },
+            { status: 400 },
+          );
+        }
+
+        const appointmentDate = appointmentContext?.appointment_date;
+        const issuedAtIso = new Date().toISOString();
+
+        const { data: createdBill, error: createBillError } = await supabase
+          .from("bills")
+          .insert({
+            patient_id: fallbackPatientId,
+            appointment_id: appointmentId,
+            issued_by: appointmentContext?.booked_by || null,
+            subtotal: billTotal,
+            discount: 0,
+            total_amount: billTotal,
+            amount_paid: 0,
+            balance: billTotal,
+            payment_status: billTotal > 0 ? "unpaid" : "paid",
+            issued_at: issuedAtIso,
+            due_date: appointmentDate || issuedAtIso,
+          })
+          .select("bill_id")
+          .single();
+
+        if (createBillError) {
+          return NextResponse.json(
+            { error: createBillError.message },
+            { status: 400 },
+          );
+        }
+
+        billId = String(createdBill?.bill_id || "").trim();
+      }
+
+      if (!billId) {
+        return NextResponse.json(
+          { error: "Failed to resolve bill_id for auto billing." },
+          { status: 400 },
+        );
+      }
+
+      affectedBillIds.add(billId);
+
+      appointmentTreatments.forEach((treatment) => {
+        const unitPrice = Number(treatment.cost) || 0;
+        billItemsToInsert.push({
+          bill_id: billId as string,
+          treatment_id: treatment.treatment_id,
+          description: String(treatment.treatment_name || "Treatment"),
+          quantity: 1,
+          unit_price: unitPrice,
+          total_price: unitPrice,
+        });
+      });
+    }
+
+    if (billItemsToInsert.length > 0) {
+      const { error: billItemsError } = await supabase
+        .from("bill_items")
+        .insert(billItemsToInsert);
+
+      if (billItemsError) {
+        return NextResponse.json(
+          { error: billItemsError.message },
+          { status: 400 },
+        );
+      }
+    }
+
+    for (const billId of affectedBillIds) {
+      const { data: lineItems, error: lineItemsError } = await supabase
+        .from("bill_items")
+        .select("total_price")
+        .eq("bill_id", billId);
+
+      if (lineItemsError) {
+        return NextResponse.json(
+          { error: lineItemsError.message },
+          { status: 400 },
+        );
+      }
+
+      const totalAmount = (
+        (lineItems as { total_price: number | null }[] | null) ?? []
+      ).reduce((sum, row) => sum + (Number(row.total_price) || 0), 0);
+
+      const { data: existingBill, error: existingBillError } = await supabase
+        .from("bills")
+        .select("amount_paid")
+        .eq("bill_id", billId)
+        .single();
+
+      if (existingBillError) {
+        return NextResponse.json(
+          { error: existingBillError.message },
+          { status: 400 },
+        );
+      }
+
+      const amountPaid = Number(existingBill?.amount_paid) || 0;
+      const balance = Math.max(totalAmount - amountPaid, 0);
+      const paymentStatus =
+        balance <= 0 ? "paid" : amountPaid > 0 ? "partial" : "unpaid";
+
+      const { error: billUpdateError } = await supabase
+        .from("bills")
+        .update({
+          subtotal: totalAmount,
+          total_amount: totalAmount,
+          balance,
+          payment_status: paymentStatus,
+        })
+        .eq("bill_id", billId);
+
+      if (billUpdateError) {
+        return NextResponse.json(
+          { error: billUpdateError.message },
+          { status: 400 },
+        );
+      }
     }
 
     const appointmentIdsToComplete = appointmentIds.filter(
@@ -322,6 +544,10 @@ export async function POST(request: NextRequest) {
       message: "Treatment recorded successfully",
       data,
       completedAppointmentIds: appointmentIdsToComplete,
+      autoBilling: {
+        affectedBillCount: affectedBillIds.size,
+        createdLineItems: billItemsToInsert.length,
+      },
     });
   } catch (err) {
     console.error("API error:", err);
