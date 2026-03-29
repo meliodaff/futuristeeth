@@ -13,7 +13,53 @@ interface InvoiceTableClientProps {
     patients?: { first_name: string; last_name: string } | null;
     appointments?: { type: string } | null;
   })[];
+  initialBreakdowns?: Record<
+    string,
+    {
+      items: InvoiceBreakdownData["items"];
+      payments: InvoiceBreakdownData["payments"];
+      summary: InvoiceBreakdownData["summary"];
+    }
+  >;
 }
+
+type InvoiceBreakdownData = {
+  bill: {
+    bill_id: string;
+    display_id?: string | null;
+    total_amount?: number | null;
+    amount_paid?: number | null;
+    balance?: number | null;
+    payment_status?: string | null;
+    issued_at?: string | null;
+    due_date?: string | null;
+    patients?: { first_name: string; last_name: string } | null;
+    appointments?: { type: string } | null;
+  };
+  items: Array<{
+    item_id: string;
+    display_id?: string | null;
+    description?: string | null;
+    quantity: number;
+    unit_price: number;
+    line_total: number;
+    treatments?: { treatment_name: string | null } | null;
+  }>;
+  payments: Array<{
+    payment_id: string;
+    display_id?: string | null;
+    amount?: number | null;
+    payment_method?: string | null;
+    reference_no?: string | null;
+    paid_at?: string | null;
+    notes?: string | null;
+  }>;
+  summary: {
+    subtotal: number;
+    amount_paid: number;
+    balance: number;
+  };
+};
 
 const PAYMENT_METHODS = [
   "cash",
@@ -66,8 +112,28 @@ const formatDate = (dateString: string | null | undefined) => {
   }
 };
 
+const formatDescription = (
+  description: string | null | undefined,
+  treatmentName: string | null | undefined,
+) => {
+  const raw = String(description || treatmentName || "").trim();
+  if (!raw) return "No description";
+
+  return raw
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .split(" ")
+    .map((word) =>
+      word.length <= 2
+        ? word.toUpperCase()
+        : word.charAt(0).toUpperCase() + word.slice(1).toLowerCase(),
+    )
+    .join(" ");
+};
+
 export default function InvoiceTableClient({
   invoices,
+  initialBreakdowns = {},
 }: InvoiceTableClientProps) {
   const [invoiceRows, setInvoiceRows] = useState(invoices);
   const [searchTerm, setSearchTerm] = useState("");
@@ -87,10 +153,86 @@ export default function InvoiceTableClient({
   const [paymentNotes, setPaymentNotes] = useState("");
   const [payError, setPayError] = useState<string | null>(null);
   const [isSubmittingPayment, setIsSubmittingPayment] = useState(false);
+  const [expandedBillId, setExpandedBillId] = useState<string | null>(null);
+  const [isBreakdownLoading, setIsBreakdownLoading] = useState(false);
+  const [breakdownError, setBreakdownError] = useState<string | null>(null);
+  const [breakdownData, setBreakdownData] =
+    useState<InvoiceBreakdownData | null>(null);
+  const [breakdownCache, setBreakdownCache] = useState<
+    Record<string, InvoiceBreakdownData>
+  >(() => {
+    const seeded: Record<string, InvoiceBreakdownData> = {};
+
+    invoices.forEach((invoice) => {
+      const billId = String(invoice.bill_id || "").trim();
+      if (!billId || !initialBreakdowns[billId]) return;
+
+      seeded[billId] = {
+        bill: {
+          bill_id: billId,
+          display_id: invoice.display_id || null,
+          total_amount: invoice.total_amount ?? null,
+          amount_paid: invoice.amount_paid ?? null,
+          balance:
+            typeof invoice.total_amount === "number" &&
+            typeof invoice.amount_paid === "number"
+              ? Math.max(invoice.total_amount - invoice.amount_paid, 0)
+              : null,
+          payment_status: invoice.payment_status || null,
+          issued_at: invoice.issued_at || null,
+          due_date: invoice.due_date || null,
+          patients: invoice.patients || null,
+          appointments: invoice.appointments || null,
+        },
+        items: initialBreakdowns[billId].items,
+        payments: initialBreakdowns[billId].payments,
+        summary: initialBreakdowns[billId].summary,
+      };
+    });
+
+    return seeded;
+  });
 
   useEffect(() => {
     setInvoiceRows(invoices);
   }, [invoices]);
+
+  useEffect(() => {
+    setBreakdownCache((prev) => {
+      const next = { ...prev };
+
+      invoices.forEach((invoice) => {
+        const billId = String(invoice.bill_id || "").trim();
+        if (!billId || !initialBreakdowns[billId]) return;
+
+        if (!next[billId]) {
+          next[billId] = {
+            bill: {
+              bill_id: billId,
+              display_id: invoice.display_id || null,
+              total_amount: invoice.total_amount ?? null,
+              amount_paid: invoice.amount_paid ?? null,
+              balance:
+                typeof invoice.total_amount === "number" &&
+                typeof invoice.amount_paid === "number"
+                  ? Math.max(invoice.total_amount - invoice.amount_paid, 0)
+                  : null,
+              payment_status: invoice.payment_status || null,
+              issued_at: invoice.issued_at || null,
+              due_date: invoice.due_date || null,
+              patients: invoice.patients || null,
+              appointments: invoice.appointments || null,
+            },
+            items: initialBreakdowns[billId].items,
+            payments: initialBreakdowns[billId].payments,
+            summary: initialBreakdowns[billId].summary,
+          };
+        }
+      });
+
+      return next;
+    });
+  }, [invoices, initialBreakdowns]);
 
   const openPayModal = (
     invoice: BillRecord & {
@@ -195,6 +337,10 @@ export default function InvoiceTableClient({
         ),
       );
 
+      if (breakdownData?.bill?.bill_id === updatedBill.bill_id) {
+        await loadInvoiceBreakdown(updatedBill.bill_id);
+      }
+
       setIsPayModalOpen(false);
       setSelectedInvoice(null);
     } catch (error) {
@@ -204,6 +350,57 @@ export default function InvoiceTableClient({
     } finally {
       setIsSubmittingPayment(false);
     }
+  };
+
+  const loadInvoiceBreakdown = async (billId: string) => {
+    setIsBreakdownLoading(true);
+    setBreakdownError(null);
+
+    try {
+      const response = await fetch(`/api/billing/invoices/${billId}`, {
+        cache: "no-store",
+      });
+      const payload = await response.json();
+
+      if (!response.ok || !payload?.success) {
+        throw new Error(payload?.error || "Failed to load invoice breakdown.");
+      }
+
+      const loadedData = payload.data as InvoiceBreakdownData;
+      setBreakdownData(loadedData);
+      setBreakdownCache((prev) => ({
+        ...prev,
+        [billId]: loadedData,
+      }));
+    } catch (error) {
+      setBreakdownData(null);
+      setBreakdownError(
+        error instanceof Error
+          ? error.message
+          : "Failed to load invoice breakdown.",
+      );
+    } finally {
+      setIsBreakdownLoading(false);
+    }
+  };
+
+  const toggleBreakdown = async (billId: string) => {
+    if (expandedBillId === billId) {
+      setExpandedBillId(null);
+      setBreakdownError(null);
+      return;
+    }
+
+    setExpandedBillId(billId);
+
+    const cachedData = breakdownCache[billId];
+    if (cachedData) {
+      setBreakdownData(cachedData);
+      setBreakdownError(null);
+      return;
+    }
+
+    await loadInvoiceBreakdown(billId);
   };
 
   const filteredAndSortedInvoices = useMemo(() => {
@@ -388,61 +585,282 @@ export default function InvoiceTableClient({
                     balance > 0 &&
                     !["paid", "waived", "refunded"].includes(normalizedStatus);
 
+                  const isExpanded = expandedBillId === invoice.bill_id;
+
                   return (
-                    <tr
-                      key={invoice.bill_id}
-                      className="border-b border-gray-300 hover:bg-gray-50 transition-colors"
-                    >
-                      <td className="px-6 py-4 text-sm font-semibold text-black">
-                        {invoice.display_id
-                          ? invoice.display_id
-                          : invoice.bill_id
-                            ? invoice.bill_id.substring(0, 8)
+                    <React.Fragment key={invoice.bill_id}>
+                      <tr
+                        onClick={() =>
+                          invoice.bill_id && toggleBreakdown(invoice.bill_id)
+                        }
+                        className="cursor-pointer border-b border-gray-300 hover:bg-gray-50 transition-colors"
+                      >
+                        <td className="px-6 py-4 text-sm font-semibold text-black">
+                          <span className="rounded px-1 py-0.5 text-left font-semibold text-blue-700 underline underline-offset-2">
+                            {invoice.display_id
+                              ? invoice.display_id
+                              : invoice.bill_id
+                                ? invoice.bill_id.substring(0, 8)
+                                : "N/A"}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 text-sm text-gray-700">
+                          {invoice.patients
+                            ? `${invoice.patients.first_name} ${invoice.patients.last_name}`
                             : "N/A"}
-                      </td>
-                      <td className="px-6 py-4 text-sm text-gray-700">
-                        {invoice.patients
-                          ? `${invoice.patients.first_name} ${invoice.patients.last_name}`
-                          : "N/A"}
-                      </td>
-                      <td className="px-6 py-4 text-sm text-gray-700">
-                        {invoice.appointments?.type
-                          ? prettifyEnumLabel(invoice.appointments.type)
-                          : "N/A"}
-                      </td>
-                      <td className="px-6 py-4 text-sm text-right text-black font-medium">
-                        {formatAmount(totalAmount)}
-                      </td>
-                      <td className="px-6 py-4 text-sm text-right text-green-600 font-medium">
-                        {formatAmount(amountPaid)}
-                      </td>
-                      <td className="px-6 py-4 text-sm text-right text-red-600 font-medium">
-                        {formatAmount(balance)}
-                      </td>
-                      <td className="px-6 py-4 text-center">
-                        <span
-                          className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${getStatusColor(invoice.payment_status)}`}
-                        >
-                          {invoice.payment_status || "Unknown"}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 text-sm text-gray-700">
-                        {formatDate(invoice.issued_at)}
-                      </td>
-                      <td className="px-6 py-4 text-sm text-gray-700">
-                        {formatDate(invoice.due_date)}
-                      </td>
-                      <td className="px-6 py-4 text-center">
-                        <button
-                          type="button"
-                          onClick={() => openPayModal(invoice)}
-                          disabled={!canCollectPayment}
-                          className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-gray-300"
-                        >
-                          Pay
-                        </button>
-                      </td>
-                    </tr>
+                        </td>
+                        <td className="px-6 py-4 text-sm text-gray-700">
+                          {invoice.appointments?.type
+                            ? prettifyEnumLabel(invoice.appointments.type)
+                            : "N/A"}
+                        </td>
+                        <td className="px-6 py-4 text-sm text-right text-black font-medium">
+                          {formatAmount(totalAmount)}
+                        </td>
+                        <td className="px-6 py-4 text-sm text-right text-green-600 font-medium">
+                          {formatAmount(amountPaid)}
+                        </td>
+                        <td className="px-6 py-4 text-sm text-right text-red-600 font-medium">
+                          {formatAmount(balance)}
+                        </td>
+                        <td className="px-6 py-4 text-center">
+                          <span
+                            className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${getStatusColor(invoice.payment_status)}`}
+                          >
+                            {invoice.payment_status || "Unknown"}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 text-sm text-gray-700">
+                          {formatDate(invoice.issued_at)}
+                        </td>
+                        <td className="px-6 py-4 text-sm text-gray-700">
+                          {formatDate(invoice.due_date)}
+                        </td>
+                        <td className="px-6 py-4 text-center">
+                          <button
+                            type="button"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              openPayModal(invoice);
+                            }}
+                            disabled={!canCollectPayment}
+                            className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-gray-300"
+                          >
+                            Pay
+                          </button>
+                        </td>
+                      </tr>
+                      {isExpanded && (
+                        <tr className="border-b border-gray-300 bg-slate-50">
+                          <td colSpan={10} className="px-6 py-5">
+                            {isBreakdownLoading ? (
+                              <div className="py-6 text-center text-sm text-gray-600">
+                                Loading invoice details...
+                              </div>
+                            ) : breakdownError ? (
+                              <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                                {breakdownError}
+                              </div>
+                            ) : breakdownData?.bill?.bill_id ===
+                              invoice.bill_id ? (
+                              <div className="space-y-4">
+                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+                                  <div className="rounded-lg border border-gray-200 bg-white p-3">
+                                    <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                                      Subtotal
+                                    </p>
+                                    <p className="mt-1 text-sm font-semibold text-black">
+                                      {formatAmount(
+                                        breakdownData.summary.subtotal,
+                                      )}
+                                    </p>
+                                  </div>
+                                  <div className="rounded-lg border border-gray-200 bg-white p-3">
+                                    <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                                      Paid
+                                    </p>
+                                    <p className="mt-1 text-sm font-semibold text-green-700">
+                                      {formatAmount(
+                                        breakdownData.summary.amount_paid,
+                                      )}
+                                    </p>
+                                  </div>
+                                  <div className="rounded-lg border border-gray-200 bg-white p-3">
+                                    <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                                      Balance
+                                    </p>
+                                    <p className="mt-1 text-sm font-semibold text-red-700">
+                                      {formatAmount(
+                                        breakdownData.summary.balance,
+                                      )}
+                                    </p>
+                                  </div>
+                                  <div className="rounded-lg border border-gray-200 bg-white p-3">
+                                    <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                                      Status
+                                    </p>
+                                    <p className="mt-1 text-sm font-semibold text-black">
+                                      {prettifyEnumLabel(
+                                        String(
+                                          breakdownData.bill.payment_status ||
+                                            "unknown",
+                                        ),
+                                      )}
+                                    </p>
+                                  </div>
+                                </div>
+
+                                <div className="rounded-lg border border-gray-200 bg-white">
+                                  <div className="border-b border-gray-200 px-4 py-3 text-sm font-semibold text-black">
+                                    Line Items
+                                  </div>
+                                  <div className="overflow-x-auto">
+                                    <table className="w-full min-w-[720px]">
+                                      <thead>
+                                        <tr className="bg-gray-50 border-b border-gray-200">
+                                          <th className="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
+                                            Item ID
+                                          </th>
+                                          <th className="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
+                                            Description
+                                          </th>
+                                          <th className="px-4 py-2 text-right text-xs font-semibold uppercase tracking-wide text-gray-500">
+                                            Qty
+                                          </th>
+                                          <th className="px-4 py-2 text-right text-xs font-semibold uppercase tracking-wide text-gray-500">
+                                            Unit Price
+                                          </th>
+                                          <th className="px-4 py-2 text-right text-xs font-semibold uppercase tracking-wide text-gray-500">
+                                            Line Total
+                                          </th>
+                                        </tr>
+                                      </thead>
+                                      <tbody>
+                                        {breakdownData.items.length === 0 ? (
+                                          <tr>
+                                            <td
+                                              colSpan={5}
+                                              className="px-4 py-6 text-center text-sm text-gray-600"
+                                            >
+                                              No line items found.
+                                            </td>
+                                          </tr>
+                                        ) : (
+                                          breakdownData.items.map((item) => (
+                                            <tr
+                                              key={item.item_id}
+                                              className="border-b border-gray-100"
+                                            >
+                                              <td className="px-4 py-2 text-sm text-black">
+                                                {item.display_id ||
+                                                  item.item_id.slice(0, 8)}
+                                              </td>
+                                              <td className="px-4 py-2 text-sm text-gray-700">
+                                                <span className="block max-w-xs whitespace-normal break-words leading-5">
+                                                  {formatDescription(
+                                                    item.description,
+                                                    item.treatments
+                                                      ?.treatment_name,
+                                                  )}
+                                                </span>
+                                              </td>
+                                              <td className="px-4 py-2 text-right text-sm text-gray-700">
+                                                {item.quantity}
+                                              </td>
+                                              <td className="px-4 py-2 text-right text-sm text-gray-700">
+                                                {formatAmount(item.unit_price)}
+                                              </td>
+                                              <td className="px-4 py-2 text-right text-sm font-semibold text-black">
+                                                {formatAmount(item.line_total)}
+                                              </td>
+                                            </tr>
+                                          ))
+                                        )}
+                                      </tbody>
+                                    </table>
+                                  </div>
+                                </div>
+
+                                <div className="rounded-lg border border-gray-200 bg-white">
+                                  <div className="border-b border-gray-200 px-4 py-3 text-sm font-semibold text-black">
+                                    Payments
+                                  </div>
+                                  <div className="overflow-x-auto">
+                                    <table className="w-full min-w-[720px]">
+                                      <thead>
+                                        <tr className="bg-gray-50 border-b border-gray-200">
+                                          <th className="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
+                                            Payment ID
+                                          </th>
+                                          <th className="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
+                                            Date
+                                          </th>
+                                          <th className="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
+                                            Method
+                                          </th>
+                                          <th className="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
+                                            Reference
+                                          </th>
+                                          <th className="px-4 py-2 text-right text-xs font-semibold uppercase tracking-wide text-gray-500">
+                                            Amount
+                                          </th>
+                                        </tr>
+                                      </thead>
+                                      <tbody>
+                                        {breakdownData.payments.length === 0 ? (
+                                          <tr>
+                                            <td
+                                              colSpan={5}
+                                              className="px-4 py-6 text-center text-sm text-gray-600"
+                                            >
+                                              No payments yet.
+                                            </td>
+                                          </tr>
+                                        ) : (
+                                          breakdownData.payments.map(
+                                            (payment) => (
+                                              <tr
+                                                key={payment.payment_id}
+                                                className="border-b border-gray-100"
+                                              >
+                                                <td className="px-4 py-2 text-sm text-black">
+                                                  {payment.display_id ||
+                                                    payment.payment_id.slice(
+                                                      0,
+                                                      8,
+                                                    )}
+                                                </td>
+                                                <td className="px-4 py-2 text-sm text-gray-700">
+                                                  {formatDate(payment.paid_at)}
+                                                </td>
+                                                <td className="px-4 py-2 text-sm text-gray-700">
+                                                  {prettifyEnumLabel(
+                                                    String(
+                                                      payment.payment_method ||
+                                                        "-",
+                                                    ),
+                                                  )}
+                                                </td>
+                                                <td className="px-4 py-2 text-sm text-gray-700">
+                                                  {payment.reference_no || "-"}
+                                                </td>
+                                                <td className="px-4 py-2 text-right text-sm font-semibold text-green-700">
+                                                  {formatAmount(payment.amount)}
+                                                </td>
+                                              </tr>
+                                            ),
+                                          )
+                                        )}
+                                      </tbody>
+                                    </table>
+                                  </div>
+                                </div>
+                              </div>
+                            ) : null}
+                          </td>
+                        </tr>
+                      )}
+                    </React.Fragment>
                   );
                 })
               ) : (
