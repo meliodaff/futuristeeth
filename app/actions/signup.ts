@@ -34,11 +34,15 @@ function generateOtpCode(): string {
   return Math.floor(100000 + Math.random() * 900000).toString();
 }
 
-// ✅ Admin client uses SERVICE ROLE KEY — can confirm emails, bypass RLS
+// ✅ Admin client using secret key
 function createAdminClient() {
+  const secretKey = process.env.SUPABASE_SECRET_KEY;
+  if (!secretKey) {
+    throw new Error("SUPABASE_SECRET_KEY is not set in environment variables");
+  }
   return createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    secretKey,
     {
       auth: {
         autoRefreshToken: false,
@@ -175,17 +179,14 @@ export async function verifyOtpAction(email: string, code: string) {
 
 /**
  * Creates patient account after OTP verification.
- *
- * ✅ Uses admin client to create Supabase Auth user with email_confirm: true
- *    — OTP already verified the email so no need for Supabase email confirmation
- * ✅ Patient can immediately log in after signup
+ * ✅ Uses admin client with secret key to create auth user with email already confirmed
+ * ✅ OTP already verified email — no need for Supabase email confirmation
  */
 export async function createPatientAccountAction(
   formData: SignupFormData,
   email: string
 ) {
   const supabase = await createServerSupabaseClient();
-  const adminClient = createAdminClient();
 
   try {
     // Double-check email not already registered
@@ -199,13 +200,13 @@ export async function createPatientAccountAction(
       return { error: "Email already registered" };
     }
 
-    // ✅ Create Supabase Auth user via admin API
-    // email_confirm: true — skips email confirmation since OTP already verified it
+    // ✅ Use admin client to create auth user with email_confirm: true
+    const adminClient = createAdminClient();
     const { data: authData, error: authError } =
       await adminClient.auth.admin.createUser({
         email,
         password: formData.password,
-        email_confirm: true, // ✅ KEY: marks email as already confirmed
+        email_confirm: true, // ✅ OTP already verified — mark as confirmed
         user_metadata: {
           role: "patient",
           first_name: formData.firstName,
@@ -225,13 +226,11 @@ export async function createPatientAccountAction(
     const userId = authData.user.id;
     const now = new Date().toISOString();
 
-    // Normalize phone to 09XXXXXXXXX
     let phone = formData.phone;
     if (phone.startsWith("+63")) {
       phone = "0" + phone.slice(3);
     }
 
-    // Insert into users table
     const { error: userInsertError } = await supabase.from("users").insert({
       user_id: userId,
       email,
@@ -248,7 +247,6 @@ export async function createPatientAccountAction(
       return { error: `Failed to create user record: ${userInsertError.message}` };
     }
 
-    // Insert into patients table
     const normalizedGender = normalizeGender(formData.gender);
 
     const { data: patientData, error: patientInsertError } = await supabase

@@ -2,7 +2,6 @@
 
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { IoSettings, IoLogOut, IoNotifications, IoMoon } from "react-icons/io5";
 import { FaSun } from "react-icons/fa";
 import { createBrowserClient } from "@supabase/ssr";
@@ -18,7 +17,6 @@ export default function Header({
   dateFormatted,
   profileImage,
 }: HeaderProps) {
-  const router = useRouter();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState(false);
@@ -35,7 +33,6 @@ export default function Header({
 
   const unreadCount = mockNotifications.filter((n) => !n.read).length;
 
-  // Live clock
   useEffect(() => {
     const updateTime = () => {
       const now = new Date();
@@ -53,7 +50,6 @@ export default function Header({
     return () => clearInterval(interval);
   }, []);
 
-  // Close dropdowns on outside click
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
@@ -67,19 +63,33 @@ export default function Header({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // ✅ Logout using browser Supabase client directly — no API route needed
+  // ✅ Logout — signs out locally, clears cookies, hard replaces to /login
   const handleLogout = async () => {
     setIsLoggingOut(true);
     setIsDropdownOpen(false);
 
-    const supabase = createBrowserClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
-    );
+    try {
+      const supabase = createBrowserClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
+      );
 
-    await supabase.auth.signOut();
-    router.push("/login");
-    router.refresh();
+      // Sign out locally — clears the in-memory session
+      await supabase.auth.signOut({ scope: "local" });
+
+      // Manually clear all Supabase auth cookies
+      document.cookie.split(";").forEach((c) => {
+        const name = c.trim().split("=")[0];
+        if (name.includes("sb-") || name.includes("supabase")) {
+          document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
+        }
+      });
+    } catch (err) {
+      console.error("Logout error:", err);
+    } finally {
+      // Replace so back button won't return to patient page
+      window.location.replace("/login");
+    }
   };
 
   return (
@@ -87,16 +97,13 @@ export default function Header({
       <div className="px-4 sm:px-6 md:px-8 py-3">
         <div className="flex items-center justify-between gap-4">
 
-          {/* LEFT: greeting */}
           <div className="flex-1">
             <p className="text-sm font-semibold text-gray-800 hidden sm:block">
               Welcome back, <span className="text-emerald-600">{patientName}</span> 👋
             </p>
           </div>
 
-          {/* RIGHT */}
           <div className="flex items-center gap-2 flex-shrink-0">
-            {/* Date & Time */}
             <div className="hidden sm:block text-right">
               <p className="text-xs font-semibold text-black">{dateFormatted}</p>
               <p className="text-xs text-gray-600 font-mono">{currentTime}</p>
@@ -104,7 +111,6 @@ export default function Header({
 
             <div className="hidden sm:block w-px h-6 bg-gray-300" />
 
-            {/* Dark Mode Toggle */}
             <button
               onClick={() => setIsDarkMode(!isDarkMode)}
               className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors"
@@ -113,7 +119,6 @@ export default function Header({
               {isDarkMode ? <FaSun className="w-5 h-5 text-black" /> : <IoMoon className="w-5 h-5 text-black" />}
             </button>
 
-            {/* Notifications */}
             <div className="relative" ref={notificationRef}>
               <button
                 onClick={() => setIsNotificationOpen(!isNotificationOpen)}
@@ -150,7 +155,6 @@ export default function Header({
               )}
             </div>
 
-            {/* Profile Dropdown */}
             <div className="relative" ref={dropdownRef}>
               <button
                 onClick={() => setIsDropdownOpen(!isDropdownOpen)}
