@@ -1,0 +1,329 @@
+import nodemailer from "nodemailer";
+
+// Create transporter with improved configuration
+const createTransporter = () => {
+  const gmailUser = process.env.GMAIL_USER;
+  const gmailPassword = process.env.GMAIL_PASSWORD;
+
+  if (!gmailUser || !gmailPassword) {
+    console.error("❌ Gmail credentials not configured in .env.local");
+    console.error("   Missing:", {
+      GMAIL_USER: !gmailUser ? "❌ NOT SET" : "✓ SET",
+      GMAIL_PASSWORD: !gmailPassword ? "❌ NOT SET" : "✓ SET",
+    });
+  }
+
+  return nodemailer.createTransport({
+    service: "gmail",
+    auth: {
+      user: gmailUser,
+      // Remove spaces from app password (Gmail app passwords have spaces for readability)
+      pass: gmailPassword?.replace(/\s+/g, "") || "",
+    },
+  });
+};
+
+// Initialize transporter
+const transporter = createTransporter();
+
+/**
+ * Sends OTP email to patient
+ */
+export async function sendOtpEmail(
+  recipientEmail: string,
+  otpCode: string,
+  expiryMinutes: number = 60,
+) {
+  try {
+    // Validate environment variables
+    if (!process.env.GMAIL_USER || !process.env.GMAIL_PASSWORD) {
+      throw new Error(
+        "Email service not configured. Please set GMAIL_USER and GMAIL_PASSWORD in .env.local"
+      );
+    }
+
+    const mailOptions = {
+      from: `Futuristeeth <${process.env.GMAIL_USER}>`,
+      to: recipientEmail,
+      subject: "Your Futuristeeth OTP Code - Patient Signup",
+      html: `
+        <!DOCTYPE html>
+        <html lang="en">
+          <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <style>
+              body {
+                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+                background-color: #f5f5f5;
+                margin: 0;
+                padding: 20px;
+              }
+              .container {
+                max-width: 600px;
+                margin: 0 auto;
+                background-color: white;
+                border-radius: 12px;
+                overflow: hidden;
+                box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+              }
+              .header {
+                background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+                color: white;
+                padding: 30px;
+                text-align: center;
+              }
+              .header h1 {
+                margin: 0;
+                font-size: 28px;
+                font-weight: bold;
+              }
+              .header p {
+                margin: 5px 0 0 0;
+                opacity: 0.9;
+                font-size: 14px;
+              }
+              .content {
+                padding: 40px 30px;
+              }
+              .greeting {
+                font-size: 16px;
+                color: #333;
+                margin-bottom: 20px;
+              }
+              .otp-section {
+                background-color: #f0fdf4;
+                border: 2px solid #10b981;
+                border-radius: 8px;
+                padding: 25px;
+                text-align: center;
+                margin: 30px 0;
+              }
+              .otp-label {
+                font-size: 12px;
+                color: #059669;
+                font-weight: 600;
+                text-transform: uppercase;
+                letter-spacing: 1px;
+                margin-bottom: 10px;
+              }
+              .otp-code {
+                font-size: 48px;
+                font-weight: bold;
+                color: #10b981;
+                font-family: 'Courier New', monospace;
+                letter-spacing: 8px;
+                margin: 0;
+              }
+              .expiry {
+                font-size: 14px;
+                color: #666;
+                margin-top: 15px;
+              }
+              .instructions {
+                background-color: #fef3c7;
+                border-left: 4px solid #f59e0b;
+                padding: 15px;
+                border-radius: 4px;
+                margin: 25px 0;
+                font-size: 14px;
+                color: #333;
+              }
+              .instructions ol {
+                margin: 10px 0;
+                padding-left: 20px;
+              }
+              .instructions li {
+                margin: 5px 0;
+              }
+              .security-note {
+                font-size: 12px;
+                color: #666;
+                background-color: #f9fafb;
+                padding: 15px;
+                border-radius: 4px;
+                margin-top: 25px;
+              }
+              .security-note ul {
+                margin: 10px 0;
+                padding-left: 20px;
+              }
+              .security-note li {
+                margin: 5px 0;
+              }
+              .footer {
+                background-color: #f9fafb;
+                padding: 20px 30px;
+                text-align: center;
+                font-size: 12px;
+                color: #666;
+                border-top: 1px solid #e5e7eb;
+              }
+              .footer p {
+                margin: 5px 0;
+              }
+              a {
+                color: #10b981;
+                text-decoration: none;
+              }
+              a:hover {
+                text-decoration: underline;
+              }
+            </style>
+          </head>
+          <body>
+            <div class="container">
+              <!-- Header -->
+              <div class="header">
+                <h1>🦷 Futuristeeth</h1>
+                <p>Your Smile, Our Priority</p>
+              </div>
+
+              <!-- Content -->
+              <div class="content">
+                <p class="greeting">
+                  Welcome to Futuristeeth! 👋
+                </p>
+
+                <p>
+                  Thank you for signing up. To complete your account creation, please use the OTP code below:
+                </p>
+
+                <!-- OTP Section -->
+                <div class="otp-section">
+                  <div class="otp-label">Your One-Time Password</div>
+                  <p class="otp-code">${otpCode}</p>
+                  <p class="expiry">
+                    ⏱️ This code expires in <strong>${expiryMinutes} minutes</strong>
+                  </p>
+                </div>
+
+                <!-- Instructions -->
+                <div class="instructions">
+                  <strong>📋 How to use this code:</strong>
+                  <ol>
+                    <li>Return to the signup page</li>
+                    <li>Enter the 6-digit code above</li>
+                    <li>Click "Verify" to complete signup</li>
+                  </ol>
+                </div>
+
+                <!-- Security Note -->
+                <div class="security-note">
+                  <strong>🔒 Security Reminder:</strong> 
+                  <ul>
+                    <li>Never share this OTP with anyone</li>
+                    <li>Futuristeeth staff will never ask for your OTP</li>
+                    <li>If you didn't request this code, please ignore this email</li>
+                  </ul>
+                </div>
+
+                <p style="margin-top: 25px; font-size: 14px; color: #666;">
+                  Questions? Visit our <a href="https://futuristeeth.com/help">Help Center</a> or contact us at <a href="mailto:support@futuristeeth.com">support@futuristeeth.com</a>
+                </p>
+              </div>
+
+              <!-- Footer -->
+              <div class="footer">
+                <p><strong>Futuristeeth Dental Clinic</strong></p>
+                <p>© 2026 Futuristeeth. All rights reserved.</p>
+                <p>
+                  <a href="#">Privacy Policy</a> | 
+                  <a href="#">Terms of Service</a>
+                </p>
+              </div>
+            </div>
+          </body>
+        </html>
+      `,
+      text: `
+Your Futuristeeth OTP Code: ${otpCode}
+
+This code expires in ${expiryMinutes} minutes.
+
+How to use:
+1. Return to the signup page
+2. Enter the 6-digit code above
+3. Click "Verify" to complete signup
+
+SECURITY REMINDER:
+- Never share this OTP with anyone
+- Futuristeeth staff will never ask for your OTP
+- If you didn't request this code, please ignore this email
+
+Questions? Contact support@futuristeeth.com
+      `,
+    };
+
+    const info = await transporter.sendMail(mailOptions);
+    console.log("✅ OTP email sent successfully:", info.messageId);
+    return { success: true, messageId: info.messageId };
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    console.error("❌ Failed to send OTP email:", errorMessage);
+
+    // Provide helpful error messages
+    if (errorMessage.includes("404")) {
+      return {
+        success: false,
+        error:
+          "Gmail SMTP service error. Please check your email configuration.",
+      };
+    } else if (
+      errorMessage.includes("authentication") ||
+      errorMessage.includes("credentials") ||
+      errorMessage.includes("invalid")
+    ) {
+      return {
+        success: false,
+        error:
+          "Invalid Gmail credentials. Please verify GMAIL_USER and GMAIL_PASSWORD in .env.local",
+      };
+    } else if (errorMessage.includes("not configured")) {
+      return {
+        success: false,
+        error: "Email service not configured. Please set Gmail credentials.",
+      };
+    } else {
+      return {
+        success: false,
+        error: "Failed to send email. Please try again in a moment.",
+      };
+    }
+  }
+}
+
+/**
+ * Test email configuration
+ */
+export async function testEmailConnection() {
+  try {
+    if (!process.env.GMAIL_USER || !process.env.GMAIL_PASSWORD) {
+      return {
+        success: false,
+        error: "Gmail credentials not set in .env.local",
+        details: {
+          GMAIL_USER: process.env.GMAIL_USER ? "✓ SET" : "❌ NOT SET",
+          GMAIL_PASSWORD: process.env.GMAIL_PASSWORD ? "✓ SET" : "❌ NOT SET",
+        },
+      };
+    }
+
+    await transporter.verify();
+    console.log("✅ Email service is configured correctly");
+    return {
+      success: true,
+      message: "Email service is working",
+      email: process.env.GMAIL_USER,
+    };
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    console.error("❌ Email service configuration failed:", errorMessage);
+
+    return {
+      success: false,
+      error: "Email service configuration failed",
+      details: errorMessage,
+    };
+  }
+}

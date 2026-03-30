@@ -17,22 +17,34 @@ export default async function DashboardPageServer() {
     );
   }
 
-  // Fetch all data in parallel
-  const [appointments, patients, outstandingBills, billingStats] =
+  const [appointments, patients, outstandingBills, billingStats, allAppointments] =
     await Promise.all([
       getUpcomingAppointments(supabase),
       getPatients(supabase),
       getOutstandingBills(supabase),
       getBillingStats(supabase),
+      getAppointments(supabase),
     ]);
 
-  // Calculate stats
-  const allAppointments = await getAppointments(supabase);
+  // This month stats
+  const now = new Date();
+  const thisMonthStart = new Date(now.getFullYear(), now.getMonth(), 1).toLocaleDateString("en-CA");
+  const thisMonthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0).toLocaleDateString("en-CA");
+
+  const thisMonthAppointments = allAppointments.filter(a =>
+    a.appointment_date >= thisMonthStart && a.appointment_date <= thisMonthEnd
+  );
+
   const statsData = {
     totalAppointments: allAppointments.length,
     totalPatients: patients.length,
     outstandingBills: billingStats.totalOutstanding,
-    pendingAppointments: appointments.length,
+    pendingAppointments: allAppointments.filter(a => a.status === "pending").length,
+    thisMonthTotal: thisMonthAppointments.length,
+    thisMonthConfirmed: thisMonthAppointments.filter(a => a.status === "confirmed").length,
+    thisMonthPending: thisMonthAppointments.filter(a => a.status === "pending").length,
+    thisMonthCompleted: thisMonthAppointments.filter(a => a.status === "completed").length,
+    thisMonthCancelled: thisMonthAppointments.filter(a => a.status === "cancelled").length,
   };
 
   return (

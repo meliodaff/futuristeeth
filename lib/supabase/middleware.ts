@@ -2,10 +2,15 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 export async function updateSession(request: NextRequest) {
+  const pathname = request.nextUrl.pathname;
+
+  // Skip middleware for logout page
+  if (pathname.startsWith("/logout")) {
+    return NextResponse.next();
+  }
+
   let response = NextResponse.next({
-    request: {
-      headers: request.headers,
-    },
+    request: { headers: request.headers },
   });
 
   const supabase = createServerClient(
@@ -37,14 +42,9 @@ export async function updateSession(request: NextRequest) {
     },
   );
 
-  // Refresh session if needed
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { data: { user } } = await supabase.auth.getUser();
 
-  const pathname = request.nextUrl.pathname;
-
-  // 1. Unauthenticated users — redirect to login
+  // 1. Unauthenticated — redirect protected routes to login
   if (
     !user &&
     (pathname.startsWith("/doctor") ||
@@ -54,7 +54,7 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
 
-  // 2. Authenticated users — check role-based access
+  // 2. Authenticated — role-based access
   if (user) {
     const { data: userData } = await supabase
       .from("users")
@@ -64,51 +64,23 @@ export async function updateSession(request: NextRequest) {
 
     const role = userData?.role;
 
-    // Doctor trying to access receptionist or patient pages
     if (role === "doctor" && !pathname.startsWith("/doctor")) {
-      if (
-        pathname.startsWith("/receptionist") ||
-        pathname.startsWith("/patient")
-      ) {
+      if (pathname.startsWith("/receptionist") || pathname.startsWith("/patient"))
         return NextResponse.redirect(new URL("/doctor/home", request.url));
-      }
     }
 
-    // Receptionist trying to access doctor or patient pages
     if (role === "receptionist" && !pathname.startsWith("/receptionist")) {
-      if (pathname.startsWith("/doctor") || pathname.startsWith("/patient")) {
-        return NextResponse.redirect(
-          new URL("/receptionist/dashboard", request.url),
-        );
-      }
+      if (pathname.startsWith("/doctor") || pathname.startsWith("/patient"))
+        return NextResponse.redirect(new URL("/receptionist/home", request.url));
     }
 
-    // Patient trying to access doctor or receptionist pages
     if (role === "patient" && !pathname.startsWith("/patient")) {
-      if (
-        pathname.startsWith("/doctor") ||
-        pathname.startsWith("/receptionist")
-      ) {
-        return NextResponse.redirect(
-          new URL("/patient/dashboard", request.url),
-        );
-      }
+      if (pathname.startsWith("/doctor") || pathname.startsWith("/receptionist"))
+        return NextResponse.redirect(new URL("/patient/home", request.url));
     }
 
-    // Authenticated user visiting /login — redirect to their dashboard
-    if (pathname === "/login") {
-      if (role === "doctor") {
-        return NextResponse.redirect(new URL("/doctor/home", request.url));
-      } else if (role === "receptionist") {
-        return NextResponse.redirect(
-          new URL("/receptionist/home", request.url),
-        );
-      } else if (role === "patient") {
-        return NextResponse.redirect(
-          new URL("/patient/dashboard", request.url),
-        );
-      }
-    }
+    // ✅ DO NOT redirect /login — let the login page handle already-logged-in users
+    // This prevents the logout loop where middleware keeps sending back to dashboard
   }
 
   return response;

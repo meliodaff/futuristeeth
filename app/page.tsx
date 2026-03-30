@@ -42,7 +42,15 @@ const values: IconItem[] = [
     title: "Passion",
     description: "We treat every patient with genuine care and compassion.",
     icon: (
-      <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2">
+      <svg
+        viewBox="0 0 24 24"
+        className="h-7 w-7"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
         <path d="M12 21s-7-4.35-9.5-8C.2 9.44 2.25 5 6.5 5A5.4 5.4 0 0 1 12 8a5.4 5.4 0 0 1 5.5-3C21.75 5 23.8 9.44 21.5 13c-2.5 3.65-9.5 8-9.5 8Z" />
       </svg>
     ),
@@ -51,7 +59,15 @@ const values: IconItem[] = [
     title: "Excellence",
     description: "Committed to delivering the highest quality dental services.",
     icon: (
-      <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2">
+      <svg
+        viewBox="0 0 24 24"
+        className="h-7 w-7"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
         <circle cx="12" cy="8" r="4" />
         <path d="m8.5 12.5-1 8 4.5-2 4.5 2-1-8" />
       </svg>
@@ -61,7 +77,15 @@ const values: IconItem[] = [
     title: "Proficiency",
     description: "Experienced team with advanced dental expertise.",
     icon: (
-      <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2">
+      <svg
+        viewBox="0 0 24 24"
+        className="h-7 w-7"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
         <circle cx="8" cy="9" r="3" />
         <circle cx="16" cy="9" r="3" />
         <path d="M2.5 20a5.5 5.5 0 0 1 11 0" />
@@ -73,7 +97,15 @@ const values: IconItem[] = [
     title: "Trust",
     description: "Your oral health and safety are always our top priorities.",
     icon: (
-      <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="2">
+      <svg
+        viewBox="0 0 24 24"
+        className="h-7 w-7"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
         <path d="M12 3 5 6v6c0 4.9 3.2 7.8 7 9 3.8-1.2 7-4.1 7-9V6l-7-3Z" />
       </svg>
     ),
@@ -192,8 +224,14 @@ function ValueCard({ item, index }: { item: IconItem; index: number }) {
     <article className={cardHoverClass} style={{ animationDelay: `${index * 100}ms` }}>
       <div className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-[#26cfc630] blur-2xl transition-all duration-500 group-hover:scale-125" />
       <div className="pointer-events-none absolute inset-0 translate-y-full bg-[linear-gradient(160deg,transparent_0%,#65eeed22_50%,transparent_100%)] transition-transform duration-700 group-hover:translate-y-0" />
-      <div className="relative mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#ffcd08] text-[#0b5759] shadow-[0_0_0_6px_#ffcd0824] transition-transform duration-500 group-hover:scale-110 group-hover:rotate-6">
-        {item.icon}
+      <div className="relative mb-6 h-[4.2rem] w-[4.2rem]">
+        <div className="pointer-events-none absolute -inset-1 rounded-[1.25rem] bg-[radial-gradient(circle_at_20%_20%,#fff8bf70_0%,transparent_62%)]" />
+        <div className="pointer-events-none absolute -right-1 -top-1 h-3 w-3 rounded-full bg-white/70 blur-[0.6px]" />
+        <div className="pointer-events-none absolute -left-1 bottom-1 h-2.5 w-2.5 rounded-full bg-[#3fe7de]/70" />
+        <div className="relative flex h-full w-full items-center justify-center rounded-[1.2rem] border border-[#ffe3809e] bg-[linear-gradient(145deg,#ffe36f_0%,#ffcd08_58%,#f3b300_100%)] text-[#0b5759] shadow-[0_0_0_6px_#ffcd081f,0_16px_30px_-18px_#f2ba00] transition-all duration-500 group-hover:-translate-y-1 group-hover:scale-110 group-hover:rotate-6">
+          <div className="pointer-events-none absolute inset-0 rounded-[1.2rem] bg-[radial-gradient(circle_at_30%_22%,#ffffff8f_0%,transparent_50%)]" />
+          <div className="relative z-10 drop-shadow-[0_6px_10px_#e39e002d]">{item.icon}</div>
+        </div>
       </div>
       <h3 className="mb-4 text-[1.65rem] font-extrabold tracking-tight text-[#ecf4f5] md:text-[1.8rem]">{item.title}</h3>
       <p className="text-[0.95rem] font-medium leading-7 text-[#b9d2d3] md:text-base">{item.description}</p>
@@ -276,11 +314,16 @@ function HeroSection() {
       data-reveal
       className="section-enter section-enter-delay-1 scroll-mt-24 relative min-h-[78vh] overflow-hidden border-b border-[#1f7b70] bg-[radial-gradient(circle_at_45%_45%,#1f7a70_0%,#045458_62%,#03484a_100%)]"
     >
+      <div className="pointer-events-none absolute inset-0 opacity-26 [background:conic-gradient(from_210deg_at_50%_50%,#ffffff00_0deg,#82f4ef33_95deg,#ffffff00_180deg,#9ecfff2f_260deg,#ffffff00_360deg)] motion-safe:animate-[spin_38s_linear_infinite]" />
+      <div className="pointer-events-none absolute inset-0 opacity-15 [background:radial-gradient(circle_at_22%_34%,#7ff7ed3b_0%,transparent_40%),radial-gradient(circle_at_84%_60%,#afd5ff2f_0%,transparent_42%)] motion-safe:animate-pulse" />
       <div className="pointer-events-none absolute inset-0 opacity-35 [background:linear-gradient(140deg,transparent_0%,transparent_45%,#2a8e7f50_100%)]" />
+      <div className="pointer-events-none absolute left-[12%] top-[34%] h-20 w-20 rounded-full border border-[#a0f3ee44] motion-safe:animate-[ping_9s_cubic-bezier(0,0,0.2,1)_infinite]" />
+      <div className="pointer-events-none absolute right-[20%] top-[18%] h-16 w-16 rounded-xl border border-[#ffe27d4d] motion-safe:animate-[pulse_5s_ease-in-out_infinite]" />
+      <div className="pointer-events-none absolute right-[13%] top-[56%] h-12 w-12 rounded-full border border-[#89d9ff42] motion-safe:animate-[bounce_6.5s_ease-in-out_infinite]" />
       <div className="pointer-events-none absolute -left-4 top-12 h-16 w-16 rounded-full border-2 border-[#ffcd08]/35" />
       <div className="pointer-events-none absolute right-14 top-28 h-10 w-10 rotate-12 rounded-xl border-2 border-[#ffcd08]/50" />
 
-      <div className="relative mx-auto grid w-full max-w-6xl gap-10 px-5 py-18 sm:px-6 sm:py-20 lg:grid-cols-2 lg:items-center lg:py-28">
+      <div className="relative mx-auto grid w-full max-w-6xl gap-10 px-5 py-18 sm:px-6 sm:py-20 lg:grid-cols-[0.95fr_1.05fr] lg:items-center lg:gap-12 lg:py-28">
         <div>
           <p className="mb-4 text-sm font-semibold uppercase tracking-[0.24em] text-[#35e3e7] md:text-base">Futuristeeth</p>
           <h1 className="mb-5 text-[2.15rem] font-black leading-tight text-[#ffcd08] sm:text-5xl [font-family:var(--font-heading)]">
@@ -308,10 +351,11 @@ function HeroSection() {
           </div>
         </div>
 
-        <div className="relative mx-auto w-full max-w-xl">
-          <div className="absolute -inset-6 rounded-[2rem] bg-[#2ae4ea1a] blur-2xl" />
-          <div className="group relative grid aspect-[5/3] place-items-center overflow-hidden rounded-[1.75rem] border border-[#4be9eb80] bg-[linear-gradient(135deg,#5ea8ef_0%,#3d7ecf_48%,#8cb9ee_100%)] shadow-[0_22px_70px_-24px_#0f1314] transition-all duration-500 hover:-translate-y-1 hover:shadow-[0_28px_78px_-24px_#101819]">
+        <div className="relative mx-auto w-full max-w-2xl lg:max-w-none">
+          <div className="absolute -inset-7 rounded-[2rem] bg-[#2ae4ea29] blur-2xl" />
+          <div className="group relative grid aspect-[16/10] min-h-[15rem] sm:min-h-[18rem] lg:min-h-[21rem] place-items-center overflow-hidden rounded-[1.85rem] border border-[#62ecf191] bg-[linear-gradient(135deg,#5ea8ef_0%,#3d7ecf_48%,#8cb9ee_100%)] shadow-[0_26px_78px_-28px_#0f1314] transition-all duration-500 hover:-translate-y-1 hover:shadow-[0_30px_88px_-28px_#101819] lg:origin-left lg:scale-[1.03]">
             <div className="pointer-events-none absolute -inset-y-full left-0 w-full rotate-12 bg-[linear-gradient(90deg,transparent_0%,#ffffff38_50%,transparent_100%)] transition-all duration-700 group-hover:translate-y-[200%]" />
+            <div className="pointer-events-none absolute inset-0 opacity-65 [background:radial-gradient(circle_at_78%_26%,#eaf7ff88_0%,transparent_44%),radial-gradient(circle_at_18%_82%,#8ff3ff52_0%,transparent_40%)]" />
             <p className="w-full bg-[#0f2d5745] p-4 text-center text-2xl font-black text-white md:text-3xl">Hero Image Placeholder</p>
           </div>
         </div>
@@ -370,11 +414,15 @@ export default function Home() {
               ))}
             </div>
 
-            <article className="mt-20 rounded-[2rem] border border-[#32a98c] bg-[linear-gradient(160deg,#1a7f76_0%,#176862_100%)] px-8 py-14 transition-transform duration-300 hover:-translate-y-1 md:mt-24 md:px-14 md:py-16">
-              <h3 className="text-center text-3xl font-extrabold tracking-tight text-[#ffda1f] sm:text-4xl md:text-[2.5rem] [font-family:var(--font-heading)]">
+            <article className="group relative mt-20 overflow-hidden rounded-[2rem] border border-[#4ac4ad66] bg-[linear-gradient(155deg,#1f8a81_0%,#166b67_58%,#125d61_100%)] px-8 py-14 shadow-[0_26px_64px_-34px_#0a2f30] transition-all duration-500 hover:-translate-y-1 hover:border-[#73e9d8a3] hover:shadow-[0_34px_82px_-38px_#0a3335] md:mt-24 md:px-14 md:py-16">
+              <div className="pointer-events-none absolute -right-16 -top-16 h-52 w-52 rounded-full bg-[#7bece722] blur-3xl transition-all duration-500 group-hover:scale-110" />
+              <div className="pointer-events-none absolute -left-20 -bottom-20 h-56 w-56 rounded-full bg-[#ffe3811f] blur-3xl transition-all duration-500 group-hover:scale-110" />
+              <div className="pointer-events-none absolute inset-0 opacity-[0.09] [background-size:44px_44px] [background-image:linear-gradient(135deg,#b7efe92b_11%,transparent_11%,transparent_50%,#b7efe92b_50%,#b7efe92b_61%,transparent_61%,transparent)]" />
+              <div className="relative mx-auto h-1 w-24 rounded-full bg-gradient-to-r from-[#7bece7] via-[#ffe06f] to-[#7bece7]" />
+              <h3 className="mt-6 text-center text-3xl font-extrabold tracking-tight text-[#ffda1f] sm:text-4xl md:text-[2.35rem] [font-family:var(--font-heading)]">
                 Our Philosophy
               </h3>
-              <p className="mx-auto mt-6 max-w-4xl text-center text-sm font-medium leading-7 text-[#d5e5e6] md:text-base">
+              <p className="mx-auto mt-6 max-w-4xl text-center text-base font-medium leading-8 text-[#d9e8e9] md:text-[1.15rem] md:leading-9">
                 We believe exceptional dental care goes beyond treating teeth. It is about creating healthy, confident smiles that last a lifetime.
               </p>
             </article>

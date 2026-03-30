@@ -32,45 +32,47 @@ export default function DashboardClient({
     { id: "billing", label: "Billing", icon: FaFileInvoice },
   ];
 
+  const now = new Date();
+  const greeting =
+    now.getHours() < 12 ? "Good morning" : now.getHours() < 18 ? "Good afternoon" : "Good evening";
+  const dateStr = now.toLocaleDateString("en-PH", {
+    weekday: "long", year: "numeric", month: "long", day: "numeric",
+  });
+
   return (
-    <div className="space-y-4 p-6">
+    <div className="space-y-5 p-6">
 
       {/* Page Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-emerald-900">
-          Receptionist Dashboard
-        </h1>
-        <p className="mt-1 text-sm text-gray-500">
-          Manage appointments, patients, and billing
-        </p>
+      <div className="flex items-start justify-between">
+        <div>
+          <p className="text-xs text-gray-400 font-medium uppercase tracking-widest mb-1">{dateStr}</p>
+          <h1 className="text-2xl font-bold text-gray-900">{greeting} 👋</h1>
+          <p className="text-sm text-gray-500 mt-0.5">Here's what's happening today.</p>
+        </div>
+        <div className="hidden sm:flex items-center gap-2 bg-gray-900 text-white text-xs font-semibold px-3 py-2 rounded-xl">
+          <FaCalendar className="text-gray-400" />
+          <span>{appointments.length} upcoming</span>
+        </div>
       </div>
 
-      {/* Stats Bar */}
+      {/* Stats */}
       <StatsBar stats={statsData} />
 
       {/* Tab Panel */}
-      <div className="rounded-lg bg-white border border-gray-200 shadow-sm overflow-hidden">
+      <div className="rounded-xl bg-white border border-gray-200 shadow-sm overflow-hidden">
 
         {/* Tab Navigation */}
-        <div className="flex border-b border-gray-200">
+        <div className="flex border-b border-gray-100">
           {tabs.map((tab) => {
             const Icon = tab.icon;
             return (
               <button
                 key={tab.id}
-                onClick={() =>
-                  setActiveTab(
-                    tab.id as
-                      | "overview"
-                      | "appointments"
-                      | "patients"
-                      | "billing",
-                  )
-                }
+                onClick={() => setActiveTab(tab.id as typeof activeTab)}
                 className={`flex flex-1 items-center justify-center gap-2 px-4 py-3.5 text-sm font-medium transition-all ${
                   activeTab === tab.id
-                    ? "border-b-2 border-teal-500 text-teal-600 bg-teal-50"
-                    : "text-gray-500 hover:text-gray-800 hover:bg-gray-50"
+                    ? "border-b-2 border-gray-900 text-gray-900 bg-gray-50"
+                    : "text-gray-400 hover:text-gray-700 hover:bg-gray-50"
                 }`}
               >
                 <Icon className="text-base" />
@@ -90,12 +92,17 @@ export default function DashboardClient({
                   appointment={appointment}
                 />
               ))}
+              {appointments.length === 0 && (
+                <div className="col-span-full rounded-lg bg-gray-50 border border-gray-100 p-8 text-center text-gray-400 text-sm">
+                  No upcoming appointments today
+                </div>
+              )}
             </div>
           )}
 
           {activeTab === "appointments" && (
             <div className="space-y-3">
-              <h2 className="text-base font-bold text-emerald-900">
+              <h2 className="text-sm font-bold text-gray-900 uppercase tracking-wider">
                 Upcoming Appointments
               </h2>
               <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
@@ -107,7 +114,7 @@ export default function DashboardClient({
                     />
                   ))
                 ) : (
-                  <div className="col-span-full rounded-lg bg-teal-50 border border-teal-100 p-8 text-center text-gray-500 text-sm">
+                  <div className="col-span-full rounded-lg bg-gray-50 border border-gray-100 p-8 text-center text-gray-400 text-sm">
                     No upcoming appointments
                   </div>
                 )}
@@ -117,14 +124,14 @@ export default function DashboardClient({
 
           {activeTab === "patients" && (
             <div className="space-y-3">
-              <h2 className="text-base font-bold text-emerald-900">Patients</h2>
+              <h2 className="text-sm font-bold text-gray-900 uppercase tracking-wider">Patients</h2>
               <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
                 {patients.length > 0 ? (
                   patients.slice(0, 12).map((patient) => (
                     <PatientCard key={patient.patient_id} patient={patient} />
                   ))
                 ) : (
-                  <div className="col-span-full rounded-lg bg-teal-50 border border-teal-100 p-8 text-center text-gray-500 text-sm">
+                  <div className="col-span-full rounded-lg bg-gray-50 border border-gray-100 p-8 text-center text-gray-400 text-sm">
                     No patients found
                   </div>
                 )}
@@ -134,7 +141,7 @@ export default function DashboardClient({
 
           {activeTab === "billing" && (
             <div className="space-y-3">
-              <h2 className="text-base font-bold text-emerald-900">
+              <h2 className="text-sm font-bold text-gray-900 uppercase tracking-wider">
                 Outstanding Bills
               </h2>
               <div className="space-y-3">
@@ -143,7 +150,7 @@ export default function DashboardClient({
                     <BillingCard key={bill.invoice_id} bill={bill} />
                   ))
                 ) : (
-                  <div className="rounded-lg bg-teal-50 border border-teal-100 p-8 text-center text-gray-500 text-sm">
+                  <div className="rounded-lg bg-gray-50 border border-gray-100 p-8 text-center text-gray-400 text-sm">
                     No outstanding bills
                   </div>
                 )}

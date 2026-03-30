@@ -1,0 +1,118 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import { FaHome, FaCalendar, FaTooth } from "react-icons/fa";
+import { IoPersonOutline, IoSettings, IoHelpCircleOutline } from "react-icons/io5";
+import { MdChevronLeft, MdChevronRight } from "react-icons/md";
+import { useSidebar } from "@/app/patient/_contexts/SidebarContext";
+
+const sidebarItems = [
+  { name: "Home", href: "/patient/home", icon: <FaHome /> },
+  { name: "Appointments", href: "/patient/appointments", icon: <FaCalendar /> },
+  { name: "Dental Records", href: "/patient/records", icon: <FaTooth /> },
+  { name: "Profile", href: "/patient/profile", icon: <IoPersonOutline /> },
+];
+
+export default function Sidebar() {
+  const pathname = usePathname();
+  const [isOpen, setIsOpen] = useState(true);
+  const { isMinimized, setIsMinimized } = useSidebar();
+
+  useEffect(() => {
+    document.body.classList.toggle("patient-sidebar-minimized", isMinimized);
+    return () => { document.body.classList.remove("patient-sidebar-minimized"); };
+  }, [isMinimized]);
+
+  return (
+    <>
+      {/* Mobile toggle */}
+      <button
+        onClick={() => setIsOpen(!isOpen)}
+        className="md:hidden fixed top-4 left-4 z-50 p-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 transition-colors"
+        aria-label="Toggle sidebar"
+      >
+        <svg className="w-6 h-6 text-emerald-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
+      </button>
+
+      <aside className={`
+        ${isOpen ? "translate-x-0" : "-translate-x-full"}
+        md:translate-x-0 fixed flex flex-col
+        ${isMinimized ? "md:w-20 lg:w-20" : "md:w-56 lg:w-64"}
+        w-60 h-screen md:h-[calc(100vh-2rem)]
+        bg-gradient-to-b from-emerald-50 to-green-50
+        border border-emerald-200 shadow-lg
+        rounded-none md:rounded-2xl
+        transition-all duration-300 ease-in-out
+        z-40 md:top-4 md:left-4
+      `}>
+        {/* Logo */}
+        <div className="p-6 border-b border-emerald-200 flex items-center justify-between">
+          {!isMinimized ? (
+            <>
+              <div>
+                <h1 className="text-2xl font-bold text-gray-800">FuturisTeeth</h1>
+                <p className="text-xs text-gray-700 mt-1">Patient Portal</p>
+              </div>
+              <button onClick={() => setIsMinimized(true)} className="p-1 hover:bg-emerald-100 rounded transition-colors">
+                <MdChevronLeft className="w-5 h-5 text-emerald-700" />
+              </button>
+            </>
+          ) : (
+            <button onClick={() => setIsMinimized(false)} className="p-1 hover:bg-emerald-100 rounded transition-colors w-full flex justify-center">
+              <MdChevronRight className="w-5 h-5 text-emerald-700" />
+            </button>
+          )}
+        </div>
+
+        {/* Nav */}
+        <nav className="flex-1 overflow-y-auto py-4 px-3">
+          <ul className="space-y-2">
+            {sidebarItems.map((item) => {
+              const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    onClick={() => { if (window.innerWidth < 768) setIsOpen(false); }}
+                    className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200
+                      ${isMinimized ? "justify-center" : ""}
+                      ${isActive ? "bg-emerald-200 text-gray-800 shadow-sm" : "text-gray-800 hover:bg-emerald-100"}
+                    `}
+                    title={isMinimized ? item.name : ""}
+                  >
+                    <span className="text-xl shrink-0">{item.icon}</span>
+                    {!isMinimized && <span className="font-medium text-sm">{item.name}</span>}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+
+        {/* Bottom */}
+        <div className="border-t border-emerald-200 p-3 space-y-2">
+          <button className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg text-gray-800 hover:bg-emerald-100 transition-all ${isMinimized ? "justify-center" : ""}`}>
+            <span className="text-xl shrink-0"><IoSettings /></span>
+            {!isMinimized && <span className="font-medium text-sm">Settings</span>}
+          </button>
+          <a
+            href="mailto:support@futuristeeth.com"
+            className={`flex items-center gap-3 px-4 py-3 rounded-lg text-gray-800 hover:bg-emerald-100 transition-all ${isMinimized ? "justify-center" : ""}`}
+          >
+            <span className="text-xl shrink-0"><IoHelpCircleOutline /></span>
+            {!isMinimized && <span className="font-medium text-sm">Help & Support</span>}
+          </a>
+        </div>
+      </aside>
+
+      {/* Mobile overlay */}
+      {isOpen && (
+        <div className="md:hidden fixed inset-0 bg-black/50 z-30" onClick={() => setIsOpen(false)} />
+      )}
+    </>
+  );
+}
