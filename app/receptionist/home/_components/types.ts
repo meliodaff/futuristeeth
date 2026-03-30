@@ -49,4 +49,9 @@ export type StatsData = {
   totalPatients: number;
   outstandingBills: number;
   pendingAppointments: number;
+  thisMonthTotal: number;
+  thisMonthConfirmed: number;
+  thisMonthPending: number;
+  thisMonthCompleted: number;
+  thisMonthCancelled: number;
 };
