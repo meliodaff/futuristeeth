@@ -30,14 +30,8 @@ export type AppointmentRecord = {
     | { first_name: string; last_name: string; facebook_link?: string | null }
     | { first_name: any; last_name: any; facebook_link?: any }[]
     | null;
-  doctors?: {
-    first_name: string;
-    last_name: string;
-  } | null;
-  receptionists?: {
-    first_name: string;
-    last_name: string;
-  } | null;
+  doctors?: { first_name: string; last_name: string } | null;
+  receptionists?: { first_name: string; last_name: string } | null;
 };
 
 export type AppointmentView = {
@@ -75,13 +69,13 @@ export type NewAppointmentForm = {
   receptionist_notes: string;
 };
 
-export const DEFAULT_DOCTOR_ID = "83123f7e-b4bb-4477-80f0-d03d9958a20d";
+export const DEFAULT_DOCTOR_ID = "";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 export const BLANK_FORM: NewAppointmentForm = {
   patient_id: "",
-  doctor_id: DEFAULT_DOCTOR_ID,
+  doctor_id: "",
   appointment_date: "",
   appointment_time: "",
   duration_minutes: 30,
@@ -92,18 +86,9 @@ export const BLANK_FORM: NewAppointmentForm = {
 };
 
 export const APPOINTMENT_TYPES = [
-  "checkup",
-  "cleaning",
-  "filling",
-  "extraction",
-  "crown",
-  "root_canal",
-  "orthodontics",
-  "dentures",
-  "whitening",
-  "implant",
-  "veneer",
-  "other",
+  "checkup", "cleaning", "filling", "extraction", "crown",
+  "root_canal", "orthodontics", "dentures", "whitening",
+  "implant", "veneer", "other",
 ];
 
 export const DURATION_OPTIONS = [15, 30, 45, 60, 90, 120];
@@ -120,83 +105,24 @@ export type StatusStyle = {
 };
 
 export const STATUS_STYLES: Record<string, StatusStyle> = {
-  pending: {
-    bg: "bg-blue-50",
-    text: "text-blue-700",
-    dot: "bg-blue-500",
-    event: "#3B82F6",
-    ring: "ring-blue-200",
-    label: "Pending",
-  },
-  re_scheduled: {
-    bg: "bg-violet-50",
-    text: "text-violet-700",
-    dot: "bg-violet-500",
-    event: "#8B5CF6",
-    ring: "ring-violet-200",
-    label: "Re Scheduled",
-  },
-  confirmed: {
-    bg: "bg-cyan-50",
-    text: "text-cyan-700",
-    dot: "bg-cyan-500",
-    event: "#06B6D4",
-    ring: "ring-cyan-200",
-    label: "Confirmed",
-  },
-  in_progress: {
-    bg: "bg-orange-50",
-    text: "text-orange-700",
-    dot: "bg-orange-500",
-    event: "#F97316",
-    ring: "ring-orange-200",
-    label: "In Progress",
-  },
-  completed: {
-    bg: "bg-green-50",
-    text: "text-green-700",
-    dot: "bg-green-500",
-    event: "#22C55E",
-    ring: "ring-green-200",
-    label: "Completed",
-  },
-  cancelled: {
-    bg: "bg-red-50",
-    text: "text-red-700",
-    dot: "bg-red-500",
-    event: "#EF4444",
-    ring: "ring-red-200",
-    label: "Cancelled",
-  },
-  no_show: {
-    bg: "bg-gray-50",
-    text: "text-gray-600",
-    dot: "bg-gray-400",
-    event: "#6B7280",
-    ring: "ring-gray-200",
-    label: "No Show",
-  },
+  pending: { bg: "bg-blue-50", text: "text-blue-700", dot: "bg-blue-500", event: "#3B82F6", ring: "ring-blue-200", label: "Pending" },
+  re_scheduled: { bg: "bg-violet-50", text: "text-violet-700", dot: "bg-violet-500", event: "#8B5CF6", ring: "ring-violet-200", label: "Re Scheduled" },
+  confirmed: { bg: "bg-cyan-50", text: "text-cyan-700", dot: "bg-cyan-500", event: "#06B6D4", ring: "ring-cyan-200", label: "Confirmed" },
+  in_progress: { bg: "bg-orange-50", text: "text-orange-700", dot: "bg-orange-500", event: "#F97316", ring: "ring-orange-200", label: "In Progress" },
+  completed: { bg: "bg-green-50", text: "text-green-700", dot: "bg-green-500", event: "#22C55E", ring: "ring-green-200", label: "Completed" },
+  cancelled: { bg: "bg-red-50", text: "text-red-700", dot: "bg-red-500", event: "#EF4444", ring: "ring-red-200", label: "Cancelled" },
+  no_show: { bg: "bg-gray-50", text: "text-gray-600", dot: "bg-gray-400", event: "#6B7280", ring: "ring-gray-200", label: "No Show" },
 };
 
 export const DB_STATUS_VALUES = [
-  "Confirmed",
-  "Cancelled",
-  "Pending",
-  "Re_scheduled",
-  "In_progress",
-  "Completed",
-  "No_show",
+  "confirmed", "cancelled", "pending", "in_progress", "completed", "no_show",
 ] as const;
 export type DBStatus = (typeof DB_STATUS_VALUES)[number];
 
 export const getStatusStyle = (status: string): StatusStyle =>
   STATUS_STYLES[status?.toLowerCase()] ?? {
-    bg: "bg-slate-50",
-    text: "text-slate-600",
-    dot: "bg-slate-400",
-    event: "#94a3b8",
-    ring: "ring-slate-200",
-    label: status ?? "Unknown",
+    bg: "bg-slate-50", text: "text-slate-600", dot: "bg-slate-400",
+    event: "#94a3b8", ring: "ring-slate-200", label: status ?? "Unknown",
   };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -211,68 +137,39 @@ export const formatPatientDisplay = (
   lastName?: string | null,
   fallbackId?: string,
 ): string => {
-  if (firstName || lastName)
-    return `${firstName ?? ""} ${lastName ?? ""}`.trim();
+  if (firstName || lastName) return `${firstName ?? ""} ${lastName ?? ""}`.trim();
   return fallbackId ? `Patient ${fallbackId.slice(0, 8)}` : "Unknown Patient";
 };
 
 const extractPatient = (patients: AppointmentRecord["patients"]) => {
-  if (!patients)
-    return { first_name: null, last_name: null, facebook_link: null };
+  if (!patients) return { first_name: null, last_name: null, facebook_link: null };
   if (Array.isArray(patients)) {
     const p = patients[0];
-    return {
-      first_name: p?.first_name ?? null,
-      last_name: p?.last_name ?? null,
-      facebook_link: p?.facebook_link ?? null,
-    };
+    return { first_name: p?.first_name ?? null, last_name: p?.last_name ?? null, facebook_link: p?.facebook_link ?? null };
   }
-  return {
-    first_name: patients.first_name,
-    last_name: patients.last_name,
-    facebook_link: patients.facebook_link ?? null,
-  };
+  return { first_name: patients.first_name, last_name: patients.last_name, facebook_link: patients.facebook_link ?? null };
 };
 
 const getBookedByName = (r: AppointmentRecord): string => {
   if (!r.booked_by) return "Unassigned";
-
-  // Try receptionist first (most common case per schema)
-  const receptionistData = Array.isArray(r.receptionists)
-    ? r.receptionists[0]
-    : r.receptionists;
+  const receptionistData = Array.isArray(r.receptionists) ? r.receptionists[0] : r.receptionists;
   if (receptionistData?.first_name || receptionistData?.last_name) {
-    return (
-      `${receptionistData.first_name ?? ""} ${receptionistData.last_name ?? ""}`.trim() ||
-      "Unassigned"
-    );
+    return `${receptionistData.first_name ?? ""} ${receptionistData.last_name ?? ""}`.trim() || "Unassigned";
   }
-
-  // Fall back to doctor if receptionist data not found (booked_by might be doctor_id)
   const doctorData = Array.isArray(r.doctors) ? r.doctors[0] : r.doctors;
   if (doctorData?.first_name || doctorData?.last_name) {
-    return (
-      `${doctorData.first_name ?? ""} ${doctorData.last_name ?? ""}`.trim() ||
-      "Unassigned"
-    );
+    return `${doctorData.first_name ?? ""} ${doctorData.last_name ?? ""}`.trim() || "Unassigned";
   }
-
   return "Unassigned";
 };
 
 export const toViewAppointment = (r: AppointmentRecord): AppointmentView => {
   const { first_name, last_name, facebook_link } = extractPatient(r.patients);
   const doctorData = Array.isArray(r.doctors) ? r.doctors[0] : r.doctors;
-  const doctorFirstName = doctorData?.first_name ?? "";
-  const doctorLastName = doctorData?.last_name ?? "";
-  const doctorName =
-    `${doctorFirstName} ${doctorLastName}`.trim() || "Unassigned";
+  const doctorName = `${doctorData?.first_name ?? ""} ${doctorData?.last_name ?? ""}`.trim() || "Unassigned";
   const statusKey = r.status?.toLowerCase() ?? "";
   const statusLabel = getStatusStyle(statusKey).label;
-
-  const rescheduledAtDate = r.rescheduled_at
-    ? new Date(r.rescheduled_at).toLocaleString()
-    : undefined;
+  const rescheduledAtDate = r.rescheduled_at ? new Date(r.rescheduled_at).toLocaleString() : undefined;
 
   return {
     display_id: r.display_id,

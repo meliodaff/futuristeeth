@@ -3,25 +3,25 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
 import { createAppointment } from "@/app/actions/appointments";
+
 import {
   AppointmentView,
   NewAppointmentForm,
   BLANK_FORM,
-  DEFAULT_DOCTOR_ID,
   getStatusStyle,
   toViewAppointment,
-} from "../types";
+} from "@/app/receptionist/appointment/types";
+
 import AppointmentCalendar from "./AppointmentCalendar";
+import AppointmentSidebar from "./AppointmentSidebar";
+import AppointmentDetailModal from "./AppointmentDetailModal";
 import AddAppointmentModal from "./AddAppointmentModal";
-import AppointmentSidebar from "@/app/doctor/appointment/_components/AppointmentSidebar";
-import AppointmentDetailModal from "@/app/doctor/appointment/_components/AppointmentDetailModal";
-import AppointmentsSkeleton from "@/app/doctor/appointment/_components/AppointmentsSkeleton";
-import AllAppointmentsTable from "@/app/doctor/appointment/_components/PendingAppointmentsTable";
+import AppointmentsSkeleton from "./AppointmentsSkeleton";
+import AllAppointmentsTable from "./AppointmentsTable";
 
 type CalendarView = "dayGridMonth" | "timeGridWeek" | "timeGridDay";
 type Breakpoint = "mobile" | "tablet" | "desktop";
 
-// Extended appointment type for enriched data from Supabase
 interface EnrichedAppointment {
   display_id: string;
   appointment_id: string;
@@ -37,22 +37,9 @@ interface EnrichedAppointment {
   status: string;
   reason: string | null;
   receptionist_notes: string | null;
-  patients: Array<{
-    first_name: string;
-    last_name: string;
-    facebook_link?: string | null;
-  }>;
-  receptionists?: {
-    receptionist_id: string;
-    first_name: string;
-    last_name: string;
-  } | null;
-  doctors?: {
-    user_id?: string;
-    doctor_id?: string;
-    first_name: string;
-    last_name: string;
-  } | null;
+  patients: Array<{ first_name: string; last_name: string; facebook_link?: string | null }>;
+  receptionists?: { receptionist_id: string; first_name: string; last_name: string } | null;
+  doctors?: { user_id?: string; doctor_id?: string; first_name: string; last_name: string } | null;
   rescheduledBy?: string;
 }
 
@@ -73,198 +60,96 @@ function useBreakpoint(): Breakpoint | null {
   return bp;
 }
 
-export default function AppointmentsClient() {
+export default function AppointmentsClient({
+  initialAppointmentId,
+}: {
+  initialAppointmentId?: string;
+}) {
   const breakpoint = useBreakpoint();
+
   const [appointments, setAppointments] = useState<AppointmentView[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [currentView, setCurrentView] = useState<CalendarView>("dayGridMonth");
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
-  const [selectedAppointment, setSelectedAppointment] =
-    useState<AppointmentView | null>(null);
+  const [selectedAppointment, setSelectedAppointment] = useState<AppointmentView | null>(null);
+  const [viewMode, setViewMode] = useState<"calendar" | "table">("calendar");
+
   const [showAddModal, setShowAddModal] = useState(false);
   const [form, setForm] = useState<NewAppointmentForm>(BLANK_FORM);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState(false);
-  const [viewMode, setViewMode] = useState<"calendar" | "table">("calendar");
 
   const loadAppointments = async () => {
     setLoading(true);
     setError(null);
     const { data: rawData, error: err } = await supabase
       .from("appointments")
-      .select(
-        `
-        display_id,
-        appointment_id,
-        patient_id,
-        doctor_id,
-        booked_by,
-        rescheduled_by,
-        rescheduled_at,
-        appointment_date,
-        appointment_time,
-        duration_minutes,
-        type,
-        status,
-        reason,
-        receptionist_notes,
-        patients (first_name, last_name, facebook_link)
-      `,
-      )
+      .select(`
+        display_id, appointment_id, patient_id, doctor_id,
+        booked_by, rescheduled_by, rescheduled_at,
+        appointment_date, appointment_time, duration_minutes,
+        type, status, reason, receptionist_notes,
+        patients ( first_name, last_name, facebook_link )
+      `)
       .order("appointment_date", { ascending: true })
       .order("appointment_time", { ascending: true });
 
     const data = rawData as EnrichedAppointment[] | null;
 
     if (err) {
-      console.error("Appointments query error:", err);
       setError(err.message);
       setAppointments([]);
     } else if (data) {
-      // Identify all IDs we need to fetch in parallel
-      const bookedByIds = [
-        ...new Set(
-          data
-            .filter(
-              (apt) => apt.booked_by && !apt.receptionists && !apt.doctors,
-            )
-            .map((apt) => apt.booked_by),
-        ),
-      ];
+      const bookedByIds = [...new Set(data.filter(a => a.booked_by).map(a => a.booked_by))];
+      const doctorIds = [...new Set(data.filter(a => a.doctor_id).map(a => a.doctor_id))];
+      const rescheduledByIds = [...new Set(data.filter(a => a.rescheduled_by).map(a => a.rescheduled_by))];
 
-      const doctorIds = [
-        ...new Set(
-          data
-            .filter((apt) => apt.doctor_id && !apt.doctors)
-            .map((apt) => apt.doctor_id),
-        ),
-      ];
+      const [bookedByReceptionists, bookedByDoctors, doctors, rescheduledDoctors, rescheduledReceptionists] =
+        await Promise.all([
+          bookedByIds.length > 0
+            ? supabase.from("receptionists").select("receptionist_id, first_name, last_name").in("receptionist_id", bookedByIds).then(r => r.data)
+            : Promise.resolve([]),
+          bookedByIds.length > 0
+            ? supabase.from("doctors").select("user_id, first_name, last_name").in("user_id", bookedByIds).then(r => r.data)
+            : Promise.resolve([]),
+          doctorIds.length > 0
+            ? supabase.from("doctors").select("doctor_id, first_name, last_name").in("doctor_id", doctorIds).then(r => r.data)
+            : Promise.resolve([]),
+          rescheduledByIds.length > 0
+            ? supabase.from("doctors").select("user_id, first_name, last_name").in("user_id", rescheduledByIds).then(r => r.data)
+            : Promise.resolve([]),
+          rescheduledByIds.length > 0
+            ? supabase.from("receptionists").select("user_id, first_name, last_name").in("user_id", rescheduledByIds).then(r => r.data)
+            : Promise.resolve([]),
+        ]);
 
-      const rescheduledByIds = [
-        ...new Set(
-          data
-            .filter((apt) => apt.rescheduled_by && !apt.rescheduledBy)
-            .map((apt) => apt.rescheduled_by),
-        ),
-      ];
-
-      const receptionistIds = [
-        ...new Set(
-          data
-            .filter((apt) => apt.booked_by && !apt.receptionists)
-            .map((apt) => apt.booked_by),
-        ),
-      ];
-
-      // Fetch all related data in parallel
-      const [
-        bookedByReceptionists,
-        bookedByDoctors,
-        doctors,
-        rescheduledDoctors,
-        rescheduledReceptionists,
-        legacyReceptionists,
-      ] = await Promise.all([
-        bookedByIds.length > 0
-          ? supabase
-              .from("receptionists")
-              .select("receptionist_id, first_name, last_name")
-              .in("receptionist_id", bookedByIds)
-              .then((res) => res.data)
-          : Promise.resolve([]),
-        bookedByIds.length > 0
-          ? supabase
-              .from("doctors")
-              .select("user_id, first_name, last_name")
-              .in("user_id", bookedByIds)
-              .then((res) => res.data)
-          : Promise.resolve([]),
-        doctorIds.length > 0
-          ? supabase
-              .from("doctors")
-              .select("doctor_id, first_name, last_name")
-              .in("doctor_id", doctorIds)
-              .then((res) => res.data)
-          : Promise.resolve([]),
-        rescheduledByIds.length > 0
-          ? supabase
-              .from("doctors")
-              .select("user_id, first_name, last_name")
-              .in("user_id", rescheduledByIds)
-              .then((res) => res.data)
-          : Promise.resolve([]),
-        rescheduledByIds.length > 0
-          ? supabase
-              .from("receptionists")
-              .select("user_id, first_name, last_name")
-              .in("user_id", rescheduledByIds)
-              .then((res) => res.data)
-          : Promise.resolve([]),
-        receptionistIds.length > 0
-          ? supabase
-              .from("receptionists")
-              .select("receptionist_id, first_name, last_name")
-              .in("receptionist_id", receptionistIds)
-              .then((res) => res.data)
-          : Promise.resolve([]),
-      ]);
-
-      // Enrich appointments with fetched data
-      // Enrich booked_by data (can be either receptionist or doctor)
       data.forEach((apt) => {
         if (apt.booked_by && !apt.receptionists && !apt.doctors) {
-          const foundReceptionist = (bookedByReceptionists || []).find(
-            (r) => r.receptionist_id === apt.booked_by,
-          );
-          if (foundReceptionist) {
-            apt.receptionists = foundReceptionist;
-          } else {
-            const foundDoctor = (bookedByDoctors || []).find(
-              (d) => d.user_id === apt.booked_by,
-            );
-            if (foundDoctor) {
-              apt.doctors = foundDoctor;
-            }
+          const r = (bookedByReceptionists || []).find((r: any) => r.receptionist_id === apt.booked_by);
+          if (r) { apt.receptionists = r; }
+          else {
+            const d = (bookedByDoctors || []).find((d: any) => d.user_id === apt.booked_by);
+            if (d) apt.doctors = d;
           }
         }
       });
 
-      // Enrich receptionist data (legacy)
-      const receptionistMap = new Map(
-        (legacyReceptionists || []).map((r) => [r.receptionist_id, r]),
-      );
-      data.forEach((apt) => {
-        if (
-          apt.booked_by &&
-          !apt.receptionists &&
-          receptionistMap.has(apt.booked_by)
-        ) {
-          apt.receptionists = receptionistMap.get(apt.booked_by);
-        }
-      });
-
-      // Enrich doctor data
-      const doctorMap = new Map((doctors || []).map((d) => [d.doctor_id, d]));
+      const doctorMap = new Map((doctors || []).map((d: any) => [d.doctor_id, d]));
       data.forEach((apt) => {
         if (apt.doctor_id && !apt.doctors && doctorMap.has(apt.doctor_id)) {
           apt.doctors = doctorMap.get(apt.doctor_id);
         }
       });
 
-      // Enrich rescheduler data
       const reschedulerMap = new Map();
-      (rescheduledDoctors || []).forEach((d) =>
-        reschedulerMap.set(d.user_id, d),
-      );
-      (rescheduledReceptionists || []).forEach((r) =>
-        reschedulerMap.set(r.user_id, r),
-      );
+      (rescheduledDoctors || []).forEach((d: any) => reschedulerMap.set(d.user_id, d));
+      (rescheduledReceptionists || []).forEach((r: any) => reschedulerMap.set(r.user_id, r));
       data.forEach((apt) => {
         if (apt.rescheduled_by && reschedulerMap.has(apt.rescheduled_by)) {
-          const person = reschedulerMap.get(apt.rescheduled_by);
-          apt.rescheduledBy = `${person.first_name} ${person.last_name}`.trim();
+          const p = reschedulerMap.get(apt.rescheduled_by);
+          apt.rescheduledBy = `${p.first_name} ${p.last_name}`.trim();
         }
       });
 
@@ -273,60 +158,39 @@ export default function AppointmentsClient() {
     setLoading(false);
   };
 
+  useEffect(() => { loadAppointments(); }, []);
+
   useEffect(() => {
-    loadAppointments();
-  }, []);
+    if (!initialAppointmentId || loading || appointments.length === 0) return;
+    const apt = appointments.find(a => a.id === initialAppointmentId);
+    if (apt) setSelectedAppointment(apt);
+  }, [initialAppointmentId, appointments, loading]);
 
   const sidebarAppointments = useMemo(() => {
-    if (selectedDate)
-      return appointments.filter((a) => a.time.startsWith(selectedDate));
+    if (selectedDate) return appointments.filter(a => a.time.startsWith(selectedDate));
     const now = new Date();
-    return appointments
-      .filter(
-        (a) =>
-          new Date(a.time) >= now && a.status?.toLowerCase() !== "cancelled",
-      )
-      .slice(0, 8);
+    return appointments.filter(a => new Date(a.time) >= now && a.status?.toLowerCase() !== "cancelled").slice(0, 8);
   }, [appointments, selectedDate]);
 
   const openAddModal = (dateStr?: string) => {
     setSaveError(null);
     setSaveSuccess(false);
-    setForm({
-      ...BLANK_FORM,
-      doctor_id: DEFAULT_DOCTOR_ID,
-      appointment_date: dateStr ?? "",
-    });
+    setForm({ ...BLANK_FORM, appointment_date: dateStr ?? "" });
     setShowAddModal(true);
   };
 
-  const handleFormChange = (
-    field: keyof NewAppointmentForm,
-    value: string | number,
-  ) => setForm((prev) => ({ ...prev, [field]: value }));
+  const handleFormChange = (field: keyof NewAppointmentForm, value: string | number) =>
+    setForm((prev) => ({ ...prev, [field]: value }));
 
   const handleSave = async () => {
-    if (!form.patient_id.trim()) {
-      setSaveError("Patient is required.");
-      return;
-    }
-    if (!form.doctor_id.trim()) {
-      setSaveError("Doctor is required.");
-      return;
-    }
-    if (!form.appointment_date) {
-      setSaveError("Date is required.");
-      return;
-    }
-    if (!form.appointment_time) {
-      setSaveError("Time is required.");
-      return;
-    }
+    if (!form.patient_id.trim()) { setSaveError("Patient is required."); return; }
+    if (!form.doctor_id.trim()) { setSaveError("Doctor is required."); return; }
+    if (!form.appointment_date) { setSaveError("Date is required."); return; }
+    if (!form.appointment_time) { setSaveError("Time is required."); return; }
 
     setSaving(true);
     setSaveError(null);
 
-    // Call Server Action to create appointment
     const result = await createAppointment({
       patient_id: form.patient_id,
       doctor_id: form.doctor_id,
@@ -338,19 +202,12 @@ export default function AppointmentsClient() {
       receptionist_notes: form.receptionist_notes.trim() || null,
     });
 
-    if (result.error) {
-      setSaveError(result.error);
-      setSaving(false);
-      return;
-    }
+    if (result.error) { setSaveError(result.error); setSaving(false); return; }
 
     setSaveSuccess(true);
     setSaving(false);
     await loadAppointments();
-    setTimeout(() => {
-      setShowAddModal(false);
-      setSaveSuccess(false);
-    }, 1200);
+    setTimeout(() => { setShowAddModal(false); setSaveSuccess(false); }, 1200);
   };
 
   const sharedSidebarProps = {
@@ -369,48 +226,32 @@ export default function AppointmentsClient() {
     selectedDate,
     onViewChange: setCurrentView,
     onEventClick: setSelectedAppointment,
-    onDateClick: (dateStr: string) =>
-      setSelectedDate((prev) => (prev === dateStr ? null : dateStr)),
+    onDateClick: (dateStr: string) => setSelectedDate(prev => prev === dateStr ? null : dateStr),
   };
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-emerald-900">
-          Appointments
-        </h1>
-        <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
-          Manage patient appointments
-        </p>
+        <h1 className="text-xl sm:text-2xl md:text-3xl font-bold">Appointments</h1>
+        <p className="text-xs sm:text-sm mt-0.5">Manage patient appointments</p>
       </div>
 
       {error && (
-        <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 text-amber-800 text-sm">
-          {error}
-        </div>
+        <div className="bg-amber-50 border border-amber-200 rounded-lg p-4 text-amber-800 text-sm">{error}</div>
       )}
 
-      {/* View Mode Tabs */}
       <div className="flex gap-2 border-b border-slate-200">
         <button
           onClick={() => setViewMode("calendar")}
-          className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
-            viewMode === "calendar"
-              ? "border-emerald-600 text-emerald-600"
-              : "border-transparent text-slate-600 hover:text-slate-900"
-          }`}
+          className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${viewMode === "calendar" ? "border-blue-600 text-blue-600" : "border-transparent text-slate-600 hover:text-slate-900"}`}
         >
           Calendar
         </button>
         <button
           onClick={() => setViewMode("table")}
-          className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
-            viewMode === "table"
-              ? "border-emerald-600 text-emerald-600"
-              : "border-transparent text-slate-600 hover:text-slate-900"
-          }`}
+          className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${viewMode === "table" ? "border-blue-600 text-blue-600" : "border-transparent text-slate-600 hover:text-slate-900"}`}
         >
-          All Appointments
+          Pending Appointments
         </button>
       </div>
 
@@ -444,16 +285,12 @@ export default function AppointmentsClient() {
             <AllAppointmentsTable
               appointments={appointments}
               onAppointmentUpdated={(appointmentId, newStatus) => {
-                setAppointments((prev) =>
-                  prev.map((apt) =>
+                setAppointments(prev =>
+                  prev.map(apt =>
                     apt.appointment_id === appointmentId
-                      ? {
-                          ...apt,
-                          status: newStatus,
-                          statusLabel: getStatusStyle(newStatus).label,
-                        }
-                      : apt,
-                  ),
+                      ? { ...apt, status: newStatus, statusLabel: getStatusStyle(newStatus).label }
+                      : apt
+                  )
                 );
                 loadAppointments();
               }}
@@ -466,41 +303,28 @@ export default function AppointmentsClient() {
         <AppointmentDetailModal
           appointment={selectedAppointment}
           onStatusUpdated={(status) => {
-            setAppointments((prev) =>
-              prev.map((item) =>
+            setAppointments(prev =>
+              prev.map(item =>
                 item.appointment_id === selectedAppointment.appointment_id
-                  ? {
-                      ...item,
-                      status,
-                      statusLabel: getStatusStyle(status).label,
-                    }
-                  : item,
-              ),
+                  ? { ...item, status, statusLabel: getStatusStyle(status).label }
+                  : item
+              )
             );
-            setSelectedAppointment((prev: AppointmentView | null) =>
-              prev
-                ? { ...prev, status, statusLabel: getStatusStyle(status).label }
-                : prev,
+            setSelectedAppointment(prev =>
+              prev ? { ...prev, status, statusLabel: getStatusStyle(status).label } : prev
             );
           }}
           onRescheduled={(updated) => {
-            // Reload appointments to get enriched rescheduledBy data
-            setAppointments((prev) =>
-              prev.map((item) =>
+            setAppointments(prev =>
+              prev.map(item =>
                 item.appointment_id === selectedAppointment.appointment_id
                   ? { ...item, ...updated }
-                  : item,
-              ),
+                  : item
+              )
             );
-            setSelectedAppointment((prev: AppointmentView | null) =>
-              prev ? { ...prev, ...updated } : prev,
-            );
-            // Reload all appointments to enrich rescheduledBy with name
+            setSelectedAppointment(prev => prev ? { ...prev, ...updated } : prev);
             loadAppointments();
-            // Auto-close modal after reschedule
-            setTimeout(() => {
-              setSelectedAppointment(null);
-            }, 1500);
+            setTimeout(() => setSelectedAppointment(null), 1500);
           }}
           onClose={() => setSelectedAppointment(null)}
         />

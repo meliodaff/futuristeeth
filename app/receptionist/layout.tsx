@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Sidebar from "./_components/Sidebar";
 import HeaderWrapper from "./_components/HeaderWrapper";
+import MainContent from "./_components/MainContent";
 import { SidebarProvider } from "./_contexts/SidebarContext";
 
 export default function ReceptionistLayout({
@@ -15,17 +16,15 @@ export default function ReceptionistLayout({
         <Sidebar />
 
         {/* Main content */}
-        <main className="flex-1 flex flex-col overflow-hidden ml-0 md:ml-56 lg:ml-64 transition-all duration-300 ease-in-out">
-          {/* Header */}
-          <Suspense fallback={<div className="h-[57px] bg-white border-b border-gray-300" />}>
-            <HeaderWrapper />
-          </Suspense>
-
-          {/* Page content */}
-          <div className="flex-1 overflow-auto">
-            {children}
-          </div>
-        </main>
+        <MainContent
+          header={
+            <Suspense fallback={<div className="h-[57px] bg-white border-b border-gray-300" />}>
+              <HeaderWrapper />
+            </Suspense>
+          }
+        >
+          {children}
+        </MainContent>
       </div>
     </SidebarProvider>
   );
