@@ -7,8 +7,48 @@ import AppointmentsTable from "./_components/AppointmentsTable";
 import NextAppointmentCard from "./_components/NextAppointmentCard";
 import PendingNotesSection from "./_components/PendingNotesSection";
 import OutstandingBillsSection from "./_components/OutstandingBillsSection";
-import PendingNotesSkeleton from "./_components/PendingNotesSkeleton";
-import OutstandingBillsSkeleton from "./_components/OutstandingBillsSkeleton";
+
+const HOME_APPOINTMENTS_TTL_MS = 30_000;
+
+type HomeAppointmentRow = {
+  appointment_id: string;
+  patient_id: string;
+  display_id: string;
+  appointment_date: string;
+  appointment_time: string;
+  duration_minutes: number | null;
+  type: string;
+  status: string;
+  patients:
+    | {
+        first_name?: string | null;
+        last_name?: string | null;
+        date_of_birth?: string | null;
+        display_id?: string | null;
+      }
+    | Array<{
+        first_name?: string | null;
+        last_name?: string | null;
+        date_of_birth?: string | null;
+        display_id?: string | null;
+      }>
+    | null;
+  doctors:
+    | {
+        first_name?: string | null;
+        last_name?: string | null;
+      }
+    | Array<{
+        first_name?: string | null;
+        last_name?: string | null;
+      }>
+    | null;
+};
+
+const homeAppointmentsCache = new Map<
+  string,
+  { expiresAt: number; data: HomeAppointmentRow[] }
+>();
 
 export default async function HomePage({
   searchParams,
@@ -65,10 +105,37 @@ export default async function HomePage({
     appointmentsQuery.eq("doctor_id", doctorId);
   }
 
-  const { data: appointments = [] } = await appointmentsQuery;
+  const appointmentsCacheKey = [
+    authUser?.id || "anonymous",
+    clinicToday,
+    scope,
+    canViewAllDoctors ? "all" : "restricted",
+    doctorId || "none",
+  ].join("|");
 
-  const appointmentsData =
-    appointments && appointments.length > 0 ? appointments : [];
+  const cachedAppointments = homeAppointmentsCache.get(appointmentsCacheKey);
+
+  let appointmentsData: HomeAppointmentRow[] = [];
+
+  if (cachedAppointments && cachedAppointments.expiresAt > Date.now()) {
+    appointmentsData = cachedAppointments.data;
+  } else {
+    const { data: appointments = [] } = await appointmentsQuery;
+    appointmentsData = (appointments as HomeAppointmentRow[]) || [];
+
+    homeAppointmentsCache.set(appointmentsCacheKey, {
+      expiresAt: Date.now() + HOME_APPOINTMENTS_TTL_MS,
+      data: appointmentsData,
+    });
+
+    if (homeAppointmentsCache.size > 200) {
+      for (const [key, value] of homeAppointmentsCache.entries()) {
+        if (value.expiresAt <= Date.now()) {
+          homeAppointmentsCache.delete(key);
+        }
+      }
+    }
+  }
 
   const totalAppointments = appointmentsData?.length || 0;
   const completedAppointments =
@@ -171,7 +238,7 @@ export default async function HomePage({
 
   return (
     <div className="space-y-4">
-      <Suspense fallback={<PendingNotesSkeleton />}>
+      <Suspense fallback={null}>
         <PendingNotesSection
           clinicToday={clinicToday}
           scope={scope}
@@ -254,7 +321,7 @@ export default async function HomePage({
         />
       </div>
 
-      <Suspense fallback={<OutstandingBillsSkeleton />}>
+      <Suspense fallback={null}>
         <OutstandingBillsSection />
       </Suspense>
     </div>
