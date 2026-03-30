@@ -2,6 +2,7 @@
 
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createClient } from "@supabase/supabase-js";
+import bcrypt from "bcryptjs";
 import { sendOtpEmail } from "@/lib/email/mailer";
 
 export interface SignupFormData {
@@ -234,7 +235,7 @@ export async function createPatientAccountAction(
     const { error: userInsertError } = await supabase.from("users").insert({
       user_id: userId,
       email,
-      password_hash: formData.password,
+      password_hash: await bcrypt.hash(formData.password, 12),
       role: "patient",
       is_active: true,
       created_at: now,
