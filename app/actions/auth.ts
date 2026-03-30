@@ -18,8 +18,6 @@ export async function loginWithEmail(email: string, password: string) {
 
   const { data: sessionData } = await supabase.auth.getSession();
 
-  console.log(sessionData);
-
   if (!data.user) {
     return { error: "Authentication failed" };
   }

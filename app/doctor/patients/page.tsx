@@ -15,6 +15,12 @@ type PatientRow = {
   created_at?: string | null;
 };
 
+const PATIENTS_CACHE_TTL_MS = 60_000;
+const patientsCache = new Map<
+  string,
+  { expiresAt: number; data: PatientRow[] }
+>();
+
 const getPatientName = (patient: PatientRow) => {
   if (patient.patient_name) return patient.patient_name;
 
@@ -42,10 +48,43 @@ const formatDate = (value?: string | null) => {
 export default async function ProfilePage() {
   const supabase = await createServerSupabaseClient();
 
-  const { data, error } = await supabase
-    .from("patients")
-    .select("*")
-    .order("created_at", { ascending: false });
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const cacheKey = `doctor-patients|${user?.id || "anonymous"}`;
+  const cachedPatients = patientsCache.get(cacheKey);
+
+  let data: PatientRow[] | null = null;
+  let errorMessage: string | null = null;
+
+  if (cachedPatients && cachedPatients.expiresAt > Date.now()) {
+    data = cachedPatients.data;
+  } else {
+    const { data: freshData, error } = await supabase
+      .from("patients")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      errorMessage = error.message;
+      data = [];
+    } else {
+      data = (freshData as PatientRow[] | null) ?? [];
+      patientsCache.set(cacheKey, {
+        expiresAt: Date.now() + PATIENTS_CACHE_TTL_MS,
+        data,
+      });
+
+      if (patientsCache.size > 200) {
+        for (const [key, value] of patientsCache.entries()) {
+          if (value.expiresAt <= Date.now()) {
+            patientsCache.delete(key);
+          }
+        }
+      }
+    }
+  }
 
   const patients = ((data as PatientRow[] | null) ?? []).map((patient) => ({
     ...patient,
@@ -66,9 +105,9 @@ export default async function ProfilePage() {
         </p>
       </div>
 
-      {error && (
+      {errorMessage && (
         <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-sm text-red-700">
-          Failed to load patients: {error.message}
+          Failed to load patients: {errorMessage}
         </div>
       )}
 
