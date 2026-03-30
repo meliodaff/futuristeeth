@@ -42,7 +42,9 @@ export async function updateSession(request: NextRequest) {
     },
   );
 
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
   // 1. Unauthenticated — redirect protected routes to login
   if (
@@ -65,22 +67,42 @@ export async function updateSession(request: NextRequest) {
     const role = userData?.role;
 
     if (role === "doctor" && !pathname.startsWith("/doctor")) {
-      if (pathname.startsWith("/receptionist") || pathname.startsWith("/patient"))
+      if (
+        pathname.startsWith("/receptionist") ||
+        pathname.startsWith("/patient")
+      )
         return NextResponse.redirect(new URL("/doctor/home", request.url));
     }
 
     if (role === "receptionist" && !pathname.startsWith("/receptionist")) {
-      if (pathname.startsWith("/doctor") || pathname.startsWith("/patient"))
-        return NextResponse.redirect(new URL("/receptionist/home", request.url));
+      if (pathname.startsWith("/doctor") || pathname.startsWith("/patient")) {
+        return NextResponse.redirect(
+          new URL("/receptionist/home", request.url),
+        );
+      }
     }
 
     if (role === "patient" && !pathname.startsWith("/patient")) {
-      if (pathname.startsWith("/doctor") || pathname.startsWith("/receptionist"))
+      if (
+        pathname.startsWith("/doctor") ||
+        pathname.startsWith("/receptionist")
+      ) {
         return NextResponse.redirect(new URL("/patient/home", request.url));
+      }
     }
 
-    // ✅ DO NOT redirect /login — let the login page handle already-logged-in users
-    // This prevents the logout loop where middleware keeps sending back to dashboard
+    // Authenticated user visiting /login — redirect to their dashboard
+    if (pathname === "/login") {
+      if (role === "doctor") {
+        return NextResponse.redirect(new URL("/doctor/home", request.url));
+      } else if (role === "receptionist") {
+        return NextResponse.redirect(
+          new URL("/receptionist/home", request.url),
+        );
+      } else if (role === "patient") {
+        return NextResponse.redirect(new URL("/patient/home", request.url));
+      }
+    }
   }
 
   return response;
