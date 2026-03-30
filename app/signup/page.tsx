@@ -7,7 +7,6 @@ export default function SignupPage() {
   const router = useRouter();
 
   const handleSignupSuccess = () => {
-    // Redirect to login after 2 seconds
     setTimeout(() => {
       router.push("/login");
     }, 2000);
@@ -15,20 +14,15 @@ export default function SignupPage() {
 
   return (
     <div className="min-h-screen bg-white flex">
-      {/* Left: Branding (Hidden on Mobile) */}
+      {/* Left: Branding */}
       <div className="hidden lg:flex lg:w-1/2 bg-linear-to-br from-emerald-50 to-green-50 flex-col justify-center items-center p-12 text-center">
-        {/* Logo */}
         <div className="w-24 h-24 bg-linear-to-br from-emerald-400 to-green-500 rounded-full flex items-center justify-center shadow-lg mb-6">
           <span className="text-5xl">🦷</span>
         </div>
-
-        {/* Branding */}
         <h1 className="text-5xl font-bold text-gray-900 mb-3">Futuristeeth</h1>
         <p className="text-emerald-700 font-medium text-lg mb-3">
           Your Smile, Our Priority
         </p>
-
-        {/* Message */}
         <p className="text-gray-600 text-sm leading-relaxed max-w-xs">
           Join us to schedule appointments, access your dental records, and
           manage your oral health journey with ease.
@@ -38,11 +32,11 @@ export default function SignupPage() {
       {/* Right: Signup Form */}
       <div className="w-full lg:w-1/2 flex items-center justify-center px-6 py-12">
         <div className="w-full max-w-md">
-          {/* Back button */}
+          {/* ✅ Back button now goes to /login */}
           <div className="mb-4">
             <button
               type="button"
-              onClick={() => router.push("/")}
+              onClick={() => router.push("/login")}
               aria-label="Back"
               className="inline-flex items-center gap-2 text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors"
             >
@@ -62,7 +56,6 @@ export default function SignupPage() {
             </button>
           </div>
 
-          {/* Form Header */}
           <div className="mb-6">
             <h2 className="text-2xl font-bold text-gray-900">
               Create Your Account
@@ -72,10 +65,8 @@ export default function SignupPage() {
             </p>
           </div>
 
-          {/* Signup Form Component */}
           <SignupForm onSuccess={handleSignupSuccess} />
 
-          {/* Login Link */}
           <p className="text-center text-sm text-gray-600 mt-4">
             Already have an account?{" "}
             <button
