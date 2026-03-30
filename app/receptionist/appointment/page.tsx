@@ -1,9 +1,21 @@
-import AppointmentsClient from "./_components/AppointmentsClient";
+import { Suspense } from "react";
+import AppointmentsClient from "@/app/receptionist/appointment/_components/AppointmentsClient";
+import AppointmentsSkeleton from "@/app/receptionist/appointment/_components/AppointmentsSkeleton";
 
-export default function ReceptionistAppointmentPage() {
+interface AppointmentsPageProps {
+  searchParams: Promise<{
+    appointmentId?: string;
+  }>;
+}
+
+export default async function AppointmentsPage({
+  searchParams,
+}: AppointmentsPageProps) {
+  const params = await searchParams;
+
   return (
-    <div className="p-6">
-      <AppointmentsClient />
-    </div>
+    <Suspense fallback={<AppointmentsSkeleton />}>
+      <AppointmentsClient initialAppointmentId={params.appointmentId} />
+    </Suspense>
   );
 }
