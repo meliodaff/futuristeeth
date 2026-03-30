@@ -13,7 +13,7 @@ type OutstandingBillRow = {
   days_old: number;
 };
 
-const OUTSTANDING_BILLS_TTL_MS = 30_000;
+const OUTSTANDING_BILLS_TTL_MS = 60_000;
 const outstandingBillsCache = new Map<
   string,
   { expiresAt: number; data: OutstandingBillRow[] }
@@ -44,24 +44,24 @@ export default async function OutstandingBillsSection() {
 
   const billsList: OutstandingBillRow[] = (outstandingBillsData || []).map(
     (bill: any) => ({
-    bill_id: bill.bill_id,
-    display_id: bill.display_id,
-    patient_name:
-      [
-        bill.appointments?.patients?.first_name,
-        bill.appointments?.patients?.last_name,
-      ]
-        .filter(Boolean)
-        .join(" ") || "Unknown Patient",
-    appointment_type: bill.appointments?.type || "Appointment",
-    amount_due: bill.total_amount - (bill.amount_paid || 0),
-    total_amount: bill.total_amount,
-    amount_paid: bill.amount_paid || 0,
-    payment_status: bill.payment_status,
-    days_old: Math.floor(
-      (new Date().getTime() - new Date(bill.issued_at).getTime()) /
-        (1000 * 60 * 60 * 24),
-    ),
+      bill_id: bill.bill_id,
+      display_id: bill.display_id,
+      patient_name:
+        [
+          bill.appointments?.patients?.first_name,
+          bill.appointments?.patients?.last_name,
+        ]
+          .filter(Boolean)
+          .join(" ") || "Unknown Patient",
+      appointment_type: bill.appointments?.type || "Appointment",
+      amount_due: bill.total_amount - (bill.amount_paid || 0),
+      total_amount: bill.total_amount,
+      amount_paid: bill.amount_paid || 0,
+      payment_status: bill.payment_status,
+      days_old: Math.floor(
+        (new Date().getTime() - new Date(bill.issued_at).getTime()) /
+          (1000 * 60 * 60 * 24),
+      ),
     }),
   );
 

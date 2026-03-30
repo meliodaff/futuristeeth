@@ -15,7 +15,7 @@ type PendingNoteRow = {
   appointment_time: string;
 };
 
-const PENDING_NOTES_TTL_MS = 30_000;
+const PENDING_NOTES_TTL_MS = 60_000;
 const pendingNotesCache = new Map<
   string,
   { expiresAt: number; data: PendingNoteRow[] }

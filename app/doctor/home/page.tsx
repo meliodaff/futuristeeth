@@ -8,7 +8,7 @@ import NextAppointmentCard from "./_components/NextAppointmentCard";
 import PendingNotesSection from "./_components/PendingNotesSection";
 import OutstandingBillsSection from "./_components/OutstandingBillsSection";
 
-const HOME_APPOINTMENTS_TTL_MS = 30_000;
+const HOME_APPOINTMENTS_TTL_MS = 60_000;
 
 type HomeAppointmentRow = {
   appointment_id: string;
