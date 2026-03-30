@@ -52,7 +52,7 @@ export default function SignupPage() {
                   clipRule="evenodd"
                 />
               </svg>
-              Back
+              Go to Login
             </button>
           </div>
 
