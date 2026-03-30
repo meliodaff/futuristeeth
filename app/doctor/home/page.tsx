@@ -1,36 +1,51 @@
-import {
-  FaCalendar,
-  FaTooth,
-  FaCheckCircle,
-  FaTimesCircle,
-} from "react-icons/fa";
+import { FaCalendar, FaCheckCircle, FaTimesCircle } from "react-icons/fa";
 import Link from "next/link";
-import { IoMdPeople } from "react-icons/io";
-import { FaChartLine, FaClock } from "react-icons/fa6";
-import { getCurrentUser } from "@/app/actions/auth";
+import { FaClock } from "react-icons/fa6";
+import { Suspense } from "react";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import AppointmentsTable from "./_components/AppointmentsTable";
 import NextAppointmentCard from "./_components/NextAppointmentCard";
-import PendingNotes from "./_components/PendingNotes";
-import OutstandingBills from "./_components/OutstandingBills";
+import PendingNotesSection from "./_components/PendingNotesSection";
+import OutstandingBillsSection from "./_components/OutstandingBillsSection";
+import PendingNotesSkeleton from "./_components/PendingNotesSkeleton";
+import OutstandingBillsSkeleton from "./_components/OutstandingBillsSkeleton";
 
 export default async function HomePage({
   searchParams,
 }: {
   searchParams?: Promise<{ scope?: string }>;
 }) {
-  const user = await getCurrentUser();
   const resolvedSearchParams = (await searchParams) ?? {};
   const scope = resolvedSearchParams.scope === "all" ? "all" : "mine";
-  const supabase = await createServerSupabaseClient();
-  const doctorRecord = Array.isArray(user?.doctors)
-    ? user?.doctors?.[0]
-    : user?.doctors;
-  const doctorId = doctorRecord?.doctor_id ?? "";
-  const canViewAllDoctors =
-    user?.role === "doctor" || user?.role === "receptionist";
 
-  // Use clinic timezone so "today" is stable regardless of server timezone.
+  const supabase = await createServerSupabaseClient();
+  const {
+    data: { user: authUser },
+  } = await supabase.auth.getUser();
+
+  let doctorId = "";
+  let role: string | null = null;
+
+  if (authUser?.id) {
+    const [{ data: userData }, { data: doctorData }] = await Promise.all([
+      supabase
+        .from("users")
+        .select("role")
+        .eq("user_id", authUser.id)
+        .maybeSingle(),
+      supabase
+        .from("doctors")
+        .select("doctor_id")
+        .eq("user_id", authUser.id)
+        .maybeSingle(),
+    ]);
+
+    role = userData?.role ?? null;
+    doctorId = doctorData?.doctor_id ?? "";
+  }
+
+  const canViewAllDoctors = role === "doctor" || role === "receptionist";
+
   const clinicToday = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Manila",
     year: "numeric",
@@ -46,77 +61,15 @@ export default async function HomePage({
     .eq("appointment_date", clinicToday)
     .order("appointment_time", { ascending: true });
 
-  const pendingNotesQuery = supabase
-    .from("appointments")
-    .select("*, patients(first_name), doctor_notes(note_text)")
-    .eq("status", "completed")
-    .eq("appointment_date", clinicToday);
-
-  // By default show only the current doctor's appointments; allow All when permitted.
   if (!canViewAllDoctors || scope === "mine") {
     appointmentsQuery.eq("doctor_id", doctorId);
-    pendingNotesQuery.eq("doctor_id", doctorId);
   }
 
-  // Fetch all data in parallel
-  const [
-    { data: appointments = [] },
-    { data: pendingNotesList = [] },
-    { data: outstandingBillsData = [] },
-  ] = await Promise.all([
-    appointmentsQuery,
-    pendingNotesQuery,
-    supabase
-      .from("bills")
-      .select(
-        "bill_id, display_id, total_amount, amount_paid, payment_status, issued_at, appointments(patient_id, type, patients(first_name, last_name))",
-      )
-      .in("payment_status", ["unpaid", "partial"])
-      .order("issued_at", { ascending: false })
-      .limit(5),
-  ]);
+  const { data: appointments = [] } = await appointmentsQuery;
 
-  // Filter for completed appointments without notes
-  const appointmentsNeedingNotes = (pendingNotesList || [])
-    .filter(
-      (apt: any) =>
-        !apt.doctor_notes ||
-        apt.doctor_notes.length === 0 ||
-        apt.doctor_notes.some((note: any) => !note.note_text),
-    )
-    .map((apt: any) => ({
-      appointment_id: apt.appointment_id,
-      patient_name: apt.patients?.first_name || "Unknown Patient",
-      appointment_type: apt.type,
-      appointment_time: apt.appointment_time,
-    }));
-
-  const billsList = (outstandingBillsData || []).map((bill: any) => ({
-    bill_id: bill.bill_id,
-    display_id: bill.display_id,
-    patient_name:
-      [
-        bill.appointments?.patients?.first_name,
-        bill.appointments?.patients?.last_name,
-      ]
-        .filter(Boolean)
-        .join(" ") || "Unknown Patient",
-    appointment_type: bill.appointments?.type || "Appointment",
-    amount_due: bill.total_amount - (bill.amount_paid || 0),
-    total_amount: bill.total_amount,
-    amount_paid: bill.amount_paid || 0,
-    payment_status: bill.payment_status,
-    days_old: Math.floor(
-      (new Date().getTime() - new Date(bill.issued_at).getTime()) /
-        (1000 * 60 * 60 * 24),
-    ),
-  }));
-
-  // Mock data for testing if no appointments found
   const appointmentsData =
     appointments && appointments.length > 0 ? appointments : [];
 
-  // Calculate stats
   const totalAppointments = appointmentsData?.length || 0;
   const completedAppointments =
     appointmentsData?.filter((apt) => apt.status === "completed").length || 0;
@@ -169,7 +122,6 @@ export default async function HomePage({
     },
   ];
 
-  // Find next appointment (scheduled, confirmed, or in-progress; earliest time)
   const nextAppointment = appointmentsData
     ?.filter(
       (apt) =>
@@ -184,7 +136,6 @@ export default async function HomePage({
         new Date(`${b.appointment_date}T${b.appointment_time}`).getTime(),
     )[0];
 
-  // Transform appointment data to match component expectations
   const transformedNextAppointment = nextAppointment
     ? {
         id: nextAppointment.appointment_id,
@@ -220,12 +171,15 @@ export default async function HomePage({
 
   return (
     <div className="space-y-4">
-      {/* Pending Doctor Notes Alert */}
-      {appointmentsNeedingNotes.length > 0 && (
-        <PendingNotes appointments={appointmentsNeedingNotes} />
-      )}
+      <Suspense fallback={<PendingNotesSkeleton />}>
+        <PendingNotesSection
+          clinicToday={clinicToday}
+          scope={scope}
+          canViewAllDoctors={canViewAllDoctors}
+          doctorId={doctorId}
+        />
+      </Suspense>
 
-      {/* Today's Appointment Stats */}
       <div>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-bold text-emerald-900">
@@ -290,21 +244,19 @@ export default async function HomePage({
         </div>
       </div>
 
-      {/* Table & Next Appointment - Side by Side */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 items-stretch">
-        {/* Full Appointments Table - Takes 2 columns */}
         <div className="lg:col-span-2">
           <AppointmentsTable appointments={appointmentsData} />
         </div>
 
-        {/* Next Appointment Card - Takes 1 column */}
         <NextAppointmentCard
           appointment={transformedNextAppointment || undefined}
         />
       </div>
 
-      {/* Outstanding Bills - Below Table */}
-      <OutstandingBills bills={billsList} />
+      <Suspense fallback={<OutstandingBillsSkeleton />}>
+        <OutstandingBillsSection />
+      </Suspense>
     </div>
   );
 }

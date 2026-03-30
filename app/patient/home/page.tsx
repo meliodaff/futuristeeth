@@ -6,7 +6,9 @@ export default async function PatientHomePage() {
   const supabase = await createServerSupabaseClient();
 
   // Get current auth session
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
   // Get role from users table — try by auth UUID first, then by email
@@ -37,7 +39,9 @@ export default async function PatientHomePage() {
   // 1. Try by Supabase Auth UUID
   const { data: p1 } = await supabase
     .from("patients")
-    .select("patient_id, first_name, last_name, email, phone, city, province, facebook_link, profile_photo_url, created_at")
+    .select(
+      "patient_id, first_name, last_name, email, phone, city, province, facebook_link, profile_photo_url, created_at",
+    )
     .eq("user_id", user.id)
     .maybeSingle();
   if (p1) patient = p1;
@@ -46,7 +50,9 @@ export default async function PatientHomePage() {
   if (!patient && userData.user_id !== user.id) {
     const { data: p2 } = await supabase
       .from("patients")
-      .select("patient_id, first_name, last_name, email, phone, city, province, facebook_link, profile_photo_url, created_at")
+      .select(
+        "patient_id, first_name, last_name, email, phone, city, province, facebook_link, profile_photo_url, created_at",
+      )
       .eq("user_id", userData.user_id)
       .maybeSingle();
     if (p2) patient = p2;
@@ -56,7 +62,9 @@ export default async function PatientHomePage() {
   if (!patient && user.email) {
     const { data: p3 } = await supabase
       .from("patients")
-      .select("patient_id, first_name, last_name, email, phone, city, province, facebook_link, profile_photo_url, created_at")
+      .select(
+        "patient_id, first_name, last_name, email, phone, city, province, facebook_link, profile_photo_url, created_at",
+      )
       .eq("email", user.email)
       .maybeSingle();
     if (p3) patient = p3;
@@ -69,10 +77,12 @@ export default async function PatientHomePage() {
         <div className="w-16 h-16 bg-red-50 rounded-2xl flex items-center justify-center mb-4">
           <span className="text-3xl">⚠️</span>
         </div>
-        <h2 className="text-lg font-bold text-gray-800 mb-2">Patient record not found</h2>
+        <h2 className="text-lg font-bold text-gray-800 mb-2">
+          Patient record not found
+        </h2>
         <p className="text-sm text-gray-500 max-w-sm">
-          Your account exists but no patient record is linked to it.
-          Please contact support or re-register.
+          Your account exists but no patient record is linked to it. Please
+          contact support or re-register.
         </p>
         <p className="text-xs text-gray-400 mt-2">Logged in as: {user.email}</p>
         <a
