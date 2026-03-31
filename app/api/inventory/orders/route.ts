@@ -162,7 +162,7 @@ export async function PATCH(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { order_id, location_id, received_quantity } = body;
+    const { order_id, location_id, received_quantity, received_items } = body;
 
     if (!order_id || !location_id) {
       return NextResponse.json(
@@ -211,11 +211,51 @@ export async function PATCH(request: NextRequest) {
 
     // Create transactions and update stock for each item
     const items = poData.items || [];
+    const receivedItemsMap = new Map<
+      string,
+      { quantity_received: number; lot_number?: string | null; expiry_date?: string | null }
+    >();
+
+    if (Array.isArray(received_items)) {
+      for (const row of received_items) {
+        if (!row?.item_id) continue;
+
+        if (row.expiry_date) {
+          const today = new Date();
+          today.setHours(0, 0, 0, 0);
+          const parsedExpiry = new Date(row.expiry_date);
+          parsedExpiry.setHours(0, 0, 0, 0);
+
+          if (Number.isNaN(parsedExpiry.getTime()) || parsedExpiry < today) {
+            return NextResponse.json(
+              {
+                success: false,
+                error: "Expiry date cannot be in the past.",
+              },
+              { status: 400 },
+            );
+          }
+        }
+
+        receivedItemsMap.set(row.item_id, {
+          quantity_received: Number(row.quantity_received || 0),
+          lot_number: row.lot_number ?? null,
+          expiry_date: row.expiry_date ?? null,
+        });
+      }
+    }
+
     const transactionResults = [];
 
     for (const item of items) {
-      const quantityToAdd =
-        received_quantity?.[item.item_id] || item.quantity_ordered;
+      const override = receivedItemsMap.get(item.item_id);
+      const quantityToAdd = override
+        ? Number(override.quantity_received || 0)
+        : Number(received_quantity?.[item.item_id] || item.quantity_ordered || 0);
+
+      if (!Number.isFinite(quantityToAdd) || quantityToAdd <= 0) {
+        continue;
+      }
 
       // Get current stock
       const { data: stock } = await supabase
@@ -227,6 +267,9 @@ export async function PATCH(request: NextRequest) {
 
       const currentQuantity = stock?.quantity_on_hand || 0;
       const newQuantity = currentQuantity + quantityToAdd;
+
+      const lotNumber = override?.lot_number?.trim() || null;
+      const expiryDate = override?.expiry_date || null;
 
       // Create transaction
       const { data: transactionData, error: transactionError } = await supabase
@@ -240,6 +283,8 @@ export async function PATCH(request: NextRequest) {
           quantity_after: newQuantity,
           reference_type: "purchase_order",
           reference_id: order_id,
+          lot_number: lotNumber,
+          expiry_date: expiryDate,
           notes: `Received from PO`,
           created_by: user.id,
         })
@@ -255,33 +300,98 @@ export async function PATCH(request: NextRequest) {
         );
       }
 
-      // Update or insert stock
-      const { error: updateError } = await supabase
+      // Upsert stock
+      const { error: upsertStockError } = await supabase
         .from("inventory_stock")
-        .update({
-          quantity_on_hand: newQuantity,
-          updated_at: new Date().toISOString(),
-          last_updated_by: user.id,
-        })
-        .eq("item_id", item.item_id)
-        .eq("location_id", location_id);
-
-      if (updateError) {
-        const { error: insertError } = await supabase
-          .from("inventory_stock")
-          .insert({
+        .upsert(
+          {
             item_id: item.item_id,
             location_id,
             quantity_on_hand: newQuantity,
             quantity_reserved: 0,
+            updated_at: new Date().toISOString(),
             last_updated_by: user.id,
-          });
+          },
+          { onConflict: "item_id,location_id" },
+        );
 
-        if (insertError) {
+      if (upsertStockError) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: `Failed to update stock: ${upsertStockError.message}`,
+          },
+          { status: 400 },
+        );
+      }
+
+      // Update order-item received quantity
+      if (item.order_item_id) {
+        const nextReceived = Number(item.quantity_received || 0) + quantityToAdd;
+        const { error: poItemUpdateError } = await supabase
+          .from("inventory_purchase_order_items")
+          .update({ quantity_received: nextReceived })
+          .eq("order_item_id", item.order_item_id);
+
+        if (poItemUpdateError) {
           return NextResponse.json(
             {
               success: false,
-              error: `Failed to update stock: ${insertError.message}`,
+              error: `Failed to update received quantity: ${poItemUpdateError.message}`,
+            },
+            { status: 400 },
+          );
+        }
+      }
+
+      // Update/create batch for accurate expiry tracking.
+      const { data: existingBatch } = await supabase
+        .from("inventory_stock_batches")
+        .select("batch_id, quantity_received, quantity_remaining")
+        .eq("item_id", item.item_id)
+        .eq("location_id", location_id)
+        .is("lot_number", lotNumber)
+        .is("expiry_date", expiryDate)
+        .maybeSingle();
+
+      if (existingBatch?.batch_id) {
+        const { error: batchUpdateError } = await supabase
+          .from("inventory_stock_batches")
+          .update({
+            quantity_received: (existingBatch.quantity_received || 0) + quantityToAdd,
+            quantity_remaining: (existingBatch.quantity_remaining || 0) + quantityToAdd,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("batch_id", existingBatch.batch_id);
+
+        if (batchUpdateError) {
+          return NextResponse.json(
+            {
+              success: false,
+              error: `Failed to update stock batch: ${batchUpdateError.message}`,
+            },
+            { status: 400 },
+          );
+        }
+      } else {
+        const { error: batchInsertError } = await supabase
+          .from("inventory_stock_batches")
+          .insert({
+            item_id: item.item_id,
+            location_id,
+            lot_number: lotNumber,
+            expiry_date: expiryDate,
+            quantity_received: quantityToAdd,
+            quantity_remaining: quantityToAdd,
+            notes: `Received from PO ${poData.display_id || order_id}`,
+            created_by: user.id,
+          });
+
+        if (batchInsertError) {
+          return NextResponse.json(
+            {
+              success: false,
+              error: `Failed to create stock batch: ${batchInsertError.message}`,
             },
             { status: 400 },
           );
