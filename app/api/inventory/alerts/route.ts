@@ -13,6 +13,14 @@ type InventoryStockRow = {
   quantity_reserved: number | null;
 };
 
+type InventoryExpiringRow = {
+  expiry_date: string | null;
+  inventory_items:
+    | { item_name: string | null }
+    | { item_name: string | null }[]
+    | null;
+};
+
 type InventoryAlert = {
   id: number;
   type: "out_of_stock" | "low_stock" | "expiring";
@@ -111,8 +119,65 @@ export async function GET() {
       }
     }
 
-    // Expiring alerts are temporarily disabled because the current
-    // `inventory_transactions` schema does not include an `expiry_date` column.
+    const { data: expiringItems, error: expiringError } = await supabase
+      .from("inventory_transactions")
+      .select("expiry_date, inventory_items(item_name)")
+      .eq("transaction_type", "purchase")
+      .not("expiry_date", "is", null);
+
+    const isMissingExpiryColumn =
+      !!expiringError && expiringError.message.includes("expiry_date");
+
+    if (expiringError && !isMissingExpiryColumn) {
+      return NextResponse.json(
+        { success: false, error: expiringError.message },
+        { status: 400 },
+      );
+    }
+
+    const typedExpiringRows =
+      (expiringItems as InventoryExpiringRow[] | null) ?? [];
+
+    if (typedExpiringRows.length > 0) {
+      const now = new Date();
+      const thirtyDaysFromNow = new Date(
+        now.getTime() + 30 * 24 * 60 * 60 * 1000,
+      );
+      const seenItems = new Set<string>();
+
+      for (const row of typedExpiringRows) {
+        if (!row.expiry_date) {
+          continue;
+        }
+
+        const expiryDate = new Date(row.expiry_date);
+        if (expiryDate < now || expiryDate > thirtyDaysFromNow) {
+          continue;
+        }
+
+        const inventoryItem = Array.isArray(row.inventory_items)
+          ? row.inventory_items[0]
+          : row.inventory_items;
+        const itemName = inventoryItem?.item_name || "Unknown Item";
+
+        if (seenItems.has(itemName)) {
+          continue;
+        }
+
+        const expiryDays = Math.ceil(
+          (expiryDate.getTime() - now.getTime()) / (24 * 60 * 60 * 1000),
+        );
+
+        alerts.push({
+          id: alertId++,
+          type: "expiring",
+          item: itemName,
+          expiryDays,
+        });
+
+        seenItems.add(itemName);
+      }
+    }
 
     return NextResponse.json({ success: true, data: alerts });
   } catch (error) {

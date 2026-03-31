@@ -62,6 +62,11 @@ export default function Header({
 
   const unreadCount = mockNotifications.filter((n) => !n.read).length;
   const alertCount = inventoryAlerts.length;
+  const hasOutOfStock = inventoryAlerts.some(
+    (alert) => alert.type === "out_of_stock",
+  );
+  const hasExpiring = inventoryAlerts.some((alert) => alert.type === "expiring");
+  const hasLowStock = inventoryAlerts.some((alert) => alert.type === "low_stock");
 
   // Fetch inventory alerts from database
   useEffect(() => {
@@ -164,9 +169,13 @@ export default function Header({
             className={`flex justify-center px-4 py-2 rounded-4xl ${
               isLoadingAlerts
                 ? "border-2 border-gray-300 bg-gray-50"
-                : alertCount > 0
-                  ? "border-2 border-amber-300 bg-amber-50"
-                  : "border-2 border-green-300 bg-green-50"
+                : hasOutOfStock
+                  ? "border-2 border-red-300 bg-red-50"
+                  : hasExpiring
+                    ? "border-2 border-blue-300 bg-blue-50"
+                    : hasLowStock
+                      ? "border-2 border-amber-300 bg-amber-50"
+                      : "border-2 border-green-300 bg-green-50"
             }`}
           >
             {isLoadingAlerts ? (
@@ -179,19 +188,29 @@ export default function Header({
             ) : alertCount > 0 ? (
               <div className="relative group">
                 <div className="flex items-center gap-2 cursor-pointer">
-                  <MdWarningAmber className="w-4 h-4 text-amber-600" />
-                  <span className="text-xs font-semibold text-amber-700">
+                  <MdWarningAmber
+                    className={`w-4 h-4 ${
+                      hasOutOfStock
+                        ? "text-red-600"
+                        : hasExpiring
+                          ? "text-blue-600"
+                          : "text-amber-600"
+                    }`}
+                  />
+                  <span
+                    className={`text-xs font-semibold ${
+                      hasOutOfStock
+                        ? "text-red-700"
+                        : hasExpiring
+                          ? "text-blue-700"
+                          : "text-amber-700"
+                    }`}
+                  >
                     Inventory
                     {inventoryAlerts.length > 0 &&
-                      (inventoryAlerts.some(
-                        (a) => a.type === "low_stock" || a.type === "out_of_stock",
-                      ) &&
-                      inventoryAlerts.some((a) => a.type === "expiring")
+                      ((hasOutOfStock || hasLowStock) && hasExpiring
                         ? " • Low Stock & Expiring"
-                        : inventoryAlerts.some(
-                              (a) =>
-                                a.type === "low_stock" || a.type === "out_of_stock",
-                            )
+                        : hasOutOfStock || hasLowStock
                           ? " • Low Stock"
                           : " • Expiring Soon")}
                   </span>
