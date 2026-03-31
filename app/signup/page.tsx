@@ -13,8 +13,9 @@ export default function SignupPage() {
   };
 
   return (
-    <div className="min-h-screen bg-white flex">
-      {/* Left: Branding */}
+    <div className="h-screen bg-white flex overflow-hidden"> {/* ✅ h-screen + overflow-hidden */}
+      
+      {/* Left: Branding — fixed, never scrolls */}
       <div className="hidden lg:flex lg:w-1/2 bg-linear-to-br from-emerald-50 to-green-50 flex-col justify-center items-center p-12 text-center">
         <div className="w-24 h-24 bg-linear-to-br from-emerald-400 to-green-500 rounded-full flex items-center justify-center shadow-lg mb-6">
           <span className="text-5xl">🦷</span>
@@ -26,8 +27,8 @@ export default function SignupPage() {
         </p>
       </div>
 
-      {/* Right: Signup Form */}
-      <div className="w-full lg:w-1/2 flex items-center justify-center px-6 py-12">
+      {/* Right: Signup Form — only this scrolls */}
+      <div className="w-full lg:w-1/2 overflow-y-auto flex justify-center px-6 py-12"> {/* ✅ overflow-y-auto */}
         <div className="w-full max-w-md">
           <div className="mb-4">
             <button
@@ -48,7 +49,6 @@ export default function SignupPage() {
           </div>
 
           <SignupForm onSuccess={handleSignupSuccess} />
-          {/* ✅ No login link here — OtpStep.tsx already shows it */}
         </div>
       </div>
     </div>
