@@ -15,7 +15,7 @@ type InventoryStockRow = {
 
 type InventoryAlert = {
   id: number;
-  type: "low_stock" | "expiring";
+  type: "out_of_stock" | "low_stock" | "expiring";
   item: string;
   quantity?: number;
   expiryDays?: number;
@@ -95,6 +95,7 @@ export async function GET() {
         const lowestLocationQuantity =
           lowestStockByItemId.get(itemId) ?? currentQuantity;
         const reorderLevel = item.reorder_level ?? 10;
+        const alertQuantity = Math.min(currentQuantity, lowestLocationQuantity);
 
         if (
           currentQuantity <= reorderLevel ||
@@ -102,9 +103,9 @@ export async function GET() {
         ) {
           alerts.push({
             id: alertId++,
-            type: "low_stock",
+            type: alertQuantity <= 0 ? "out_of_stock" : "low_stock",
             item: item.item_name,
-            quantity: Math.min(currentQuantity, lowestLocationQuantity),
+            quantity: alertQuantity,
           });
         }
       }

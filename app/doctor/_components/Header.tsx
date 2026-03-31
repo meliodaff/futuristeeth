@@ -9,7 +9,7 @@ import { logoutUser } from "@/app/actions/auth";
 
 interface InventoryAlert {
   id: number;
-  type: "low_stock" | "expiring";
+  type: "out_of_stock" | "low_stock" | "expiring";
   item: string;
   quantity?: number;
   expiryDays?: number;
@@ -183,10 +183,15 @@ export default function Header({
                   <span className="text-xs font-semibold text-amber-700">
                     Inventory
                     {inventoryAlerts.length > 0 &&
-                      (inventoryAlerts.some((a) => a.type === "low_stock") &&
+                      (inventoryAlerts.some(
+                        (a) => a.type === "low_stock" || a.type === "out_of_stock",
+                      ) &&
                       inventoryAlerts.some((a) => a.type === "expiring")
                         ? " • Low Stock & Expiring"
-                        : inventoryAlerts.some((a) => a.type === "low_stock")
+                        : inventoryAlerts.some(
+                              (a) =>
+                                a.type === "low_stock" || a.type === "out_of_stock",
+                            )
                           ? " • Low Stock"
                           : " • Expiring Soon")}
                   </span>
@@ -203,23 +208,41 @@ export default function Header({
                     {inventoryAlerts.map((alert) => (
                       <div
                         key={alert.id}
-                        className="px-3 py-2 border-b border-gray-100 hover:bg-gray-50"
+                        className="px-3 py-2 border-b border-gray-100 transition-colors hover:bg-gray-50"
                       >
-                        <p className="text-xs font-medium text-black">
-                          {alert.type === "low_stock"
-                            ? `Low Stock: ${alert.item}`
-                            : `Expiring Soon: ${alert.item}`}
-                        </p>
-                        {alert.type === "low_stock" && (
-                          <p className="text-xs text-gray-600 mt-0.5">
-                            Only {alert.quantity} remaining
-                          </p>
-                        )}
-                        {alert.type === "expiring" && (
-                          <p className="text-xs text-gray-600 mt-0.5">
-                            Expires in {alert.expiryDays} days
-                          </p>
-                        )}
+                        <div className="flex items-start gap-2">
+                          <span
+                            className={`mt-1 inline-block h-2 w-2 rounded-full ${
+                              alert.type === "out_of_stock"
+                                ? "bg-red-500"
+                                : alert.type === "low_stock"
+                                  ? "bg-amber-500"
+                                  : "bg-blue-500"
+                            }`}
+                          />
+                          <div>
+                            <p className="text-xs font-medium text-black">
+                              {alert.type === "out_of_stock"
+                                ? `Out of Stock: ${alert.item}`
+                                : alert.type === "low_stock"
+                                  ? `Low Stock: ${alert.item}`
+                                  : `Expiring Soon: ${alert.item}`}
+                            </p>
+                            {(alert.type === "out_of_stock" ||
+                              alert.type === "low_stock") && (
+                              <p className="text-xs text-gray-600 mt-0.5">
+                                {alert.type === "out_of_stock"
+                                  ? "No stock remaining"
+                                  : `Only ${alert.quantity} remaining`}
+                              </p>
+                            )}
+                            {alert.type === "expiring" && (
+                              <p className="text-xs text-gray-600 mt-0.5">
+                                Expires in {alert.expiryDays} days
+                              </p>
+                            )}
+                          </div>
+                        </div>
                       </div>
                     ))}
                   </div>
