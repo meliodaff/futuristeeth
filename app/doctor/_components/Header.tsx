@@ -6,7 +6,6 @@ import { IoSettings, IoLogOut, IoNotifications, IoMoon } from "react-icons/io5";
 import { FaSun } from "react-icons/fa";
 import { MdWarningAmber } from "react-icons/md";
 import { logoutUser } from "@/app/actions/auth";
-import { supabase } from "@/lib/supabase/client";
 
 interface InventoryAlert {
   id: number;
@@ -68,76 +67,25 @@ export default function Header({
   useEffect(() => {
     const fetchInventoryAlerts = async () => {
       try {
-        // Fetch low stock items
-        const { data: lowStockItems, error: lowStockError } = await supabase
-          .from("inventory_items")
-          .select("item_id, item_name, reorder_level")
-          .not("reorder_level", "is", null);
+        const response = await fetch("/api/inventory/alerts", {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+        });
 
-        const alerts: InventoryAlert[] = [];
-        let alertId = 1;
+        const payload = (await response.json()) as {
+          success: boolean;
+          data?: InventoryAlert[];
+          error?: string;
+        };
 
-        if (!lowStockError && lowStockItems) {
-          for (const item of lowStockItems) {
-            // Get current stock level from inventory_stock
-            const { data: stockData } = await supabase
-              .from("inventory_stock")
-              .select("quantity")
-              .eq("item_id", item.item_id);
-
-            const currentQuantity = stockData?.[0]?.quantity || 0;
-            const reorderLevel = item.reorder_level || 0;
-
-            if (currentQuantity <= reorderLevel) {
-              alerts.push({
-                id: alertId++,
-                type: "low_stock",
-                item: item.item_name,
-                quantity: currentQuantity,
-              });
-            }
-          }
+        if (!response.ok || !payload.success) {
+          console.error("Failed to fetch inventory alerts:", payload.error);
+          setInventoryAlerts([]);
+          return;
         }
 
-        // Fetch items expiring soon (within 30 days)
-        const { data: expiringItems, error: expiringError } = await supabase
-          .from("inventory_transactions")
-          .select("item_id, expiry_date, inventory_items(item_name)")
-          .eq("transaction_type", "purchase")
-          .not("expiry_date", "is", null);
-
-        if (!expiringError && expiringItems) {
-          const today = new Date();
-          const thirtyDaysFromNow = new Date(
-            today.getTime() + 30 * 24 * 60 * 60 * 1000,
-          );
-
-          const expiringMap = new Map<string, number>();
-
-          expiringItems.forEach((item: any) => {
-            const expiryDate = new Date(item.expiry_date);
-            if (expiryDate <= thirtyDaysFromNow && expiryDate >= today) {
-              const daysUntilExpiry = Math.floor(
-                (expiryDate.getTime() - today.getTime()) /
-                  (1000 * 60 * 60 * 24),
-              );
-              const itemName =
-                item.inventory_items?.item_name || "Unknown Item";
-
-              if (!expiringMap.has(itemName)) {
-                alerts.push({
-                  id: alertId++,
-                  type: "expiring",
-                  item: itemName,
-                  expiryDays: daysUntilExpiry,
-                });
-                expiringMap.set(itemName, daysUntilExpiry);
-              }
-            }
-          });
-        }
-
-        setInventoryAlerts(alerts);
+        setInventoryAlerts(payload.data ?? []);
       } catch (error) {
         console.error("Error fetching inventory alerts:", error);
         setInventoryAlerts([]);
