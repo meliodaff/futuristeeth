@@ -187,7 +187,18 @@
   - PK: `transaction_id` (uuid)
   - Display ID: `INVTX-001`, `INVTX-002`, etc.
   - FK: item_id → inventory_items, location_id → inventory_locations, created_by → auth.users
-  - Fields: transaction_type (purchase|usage|adjustment|transfer|count), quantity_change, quantity_before, quantity_after, reference_type (purchase_order|appointment|manual_adjustment), reference_id, expiry_date, notes, created_at
+  - Fields: transaction_type (purchase|usage|adjustment|transfer|count), quantity_change, quantity_before, quantity_after, reference_type (purchase_order|appointment|manual_adjustment|pos_sale), reference_id, expiry_date, lot_number, source_batch_id, customer_type (registered|walkin), patient_id, walkin_name, walkin_phone, notes, created_at
+
+- **inventory_stock_batches** — Batch-level stock tracking for FEFO and expiry accuracy
+  - PK: `batch_id` (uuid)
+  - FK: item_id → inventory_items, location_id → inventory_locations, created_by → auth.users
+  - Fields: lot_number, expiry_date, quantity_received, quantity_remaining, unit_cost, notes, created_at, updated_at
+  - Notes: `lot_number` is the manufacturer/supplier batch code printed on packaging; one item can have multiple batches with different expiry dates
+
+- **inventory_transaction_batch_allocations** — Links a usage transaction to consumed batches
+  - PK: `allocation_id` (uuid)
+  - FK: transaction_id → inventory_transactions, batch_id → inventory_stock_batches
+  - Fields: quantity_allocated, created_at
 
 - **inventory_purchase_orders** — Purchase orders from suppliers
   - PK: `order_id` (uuid)
@@ -255,7 +266,7 @@
 
 ## Total Table Count
 
-**31 tables:**
+**33 tables:**
 
 **Clinical & Appointments (10):**
 
@@ -276,7 +287,7 @@
 
 **Billing & Payments (3):** 21. bills 22. bill_items 23. payments
 
-**Inventory Management (8):** 24. inventory_categories 25. inventory_items 26. inventory_locations 27. inventory_stock 28. inventory_suppliers 29. inventory_transactions 30. inventory_purchase_orders 31. inventory_purchase_order_items
+**Inventory Management (10):** 24. inventory_categories 25. inventory_items 26. inventory_locations 27. inventory_stock 28. inventory_suppliers 29. inventory_transactions 30. inventory_stock_batches 31. inventory_transaction_batch_allocations 32. inventory_purchase_orders 33. inventory_purchase_order_items
 
 ## Primary Key Naming Convention
 
