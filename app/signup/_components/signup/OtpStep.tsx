@@ -52,7 +52,6 @@ export default function OtpStep({
         >
           ← Back
         </button>
-
         <h1 className="text-2xl font-bold text-gray-900">Verify Your Email</h1>
         <p className="text-gray-600 mt-1">Enter the OTP sent to your email</p>
       </div>
@@ -68,12 +67,8 @@ export default function OtpStep({
         </p>
       </div>
 
-      {/* Error Handling - Improved */}
-      <ErrorAlert 
-        error={error} 
-        errorType={errorType} 
-        onGoBack={onGoBackToFix} 
-      />
+      {/* Error */}
+      <ErrorAlert error={error} errorType={errorType} onGoBack={onGoBackToFix} />
 
       {/* OTP Input */}
       <div>
@@ -85,9 +80,7 @@ export default function OtpStep({
           inputMode="numeric"
           maxLength={6}
           value={otpCode}
-          onChange={(e) => 
-            onOtpChange(e.target.value.replace(/\D/g, "").slice(0, 6))
-          }
+          onChange={(e) => onOtpChange(e.target.value.replace(/\D/g, "").slice(0, 6))}
           placeholder="000000"
           autoComplete="one-time-code"
           className="w-full px-6 py-4 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 text-center text-3xl tracking-[12px] font-mono"
@@ -107,8 +100,8 @@ export default function OtpStep({
         {isLoading ? "Verifying OTP..." : "Verify OTP"}
       </button>
 
-      {/* Resend Section */}
-      <div className="text-center">
+      {/* Resend + Back */}
+      <div className="text-center space-y-3">
         {resendCooldown > 0 ? (
           <p className="text-gray-500 text-sm">
             You can resend OTP in {resendCooldown} seconds
@@ -117,29 +110,27 @@ export default function OtpStep({
           <button
             onClick={onResend}
             disabled={!canResendOtp || isLoading}
-            className="text-emerald-600 hover:text-emerald-700 font-medium disabled:text-gray-400"
+            className="text-emerald-600 hover:text-emerald-700 font-medium disabled:text-gray-400 text-sm"
           >
             Resend OTP
           </button>
         )}
-      </div>
 
-      {/* Back to Details - More visible when there's an account error */}
-      {(errorType === "account" || error) && (
         <button
           onClick={onGoBackToFix}
-          className="w-full text-gray-600 hover:text-gray-800 py-2 text-sm font-medium"
+          className="block w-full text-gray-500 hover:text-gray-700 text-sm"
         >
           ← Go back and fix my details
         </button>
-      )}
+      </div>
 
-      <div className="text-center text-xs text-gray-500 pt-4">
+      {/* ✅ Single login link at the bottom */}
+      <p className="text-center text-sm text-gray-500 pt-2">
         Already have an account?{" "}
-        <a href="/login" className="text-emerald-600 hover:underline">
+        <a href="/login" className="text-emerald-600 hover:underline font-medium">
           Login here
         </a>
-      </div>
+      </p>
     </div>
   );
 }
