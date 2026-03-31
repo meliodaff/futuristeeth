@@ -71,7 +71,6 @@ export default function POSClient({
     "registered",
   );
   const [selectedPatientId, setSelectedPatientId] = useState("");
-  const [selectedPetId, setSelectedPetId] = useState("");
   const [walkinName, setWalkinName] = useState("");
   const [walkinPhone, setWalkinPhone] = useState("");
   const [discountPercent, setDiscountPercent] = useState(0);
@@ -359,6 +358,18 @@ export default function POSClient({
       toast.error("Cart is empty.");
       return;
     }
+    if (customerMode === "registered" && !selectedPatientId) {
+      toast.error("Please select a registered patient.");
+      return;
+    }
+    if (
+      customerMode === "walkin" &&
+      !walkinName.trim() &&
+      !walkinPhone.trim()
+    ) {
+      toast.error("Please enter walk-in name or phone number.");
+      return;
+    }
 
     setIsSubmitting(true);
     setError("");
@@ -387,6 +398,12 @@ export default function POSClient({
             transaction_type: "usage",
             quantity_change: -line.quantity,
             reference_type: "pos_sale",
+            customer_type: customerMode,
+            patient_id: customerMode === "registered" ? selectedPatientId : null,
+            walkin_name:
+              customerMode === "walkin" ? walkinName.trim() || null : null,
+            walkin_phone:
+              customerMode === "walkin" ? walkinPhone.trim() || null : null,
             notes: finalNote,
           }),
         });
@@ -406,6 +423,7 @@ export default function POSClient({
       setCheckoutNote("");
       setWalkinName("");
       setWalkinPhone("");
+      setSelectedPatientId("");
       setNeedsStockRefresh(true);
     } catch (err) {
       // Replace loading toast with error toast
