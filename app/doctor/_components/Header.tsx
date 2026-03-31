@@ -65,8 +65,12 @@ export default function Header({
   const hasOutOfStock = inventoryAlerts.some(
     (alert) => alert.type === "out_of_stock",
   );
-  const hasExpiring = inventoryAlerts.some((alert) => alert.type === "expiring");
-  const hasLowStock = inventoryAlerts.some((alert) => alert.type === "low_stock");
+  const hasExpiring = inventoryAlerts.some(
+    (alert) => alert.type === "expiring",
+  );
+  const hasLowStock = inventoryAlerts.some(
+    (alert) => alert.type === "low_stock",
+  );
 
   // Fetch inventory alerts from database
   useEffect(() => {

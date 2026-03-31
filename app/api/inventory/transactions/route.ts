@@ -144,7 +144,7 @@ export async function POST(request: NextRequest) {
 
     // Update stock if transaction is not just a count
     if (transaction_type !== "count") {
-      await supabase
+      const { error: updateError } = await supabase
         .from("inventory_stock")
         .update({
           quantity_on_hand: newQuantity,
@@ -153,6 +153,29 @@ export async function POST(request: NextRequest) {
         })
         .eq("item_id", item_id)
         .eq("location_id", location_id);
+
+      // If update failed (likely no stock record exists), insert it instead
+      if (updateError) {
+        const { error: insertError } = await supabase
+          .from("inventory_stock")
+          .insert({
+            item_id,
+            location_id,
+            quantity_on_hand: newQuantity,
+            quantity_reserved: 0,
+            last_updated_by: user.id,
+          });
+
+        if (insertError) {
+          return NextResponse.json(
+            {
+              success: false,
+              error: `Failed to update stock: ${insertError.message}`,
+            },
+            { status: 400 },
+          );
+        }
+      }
     }
 
     return NextResponse.json(

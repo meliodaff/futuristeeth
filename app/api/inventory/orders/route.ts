@@ -147,3 +147,175 @@ export async function POST(request: NextRequest) {
     );
   }
 }
+
+export async function PATCH(request: NextRequest) {
+  try {
+    const supabase = await createServerSupabaseClient();
+    const { data } = await supabase.auth.getUser();
+    const user = data?.user;
+
+    if (!user) {
+      return NextResponse.json(
+        { success: false, error: "Unauthorized" },
+        { status: 401 },
+      );
+    }
+
+    const body = await request.json();
+    const { order_id, location_id, received_quantity } = body;
+
+    if (!order_id || !location_id) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Order ID and Location ID are required",
+        },
+        { status: 400 },
+      );
+    }
+
+    // Get the purchase order with its items
+    const { data: poData, error: poError } = await supabase
+      .from("inventory_purchase_orders")
+      .select(
+        `
+        *,
+        items:inventory_purchase_order_items(*)
+      `,
+      )
+      .eq("order_id", order_id)
+      .single();
+
+    if (poError || !poData) {
+      return NextResponse.json(
+        { success: false, error: "Purchase order not found" },
+        { status: 404 },
+      );
+    }
+
+    // Update purchase order status
+    const { error: updatePoError } = await supabase
+      .from("inventory_purchase_orders")
+      .update({
+        status: "received",
+        actual_delivery_date: new Date().toISOString(),
+      })
+      .eq("order_id", order_id);
+
+    if (updatePoError) {
+      return NextResponse.json(
+        { success: false, error: updatePoError.message },
+        { status: 400 },
+      );
+    }
+
+    // Create transactions and update stock for each item
+    const items = poData.items || [];
+    const transactionResults = [];
+
+    for (const item of items) {
+      const quantityToAdd =
+        received_quantity?.[item.item_id] || item.quantity_ordered;
+
+      // Get current stock
+      const { data: stock } = await supabase
+        .from("inventory_stock")
+        .select("quantity_on_hand")
+        .eq("item_id", item.item_id)
+        .eq("location_id", location_id)
+        .single();
+
+      const currentQuantity = stock?.quantity_on_hand || 0;
+      const newQuantity = currentQuantity + quantityToAdd;
+
+      // Create transaction
+      const { data: transactionData, error: transactionError } = await supabase
+        .from("inventory_transactions")
+        .insert({
+          item_id: item.item_id,
+          location_id,
+          transaction_type: "purchase",
+          quantity_change: quantityToAdd,
+          quantity_before: currentQuantity,
+          quantity_after: newQuantity,
+          reference_type: "purchase_order",
+          reference_id: order_id,
+          notes: `Received from PO`,
+          created_by: user.id,
+        })
+        .select();
+
+      if (transactionError) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: `Failed to create transaction: ${transactionError.message}`,
+          },
+          { status: 400 },
+        );
+      }
+
+      // Update or insert stock
+      const { error: updateError } = await supabase
+        .from("inventory_stock")
+        .update({
+          quantity_on_hand: newQuantity,
+          updated_at: new Date().toISOString(),
+          last_updated_by: user.id,
+        })
+        .eq("item_id", item.item_id)
+        .eq("location_id", location_id);
+
+      if (updateError) {
+        const { error: insertError } = await supabase
+          .from("inventory_stock")
+          .insert({
+            item_id: item.item_id,
+            location_id,
+            quantity_on_hand: newQuantity,
+            quantity_reserved: 0,
+            last_updated_by: user.id,
+          });
+
+        if (insertError) {
+          return NextResponse.json(
+            {
+              success: false,
+              error: `Failed to update stock: ${insertError.message}`,
+            },
+            { status: 400 },
+          );
+        }
+      }
+
+      transactionResults.push({
+        item_id: item.item_id,
+        transaction: transactionData?.[0],
+      });
+    }
+
+    return NextResponse.json(
+      {
+        success: true,
+        data: {
+          order_id,
+          status: "received",
+          transactions: transactionResults,
+        },
+        message: "Purchase order received and stock updated successfully",
+      },
+      { status: 200 },
+    );
+  } catch (error) {
+    return NextResponse.json(
+      {
+        success: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : "Failed to receive purchase order",
+      },
+      { status: 500 },
+    );
+  }
+}
