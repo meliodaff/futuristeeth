@@ -4,16 +4,52 @@ import BillingRecordsTable from "./_components/BillingRecordsTable";
 import { BillRecord } from "./_components/billingUtils";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
+const BILLING_CACHE_TTL_MS = 60_000;
+const billingCache = new Map<
+  string,
+  { expiresAt: number; data: BillRecord[] }
+>();
+
 export default async function BillingPage() {
   const supabase = await createServerSupabaseClient();
 
-  const { data, error } = await supabase
-    .from("bills")
-    .select("*")
-    .order("issued_at", { ascending: false })
-    .limit(200);
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
-  const bills = (data as BillRecord[] | null) ?? [];
+  const cacheKey = `doctor-billing|${user?.id || "anonymous"}`;
+  const cachedBills = billingCache.get(cacheKey);
+
+  let bills: BillRecord[] = [];
+  let errorMessage: string | null = null;
+
+  if (cachedBills && cachedBills.expiresAt > Date.now()) {
+    bills = cachedBills.data;
+  } else {
+    const { data, error } = await supabase
+      .from("bills")
+      .select("*")
+      .order("issued_at", { ascending: false })
+      .limit(200);
+
+    if (error) {
+      errorMessage = error.message;
+    } else {
+      bills = (data as BillRecord[] | null) ?? [];
+      billingCache.set(cacheKey, {
+        expiresAt: Date.now() + BILLING_CACHE_TTL_MS,
+        data: bills,
+      });
+
+      if (billingCache.size > 200) {
+        for (const [key, value] of billingCache.entries()) {
+          if (value.expiresAt <= Date.now()) {
+            billingCache.delete(key);
+          }
+        }
+      }
+    }
+  }
 
   return (
     <div className="space-y-4 sm:space-y-6">
@@ -29,9 +65,9 @@ export default async function BillingPage() {
       <BillingActionCards />
       <BillingInsightsCards bills={bills} />
 
-      {error && (
+      {errorMessage && (
         <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-sm text-red-700">
-          Failed to load billing records: {error.message}
+          Failed to load billing records: {errorMessage}
         </div>
       )}
 

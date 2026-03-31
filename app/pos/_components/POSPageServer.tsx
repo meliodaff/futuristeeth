@@ -49,6 +49,19 @@ type RawPOSStockRow = {
     | null;
 };
 
+const POS_DATA_CACHE_TTL_MS = 60_000;
+const posDataCache = new Map<
+  string,
+  {
+    expiresAt: number;
+    data: {
+      items: POSItem[];
+      stockRows: POSStockRow[];
+      patients: POSPatient[];
+    };
+  }
+>();
+
 export default async function POSPageServer() {
   const supabase = await createServerSupabaseClient();
   const {
@@ -80,57 +93,93 @@ export default async function POSPageServer() {
     );
   }
 
-  const { data: itemsData } = await supabase
-    .from("inventory_items")
-    .select("*")
-    .eq("is_active", true)
-    .order("item_name", { ascending: true });
+  const cacheKey = `pos-server|${user.id}|${role}`;
+  const cachedPOSData = posDataCache.get(cacheKey);
 
-  const { data: stockData } = await supabase
-    .from("inventory_stock")
-    .select(
-      `
-      stock_id,
-      item_id,
-      location_id,
-      quantity_on_hand,
-      quantity_reserved,
-      quantity_available,
-      item:inventory_items(item_name, display_id),
-      location:inventory_locations(location_name, display_id)
-    `,
-    )
-    .order("updated_at", { ascending: false });
+  let items: POSItem[] = [];
+  let stockRows: POSStockRow[] = [];
+  let patients: POSPatient[] = [];
 
-  const { data: patientsData } = await supabase
-    .from("patients")
-    .select("patient_id, user_id, display_id, first_name, last_name")
-    .order("created_at", { ascending: false });
+  if (cachedPOSData && cachedPOSData.expiresAt > Date.now()) {
+    items = cachedPOSData.data.items;
+    stockRows = cachedPOSData.data.stockRows;
+    patients = cachedPOSData.data.patients;
+  } else {
+    const [itemsResult, stockResult, patientsResult] = await Promise.all([
+      supabase
+        .from("inventory_items")
+        .select("*")
+        .eq("is_active", true)
+        .order("item_name", { ascending: true }),
+      supabase
+        .from("inventory_stock")
+        .select(
+          `
+          stock_id,
+          item_id,
+          location_id,
+          quantity_on_hand,
+          quantity_reserved,
+          quantity_available,
+          item:inventory_items(item_name, display_id),
+          location:inventory_locations(location_name, display_id)
+        `,
+        )
+        .order("updated_at", { ascending: false }),
+      supabase
+        .from("patients")
+        .select("patient_id, user_id, display_id, first_name, last_name")
+        .order("created_at", { ascending: false }),
+    ]);
 
-  const mappedStockRows = ((stockData ?? []) as RawPOSStockRow[]).map((row) => {
-    const normalizedItem = Array.isArray(row.item) ? row.item[0] : row.item;
-    const normalizedLocation = Array.isArray(row.location)
-      ? row.location[0]
-      : row.location;
+    const mappedStockRows = ((stockResult.data ?? []) as RawPOSStockRow[]).map(
+      (row) => {
+        const normalizedItem = Array.isArray(row.item) ? row.item[0] : row.item;
+        const normalizedLocation = Array.isArray(row.location)
+          ? row.location[0]
+          : row.location;
 
-    return {
-      stock_id: row.stock_id,
-      item_id: row.item_id,
-      location_id: row.location_id,
-      quantity_on_hand: row.quantity_on_hand,
-      quantity_reserved: row.quantity_reserved,
-      quantity_available: row.quantity_available,
-      item: normalizedItem ?? null,
-      location: normalizedLocation ?? null,
-    };
-  });
+        return {
+          stock_id: row.stock_id,
+          item_id: row.item_id,
+          location_id: row.location_id,
+          quantity_on_hand: row.quantity_on_hand,
+          quantity_reserved: row.quantity_reserved,
+          quantity_available: row.quantity_available,
+          item: normalizedItem ?? null,
+          location: normalizedLocation ?? null,
+        };
+      },
+    );
+
+    items = (itemsResult.data ?? []) as POSItem[];
+    stockRows = mappedStockRows as POSStockRow[];
+    patients = (patientsResult.data ?? []) as POSPatient[];
+
+    posDataCache.set(cacheKey, {
+      expiresAt: Date.now() + POS_DATA_CACHE_TTL_MS,
+      data: {
+        items,
+        stockRows,
+        patients,
+      },
+    });
+
+    if (posDataCache.size > 200) {
+      for (const [key, value] of posDataCache.entries()) {
+        if (value.expiresAt <= Date.now()) {
+          posDataCache.delete(key);
+        }
+      }
+    }
+  }
 
   return (
     <POSClient
       role={role}
-      items={(itemsData ?? []) as POSItem[]}
-      stockRows={mappedStockRows as POSStockRow[]}
-      patients={(patientsData ?? []) as POSPatient[]}
+      items={items}
+      stockRows={stockRows}
+      patients={patients}
     />
   );
 }
