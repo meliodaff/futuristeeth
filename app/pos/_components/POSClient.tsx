@@ -399,7 +399,8 @@ export default function POSClient({
             quantity_change: -line.quantity,
             reference_type: "pos_sale",
             customer_type: customerMode,
-            patient_id: customerMode === "registered" ? selectedPatientId : null,
+            patient_id:
+              customerMode === "registered" ? selectedPatientId : null,
             walkin_name:
               customerMode === "walkin" ? walkinName.trim() || null : null,
             walkin_phone:
@@ -414,10 +415,50 @@ export default function POSClient({
         }
       }
 
-      // Replace loading toast with success toast
-      toast.success("Product checked out successfully!", {
-        id: loadingToastId,
+      const invoiceResponse = await fetch("/api/billing/pos-checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          lines: cart.map((line) => ({
+            item_id: line.item_id,
+            item_name: line.item_name,
+            quantity: line.quantity,
+            unit_cost: line.unit_cost,
+          })),
+          customer_type: customerMode,
+          patient_id: customerMode === "registered" ? selectedPatientId : null,
+          subtotal,
+          discount_percent: discountPercent,
+          tax_percent: taxPercent,
+          notes: checkoutNote.trim() || null,
+        }),
       });
+
+      const invoicePayload = (await invoiceResponse.json()) as {
+        success?: boolean;
+        error?: string;
+        data?: { display_id?: string | null };
+      };
+
+      if (!invoiceResponse.ok || !invoicePayload.success) {
+        throw new Error(
+          invoicePayload.error ||
+            "Checkout finished but invoice creation failed.",
+        );
+      }
+
+      const createdInvoiceDisplayId =
+        String(invoicePayload.data?.display_id || "").trim() || null;
+
+      // Replace loading toast with success toast
+      toast.success(
+        createdInvoiceDisplayId
+          ? `Product checked out successfully. Invoice: ${createdInvoiceDisplayId}`
+          : "Product checked out successfully!",
+        {
+          id: loadingToastId,
+        },
+      );
 
       setCart([]);
       setCheckoutNote("");
@@ -427,9 +468,12 @@ export default function POSClient({
       setNeedsStockRefresh(true);
     } catch (err) {
       // Replace loading toast with error toast
-      toast.error(err instanceof Error ? err.message : "Failed to complete sale.", {
-        id: loadingToastId,
-      });
+      toast.error(
+        err instanceof Error ? err.message : "Failed to complete sale.",
+        {
+          id: loadingToastId,
+        },
+      );
     } finally {
       setIsSubmitting(false);
     }

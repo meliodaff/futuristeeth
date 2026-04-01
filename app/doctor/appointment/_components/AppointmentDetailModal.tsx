@@ -52,7 +52,7 @@ export default function AppointmentDetailModal({
   const isFutureAppointment = new Date(appointment.time).getTime() > Date.now();
   const isPastAppointment = new Date(appointment.time).getTime() < Date.now();
   const canRecordTreatment =
-    currentStatus === "in_progress" || currentStatus === "completed";
+    currentStatus === "pending" || currentStatus === "completed";
   const canRescheduleAppointment =
     currentStatus !== "completed" && !isPastAppointment;
   const canOpenTreatmentModal =
@@ -374,8 +374,7 @@ export default function AppointmentDetailModal({
 
           {!canRecordTreatment && (
             <div className="rounded-lg border border-amber-100 bg-amber-50 px-3 py-2.5 text-xs text-amber-700">
-              Treatments can only be recorded when the appointment status is In
-              Progress or Completed.
+              Treatments can only be recorded when the appointment status is Pending or Completed.
             </div>
           )}
 

@@ -198,7 +198,6 @@ export const DB_STATUS_VALUES = [
   "confirmed",
   "cancelled",
   "pending",
-  "in_progress",
   "completed",
   "no_show",
 ] as const;
