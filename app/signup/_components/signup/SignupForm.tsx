@@ -18,10 +18,11 @@ import SuccessStep from "./SuccessStep";
 export type FieldErrors = Partial<Record<keyof FormState, string>>;
 
 interface SignupFormProps {
-  onSuccess?: (email: string, password: string) => void;
+  onSuccess?: () => void;
+  onStepChange?: (step: Step) => void;
 }
 
-export default function SignupForm({ onSuccess }: SignupFormProps) {
+export default function SignupForm({ onSuccess, onStepChange }: SignupFormProps) {
   const [currentStep, setCurrentStep] = useState<Step>("details");
   const [formData, setFormData] = useState<FormState>(INITIAL_FORM_STATE);
 
@@ -113,18 +114,12 @@ export default function SignupForm({ onSuccess }: SignupFormProps) {
 
     if (!data.password || data.password.length < 8)
       errs.password = "Password must be at least 8 characters long";
-    else {
-      // Check for at least 3 of the following: lowercase, uppercase, numbers, special chars
-      const hasLowercase = /[a-z]/.test(data.password);
-      const hasUppercase = /[A-Z]/.test(data.password);
-      const hasNumbers = /[0-9]/.test(data.password);
-      const hasSpecialChars = /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(data.password);
-      
-      const complexityCount = [hasLowercase, hasUppercase, hasNumbers, hasSpecialChars].filter(Boolean).length;
-      
-      if (complexityCount < 3)
-        errs.password = "Password must contain at least 3 of the following: lowercase letters, uppercase letters, numbers, or special characters";
-    }
+    else if (!/[A-Z]/.test(data.password))
+      errs.password = "Password must contain at least one uppercase letter";
+    else if (!/[a-z]/.test(data.password))
+      errs.password = "Password must contain at least one lowercase letter";
+    else if (!/[0-9]/.test(data.password))
+      errs.password = "Password must contain at least one number";
 
     if (!errs.password && data.password !== data.confirmPassword)
       errs.confirmPassword = "Passwords do not match";
@@ -150,6 +145,23 @@ export default function SignupForm({ onSuccess }: SignupFormProps) {
 
     if (!data.city || data.city === "-- Select City --")
       errs.city = "Please select your city";
+
+    if (data.facebookLink?.trim()) {
+      try {
+        const url = new URL(data.facebookLink.trim());
+        if (url.protocol !== "http:" && url.protocol !== "https:")
+          errs.facebookLink = "Facebook link must start with http:// or https://";
+        else {
+          const validFbDomains = ["facebook.com","www.facebook.com","m.facebook.com","fb.com","www.fb.com"];
+          if (!validFbDomains.includes(url.hostname))
+            errs.facebookLink = "Please enter a valid Facebook profile URL";
+          else if (url.pathname === "/" || url.pathname === "")
+            errs.facebookLink = "Facebook link must point to a specific profile, not the homepage";
+        }
+      } catch {
+        errs.facebookLink = "Please enter a valid Facebook URL (e.g. https://www.facebook.com/yourname)";
+      }
+    }
 
     return errs;
   }, []);
@@ -226,6 +238,7 @@ export default function SignupForm({ onSuccess }: SignupFormProps) {
       const result = await sendOtpEmailAction(formData.email);
       if (result.error) { setError(result.error); return; }
       setCurrentStep("otp");
+      onStepChange?.("otp");
       resetOtpState();
     } catch {
       setError("Failed to send OTP. Please try again.");
@@ -261,7 +274,8 @@ export default function SignupForm({ onSuccess }: SignupFormProps) {
       }
 
       setCurrentStep("success");
-      if (onSuccess) setTimeout(() => onSuccess(formData.email, formData.password), 2000);
+      onStepChange?.("success");
+      if (onSuccess) setTimeout(onSuccess, 2000);
     } catch (err) {
       console.error("Verify OTP error:", err);
       setError("Something went wrong. Please try again.");
@@ -290,10 +304,11 @@ export default function SignupForm({ onSuccess }: SignupFormProps) {
   // ─── Back to Details ──────────────────────────────────────────────────────
   const handleBackToDetails = useCallback(() => {
     setCurrentStep("details");
+    onStepChange?.("details");
     clearError();
     setOtpCode("");
     setOtpFieldError("");
-  }, [clearError]);
+  }, [clearError, onStepChange]);
 
   return (
     <div>
@@ -325,7 +340,6 @@ export default function SignupForm({ onSuccess }: SignupFormProps) {
           onVerify={handleVerifyOtp}
           onResend={handleResendOtp}
           onBack={handleBackToDetails}
-          onGoBackToFix={handleBackToDetails}
         />
       )}
 

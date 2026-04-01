@@ -89,7 +89,7 @@ export default function DetailsStep({
         e.preventDefault();
         onSubmit();
       }}
-      className="space-y-4"
+      className="space-y-4 pb-8"
       autoComplete="off"
     >
       {/* Global server / network error */}

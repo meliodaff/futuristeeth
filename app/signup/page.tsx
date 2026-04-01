@@ -1,14 +1,21 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { signInAfterSignupAction } from "@/app/actions/signup";
 import SignupForm from "./_components/signup/SignupForm";
 
 export default function SignupPage() {
   const router = useRouter();
+  const [currentStep, setCurrentStep] = useState<"details" | "otp" | "success">("details");
 
-  const handleSignupSuccess = async (email: string, password: string) => {
+  const handleSignupSuccess = async (email?: string, password?: string) => {
     try {
+      if (!email || !password) {
+        router.push("/login");
+        return;
+      }
+
       // Wait for account to be fully created
       await new Promise(resolve => setTimeout(resolve, 1500));
 
@@ -51,25 +58,29 @@ export default function SignupPage() {
       {/* Right: Signup Form — only this scrolls */}
       <div className="w-full lg:w-1/2 overflow-y-auto flex justify-center px-6 py-12"> {/* ✅ overflow-y-auto */}
         <div className="w-full max-w-md">
-          <div className="mb-4">
-            <button
-              type="button"
-              onClick={() => router.push("/login")}
-              className="inline-flex items-center gap-2 text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors"
-            >
-              <svg className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
-                <path fillRule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 11-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clipRule="evenodd" />
-              </svg>
-              Go to Login
-            </button>
-          </div>
+          {currentStep !== "otp" && (
+            <>
+              <div className="mb-4">
+                <button
+                  type="button"
+                  onClick={() => router.push("/login")}
+                  className="inline-flex items-center gap-2 text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors"
+                >
+                  <svg className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                    <path fillRule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 11-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clipRule="evenodd" />
+                  </svg>
+                  Go to Login
+                </button>
+              </div>
 
-          <div className="mb-6">
-            <h2 className="text-2xl font-bold text-gray-900">Create Your Account</h2>
-            <p className="text-gray-600 text-sm mt-1">Join Futuristeeth and schedule your first appointment</p>
-          </div>
+              <div className="mb-6">
+                <h2 className="text-2xl font-bold text-gray-900">Create Your Account</h2>
+                <p className="text-gray-600 text-sm mt-1">Join Futuristeeth and schedule your first appointment</p>
+              </div>
+            </>
+          )}
 
-          <SignupForm onSuccess={handleSignupSuccess} />
+          <SignupForm onSuccess={handleSignupSuccess} onStepChange={setCurrentStep} />
         </div>
       </div>
     </div>
