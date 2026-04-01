@@ -12,6 +12,7 @@ interface OtpStepProps {
   isLoading: boolean;
   error: string;
   errorType: ErrorType;
+  otpFieldError: string;
   onOtpChange: (value: string) => void;
   onVerify: () => void;
   onResend: () => void;
@@ -34,6 +35,7 @@ export default function OtpStep({
   isLoading,
   error,
   errorType,
+  otpFieldError,
   onOtpChange,
   onVerify,
   onResend,
@@ -41,6 +43,7 @@ export default function OtpStep({
   onGoBackToFix,
 }: OtpStepProps) {
   const isExpired = otpTimeLeft <= 0;
+  const hasFieldError = !!otpFieldError;
 
   return (
     <div className="space-y-6">
@@ -84,12 +87,29 @@ export default function OtpStep({
           onChange={(e) => onOtpChange(e.target.value.replace(/\D/g, "").slice(0, 6))}
           placeholder="000000"
           autoComplete="one-time-code"
-          className="w-full px-6 py-4 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-center text-3xl tracking-[12px] font-mono bg-white text-gray-900" // ✅ clean white input
+          className={`w-full px-6 py-4 border rounded-xl focus:outline-none focus:ring-2 text-center text-3xl tracking-[12px] font-mono bg-white text-gray-900 transition-colors ${
+            hasFieldError
+              ? "border-red-400 focus:ring-red-300 focus:border-red-400 bg-red-50"
+              : "border-gray-300 focus:ring-emerald-500 focus:border-emerald-500"
+          }`}
           disabled={isLoading || isExpired}
         />
-        <p className="text-xs text-gray-400 mt-2 text-center">
-          Check your inbox (and spam folder)
-        </p>
+        {hasFieldError ? (
+          <p className="mt-2 text-xs text-red-500 flex items-center gap-1">
+            <svg className="w-3 h-3 flex-shrink-0" viewBox="0 0 20 20" fill="currentColor">
+              <path
+                fillRule="evenodd"
+                d="M10 18a8 8 0 100-16 8 8 0 000 16zm-.75-11.25a.75.75 0 011.5 0v4.5a.75.75 0 01-1.5 0v-4.5zm.75 7.5a.75.75 0 100-1.5.75.75 0 000 1.5z"
+                clipRule="evenodd"
+              />
+            </svg>
+            {otpFieldError}
+          </p>
+        ) : (
+          <p className="text-xs text-gray-400 mt-2 text-center">
+            Check your inbox (and spam folder)
+          </p>
+        )}
       </div>
 
       {/* Verify Button — keep green but slightly toned */}
@@ -101,8 +121,8 @@ export default function OtpStep({
         {isLoading ? "Verifying OTP..." : "Verify OTP"}
       </button>
 
-      {/* Resend + Back */}
-      <div className="text-center space-y-3">
+      {/* Resend OTP */}
+      <div className="text-center">
         {resendCooldown > 0 ? (
           <p className="text-gray-400 text-sm">
             You can resend OTP in{" "}
@@ -117,22 +137,8 @@ export default function OtpStep({
             Resend OTP
           </button>
         )}
-
-        <button
-          onClick={onGoBackToFix}
-          className="block w-full text-gray-400 hover:text-gray-600 text-sm transition-colors"
-        >
-          ← Go back and fix my details
-        </button>
       </div>
 
-      {/* Login link */}
-      <p className="text-center text-sm text-gray-400 pt-2">
-        Already have an account?{" "}
-        <a href="/login" className="text-emerald-600 hover:underline font-medium">
-          Login here
-        </a>
-      </p>
     </div>
   );
 }

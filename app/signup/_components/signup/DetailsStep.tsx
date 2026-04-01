@@ -6,24 +6,44 @@ import { FaFacebook } from "react-icons/fa";
 import {
   getProvinces,
   getCitiesByProvince,
-  getZipCodeByCity,
-  getProvinceByCity,
 } from "@/lib/data/philippines";
 import { FormState } from "./types";
 import ErrorAlert from "./ErrorAlert";
+import PasswordValidation from "./PasswordValidation";
+import { FieldErrors } from "./SignupForm";
 
 interface DetailsStepProps {
   formData: FormState;
   isLoading: boolean;
   error: string;
+  fieldErrors: FieldErrors;
   onInputChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void;
   onSubmit: () => void;
+}
+
+/** Small red error message shown directly under an invalid field */
+function FieldError({ message }: { message?: string }) {
+  if (!message) return null;
+  return (
+    <p className="mt-1 text-xs text-red-500 flex items-center gap-1">
+      <svg className="w-3 h-3 flex-shrink-0" viewBox="0 0 20 20" fill="currentColor">
+        <path
+          fillRule="evenodd"
+          d="M10 18a8 8 0 100-16 8 8 0 000 16zm-.75-11.25a.75.75 0 011.5
+             0v4.5a.75.75 0 01-1.5 0v-4.5zm.75 7.5a.75.75 0 100-1.5.75.75 0 000 1.5z"
+          clipRule="evenodd"
+        />
+      </svg>
+      {message}
+    </p>
+  );
 }
 
 export default function DetailsStep({
   formData,
   isLoading,
   error,
+  fieldErrors = {},        // ← FIX 1: default to empty object so it's never undefined
   onInputChange,
   onSubmit,
 }: DetailsStepProps) {
@@ -44,8 +64,24 @@ export default function DetailsStep({
     }
   }, [formData.province]);
 
-  const inputClass =
-    "w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:bg-gray-100";
+  /**
+   * Returns the full className for an input/select.
+   * Red border + light red background when the field has an error,
+   * otherwise the original emerald-focus style.
+   */
+  const inputClass = (field?: keyof FormState) => {
+    // ← FIX 2: guard fieldErrors against null/undefined before accessing it
+    const hasError = field && fieldErrors != null && !!fieldErrors[field];
+    return [
+      "w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 disabled:bg-gray-100 transition-colors",
+      hasError
+        ? "border-red-400 bg-red-50 focus:ring-red-300"
+        : "border-gray-300 focus:ring-emerald-500",
+    ].join(" ");
+  };
+
+  // ← FIX 3: guard with ?? {} so Object.keys never receives undefined/null
+  const errorCount = Object.keys(fieldErrors ?? {}).length;
 
   return (
     <form
@@ -56,9 +92,10 @@ export default function DetailsStep({
       className="space-y-4"
       autoComplete="off"
     >
+      {/* Global server / network error */}
       <ErrorAlert error={error} />
 
-      {/* Name */}
+      {/* ── Name ──────────────────────────────────────────────────────────── */}
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -70,9 +107,10 @@ export default function DetailsStep({
             value={formData.firstName}
             onChange={onInputChange}
             placeholder="First Name"
-            className={inputClass}
+            className={inputClass("firstName")}
             disabled={isLoading}
           />
+          <FieldError message={fieldErrors.firstName} />
         </div>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -84,13 +122,14 @@ export default function DetailsStep({
             value={formData.lastName}
             onChange={onInputChange}
             placeholder="Last Name"
-            className={inputClass}
+            className={inputClass("lastName")}
             disabled={isLoading}
           />
+          <FieldError message={fieldErrors.lastName} />
         </div>
       </div>
 
-      {/* Email */}
+      {/* ── Email ─────────────────────────────────────────────────────────── */}
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">
           Email *
@@ -101,12 +140,13 @@ export default function DetailsStep({
           value={formData.email}
           onChange={onInputChange}
           placeholder="Email Address"
-          className={inputClass}
+          className={inputClass("email")}
           disabled={isLoading}
         />
+        <FieldError message={fieldErrors.email} />
       </div>
 
-      {/* Phone */}
+      {/* ── Phone ─────────────────────────────────────────────────────────── */}
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">
           Phone Number *
@@ -119,16 +159,20 @@ export default function DetailsStep({
           placeholder="09712345678"
           maxLength={11}
           inputMode="numeric"
-          className={inputClass}
+          className={inputClass("phone")}
           disabled={isLoading}
         />
-        <p className="text-xs text-gray-500 mt-1">
-          Enter 11-digit Philippine mobile number starting with 09<br />
-          (e.g. 09171234567 or 09712345678)
-        </p>
+        {fieldErrors.phone ? (
+          <FieldError message={fieldErrors.phone} />
+        ) : (
+          <p className="text-xs text-gray-500 mt-1">
+            Enter 11-digit Philippine mobile number starting with 09<br />
+            (e.g. 09171234567 or 09712345678)
+          </p>
+        )}
       </div>
 
-      {/* Password */}
+      {/* ── Password ──────────────────────────────────────────────────────── */}
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">
           Password *
@@ -141,7 +185,7 @@ export default function DetailsStep({
             onChange={onInputChange}
             placeholder="Password"
             autoComplete="new-password"
-            className={inputClass}
+            className={inputClass("password")}
             disabled={isLoading}
           />
           <button
@@ -153,12 +197,14 @@ export default function DetailsStep({
             {showPassword ? <IoEyeOff size={20} /> : <IoEye size={20} />}
           </button>
         </div>
-        <p className="text-xs text-gray-500 mt-1">
-          Must contain uppercase, lowercase, and numbers (minimum 8 characters)
-        </p>
+        {fieldErrors.password ? (
+          <FieldError message={fieldErrors.password} />
+        ) : (
+          <PasswordValidation password={formData.password} />
+        )}
       </div>
 
-      {/* Confirm Password */}
+      {/* ── Confirm Password ──────────────────────────────────────────────── */}
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">
           Confirm Password *
@@ -171,7 +217,7 @@ export default function DetailsStep({
             onChange={onInputChange}
             placeholder="Confirm Password"
             autoComplete="new-password"
-            className={inputClass}
+            className={inputClass("confirmPassword")}
             disabled={isLoading}
           />
           <button
@@ -183,9 +229,10 @@ export default function DetailsStep({
             {showConfirmPassword ? <IoEyeOff size={20} /> : <IoEye size={20} />}
           </button>
         </div>
+        <FieldError message={fieldErrors.confirmPassword} />
       </div>
 
-      {/* Date of Birth */}
+      {/* ── Date of Birth ─────────────────────────────────────────────────── */}
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">
           Date of Birth *
@@ -195,12 +242,13 @@ export default function DetailsStep({
           name="dateOfBirth"
           value={formData.dateOfBirth}
           onChange={onInputChange}
-          className={inputClass}
+          className={inputClass("dateOfBirth")}
           disabled={isLoading}
         />
+        <FieldError message={fieldErrors.dateOfBirth} />
       </div>
 
-      {/* Gender */}
+      {/* ── Gender ────────────────────────────────────────────────────────── */}
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">
           Gender *
@@ -209,7 +257,7 @@ export default function DetailsStep({
           name="gender"
           value={formData.gender}
           onChange={onInputChange}
-          className={inputClass}
+          className={inputClass("gender")}
           disabled={isLoading}
         >
           <option value="">-- Select Gender --</option>
@@ -218,9 +266,10 @@ export default function DetailsStep({
           <option value="other">Other</option>
           <option value="prefer_not_to_say">Prefer not to say</option>
         </select>
+        <FieldError message={fieldErrors.gender} />
       </div>
 
-      {/* Address */}
+      {/* ── Address ───────────────────────────────────────────────────────── */}
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">
           Address *
@@ -231,12 +280,13 @@ export default function DetailsStep({
           value={formData.address}
           onChange={onInputChange}
           placeholder="Street address"
-          className={inputClass}
+          className={inputClass("address")}
           disabled={isLoading}
         />
+        <FieldError message={fieldErrors.address} />
       </div>
 
-      {/* Province & City */}
+      {/* ── Province & City ───────────────────────────────────────────────── */}
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -246,7 +296,7 @@ export default function DetailsStep({
             name="province"
             value={formData.province}
             onChange={onInputChange}
-            className={inputClass}
+            className={inputClass("province")}
             disabled={isLoading}
           >
             <option value="">-- Select Province --</option>
@@ -256,6 +306,7 @@ export default function DetailsStep({
               </option>
             ))}
           </select>
+          <FieldError message={fieldErrors.province} />
         </div>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -265,7 +316,7 @@ export default function DetailsStep({
             name="city"
             value={formData.city}
             onChange={onInputChange}
-            className={inputClass}
+            className={inputClass("city")}
             disabled={isLoading || !formData.province}
           >
             <option value="">-- Select City --</option>
@@ -275,10 +326,11 @@ export default function DetailsStep({
               </option>
             ))}
           </select>
+          <FieldError message={fieldErrors.city} />
         </div>
       </div>
 
-      {/* Zip Code */}
+      {/* ── Zip Code (read-only) ──────────────────────────────────────────── */}
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">
           Zip Code *{" "}
@@ -294,7 +346,7 @@ export default function DetailsStep({
         />
       </div>
 
-      {/* Facebook Link */}
+      {/* ── Facebook Link  ──────────────────────────────────────── */}
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1">
           Facebook Profile Link{" "}
@@ -310,16 +362,20 @@ export default function DetailsStep({
             value={formData.facebookLink}
             onChange={onInputChange}
             placeholder="https://www.facebook.com/yourprofile"
-            className={`${inputClass} pl-9`}
+            className={`${inputClass("facebookLink")} pl-9`}
             disabled={isLoading}
           />
         </div>
-        <p className="text-xs text-gray-500 mt-1">
-          Must be a valid Facebook URL (e.g. https://www.facebook.com/yourname)
-        </p>
+        {fieldErrors.facebookLink ? (
+          <FieldError message={fieldErrors.facebookLink} />
+        ) : (
+          <p className="text-xs text-gray-500 mt-1">
+            Must be a valid Facebook URL (e.g. https://www.facebook.com/yourname)
+          </p>
+        )}
       </div>
 
-      {/* Submit */}
+      {/* ── Submit ────────────────────────────────────────────────────────── */}
       <button
         type="submit"
         disabled={isLoading}

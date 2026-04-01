@@ -62,16 +62,39 @@ export async function sendOtpEmailAction(email: string) {
       return { error: "Invalid email format" };
     }
 
+    // Check if email exists in users table
     const { data: existingUser, error: checkError } = await supabase
       .from("users")
       .select("user_id")
       .eq("email", email)
-      .single();
+      .maybeSingle();
 
-    if (!checkError && existingUser) {
+    if (existingUser) {
       return {
         error: "Email already registered. Please login or use another email.",
       };
+    }
+
+    // If there's a DB error or no user in DB, check auth system as fallback
+    if (checkError) {
+      console.error("Error checking existing email:", checkError);
+      return { error: "Failed to verify email. Please try again." };
+    }
+
+    // Also check auth system - if auth user exists but DB record doesn't
+    const adminClient = createAdminClient();
+    try {
+      const { data: authUsers } = await adminClient.auth.admin.listUsers();
+      const authUserExists = authUsers.users.some(u => u.email === email);
+      
+      if (authUserExists) {
+        return {
+          error: "Email already registered. Please login or use another email.",
+        };
+      }
+    } catch (authError) {
+      console.error("Error checking auth users:", authError);
+      // Continue anyway - auth error shouldn't block OTP sending
     }
 
     const otpCode = generateOtpCode();
@@ -127,7 +150,7 @@ export async function verifyOtpAction(email: string, code: string) {
       .eq("code", code)
       .order("created_at", { ascending: false })
       .limit(1)
-      .single();
+      .maybeSingle();
 
     if (fetchError || !otpRecord) {
       const { data: anyOtp } = await supabase
@@ -136,7 +159,7 @@ export async function verifyOtpAction(email: string, code: string) {
         .eq("email", email)
         .order("created_at", { ascending: false })
         .limit(1)
-        .single();
+        .maybeSingle();
 
       if (anyOtp) {
         await supabase
@@ -190,7 +213,7 @@ export async function createPatientAccountAction(
   const supabase = await createServerSupabaseClient();
 
   try {
-    // Double-check email not already registered
+    // Double-check email not already registered in users table
     const { data: existingUser } = await supabase
       .from("users")
       .select("user_id")
@@ -201,8 +224,25 @@ export async function createPatientAccountAction(
       return { error: "Email already registered" };
     }
 
-    // ✅ Use admin client to create auth user with email_confirm: true
+    // Also check auth system to catch orphaned auth users
     const adminClient = createAdminClient();
+    try {
+      const { data: authUsers } = await adminClient.auth.admin.listUsers();
+      const authUserExists = authUsers.users.some(u => u.email === email);
+      
+      if (authUserExists) {
+        // Auth user exists but no DB record - this is an orphaned account
+        console.warn("Orphaned auth user found for email:", email);
+        return { 
+          error: "Email already registered. Please login or contact support if you can't access your account." 
+        };
+      }
+    } catch (authCheckError) {
+      console.error("Error checking auth users:", authCheckError);
+      // Continue anyway - auth check shouldn't completely block account creation
+    }
+
+    // ✅ Use admin client to create auth user with email_confirm: true
     const { data: authData, error: authError } =
       await adminClient.auth.admin.createUser({
         email,
@@ -217,6 +257,10 @@ export async function createPatientAccountAction(
 
     if (authError) {
       console.error("❌ Auth admin createUser error:", authError);
+      // Check if it's a duplicate email error
+      if (authError.message?.includes("duplicate") || authError.message?.includes("already exists")) {
+        return { error: "Email already registered. Please login or use another email." };
+      }
       return { error: `Authentication setup failed: ${authError.message}` };
     }
 
@@ -292,5 +336,36 @@ export async function createPatientAccountAction(
   } catch (error) {
     console.error("❌ Create account error:", error);
     return { error: "Something went wrong. Please try again." };
+  }
+}
+
+/**
+ * Server-side sign-in after account creation
+ * ✅ Ensures proper session management on the server
+ */
+export async function signInAfterSignupAction(email: string, password: string) {
+  const supabase = await createServerSupabaseClient();
+
+  try {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
+
+    if (error) {
+      console.error("❌ Sign-in error:", error);
+      return { error: error.message };
+    }
+
+    if (!data.session) {
+      console.error("❌ No session returned after sign-in");
+      return { error: "Failed to establish session" };
+    }
+
+    console.log("✅ User signed in successfully:", email);
+    return { success: true, message: "Signed in successfully" };
+  } catch (error) {
+    console.error("❌ Sign-in process error:", error);
+    return { error: "Something went wrong during sign-in. Please try again." };
   }
 }

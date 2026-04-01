@@ -1,15 +1,36 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { signInAfterSignupAction } from "@/app/actions/signup";
 import SignupForm from "./_components/signup/SignupForm";
 
 export default function SignupPage() {
   const router = useRouter();
 
-  const handleSignupSuccess = () => {
-    setTimeout(() => {
+  const handleSignupSuccess = async (email: string, password: string) => {
+    try {
+      // Wait for account to be fully created
+      await new Promise(resolve => setTimeout(resolve, 1500));
+
+      // Use server action to sign in (more reliable than client-side)
+      const signInResult = await signInAfterSignupAction(email, password);
+
+      if (signInResult.error) {
+        console.error("Sign-in failed:", signInResult.error);
+        // Fall back to login page if sign-in fails
+        router.push("/login");
+        return;
+      }
+
+      // Wait for session to be established
+      await new Promise(resolve => setTimeout(resolve, 1000));
+
+      // Redirect to patient dashboard
+      router.push("/patient/home");
+    } catch (error) {
+      console.error("Sign-in process error:", error);
       router.push("/login");
-    }, 2000);
+    }
   };
 
   return (
