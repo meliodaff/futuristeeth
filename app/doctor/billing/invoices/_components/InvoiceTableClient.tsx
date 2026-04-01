@@ -39,6 +39,7 @@ type InvoiceBreakdownData = {
   items: Array<{
     item_id: string;
     display_id?: string | null;
+    treatment_id?: string | null;
     description?: string | null;
     quantity: number;
     unit_price: number;
@@ -131,6 +132,23 @@ const formatDescription = (
     .join(" ");
 };
 
+const getLineItemType = (item: {
+  treatment_id?: string | null;
+  treatments?: { treatment_name: string | null } | null;
+}) => {
+  const treatmentId = String(item.treatment_id || "").trim();
+  if (treatmentId) {
+    return "Treatment";
+  }
+
+  const treatmentName = String(item.treatments?.treatment_name || "").trim();
+  if (treatmentName) {
+    return "Treatment";
+  }
+
+  return "Clinic Product";
+};
+
 const resolveInvoiceApptType = (
   invoice: BillRecord & {
     patients?: { first_name: string; last_name: string } | null;
@@ -154,9 +172,7 @@ const resolveInvoiceApptType = (
     return "POS - Walk-in";
   }
 
-  const hasRegisteredPatient = Boolean(
-    String(invoice.patient_id || "").trim(),
-  );
+  const hasRegisteredPatient = Boolean(String(invoice.patient_id || "").trim());
 
   return hasRegisteredPatient ? "POS - Registered" : "POS - Walk-in";
 };
@@ -768,6 +784,9 @@ export default function InvoiceTableClient({
                                           <th className="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
                                             Description
                                           </th>
+                                          <th className="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
+                                            Type
+                                          </th>
                                           <th className="px-4 py-2 text-right text-xs font-semibold uppercase tracking-wide text-gray-500">
                                             Qty
                                           </th>
@@ -783,42 +802,56 @@ export default function InvoiceTableClient({
                                         {breakdownData.items.length === 0 ? (
                                           <tr>
                                             <td
-                                              colSpan={5}
+                                              colSpan={6}
                                               className="px-4 py-6 text-center text-sm text-gray-600"
                                             >
                                               No line items found.
                                             </td>
                                           </tr>
                                         ) : (
-                                          breakdownData.items.map((item) => (
-                                            <tr
-                                              key={item.item_id}
-                                              className="border-b border-gray-100"
-                                            >
-                                              <td className="px-4 py-2 text-sm text-black">
-                                                {item.display_id ||
-                                                  item.item_id.slice(0, 8)}
-                                              </td>
-                                              <td className="px-4 py-2 text-sm text-gray-700">
-                                                <span className="block max-w-xs whitespace-normal break-words leading-5">
-                                                  {formatDescription(
-                                                    item.description,
-                                                    item.treatments
-                                                      ?.treatment_name,
+                                          breakdownData.items.map((item) => {
+                                            const lineItemType =
+                                              getLineItemType(item);
+
+                                            return (
+                                              <tr
+                                                key={item.item_id}
+                                                className="border-b border-gray-100"
+                                              >
+                                                <td className="px-4 py-2 text-sm text-black">
+                                                  {item.display_id ||
+                                                    item.item_id.slice(0, 8)}
+                                                </td>
+                                                <td className="px-4 py-2 text-sm text-gray-700">
+                                                  <span className="block max-w-xs whitespace-normal break-words leading-5">
+                                                    {formatDescription(
+                                                      item.description,
+                                                      item.treatments
+                                                        ?.treatment_name,
+                                                    )}
+                                                  </span>
+                                                </td>
+                                                <td className="px-4 py-2 text-sm text-gray-700">
+                                                  <span className="text-sm font-medium text-gray-700">
+                                                    {lineItemType}
+                                                  </span>
+                                                </td>
+                                                <td className="px-4 py-2 text-right text-sm text-gray-700">
+                                                  {item.quantity}
+                                                </td>
+                                                <td className="px-4 py-2 text-right text-sm text-gray-700">
+                                                  {formatAmount(
+                                                    item.unit_price,
                                                   )}
-                                                </span>
-                                              </td>
-                                              <td className="px-4 py-2 text-right text-sm text-gray-700">
-                                                {item.quantity}
-                                              </td>
-                                              <td className="px-4 py-2 text-right text-sm text-gray-700">
-                                                {formatAmount(item.unit_price)}
-                                              </td>
-                                              <td className="px-4 py-2 text-right text-sm font-semibold text-black">
-                                                {formatAmount(item.line_total)}
-                                              </td>
-                                            </tr>
-                                          ))
+                                                </td>
+                                                <td className="px-4 py-2 text-right text-sm font-semibold text-black">
+                                                  {formatAmount(
+                                                    item.line_total,
+                                                  )}
+                                                </td>
+                                              </tr>
+                                            );
+                                          })
                                         )}
                                       </tbody>
                                     </table>

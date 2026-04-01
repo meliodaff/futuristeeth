@@ -10,6 +10,7 @@ type BillItemBreakdownRow = {
   bill_id: string;
   item_id: string;
   display_id: string | null;
+  treatment_id: string | null;
   description: string | null;
   quantity: number | null;
   unit_price: number | null;
@@ -35,6 +36,7 @@ type InitialInvoiceBreakdown = {
   items: Array<{
     item_id: string;
     display_id?: string | null;
+    treatment_id?: string | null;
     description?: string | null;
     quantity: number;
     unit_price: number;
@@ -90,7 +92,7 @@ export default async function InvoiceVaultPage() {
       supabase
         .from("bill_items")
         .select(
-          "bill_id,item_id,display_id,description,quantity,unit_price,total_price,treatments(treatment_name)",
+          "bill_id,item_id,display_id,treatment_id,description,quantity,unit_price,total_price,treatments(treatment_name)",
         )
         .in("bill_id", billIds),
       supabase
@@ -103,7 +105,8 @@ export default async function InvoiceVaultPage() {
 
     const billItemsData =
       (billItemsResult.data as BillItemBreakdownRow[] | null) ?? [];
-    const paymentsData = (paymentsResult.data as PaymentBreakdownRow[] | null) ?? [];
+    const paymentsData =
+      (paymentsResult.data as PaymentBreakdownRow[] | null) ?? [];
 
     for (const billId of billIds) {
       const items = billItemsData
@@ -120,11 +123,14 @@ export default async function InvoiceVaultPage() {
           return {
             item_id: item.item_id,
             display_id: item.display_id,
+            treatment_id: item.treatment_id,
             description: item.description,
             quantity,
             unit_price: unitPrice,
             line_total: lineTotal,
-            treatments: treatmentName ? { treatment_name: treatmentName } : null,
+            treatments: treatmentName
+              ? { treatment_name: treatmentName }
+              : null,
           };
         });
 
