@@ -6,11 +6,10 @@ import { IoSettings, IoLogOut, IoNotifications, IoMoon } from "react-icons/io5";
 import { FaSun } from "react-icons/fa";
 import { MdWarningAmber } from "react-icons/md";
 import { logoutUser } from "@/app/actions/auth";
-import { supabase } from "@/lib/supabase/client";
 
 interface InventoryAlert {
   id: number;
-  type: "low_stock" | "expiring";
+  type: "out_of_stock" | "low_stock" | "expiring";
   item: string;
   quantity?: number;
   expiryDays?: number;
@@ -63,81 +62,39 @@ export default function Header({
 
   const unreadCount = mockNotifications.filter((n) => !n.read).length;
   const alertCount = inventoryAlerts.length;
+  const hasOutOfStock = inventoryAlerts.some(
+    (alert) => alert.type === "out_of_stock",
+  );
+  const hasExpiring = inventoryAlerts.some(
+    (alert) => alert.type === "expiring",
+  );
+  const hasLowStock = inventoryAlerts.some(
+    (alert) => alert.type === "low_stock",
+  );
 
   // Fetch inventory alerts from database
   useEffect(() => {
     const fetchInventoryAlerts = async () => {
       try {
-        // Fetch low stock items
-        const { data: lowStockItems, error: lowStockError } = await supabase
-          .from("inventory_items")
-          .select("item_id, item_name, reorder_level")
-          .not("reorder_level", "is", null);
+        const response = await fetch("/api/inventory/alerts", {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+        });
 
-        const alerts: InventoryAlert[] = [];
-        let alertId = 1;
+        const payload = (await response.json()) as {
+          success: boolean;
+          data?: InventoryAlert[];
+          error?: string;
+        };
 
-        if (!lowStockError && lowStockItems) {
-          for (const item of lowStockItems) {
-            // Get current stock level from inventory_stock
-            const { data: stockData } = await supabase
-              .from("inventory_stock")
-              .select("quantity")
-              .eq("item_id", item.item_id);
-
-            const currentQuantity = stockData?.[0]?.quantity || 0;
-            const reorderLevel = item.reorder_level || 0;
-
-            if (currentQuantity <= reorderLevel) {
-              alerts.push({
-                id: alertId++,
-                type: "low_stock",
-                item: item.item_name,
-                quantity: currentQuantity,
-              });
-            }
-          }
+        if (!response.ok || !payload.success) {
+          console.error("Failed to fetch inventory alerts:", payload.error);
+          setInventoryAlerts([]);
+          return;
         }
 
-        // Fetch items expiring soon (within 30 days)
-        const { data: expiringItems, error: expiringError } = await supabase
-          .from("inventory_transactions")
-          .select("item_id, expiry_date, inventory_items(item_name)")
-          .eq("transaction_type", "purchase")
-          .not("expiry_date", "is", null);
-
-        if (!expiringError && expiringItems) {
-          const today = new Date();
-          const thirtyDaysFromNow = new Date(
-            today.getTime() + 30 * 24 * 60 * 60 * 1000,
-          );
-
-          const expiringMap = new Map<string, number>();
-
-          expiringItems.forEach((item: any) => {
-            const expiryDate = new Date(item.expiry_date);
-            if (expiryDate <= thirtyDaysFromNow && expiryDate >= today) {
-              const daysUntilExpiry = Math.floor(
-                (expiryDate.getTime() - today.getTime()) /
-                  (1000 * 60 * 60 * 24),
-              );
-              const itemName =
-                item.inventory_items?.item_name || "Unknown Item";
-
-              if (!expiringMap.has(itemName)) {
-                alerts.push({
-                  id: alertId++,
-                  type: "expiring",
-                  item: itemName,
-                  expiryDays: daysUntilExpiry,
-                });
-                expiringMap.set(itemName, daysUntilExpiry);
-              }
-            }
-          });
-        }
-
-        setInventoryAlerts(alerts);
+        setInventoryAlerts(payload.data ?? []);
       } catch (error) {
         console.error("Error fetching inventory alerts:", error);
         setInventoryAlerts([]);
@@ -216,9 +173,13 @@ export default function Header({
             className={`flex justify-center px-4 py-2 rounded-4xl ${
               isLoadingAlerts
                 ? "border-2 border-gray-300 bg-gray-50"
-                : alertCount > 0
-                  ? "border-2 border-amber-300 bg-amber-50"
-                  : "border-2 border-green-300 bg-green-50"
+                : hasOutOfStock
+                  ? "border-2 border-red-300 bg-red-50"
+                  : hasExpiring
+                    ? "border-2 border-blue-300 bg-blue-50"
+                    : hasLowStock
+                      ? "border-2 border-amber-300 bg-amber-50"
+                      : "border-2 border-green-300 bg-green-50"
             }`}
           >
             {isLoadingAlerts ? (
@@ -231,14 +192,29 @@ export default function Header({
             ) : alertCount > 0 ? (
               <div className="relative group">
                 <div className="flex items-center gap-2 cursor-pointer">
-                  <MdWarningAmber className="w-4 h-4 text-amber-600" />
-                  <span className="text-xs font-semibold text-amber-700">
+                  <MdWarningAmber
+                    className={`w-4 h-4 ${
+                      hasOutOfStock
+                        ? "text-red-600"
+                        : hasExpiring
+                          ? "text-blue-600"
+                          : "text-amber-600"
+                    }`}
+                  />
+                  <span
+                    className={`text-xs font-semibold ${
+                      hasOutOfStock
+                        ? "text-red-700"
+                        : hasExpiring
+                          ? "text-blue-700"
+                          : "text-amber-700"
+                    }`}
+                  >
                     Inventory
                     {inventoryAlerts.length > 0 &&
-                      (inventoryAlerts.some((a) => a.type === "low_stock") &&
-                      inventoryAlerts.some((a) => a.type === "expiring")
+                      ((hasOutOfStock || hasLowStock) && hasExpiring
                         ? " • Low Stock & Expiring"
-                        : inventoryAlerts.some((a) => a.type === "low_stock")
+                        : hasOutOfStock || hasLowStock
                           ? " • Low Stock"
                           : " • Expiring Soon")}
                   </span>
@@ -255,23 +231,41 @@ export default function Header({
                     {inventoryAlerts.map((alert) => (
                       <div
                         key={alert.id}
-                        className="px-3 py-2 border-b border-gray-100 hover:bg-gray-50"
+                        className="px-3 py-2 border-b border-gray-100 transition-colors hover:bg-gray-50"
                       >
-                        <p className="text-xs font-medium text-black">
-                          {alert.type === "low_stock"
-                            ? `Low Stock: ${alert.item}`
-                            : `Expiring Soon: ${alert.item}`}
-                        </p>
-                        {alert.type === "low_stock" && (
-                          <p className="text-xs text-gray-600 mt-0.5">
-                            Only {alert.quantity} remaining
-                          </p>
-                        )}
-                        {alert.type === "expiring" && (
-                          <p className="text-xs text-gray-600 mt-0.5">
-                            Expires in {alert.expiryDays} days
-                          </p>
-                        )}
+                        <div className="flex items-start gap-2">
+                          <span
+                            className={`mt-1 inline-block h-2 w-2 rounded-full ${
+                              alert.type === "out_of_stock"
+                                ? "bg-red-500"
+                                : alert.type === "low_stock"
+                                  ? "bg-amber-500"
+                                  : "bg-blue-500"
+                            }`}
+                          />
+                          <div>
+                            <p className="text-xs font-medium text-black">
+                              {alert.type === "out_of_stock"
+                                ? `Out of Stock: ${alert.item}`
+                                : alert.type === "low_stock"
+                                  ? `Low Stock: ${alert.item}`
+                                  : `Expiring Soon: ${alert.item}`}
+                            </p>
+                            {(alert.type === "out_of_stock" ||
+                              alert.type === "low_stock") && (
+                              <p className="text-xs text-gray-600 mt-0.5">
+                                {alert.type === "out_of_stock"
+                                  ? "No stock remaining"
+                                  : `Only ${alert.quantity} remaining`}
+                              </p>
+                            )}
+                            {alert.type === "expiring" && (
+                              <p className="text-xs text-gray-600 mt-0.5">
+                                Expires in {alert.expiryDays} days
+                              </p>
+                            )}
+                          </div>
+                        </div>
                       </div>
                     ))}
                   </div>

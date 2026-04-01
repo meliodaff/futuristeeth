@@ -5,6 +5,8 @@
 
     -- 1. INVENTORY CATEGORIES TABLE
     -- Categorizes inventory items (consumables, equipment, materials, etc.)
+    BEGIN;
+    
     CREATE TABLE IF NOT EXISTS inventory_categories (
     category_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     display_id VARCHAR(20) UNIQUE NOT NULL,
@@ -276,221 +278,207 @@
     FOR EACH ROW
     EXECUTE FUNCTION generate_inventory_po_display_id();
 
-    -- ============================================================================
-    -- INITIAL DATA (OPTIONAL - Examples)
-    -- ============================================================================
+        -- ============================================================================
+        -- INITIAL DATA (OPTIONAL - MOCK SEED)
+        -- ============================================================================
 
-    -- Reset inventory data (safe order for foreign-key dependencies)
-    TRUNCATE TABLE
-    inventory_purchase_order_items,
-    inventory_transactions,
-    inventory_stock,
-    inventory_purchase_orders,
-    inventory_items,
-    inventory_suppliers,
-    inventory_locations,
-    inventory_categories
-    RESTART IDENTITY;
+        DO $$
+        DECLARE
+            seed_user_id UUID := '83123f7e-b4bb-4477-80f0-d03d9958a20d'::uuid;
+        BEGIN
+            IF NOT EXISTS (SELECT 1 FROM auth.users WHERE id = seed_user_id) THEN
+                RAISE NOTICE 'Seed user % does not exist in auth.users; inventory seed may fail on FK columns.', seed_user_id;
+            END IF;
+        END $$;
 
-    -- Reset display_id sequences so IDs start clean on reseed
-    ALTER SEQUENCE inv_cat_display_id_seq RESTART WITH 1;
-    ALTER SEQUENCE inv_supp_display_id_seq RESTART WITH 1;
-    ALTER SEQUENCE inv_item_display_id_seq RESTART WITH 1;
-    ALTER SEQUENCE inv_loc_display_id_seq RESTART WITH 1;
-    ALTER SEQUENCE inv_trans_display_id_seq RESTART WITH 1;
-    ALTER SEQUENCE inv_po_display_id_seq RESTART WITH 1;
+        TRUNCATE TABLE
+            inventory_purchase_order_items,
+            inventory_transactions,
+            inventory_stock,
+            inventory_purchase_orders,
+            inventory_items,
+            inventory_suppliers,
+            inventory_locations,
+            inventory_categories
+        RESTART IDENTITY;
 
-    -- Sample categories
-    INSERT INTO inventory_categories (category_name, description, icon) VALUES
-    ('Consumables', 'Single-use items (syringes, gloves, masks)', 'droplet'),
-    ('Materials', 'Dental materials (amalgam, composite, cements)', 'vials'),
-    ('Equipment', 'Instruments and tools', 'wrench'),
-    ('Supplies', 'Office and clinic supplies', 'box')
-    ON CONFLICT DO NOTHING;
+        ALTER SEQUENCE IF EXISTS inv_cat_display_id_seq RESTART WITH 1;
+        ALTER SEQUENCE IF EXISTS inv_supp_display_id_seq RESTART WITH 1;
+        ALTER SEQUENCE IF EXISTS inv_item_display_id_seq RESTART WITH 1;
+        ALTER SEQUENCE IF EXISTS inv_loc_display_id_seq RESTART WITH 1;
+        ALTER SEQUENCE IF EXISTS inv_trans_display_id_seq RESTART WITH 1;
+        ALTER SEQUENCE IF EXISTS inv_po_display_id_seq RESTART WITH 1;
 
-    -- Single location setup (current clinic-only setup)
-    INSERT INTO inventory_locations (location_name, location_type, description) VALUES
-    ('FuturisTeeth Clinic', 'clinic', 'Primary and only stock location for current setup')
-    ON CONFLICT DO NOTHING;
+        INSERT INTO inventory_categories (display_id, category_name, description, icon, color, is_active) VALUES
+        ('CAT-001', 'Consumables', 'Single-use items such as gloves, masks, and bibs', 'droplet', 'blue', true),
+        ('CAT-002', 'Materials', 'Dental materials for restorative procedures', 'flask', 'green', true),
+        ('CAT-003', 'Instruments', 'Reusable instruments and burs', 'wrench', 'orange', true),
+        ('CAT-004', 'PPE', 'Personal protective equipment for clinic safety', 'shield', 'red', true)
+        ON CONFLICT (display_id) DO NOTHING;
 
-    -- Sample suppliers
-    INSERT INTO inventory_suppliers (supplier_name, contact_person, email, phone, address, city, state_province, postal_code, country, payment_terms, tax_id, notes) VALUES
-    ('Dental Supplies Plus', 'John Smith', 'john@dentalsuppliesplus.com', '+1-800-555-0101', '123 Medical Ave', 'Los Angeles', 'CA', '90001', 'USA', 'Net 30', 'TAX123456', 'Primary supplier for consumables'),
-    ('ProDental Equipment Co.', 'Maria Garcia', 'maria@prodental.com', '+1-800-555-0102', '456 Industrial Blvd', 'Chicago', 'IL', '60601', 'USA', 'Net 45', 'TAX789012', 'Equipment and instruments'),
-    ('MedMaterials International', 'Chen Wei', 'support@medmaterials.com', '+1-800-555-0103', '789 Commerce St', 'New York', 'NY', '10001', 'USA', 'Net 30', 'TAX345678', 'Dental materials and composites'),
-    ('Quick Supply Distributors', 'Lisa Johnson', 'orders@quicksupply.com', '+1-800-555-0104', '321 Distribution Way', 'Houston', 'TX', '77001', 'USA', 'Net 15', 'TAX901234', 'Emergency/rush orders available')
-    ON CONFLICT DO NOTHING;
+        INSERT INTO inventory_suppliers (display_id, supplier_name, contact_person, email, phone, address, city, state_province, postal_code, country, payment_terms, tax_id, notes, is_active) VALUES
+        ('SUPP-001', 'SmileCare Dental Supply', 'Ana Reyes', 'ana@smilecare.ph', '+63-917-100-9001', '12 Health Ave', 'Quezon City', 'NCR', '1100', 'Philippines', 'Net 30', 'TIN-9001', 'Primary consumables vendor', true),
+        ('SUPP-002', 'ProDent Materials', 'Mark Santos', 'mark@prodent.ph', '+63-917-100-9002', '88 Med St', 'Makati', 'NCR', '1200', 'Philippines', 'Net 45', 'TIN-9002', 'Composite and cement supplier', true),
+        ('SUPP-003', 'ClinicTools Hub', 'Lea Cruz', 'lea@clinictools.ph', '+63-917-100-9003', '45 Sterile Rd', 'Pasig', 'NCR', '1600', 'Philippines', 'Net 30', 'TIN-9003', 'Instrument and bur provider', true)
+        ON CONFLICT (display_id) DO NOTHING;
 
-    -- Sample items (with supplier reference)
-    -- NOTE: Sample suppliers must exist first; these will reference them by email domain match
-    INSERT INTO inventory_items (item_name, category_id, sku, description, unit_of_measure, reorder_level, reorder_quantity, unit_cost, is_active, notes) 
-    SELECT 
-    CASE WHEN cat.category_name = 'Consumables' THEN 'Dental Syringes 30G' ELSE NULL END,
-    cat.category_id,
-    'SKU-SYR-30G',
-    'Sterile dental syringes 30 gauge',
-    'Box of 100',
-    50,
-    200,
-    45.00,
-    true,
-    'For local anesthetic administration'
-    FROM inventory_categories cat WHERE cat.category_name = 'Consumables' AND NOT EXISTS (SELECT 1 FROM inventory_items WHERE sku = 'SKU-SYR-30G')
-    UNION ALL
-    SELECT 
-    CASE WHEN cat.category_name = 'Consumables' THEN 'Latex Examination Gloves' ELSE NULL END,
-    cat.category_id,
-    'SKU-GLOVE-100',
-    'Powdered latex examination gloves',
-    'Box of 100 pairs',
-    200,
-    500,
-    12.50,
-    true,
-    'Standard protection gloves'
-    FROM inventory_categories cat WHERE cat.category_name = 'Consumables' AND NOT EXISTS (SELECT 1 FROM inventory_items WHERE sku = 'SKU-GLOVE-100')
-    UNION ALL
-    SELECT 
-    CASE WHEN cat.category_name = 'Consumables' THEN 'Surgical Masks' ELSE NULL END,
-    cat.category_id,
-    'SKU-MASK-SURGICAL',
-    'Disposable surgical masks',
-    'Box of 50',
-    100,
-    300,
-    8.99,
-    true,
-    'Level 3 protection'
-    FROM inventory_categories cat WHERE cat.category_name = 'Consumables' AND NOT EXISTS (SELECT 1 FROM inventory_items WHERE sku = 'SKU-MASK-SURGICAL')
-    UNION ALL
-    SELECT 
-    CASE WHEN cat.category_name = 'Materials' THEN 'Composite Resin Z350' ELSE NULL END,
-    cat.category_id,
-    'SKU-COMP-Z350',
-    'Light-cured composite resin',
-    'Syringe',
-    20,
-    100,
-    3.50,
-    true,
-    'Universal composite for restorations'
-    FROM inventory_categories cat WHERE cat.category_name = 'Materials' AND NOT EXISTS (SELECT 1 FROM inventory_items WHERE sku = 'SKU-COMP-Z350')
-    UNION ALL
-    SELECT 
-    CASE WHEN cat.category_name = 'Materials' THEN 'Glass Ionomer Cement' ELSE NULL END,
-    cat.category_id,
-    'SKU-GIC-STANDARD',
-    'Light-cured glass ionomer cement',
-    'Syringe',
-    15,
-    50,
-    2.75,
-    true,
-    'For bases and liners'
-    FROM inventory_categories cat WHERE cat.category_name = 'Materials' AND NOT EXISTS (SELECT 1 FROM inventory_items WHERE sku = 'SKU-GIC-STANDARD')
-    UNION ALL
-    SELECT 
-    CASE WHEN cat.category_name = 'Equipment' THEN 'Diamond Bur Round 2.0mm' ELSE NULL END,
-    cat.category_id,
-    'SKU-BUR-DIAMOND-2.0',
-    'Diamond round bur for polishing',
-    'Individual',
-    15,
-    50,
-    4.25,
-    true,
-    'High-speed handpiece compatible'
-    FROM inventory_categories cat WHERE cat.category_name = 'Equipment' AND NOT EXISTS (SELECT 1 FROM inventory_items WHERE sku = 'SKU-BUR-DIAMOND-2.0')
-    UNION ALL
-    SELECT 
-    CASE WHEN cat.category_name = 'Equipment' THEN 'Suction Tips Autoclavable' ELSE NULL END,
-    cat.category_id,
-    'SKU-SUCTION-TIPS',
-    'Reusable autoclavable suction tips',
-    'Pack of 10',
-    10,
-    30,
-    15.00,
-    true,
-    'Universal fit'
-    FROM inventory_categories cat WHERE cat.category_name = 'Equipment' AND NOT EXISTS (SELECT 1 FROM inventory_items WHERE sku = 'SKU-SUCTION-TIPS')
-    UNION ALL
-    SELECT 
-    CASE WHEN cat.category_name = 'Supplies' THEN 'Patient Bibs Disposable' ELSE NULL END,
-    cat.category_id,
-    'SKU-BIB-DISP',
-    'Disposable patient bibs with fasteners',
-    'Box of 500',
-    300,
-    1000,
-    22.50,
-    true,
-    'Blue color, 13" x 18"'
-    FROM inventory_categories cat WHERE cat.category_name = 'Supplies' AND NOT EXISTS (SELECT 1 FROM inventory_items WHERE sku = 'SKU-BIB-DISP')
-    UNION ALL
-    SELECT 
-    CASE WHEN cat.category_name = 'Supplies' THEN 'Gauze Squares 4x4' ELSE NULL END,
-    cat.category_id,
-    'SKU-GAUZE-4x4',
-    'Sterile gauze squares 4x4 inches',
-    'Box of 200',
-    100,
-    500,
-    18.00,
-    true,
-    '8-ply non-sterile'
-    FROM inventory_categories cat WHERE cat.category_name = 'Supplies' AND NOT EXISTS (SELECT 1 FROM inventory_items WHERE sku = 'SKU-GAUZE-4x4')
-    ON CONFLICT DO NOTHING;
+        INSERT INTO inventory_locations (display_id, location_name, location_type, description, is_active) VALUES
+        ('LOC-001', 'FuturisTeeth Clinic', 'clinic', 'Primary and only stock location for the clinic', true)
+        ON CONFLICT (display_id) DO NOTHING;
 
-    -- Sample stock levels (single clinic location, ready for future multi-location scaling)
-    INSERT INTO inventory_stock (item_id, location_id, quantity_on_hand, quantity_reserved)
-    SELECT 
-    i.item_id,
-    l.location_id,
-    300 as quantity_on_hand,
-    0
-    FROM inventory_items i
-    CROSS JOIN inventory_locations l
-    WHERE NOT EXISTS (
-    SELECT 1 FROM inventory_stock 
-    WHERE inventory_stock.item_id = i.item_id 
-    AND inventory_stock.location_id = l.location_id
-    )
-    ON CONFLICT (item_id, location_id) DO NOTHING;
+        INSERT INTO inventory_items
+        (display_id, item_name, category_id, sku, description, unit_of_measure, reorder_level, reorder_quantity, unit_cost, preferred_supplier_id, is_active, notes)
+        SELECT v.display_id, v.item_name, c.category_id, v.sku, v.description, v.unit_of_measure, v.reorder_level, v.reorder_quantity, v.unit_cost, s.supplier_id, true, v.notes
+        FROM (
+            VALUES
+                ('INVITEM-001', 'Latex Gloves Medium', 'Consumables', 'SKU-PPE-GLV-M', 'Examination gloves medium', 'box', 30, 100, 180.00, 'SUPP-001', 'Daily clinic use'),
+                ('INVITEM-002', 'Surgical Mask 3-Ply', 'PPE', 'SKU-PPE-MSK-3P', 'Disposable 3-ply masks', 'box', 25, 80, 120.00, 'SUPP-001', 'Frontdesk and operatory use'),
+                ('INVITEM-003', 'Composite Resin A2', 'Materials', 'SKU-MAT-COMP-A2', 'Light-cure composite shade A2', 'syringe', 20, 60, 950.00, 'SUPP-002', 'Restorative procedures'),
+                ('INVITEM-004', 'Etchant Gel 37%', 'Materials', 'SKU-MAT-ETCH-37', 'Phosphoric acid etchant', 'syringe', 15, 50, 420.00, 'SUPP-002', 'Bonding protocol'),
+                ('INVITEM-005', 'Diamond Bur Round #2', 'Instruments', 'SKU-INS-BUR-R2', 'Round diamond bur size #2', 'piece', 40, 120, 95.00, 'SUPP-003', 'High-turnover bur')
+        ) AS v(display_id, item_name, category_name, sku, description, unit_of_measure, reorder_level, reorder_quantity, unit_cost, supplier_display_id, notes)
+        JOIN inventory_categories c ON c.category_name = v.category_name
+        JOIN inventory_suppliers s ON s.display_id = v.supplier_display_id
+        ON CONFLICT (display_id) DO NOTHING;
 
-    -- Sample purchase orders (if needed - requires user_id, so this may need adjustment for your test user)
-    -- Uncomment and modify if you have a test user ID available
-    /*
-    INSERT INTO inventory_purchase_orders (supplier_id, expected_delivery_date, status, total_amount, notes, created_by)
-    SELECT 
-    s.supplier_id,
-    CURRENT_DATE + INTERVAL '7 days',
-    'pending',
-    2500.00,
-    'Initial stock replenishment',
-    (SELECT user_id FROM auth.users LIMIT 1)
-    FROM inventory_suppliers s
-    WHERE s.supplier_name = 'Dental Supplies Plus'
-    LIMIT 1
-    ON CONFLICT DO NOTHING;
-    */
+        INSERT INTO inventory_stock (item_id, location_id, quantity_on_hand, quantity_reserved, last_counted_at, last_updated_by)
+        SELECT
+            i.item_id,
+            l.location_id,
+            x.quantity_on_hand,
+            x.quantity_reserved,
+            NOW() - (x.days_ago || ' days')::interval,
+            '83123f7e-b4bb-4477-80f0-d03d9958a20d'::uuid
+        FROM (
+            VALUES
+                ('INVITEM-001', 'LOC-001', 140, 10, 2),
+                ('INVITEM-002', 'LOC-001', 90, 5, 3),
+                ('INVITEM-003', 'LOC-001', 45, 2, 1),
+                ('INVITEM-004', 'LOC-001', 35, 1, 4),
+                ('INVITEM-005', 'LOC-001', 180, 15, 2)
+        ) AS x(item_display_id, location_display_id, quantity_on_hand, quantity_reserved, days_ago)
+        JOIN inventory_items i ON i.display_id = x.item_display_id
+        JOIN inventory_locations l ON l.display_id = x.location_display_id
+        ON CONFLICT (item_id, location_id) DO UPDATE
+        SET
+            quantity_on_hand = EXCLUDED.quantity_on_hand,
+            quantity_reserved = EXCLUDED.quantity_reserved,
+            last_counted_at = EXCLUDED.last_counted_at,
+            last_updated_by = EXCLUDED.last_updated_by,
+            updated_at = NOW();
 
-    -- Sample transactions log (if needed - requires user_id)
-    -- Uncomment and modify if you have a test user ID available
-    /*
-    INSERT INTO inventory_transactions (item_id, location_id, transaction_type, quantity_change, quantity_before, quantity_after, notes, created_by)
-    SELECT 
-    i.item_id,
-    l.location_id,
-    'purchase',
-    100,
-    0,
-    100,
-    'Initial stock received',
-    (SELECT user_id FROM auth.users LIMIT 1)
-    FROM inventory_items i
-    CROSS JOIN inventory_locations l
-    WHERE l.location_type = 'storage'
-    LIMIT 1
-    ON CONFLICT DO NOTHING;
-    */
+        INSERT INTO inventory_purchase_orders
+        (display_id, supplier_id, order_date, expected_delivery_date, actual_delivery_date, status, total_amount, notes, created_by)
+        SELECT
+            po.display_id,
+            s.supplier_id,
+            po.order_date,
+            po.expected_delivery_date,
+            po.actual_delivery_date,
+            po.status,
+            po.total_amount,
+            po.notes,
+            '83123f7e-b4bb-4477-80f0-d03d9958a20d'::uuid
+        FROM (
+            VALUES
+                ('PO-001', 'SUPP-002', NOW() - INTERVAL '15 days', CURRENT_DATE - 8, CURRENT_DATE - 7, 'received', 21400.00, 'Monthly restorative materials order'),
+                ('PO-002', 'SUPP-001', NOW() - INTERVAL '5 days', CURRENT_DATE + 2, NULL, 'ordered', 17600.00, 'PPE replenishment order')
+        ) AS po(display_id, supplier_display_id, order_date, expected_delivery_date, actual_delivery_date, status, total_amount, notes)
+        JOIN inventory_suppliers s ON s.display_id = po.supplier_display_id
+        ON CONFLICT (display_id) DO UPDATE
+        SET
+            supplier_id = EXCLUDED.supplier_id,
+            status = EXCLUDED.status,
+            total_amount = EXCLUDED.total_amount,
+            notes = EXCLUDED.notes,
+            updated_at = NOW();
+
+        INSERT INTO inventory_purchase_order_items (order_id, item_id, quantity_ordered, quantity_received, unit_price, notes)
+        SELECT o.order_id, i.item_id, x.quantity_ordered, x.quantity_received, x.unit_price, x.notes
+        FROM (
+            VALUES
+                ('PO-001', 'INVITEM-003', 30, 30, 930.00, 'Composite fully delivered'),
+                ('PO-001', 'INVITEM-004', 25, 25, 410.00, 'Etchant fully delivered'),
+                ('PO-002', 'INVITEM-001', 80, 0, 175.00, 'Awaiting delivery'),
+                ('PO-002', 'INVITEM-002', 60, 0, 110.00, 'Awaiting delivery')
+        ) AS x(po_display_id, item_display_id, quantity_ordered, quantity_received, unit_price, notes)
+        JOIN inventory_purchase_orders o ON o.display_id = x.po_display_id
+        JOIN inventory_items i ON i.display_id = x.item_display_id
+        WHERE NOT EXISTS (
+            SELECT 1
+            FROM inventory_purchase_order_items poi
+            WHERE poi.order_id = o.order_id
+                AND poi.item_id = i.item_id
+                AND poi.quantity_ordered = x.quantity_ordered
+        );
+
+        INSERT INTO inventory_transactions
+        (display_id, item_id, location_id, transaction_type, quantity_change, quantity_before, quantity_after, reference_type, reference_id, notes, created_by, expiry_date, lot_number, source_batch_id, customer_type, patient_id, walkin_name, walkin_phone)
+        VALUES
+        ('INVTX-001', (SELECT item_id FROM inventory_items WHERE display_id = 'INVITEM-003'), (SELECT location_id FROM inventory_locations WHERE display_id = 'LOC-001'), 'purchase', 30, 15, 45, 'purchase_order', NULL, 'Received composite from PO-001', '83123f7e-b4bb-4477-80f0-d03d9958a20d', CURRENT_DATE + 420, 'LOT-COMP-2601', NULL, NULL, NULL, NULL, NULL),
+        ('INVTX-002', (SELECT item_id FROM inventory_items WHERE display_id = 'INVITEM-003'), (SELECT location_id FROM inventory_locations WHERE display_id = 'LOC-001'), 'usage', -3, 45, 42, 'appointment', NULL, 'Walk-in restoration consumption', '83123f7e-b4bb-4477-80f0-d03d9958a20d', CURRENT_DATE + 420, 'LOT-COMP-2601', NULL, 'walkin', NULL, 'Juan Dela Cruz', '+63-917-555-0199'),
+        ('INVTX-003', (SELECT item_id FROM inventory_items WHERE display_id = 'INVITEM-001'), (SELECT location_id FROM inventory_locations WHERE display_id = 'LOC-001'), 'adjustment', -5, 140, 135, 'manual_adjustment', NULL, 'Damaged box removed from stock', '83123f7e-b4bb-4477-80f0-d03d9958a20d', CURRENT_DATE + 700, 'LOT-GLV-2603', NULL, NULL, NULL, NULL, NULL)
+        ON CONFLICT (display_id) DO NOTHING;
+
+        INSERT INTO inventory_transactions
+        (display_id, item_id, location_id, transaction_type, quantity_change, quantity_before, quantity_after, reference_type, reference_id, notes, created_by, customer_type, patient_id)
+        SELECT
+            'INVTX-004',
+            i.item_id,
+            l.location_id,
+            'usage',
+            -1,
+            42,
+            41,
+            'appointment',
+            NULL,
+            'Registered patient treatment usage',
+            '83123f7e-b4bb-4477-80f0-d03d9958a20d'::uuid,
+            'registered',
+            p.patient_id
+        FROM inventory_items i
+        JOIN inventory_locations l ON l.display_id = 'LOC-001'
+        CROSS JOIN LATERAL (
+            SELECT patient_id
+            FROM public.patients
+            ORDER BY created_at NULLS LAST, patient_id
+            LIMIT 1
+        ) p
+        WHERE i.display_id = 'INVITEM-003'
+        ON CONFLICT (display_id) DO NOTHING;
+
+        SELECT setval(
+            'inv_cat_display_id_seq',
+            COALESCE((SELECT MAX(NULLIF(regexp_replace(display_id, '\D', '', 'g'), '')::int) FROM inventory_categories), 1),
+            true
+        );
+
+        SELECT setval(
+            'inv_supp_display_id_seq',
+            COALESCE((SELECT MAX(NULLIF(regexp_replace(display_id, '\D', '', 'g'), '')::int) FROM inventory_suppliers), 1),
+            true
+        );
+
+        SELECT setval(
+            'inv_item_display_id_seq',
+            COALESCE((SELECT MAX(NULLIF(regexp_replace(display_id, '\D', '', 'g'), '')::int) FROM inventory_items), 1),
+            true
+        );
+
+        SELECT setval(
+            'inv_loc_display_id_seq',
+            COALESCE((SELECT MAX(NULLIF(regexp_replace(display_id, '\D', '', 'g'), '')::int) FROM inventory_locations), 1),
+            true
+        );
+
+        SELECT setval(
+            'inv_trans_display_id_seq',
+            COALESCE((SELECT MAX(NULLIF(regexp_replace(display_id, '\D', '', 'g'), '')::int) FROM inventory_transactions), 1),
+            true
+        );
+
+        SELECT setval(
+            'inv_po_display_id_seq',
+            COALESCE((SELECT MAX(NULLIF(regexp_replace(display_id, '\D', '', 'g'), '')::int) FROM inventory_purchase_orders), 1),
+            true
+        );

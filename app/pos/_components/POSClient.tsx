@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import toast from "react-hot-toast";
 
 type POSItem = {
   item_id: string;
@@ -48,11 +49,17 @@ export default function POSClient({
   items,
   stockRows,
   patients,
+  initialAppointmentId,
+  initialPatientId,
+  initialCustomerMode,
 }: {
   role: string;
   items: POSItem[];
   stockRows: POSStockRow[];
   patients: POSPatient[];
+  initialAppointmentId?: string;
+  initialPatientId?: string;
+  initialCustomerMode?: string;
 }) {
   const [locationId, setLocationId] = useState<string>(
     stockRows[0]?.location_id || "",
@@ -67,10 +74,14 @@ export default function POSClient({
   const [cart, setCart] = useState<CartLine[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [customerMode, setCustomerMode] = useState<"registered" | "walkin">(
-    "registered",
+    initialCustomerMode === "walkin" ? "walkin" : "registered",
   );
-  const [selectedPatientId, setSelectedPatientId] = useState("");
-  const [selectedPetId, setSelectedPetId] = useState("");
+  const [selectedPatientId, setSelectedPatientId] = useState(
+    initialPatientId || "",
+  );
+  const [linkedAppointmentId, setLinkedAppointmentId] = useState(
+    initialAppointmentId || "",
+  );
   const [walkinName, setWalkinName] = useState("");
   const [walkinPhone, setWalkinPhone] = useState("");
   const [discountPercent, setDiscountPercent] = useState(0);
@@ -84,10 +95,13 @@ export default function POSClient({
   const [isLoadingPatients, setIsLoadingPatients] = useState(false);
   const [isDoctorSidebarMinimized, setIsDoctorSidebarMinimized] =
     useState(false);
+  const [localStockRows, setLocalStockRows] =
+    useState<POSStockRow[]>(stockRows);
+  const [needsStockRefresh, setNeedsStockRefresh] = useState(false);
 
   const locations = useMemo(() => {
     const seen = new Map<string, string>();
-    for (const row of stockRows) {
+    for (const row of localStockRows) {
       if (!seen.has(row.location_id)) {
         seen.set(
           row.location_id,
@@ -96,16 +110,16 @@ export default function POSClient({
       }
     }
     return Array.from(seen.entries()).map(([id, name]) => ({ id, name }));
-  }, [stockRows]);
+  }, [localStockRows]);
 
   const stockByItemAtLocation = useMemo(() => {
     const map = new Map<string, number>();
-    for (const row of stockRows) {
+    for (const row of localStockRows) {
       if (row.location_id !== locationId) continue;
       map.set(row.item_id, row.quantity_available || 0);
     }
     return map;
-  }, [stockRows, locationId]);
+  }, [localStockRows, locationId]);
 
   useEffect(() => {
     setDropdownPatients(patients);
@@ -174,6 +188,36 @@ export default function POSClient({
 
     return () => observer.disconnect();
   }, []);
+
+  useEffect(() => {
+    setLocalStockRows(stockRows);
+  }, [stockRows]);
+
+  useEffect(() => {
+    if (!needsStockRefresh) return;
+
+    const refreshStock = async () => {
+      try {
+        const response = await fetch("/api/inventory/stock", {
+          cache: "no-store",
+        });
+        const payload = (await response.json()) as {
+          success?: boolean;
+          data?: POSStockRow[];
+        };
+
+        if (response.ok && payload.success && Array.isArray(payload.data)) {
+          setLocalStockRows(payload.data);
+        }
+      } catch (err) {
+        console.error("Failed to refresh stock:", err);
+      } finally {
+        setNeedsStockRefresh(false);
+      }
+    };
+
+    refreshStock();
+  }, [needsStockRefresh]);
 
   const patientOptions = useMemo(() => {
     return dropdownPatients
@@ -318,17 +362,32 @@ export default function POSClient({
 
   const checkout = async () => {
     if (!locationId) {
-      setError("Please select a stock location.");
+      toast.error("Please select a stock location.");
       return;
     }
     if (cart.length === 0) {
-      setError("Cart is empty.");
+      toast.error("Cart is empty.");
+      return;
+    }
+    if (customerMode === "registered" && !selectedPatientId) {
+      toast.error("Please select a registered patient.");
+      return;
+    }
+    if (
+      customerMode === "walkin" &&
+      !walkinName.trim() &&
+      !walkinPhone.trim()
+    ) {
+      toast.error("Please enter walk-in name or phone number.");
       return;
     }
 
     setIsSubmitting(true);
     setError("");
     setSuccess("");
+
+    // Show loading toast
+    const loadingToastId = toast.loading("Processing checkout...");
 
     try {
       for (const line of cart) {
@@ -350,6 +409,13 @@ export default function POSClient({
             transaction_type: "usage",
             quantity_change: -line.quantity,
             reference_type: "pos_sale",
+            customer_type: customerMode,
+            patient_id:
+              customerMode === "registered" ? selectedPatientId : null,
+            walkin_name:
+              customerMode === "walkin" ? walkinName.trim() || null : null,
+            walkin_phone:
+              customerMode === "walkin" ? walkinPhone.trim() || null : null,
             notes: finalNote,
           }),
         });
@@ -360,13 +426,69 @@ export default function POSClient({
         }
       }
 
-      setSuccess("Sale completed and inventory deducted successfully.");
+      const invoiceResponse = await fetch("/api/billing/pos-checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          lines: cart.map((line) => ({
+            item_id: line.item_id,
+            item_name: line.item_name,
+            quantity: line.quantity,
+            unit_cost: line.unit_cost,
+          })),
+          customer_type: customerMode,
+          patient_id: customerMode === "registered" ? selectedPatientId : null,
+          walkin_name: customerMode === "walkin" ? walkinName.trim() || null : null,
+          walkin_phone: customerMode === "walkin" ? walkinPhone.trim() || null : null,
+          appointment_id: linkedAppointmentId || null,
+          subtotal,
+          discount_percent: discountPercent,
+          tax_percent: taxPercent,
+          notes: checkoutNote.trim() || null,
+        }),
+      });
+
+      const invoicePayload = (await invoiceResponse.json()) as {
+        success?: boolean;
+        error?: string;
+        data?: { display_id?: string | null };
+      };
+
+      if (!invoiceResponse.ok || !invoicePayload.success) {
+        throw new Error(
+          invoicePayload.error ||
+            "Checkout finished but invoice creation failed.",
+        );
+      }
+
+      const createdInvoiceDisplayId =
+        String(invoicePayload.data?.display_id || "").trim() || null;
+
+      // Replace loading toast with success toast
+      toast.success(
+        createdInvoiceDisplayId
+          ? `Product checked out successfully. Invoice: ${createdInvoiceDisplayId}`
+          : "Product checked out successfully!",
+        {
+          id: loadingToastId,
+        },
+      );
+
       setCart([]);
       setCheckoutNote("");
       setWalkinName("");
       setWalkinPhone("");
+      setSelectedPatientId("");
+      setLinkedAppointmentId("");
+      setNeedsStockRefresh(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to complete sale.");
+      // Replace loading toast with error toast
+      toast.error(
+        err instanceof Error ? err.message : "Failed to complete sale.",
+        {
+          id: loadingToastId,
+        },
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -468,7 +590,7 @@ export default function POSClient({
                     <div
                       key={item.item_id}
                       onClick={() => addToCart(item)}
-                      className="rounded-lg border border-slate-200 p-3 transition-colors hover:border-slate-400 hover:shadow-sm"
+                      className="rounded-lg border border-slate-200 p-3 transition-colors hover:border-slate-400 hover:shadow-sm cursor-pointer"
                     >
                       <div className="mb-3 flex h-20 w-full items-center justify-center rounded-md bg-slate-100">
                         <ItemImage
@@ -507,7 +629,10 @@ export default function POSClient({
 
                       <button
                         type="button"
-                        onClick={() => addToCart(item)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          addToCart(item);
+                        }}
                         className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                       >
                         + Add

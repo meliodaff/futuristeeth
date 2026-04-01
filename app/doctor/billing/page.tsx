@@ -3,9 +3,18 @@ import BillingInsightsCards from "./_components/BillingInsightsCards";
 import BillingRecordsTable from "./_components/BillingRecordsTable";
 import { BillRecord } from "./_components/billingUtils";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { unstable_noStore as noStore } from "next/cache";
 
 export default async function BillingPage() {
+  noStore();
   const supabase = await createServerSupabaseClient();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  let bills: BillRecord[] = [];
+  let errorMessage: string | null = null;
 
   const { data, error } = await supabase
     .from("bills")
@@ -13,7 +22,11 @@ export default async function BillingPage() {
     .order("issued_at", { ascending: false })
     .limit(200);
 
-  const bills = (data as BillRecord[] | null) ?? [];
+  if (error) {
+    errorMessage = error.message;
+  } else {
+    bills = (data as BillRecord[] | null) ?? [];
+  }
 
   return (
     <div className="space-y-4 sm:space-y-6">
@@ -29,9 +42,9 @@ export default async function BillingPage() {
       <BillingActionCards />
       <BillingInsightsCards bills={bills} />
 
-      {error && (
+      {errorMessage && (
         <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-sm text-red-700">
-          Failed to load billing records: {error.message}
+          Failed to load billing records: {errorMessage}
         </div>
       )}
 

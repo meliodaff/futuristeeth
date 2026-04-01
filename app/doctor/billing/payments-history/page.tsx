@@ -4,21 +4,55 @@ import PaymentSummaryCards from "./_components/PaymentSummaryCards";
 import PaymentsHistoryClient from "./_components/PaymentsHistoryClient";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
+const PAYMENTS_HISTORY_CACHE_TTL_MS = 60_000;
+const paymentsHistoryCache = new Map<
+  string,
+  { expiresAt: number; data: any[] }
+>();
+
 export default async function PaymentsHistoryPage() {
   const supabase = await createServerSupabaseClient();
 
-  const { data: paymentsData, error } = await supabase
-    .from("payments")
-    .select(
-      "*, patients(first_name, last_name), bills(display_id, total_amount, due_date)",
-    )
-    .order("paid_at", { ascending: false })
-    .limit(500);
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
-  const payments = Array.isArray(paymentsData) ? paymentsData : [];
+  const cacheKey = `doctor-payments-history|${user?.id || "anonymous"}`;
+  const cachedPayments = paymentsHistoryCache.get(cacheKey);
 
-  if (error) {
-    console.error("Error fetching payments:", error);
+  let payments: any[] = [];
+  let errorMessage: string | null = null;
+
+  if (cachedPayments && cachedPayments.expiresAt > Date.now()) {
+    payments = cachedPayments.data;
+  } else {
+    const { data: paymentsData, error } = await supabase
+      .from("payments")
+      .select(
+        "*, patients(first_name, last_name), bills(display_id, total_amount, due_date)",
+      )
+      .order("paid_at", { ascending: false })
+      .limit(500);
+
+    if (error) {
+      errorMessage = error.message;
+      console.error("Error fetching payments:", error);
+    } else {
+      payments = Array.isArray(paymentsData) ? paymentsData : [];
+
+      paymentsHistoryCache.set(cacheKey, {
+        expiresAt: Date.now() + PAYMENTS_HISTORY_CACHE_TTL_MS,
+        data: payments,
+      });
+
+      if (paymentsHistoryCache.size > 200) {
+        for (const [key, value] of paymentsHistoryCache.entries()) {
+          if (value.expiresAt <= Date.now()) {
+            paymentsHistoryCache.delete(key);
+          }
+        }
+      }
+    }
   }
 
   return (
@@ -36,9 +70,9 @@ export default async function PaymentsHistoryPage() {
         </div>
       </div>
 
-      {error && (
+      {errorMessage && (
         <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-sm text-black">
-          Failed to load payments: {error.message}
+          Failed to load payments: {errorMessage}
         </div>
       )}
 

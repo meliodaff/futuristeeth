@@ -33,6 +33,28 @@ export type Supplier = {
   payment_terms: string | null;
 };
 
+export type InventoryLocation = {
+  location_id: string;
+  display_id: string;
+  location_name: string;
+};
+
+export type PurchaseOrderItem = {
+  order_item_id: string;
+  item_id: string;
+  quantity_ordered: number;
+  quantity_received: number;
+  unit_price?: number | null;
+  item?: { item_name: string; display_id: string } | null;
+};
+
+export type ReceiveTransaction = {
+  item_id: string;
+  location_id: string;
+  quantity_change: number;
+  quantity_after?: number;
+};
+
 export type PurchaseOrder = {
   order_id: string;
   display_id: string;
@@ -42,5 +64,5 @@ export type PurchaseOrder = {
   actual_delivery_date: string | null;
   total_amount: number | null;
   supplier?: { supplier_name: string; display_id: string } | null;
-  items?: Array<{ quantity_ordered: number; quantity_received: number }>;
+  items?: PurchaseOrderItem[];
 };

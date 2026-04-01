@@ -7,8 +7,10 @@ import PurchaseOrdersView from "./PurchaseOrdersView";
 import StockLevelsView from "./StockLevelsView";
 import SuppliersView from "./SuppliersView";
 import type {
+  InventoryLocation,
   InventoryItem,
   PurchaseOrder,
+  ReceiveTransaction,
   StockItem,
   Supplier,
   Tab,
@@ -39,6 +41,7 @@ type Props = {
   stock: StockItem[];
   suppliers: Supplier[];
   purchaseOrders: PurchaseOrder[];
+  locations: InventoryLocation[];
 };
 
 export default function InventoryDashboardClient({
@@ -47,9 +50,12 @@ export default function InventoryDashboardClient({
   stock,
   suppliers,
   purchaseOrders,
+  locations,
 }: Props) {
   const [activeTab, setActiveTab] = useState<Tab>(initialTab);
   const [stockState, setStockState] = useState<StockItem[]>(stock);
+  const [purchaseOrdersState, setPurchaseOrdersState] =
+    useState<PurchaseOrder[]>(purchaseOrders);
 
   const lowStockItems = useMemo(() => {
     return items.filter((item) => {
@@ -63,7 +69,7 @@ export default function InventoryDashboardClient({
 
   const totalItems = items.length;
   const totalSuppliers = suppliers.length;
-  const pendingOrders = purchaseOrders.filter(
+  const pendingOrders = purchaseOrdersState.filter(
     (po) => po.status === "pending" || po.status === "ordered",
   ).length;
 
@@ -171,7 +177,89 @@ export default function InventoryDashboardClient({
         )}
         {activeTab === "suppliers" && <SuppliersView suppliers={suppliers} />}
         {activeTab === "orders" && (
-          <PurchaseOrdersView orders={purchaseOrders} />
+          <PurchaseOrdersView
+            orders={purchaseOrdersState}
+            locations={locations}
+            onOrderReceived={(orderId, status, transactions) => {
+              setPurchaseOrdersState((prev) =>
+                prev.map((order) =>
+                  order.order_id === orderId
+                    ? {
+                        ...order,
+                        status,
+                        actual_delivery_date:
+                          status === "received"
+                            ? new Date().toISOString()
+                            : order.actual_delivery_date,
+                      }
+                    : order,
+                ),
+              );
+
+              const deltaMap = new Map<string, number>();
+              for (const tx of transactions) {
+                const key = `${tx.item_id}:${tx.location_id}`;
+                deltaMap.set(key, (deltaMap.get(key) || 0) + tx.quantity_change);
+              }
+
+              setStockState((prev) => {
+                const updated = prev.map((entry) => {
+                  const key = `${entry.item_id}:${entry.location_id}`;
+                  const delta = deltaMap.get(key);
+                  if (!delta) return entry;
+
+                  const quantity_on_hand = entry.quantity_on_hand + delta;
+                  return {
+                    ...entry,
+                    quantity_on_hand,
+                    quantity_available: Math.max(
+                      quantity_on_hand - (entry.quantity_reserved || 0),
+                      0,
+                    ),
+                  };
+                });
+
+                const existingKeys = new Set(
+                  updated.map((entry) => `${entry.item_id}:${entry.location_id}`),
+                );
+
+                const newRows = transactions
+                  .filter(
+                    (tx) => !existingKeys.has(`${tx.item_id}:${tx.location_id}`),
+                  )
+                  .map((tx) => {
+                    const itemInfo = items.find((item) => item.item_id === tx.item_id);
+                    const locationInfo = locations.find(
+                      (location) => location.location_id === tx.location_id,
+                    );
+                    const quantityOnHand = tx.quantity_after ?? tx.quantity_change;
+
+                    return {
+                      stock_id: `virtual-${tx.item_id}-${tx.location_id}`,
+                      item_id: tx.item_id,
+                      location_id: tx.location_id,
+                      quantity_on_hand: quantityOnHand,
+                      quantity_reserved: 0,
+                      quantity_available: Math.max(quantityOnHand, 0),
+                      item: itemInfo
+                        ? {
+                            item_name: itemInfo.item_name,
+                            display_id: itemInfo.display_id,
+                          }
+                        : null,
+                      location: locationInfo
+                        ? {
+                            location_name: locationInfo.location_name,
+                            display_id: locationInfo.display_id,
+                          }
+                        : null,
+                    };
+                  });
+
+                return newRows.length > 0 ? [...updated, ...newRows] : updated;
+              });
+            }}
+          />
         )}
       </div>
     </div>

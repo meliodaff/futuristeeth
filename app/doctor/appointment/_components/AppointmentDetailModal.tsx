@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   AppointmentView,
   DB_STATUS_VALUES,
@@ -38,6 +39,7 @@ export default function AppointmentDetailModal({
   onStatusUpdated,
   onRescheduled,
 }: Props) {
+  const router = useRouter();
   const [showTreatmentModal, setShowTreatmentModal] = useState(false);
   const [showRescheduleModal, setShowRescheduleModal] = useState(false);
   const [isCheckingTreatment, setIsCheckingTreatment] = useState(false);
@@ -47,6 +49,8 @@ export default function AppointmentDetailModal({
   const [currentStatus, setCurrentStatus] = useState(appointment.status);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [statusError, setStatusError] = useState<string | null>(null);
+  const [showPostTreatmentPOSModal, setShowPostTreatmentPOSModal] =
+    useState(false);
 
   const statusStyle = getStatusStyle(currentStatus);
   const isFutureAppointment = new Date(appointment.time).getTime() > Date.now();
@@ -216,6 +220,23 @@ export default function AppointmentDetailModal({
     setCurrentStatus(normalizedNextStatus);
     onStatusUpdated(normalizedNextStatus);
     setIsUpdatingStatus(false);
+  };
+
+  const handleProceedToPOS = () => {
+    setShowPostTreatmentPOSModal(false);
+
+    const params = new URLSearchParams({
+      appointmentId: appointment.appointment_id,
+      patientId: appointment.patient_id,
+      customerMode: "registered",
+    });
+
+    router.push(`/doctor/billing/pos?${params.toString()}`);
+    onClose();
+  };
+
+  const handleSkipPOS = () => {
+    setShowPostTreatmentPOSModal(false);
   };
 
   return (
@@ -438,9 +459,46 @@ export default function AppointmentDetailModal({
             }
 
             setShowTreatmentModal(false);
-            onClose();
+            setShowPostTreatmentPOSModal(true);
           }}
         />
+      )}
+
+      {showPostTreatmentPOSModal && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4"
+          onClick={(event) => event.stopPropagation()}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h4 className="text-base font-bold text-gray-900">
+              Product Checkout
+            </h4>
+            <p className="mt-2 text-sm text-gray-600">
+              Treatment recorded successfully. Does the patient need to buy any
+              clinic products now related to this {typeDisplay}?
+            </p>
+
+            <div className="mt-5 flex gap-3">
+              <button
+                type="button"
+                onClick={handleSkipPOS}
+                className="flex-1 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50"
+              >
+                No, Finish
+              </button>
+              <button
+                type="button"
+                onClick={handleProceedToPOS}
+                className="flex-1 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
+              >
+                Yes, Open POS
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {showRescheduleModal && (

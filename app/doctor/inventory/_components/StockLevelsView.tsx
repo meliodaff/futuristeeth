@@ -17,9 +17,19 @@ export default function StockLevelsView({
   const [statusFilter, setStatusFilter] = useState<"all" | "low" | "ok">("all");
   const [selectedStock, setSelectedStock] = useState<StockItem | null>(null);
   const [restockQuantity, setRestockQuantity] = useState("1");
+  const [restockLotNumber, setRestockLotNumber] = useState("");
+  const [restockExpiryDate, setRestockExpiryDate] = useState("");
   const [restockNotes, setRestockNotes] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
+
+  const todayLocalDate = useMemo(() => {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }, []);
 
   const locations = useMemo(() => {
     return Array.from(
@@ -180,6 +190,8 @@ export default function StockLevelsView({
                           onClick={() => {
                             setSelectedStock(entry);
                             setRestockQuantity("1");
+                            setRestockLotNumber("");
+                            setRestockExpiryDate("");
                             setRestockNotes("");
                             setSubmitError("");
                           }}
@@ -221,6 +233,32 @@ export default function StockLevelsView({
                   step={1}
                   value={restockQuantity}
                   onChange={(e) => setRestockQuantity(e.target.value)}
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Lot Number
+                </label>
+                <input
+                  type="text"
+                  value={restockLotNumber}
+                  onChange={(e) => setRestockLotNumber(e.target.value)}
+                  placeholder="Optional (ex: LOT-2403-A)"
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Expiry Date
+                </label>
+                <input
+                  type="date"
+                  min={todayLocalDate}
+                  value={restockExpiryDate}
+                  onChange={(e) => setRestockExpiryDate(e.target.value)}
                   className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
                 />
               </div>
@@ -275,6 +313,14 @@ export default function StockLevelsView({
                     return;
                   }
 
+                  if (
+                    restockExpiryDate &&
+                    restockExpiryDate < todayLocalDate
+                  ) {
+                    setSubmitError("Expiry date cannot be in the past.");
+                    return;
+                  }
+
                   setIsSubmitting(true);
                   setSubmitError("");
 
@@ -289,6 +335,8 @@ export default function StockLevelsView({
                           location_id: selectedStock.location_id,
                           transaction_type: "purchase",
                           quantity_change: parsedQty,
+                          lot_number: restockLotNumber.trim() || null,
+                          expiry_date: restockExpiryDate || null,
                           notes:
                             restockNotes ||
                             "Manual restock from inventory screen",

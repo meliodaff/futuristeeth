@@ -4,11 +4,13 @@ import InvoiceTableClient from "./_components/InvoiceTableClient";
 import BillingSummaryCards from "../_components/BillingSummaryCards";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { BillRecord } from "../_components/billingUtils";
+import { unstable_noStore as noStore } from "next/cache";
 
 type BillItemBreakdownRow = {
   bill_id: string;
   item_id: string;
   display_id: string | null;
+  treatment_id: string | null;
   description: string | null;
   quantity: number | null;
   unit_price: number | null;
@@ -34,6 +36,7 @@ type InitialInvoiceBreakdown = {
   items: Array<{
     item_id: string;
     display_id?: string | null;
+    treatment_id?: string | null;
     description?: string | null;
     quantity: number;
     unit_price: number;
@@ -57,7 +60,16 @@ type InitialInvoiceBreakdown = {
 };
 
 export default async function InvoiceVaultPage() {
+  noStore();
   const supabase = await createServerSupabaseClient();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  let invoices: BillRecord[] = [];
+  let initialBreakdowns: Record<string, InitialInvoiceBreakdown> = {};
+  let errorMessage: string | null = null;
 
   const { data: bills = [], error } = await supabase
     .from("bills")
@@ -66,22 +78,21 @@ export default async function InvoiceVaultPage() {
     .limit(500);
 
   if (error) {
+    errorMessage = error.message;
     console.error("Error fetching invoices:", error);
   }
 
-  const invoices = (bills as BillRecord[]) || [];
+  invoices = (bills as BillRecord[]) || [];
   const billIds = invoices
     .map((row) => String(row.bill_id || "").trim())
     .filter(Boolean);
-
-  const initialBreakdowns: Record<string, InitialInvoiceBreakdown> = {};
 
   if (billIds.length > 0) {
     const [billItemsResult, paymentsResult] = await Promise.all([
       supabase
         .from("bill_items")
         .select(
-          "bill_id,item_id,display_id,description,quantity,unit_price,total_price,treatments(treatment_name)",
+          "bill_id,item_id,display_id,treatment_id,description,quantity,unit_price,total_price,treatments(treatment_name)",
         )
         .in("bill_id", billIds),
       supabase
@@ -112,6 +123,7 @@ export default async function InvoiceVaultPage() {
           return {
             item_id: item.item_id,
             display_id: item.display_id,
+            treatment_id: item.treatment_id,
             description: item.description,
             quantity,
             unit_price: unitPrice,
@@ -188,9 +200,9 @@ export default async function InvoiceVaultPage() {
         </div>
       </div>
 
-      {error && (
+      {errorMessage && (
         <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-sm text-black">
-          Failed to load invoices: {error.message}
+          Failed to load invoices: {errorMessage}
         </div>
       )}
 

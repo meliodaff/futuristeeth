@@ -135,11 +135,12 @@
 
 ### Billing & Payments
 
-- **bills** — Invoice per appointment
+- **bills** — Invoice for appointment and/or POS sale
   - PK: `bill_id` (uuid)
   - Display ID: `BILL-001`, `BILL-002`, etc.
-  - FK: patient_id, appointment_id, issued_by (receptionist)
-  - Fields: subtotal, discount, discount_reason, total_amount, amount_paid, balance, payment_status, due_date, notes, issued_at
+  - FK: patient_id (optional), appointment_id (optional), issued_by -> users.user_id
+  - Fields: subtotal, discount, discount_reason, total_amount, amount_paid, balance, payment_status, due_date, notes, issued_at, customer_type (registered|walkin), walkin_name, walkin_phone
+  - Notes: `patient_id` and `appointment_id` are nullable to support walk-in retail invoices; bills for the same appointment can be reused when still unpaid/partial
 
 - **bill_items** — Line items in bills (treatment-linked)
   - PK: `item_id` (uuid)
@@ -152,6 +153,64 @@
   - Display ID: `PAY-001`, `PAY-002`, etc.
   - FK: bill_id, patient_id, received_by (receptionist)
   - Fields: amount, payment_method, reference_no, paid_at, notes
+
+### Inventory Management
+
+- **inventory_categories** — Inventory item categories
+  - PK: `category_id` (uuid)
+  - Display ID: `CAT-001`, `CAT-002`, etc.
+  - Fields: category_name, description, icon, color, is_active
+
+- **inventory_items** — Individual inventory items (supplies, materials, equipment)
+  - PK: `item_id` (uuid)
+  - Display ID: `INVITEM-001`, `INVITEM-002`, etc.
+  - FK: category_id → inventory_categories, preferred_supplier_id → inventory_suppliers
+  - Fields: item_name, sku, description, unit_of_measure, reorder_level (default 10), reorder_quantity (default 50), unit_cost, is_active, notes
+  - Constraint: UNIQUE(sku)
+
+- **inventory_locations** — Storage locations within clinic
+  - PK: `location_id` (uuid)
+  - Display ID: `LOC-001`, `LOC-002`, etc.
+  - Fields: location_name, location_type, description, is_active
+
+- **inventory_stock** — Current stock levels by location
+  - PK: `stock_id` (uuid)
+  - FK: item_id → inventory_items, location_id → inventory_locations, last_updated_by → auth.users
+  - Fields: quantity_on_hand (default 0), quantity_reserved (default 0), quantity_available (GENERATED: quantity_on_hand - quantity_reserved), last_counted_at, updated_at
+  - Constraint: UNIQUE(item_id, location_id) — one stock record per item per location
+
+- **inventory_suppliers** — Vendor/supplier information
+  - PK: `supplier_id` (uuid)
+  - Display ID: `SUPP-001`, `SUPP-002`, etc.
+  - Fields: supplier_name, contact_person, email, phone, address, city, state_province, postal_code, country, payment_terms, tax_id, is_active, notes
+
+- **inventory_transactions** — Audit trail for stock movements
+  - PK: `transaction_id` (uuid)
+  - Display ID: `INVTX-001`, `INVTX-002`, etc.
+  - FK: item_id → inventory_items, location_id → inventory_locations, created_by → auth.users
+  - Fields: transaction_type (purchase|usage|adjustment|transfer|count), quantity_change, quantity_before, quantity_after, reference_type (purchase_order|appointment|manual_adjustment|pos_sale), reference_id, expiry_date, lot_number, source_batch_id, customer_type (registered|walkin), patient_id, walkin_name, walkin_phone, notes, created_at
+
+- **inventory_stock_batches** — Batch-level stock tracking for FEFO and expiry accuracy
+  - PK: `batch_id` (uuid)
+  - FK: item_id → inventory_items, location_id → inventory_locations, created_by → auth.users
+  - Fields: lot_number, expiry_date, quantity_received, quantity_remaining, unit_cost, notes, created_at, updated_at
+  - Notes: `lot_number` is the manufacturer/supplier batch code printed on packaging; one item can have multiple batches with different expiry dates
+
+- **inventory_transaction_batch_allocations** — Links a usage transaction to consumed batches
+  - PK: `allocation_id` (uuid)
+  - FK: transaction_id → inventory_transactions, batch_id → inventory_stock_batches
+  - Fields: quantity_allocated, created_at
+
+- **inventory_purchase_orders** — Purchase orders from suppliers
+  - PK: `order_id` (uuid)
+  - Display ID: `PO-001`, `PO-002`, etc.
+  - FK: supplier_id → inventory_suppliers, created_by → auth.users
+  - Fields: order_date, expected_delivery_date, actual_delivery_date, status (pending|ordered|received|cancelled), total_amount, notes, created_at, updated_at
+
+- **inventory_purchase_order_items** — Line items for purchase orders
+  - PK: `order_item_id` (uuid)
+  - FK: order_id → inventory_purchase_orders, item_id → inventory_items
+  - Fields: quantity_ordered, quantity_received, unit_price, line_total (GENERATED: quantity_ordered \* unit_price), notes
 
 ## User-Defined Types (Enums)
 
@@ -208,7 +267,9 @@
 
 ## Total Table Count
 
-**23 tables:**
+**33 tables:**
+
+**Clinical & Appointments (10):**
 
 1. users
 2. doctors
@@ -218,21 +279,16 @@
 6. appointments
 7. doctor_notes
 8. oral_charts
-9. oral_chart_findings (NEW in v2.0)
-10. oral_chart_history (NEW in v2.0)
-11. tooth_records
-12. tooth_surface_conditions
-13. perio_records
-14. tooth_xrays
-15. treatments
-16. prescriptions
-17. patient_files
-18. notifications
-19. appointment_reminders
-20. audit_logs
-21. bills
-22. bill_items
-23. payments
+9. oral_chart_findings
+10. oral_chart_history
+
+**Dentistry Records (5):** 11. tooth_records 12. tooth_surface_conditions 13. perio_records 14. tooth_xrays 15. treatments
+
+**Operations (5):** 16. prescriptions 17. patient_files 18. notifications 19. appointment_reminders 20. audit_logs
+
+**Billing & Payments (3):** 21. bills 22. bill_items 23. payments
+
+**Inventory Management (10):** 24. inventory_categories 25. inventory_items 26. inventory_locations 27. inventory_stock 28. inventory_suppliers 29. inventory_transactions 30. inventory_stock_batches 31. inventory_transaction_batch_allocations 32. inventory_purchase_orders 33. inventory_purchase_order_items
 
 ## Primary Key Naming Convention
 
@@ -274,6 +330,7 @@ Each table uses a descriptive PK name:
 
 ---
 
-**Last Updated:** March 18, 2026
+**Last Updated:** March 31, 2026
 **Changes from v1.2:** Added `oral_chart_findings` and `oral_chart_history` tables for enhanced clinical tracking
-**Changes from v2.0:** Added `display_id` column to all 23 tables with sequential auto-increment via sequences
+**Changes from v2.0:** Added `display_id` column to all tables with sequential auto-increment via sequences
+**Changes from v2.1:** Added 8 inventory management tables (categories, items, locations, stock, suppliers, transactions, purchase orders, purchase order items)

@@ -1,6 +1,11 @@
 export type BillRecord = {
   display_id?: string | null;
   bill_id?: string | null;
+  patient_id?: string | null;
+  appointment_id?: string | null;
+  customer_type?: string | null;
+  walkin_name?: string | null;
+  walkin_phone?: string | null;
   patient_name?: string | null;
   total_amount?: number | null;
   amount_paid?: number | null;
