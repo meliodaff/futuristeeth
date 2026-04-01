@@ -2,7 +2,19 @@ import Link from "next/link";
 import { IoArrowBack } from "react-icons/io5";
 import POSPageServer from "@/app/pos/_components/POSPageServer";
 
-export default async function BillingPOSPage() {
+interface BillingPOSPageProps {
+  searchParams: Promise<{
+    appointmentId?: string;
+    patientId?: string;
+    customerMode?: string;
+  }>;
+}
+
+export default async function BillingPOSPage({
+  searchParams,
+}: BillingPOSPageProps) {
+  const params = await searchParams;
+
   return (
     <div className="space-y-4">
       <Link
@@ -13,7 +25,11 @@ export default async function BillingPOSPage() {
         <span>Back to Billing & Payments</span>
       </Link>
 
-      <POSPageServer />
+      <POSPageServer
+        initialAppointmentId={params.appointmentId}
+        initialPatientId={params.patientId}
+        initialCustomerMode={params.customerMode}
+      />
     </div>
   );
 }

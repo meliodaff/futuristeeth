@@ -131,6 +131,58 @@ const formatDescription = (
     .join(" ");
 };
 
+const resolveInvoiceApptType = (
+  invoice: BillRecord & {
+    patients?: { first_name: string; last_name: string } | null;
+    appointments?: { type: string } | null;
+  },
+) => {
+  const explicitType = String(
+    invoice.appointments?.type || invoice.appointment_type || "",
+  ).trim();
+
+  if (explicitType) {
+    return prettifyEnumLabel(explicitType);
+  }
+
+  const hasAppointment = Boolean(String(invoice.appointment_id || "").trim());
+  if (hasAppointment) {
+    return "Appointment";
+  }
+
+  if (String(invoice.customer_type || "").toLowerCase() === "walkin") {
+    return "POS - Walk-in";
+  }
+
+  const hasRegisteredPatient = Boolean(
+    String(invoice.patient_id || "").trim(),
+  );
+
+  return hasRegisteredPatient ? "POS - Registered" : "POS - Walk-in";
+};
+
+const resolveInvoicePatientName = (
+  invoice: BillRecord & {
+    patients?: { first_name: string; last_name: string } | null;
+  },
+) => {
+  if (invoice.patients) {
+    return `${invoice.patients.first_name} ${invoice.patients.last_name}`;
+  }
+
+  const walkinName = String(invoice.walkin_name || "").trim();
+  if (walkinName) {
+    return walkinName;
+  }
+
+  const walkinPhone = String(invoice.walkin_phone || "").trim();
+  if (walkinPhone) {
+    return `Walk-in (${walkinPhone})`;
+  }
+
+  return "N/A";
+};
+
 export default function InvoiceTableClient({
   invoices,
   initialBreakdowns = {},
@@ -422,12 +474,8 @@ export default function InvoiceTableClient({
       const term = searchTerm.toLowerCase().trim();
       filtered = filtered.filter((invoice) => {
         const displayId = (invoice.display_id || "").toString().toLowerCase();
-        const patientName = (invoice.patient_name || "")
-          .toString()
-          .toLowerCase();
-        const appointmentType = (invoice.appointment_type || "")
-          .toString()
-          .toLowerCase();
+        const patientName = resolveInvoicePatientName(invoice).toLowerCase();
+        const appointmentType = resolveInvoiceApptType(invoice).toLowerCase();
 
         return (
           displayId.includes(term) ||
@@ -605,14 +653,10 @@ export default function InvoiceTableClient({
                           </span>
                         </td>
                         <td className="px-6 py-4 text-sm text-gray-700">
-                          {invoice.patients
-                            ? `${invoice.patients.first_name} ${invoice.patients.last_name}`
-                            : "N/A"}
+                          {resolveInvoicePatientName(invoice)}
                         </td>
                         <td className="px-6 py-4 text-sm text-gray-700">
-                          {invoice.appointments?.type
-                            ? prettifyEnumLabel(invoice.appointments.type)
-                            : "N/A"}
+                          {resolveInvoiceApptType(invoice)}
                         </td>
                         <td className="px-6 py-4 text-sm text-right text-black font-medium">
                           {formatAmount(totalAmount)}

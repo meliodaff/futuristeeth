@@ -49,11 +49,17 @@ export default function POSClient({
   items,
   stockRows,
   patients,
+  initialAppointmentId,
+  initialPatientId,
+  initialCustomerMode,
 }: {
   role: string;
   items: POSItem[];
   stockRows: POSStockRow[];
   patients: POSPatient[];
+  initialAppointmentId?: string;
+  initialPatientId?: string;
+  initialCustomerMode?: string;
 }) {
   const [locationId, setLocationId] = useState<string>(
     stockRows[0]?.location_id || "",
@@ -68,9 +74,14 @@ export default function POSClient({
   const [cart, setCart] = useState<CartLine[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [customerMode, setCustomerMode] = useState<"registered" | "walkin">(
-    "registered",
+    initialCustomerMode === "walkin" ? "walkin" : "registered",
   );
-  const [selectedPatientId, setSelectedPatientId] = useState("");
+  const [selectedPatientId, setSelectedPatientId] = useState(
+    initialPatientId || "",
+  );
+  const [linkedAppointmentId, setLinkedAppointmentId] = useState(
+    initialAppointmentId || "",
+  );
   const [walkinName, setWalkinName] = useState("");
   const [walkinPhone, setWalkinPhone] = useState("");
   const [discountPercent, setDiscountPercent] = useState(0);
@@ -427,6 +438,9 @@ export default function POSClient({
           })),
           customer_type: customerMode,
           patient_id: customerMode === "registered" ? selectedPatientId : null,
+          walkin_name: customerMode === "walkin" ? walkinName.trim() || null : null,
+          walkin_phone: customerMode === "walkin" ? walkinPhone.trim() || null : null,
+          appointment_id: linkedAppointmentId || null,
           subtotal,
           discount_percent: discountPercent,
           tax_percent: taxPercent,
@@ -465,6 +479,7 @@ export default function POSClient({
       setWalkinName("");
       setWalkinPhone("");
       setSelectedPatientId("");
+      setLinkedAppointmentId("");
       setNeedsStockRefresh(true);
     } catch (err) {
       // Replace loading toast with error toast

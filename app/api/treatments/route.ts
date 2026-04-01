@@ -407,7 +407,7 @@ export async function POST(request: NextRequest) {
           .insert({
             patient_id: fallbackPatientId,
             appointment_id: appointmentId,
-            issued_by: appointmentContext?.booked_by || null,
+            issued_by: user.id,
             subtotal: billTotal,
             discount: 0,
             total_amount: billTotal,

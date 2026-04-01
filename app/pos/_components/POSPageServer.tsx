@@ -49,6 +49,12 @@ type RawPOSStockRow = {
     | null;
 };
 
+type POSPageServerProps = {
+  initialAppointmentId?: string;
+  initialPatientId?: string;
+  initialCustomerMode?: string;
+};
+
 const POS_DATA_CACHE_TTL_MS = 60_000;
 const posDataCache = new Map<
   string,
@@ -62,7 +68,11 @@ const posDataCache = new Map<
   }
 >();
 
-export default async function POSPageServer() {
+export default async function POSPageServer({
+  initialAppointmentId,
+  initialPatientId,
+  initialCustomerMode,
+}: POSPageServerProps) {
   const supabase = await createServerSupabaseClient();
   const {
     data: { user },
@@ -180,6 +190,9 @@ export default async function POSPageServer() {
       items={items}
       stockRows={stockRows}
       patients={patients}
+      initialAppointmentId={initialAppointmentId}
+      initialPatientId={initialPatientId}
+      initialCustomerMode={initialCustomerMode}
     />
   );
 }

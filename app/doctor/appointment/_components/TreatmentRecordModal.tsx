@@ -234,6 +234,12 @@ export default function TreatmentRecordModal({
     return { subtotal, grandTotal: subtotal };
   }, [cards]);
 
+  const validationError = useMemo(() => {
+    return validateCards();
+  }, [cards]);
+
+  const canSaveAll = !saving && !validationError;
+
   const updateCard = (
     cardId: string,
     updater: (card: ProcedureCard) => ProcedureCard,
@@ -330,7 +336,7 @@ export default function TreatmentRecordModal({
     });
   };
 
-  const validateCards = () => {
+  function validateCards() {
     for (let index = 0; index < cards.length; index += 1) {
       const card = cards[index];
       const meta = getProcedureMeta(card.procedure);
@@ -341,6 +347,10 @@ export default function TreatmentRecordModal({
 
       if (!card.price || parsePrice(card.price) <= 0) {
         return `Procedure ${index + 1}: enter a valid price.`;
+      }
+
+      if (card.selectedTeeth.length === 0) {
+        return `Procedure ${index + 1}: pick at least one tooth.`;
       }
 
       if (meta.requiresSurface) {
@@ -356,7 +366,7 @@ export default function TreatmentRecordModal({
     }
 
     return null;
-  };
+  }
 
   const buildSavePayload = () => ({
     patient_id: appointment.patient_id,
@@ -495,6 +505,12 @@ export default function TreatmentRecordModal({
         </div>
 
         <div className="space-y-6 px-6 py-6">
+          {validationError && !error && (
+            <div className="rounded-lg border border-amber-100 bg-amber-50 p-4 text-sm text-amber-700">
+              {validationError}
+            </div>
+          )}
+
           {error && (
             <div className="rounded-lg border border-red-100 bg-red-50 p-4 text-sm text-red-600">
               {error}
@@ -829,7 +845,7 @@ export default function TreatmentRecordModal({
             <button
               type="button"
               onClick={handleSave}
-              disabled={saving || cards.length === 0}
+              disabled={!canSaveAll}
               className="rounded-lg bg-emerald-600 px-6 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {saving ? "Saving..." : "Save all treatments"}

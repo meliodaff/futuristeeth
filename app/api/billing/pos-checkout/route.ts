@@ -8,6 +8,8 @@ type CheckoutLine = {
   unit_cost: number;
 };
 
+const REUSABLE_BILL_STATUSES = new Set(["unpaid", "partial"]);
+
 export async function POST(request: NextRequest) {
   try {
     const supabase = await createServerSupabaseClient();
@@ -34,10 +36,29 @@ export async function POST(request: NextRequest) {
       .toLowerCase();
     const patientId = String(body.patient_id || "").trim() || null;
     const appointmentId = String(body.appointment_id || "").trim() || null;
+    const walkinName = String(body.walkin_name || "").trim() || null;
+    const walkinPhone = String(body.walkin_phone || "").trim() || null;
     const subtotal = Number(body.subtotal);
     const discountPercent = Number(body.discount_percent) || 0;
     const taxPercent = Number(body.tax_percent) || 0;
     const notes = String(body.notes || "").trim() || null;
+
+    if (customerType === "registered" && !patientId) {
+      return NextResponse.json(
+        { success: false, error: "patient_id is required for registered customers." },
+        { status: 400 },
+      );
+    }
+
+    if (customerType === "walkin" && !walkinName && !walkinPhone) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "walkin_name or walkin_phone is required for walk-in customers.",
+        },
+        { status: 400 },
+      );
+    }
 
     if (lines.length === 0) {
       return NextResponse.json(
@@ -109,47 +130,105 @@ export async function POST(request: NextRequest) {
     const taxAmount = (taxableAmount * taxPercent) / 100;
     const totalAmount = taxableAmount + taxAmount;
 
-    const { data: receptionistProfile } = await supabase
-      .from("receptionists")
-      .select("receptionist_id")
-      .eq("user_id", user.id)
-      .maybeSingle();
-
-    const issuedBy = receptionistProfile?.receptionist_id || null;
     const nowIso = new Date().toISOString();
 
-    const { data: createdBill, error: billError } = await supabase
-      .from("bills")
-      .insert({
-        patient_id: patientId,
-        appointment_id: appointmentId,
-        issued_by: issuedBy,
-        subtotal,
-        discount: discountAmount,
-        discount_reason:
-          discountPercent > 0 ? `POS discount (${discountPercent}%)` : null,
-        total_amount: totalAmount,
-        amount_paid: 0,
-        payment_status: totalAmount > 0 ? "unpaid" : "paid",
-        due_date: nowIso,
-        notes,
-        issued_at: nowIso,
-      })
-      .select("bill_id,display_id,total_amount,payment_status")
-      .single();
+    console.log("[POS_CHECKOUT_BILL_ISSUED_BY]", {
+      authUserId: user.id,
+      patientId,
+      appointmentId,
+      customerType,
+      walkinName,
+      walkinPhone,
+    });
 
-    if (billError || !createdBill?.bill_id) {
+    let resolvedBillId: string | null = null;
+    let resolvedBillDisplayId: string | null = null;
+
+    if (appointmentId) {
+      const { data: existingBillRows, error: existingBillError } = await supabase
+        .from("bills")
+        .select("bill_id,display_id,payment_status")
+        .eq("appointment_id", appointmentId)
+        .order("issued_at", { ascending: false })
+        .limit(5);
+
+      if (existingBillError) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: existingBillError.message,
+          },
+          { status: 400 },
+        );
+      }
+
+      const reusableBill = (existingBillRows || []).find((row) =>
+        REUSABLE_BILL_STATUSES.has(String(row.payment_status || "").toLowerCase()),
+      );
+
+      if (reusableBill?.bill_id) {
+        resolvedBillId = String(reusableBill.bill_id);
+        resolvedBillDisplayId = String(reusableBill.display_id || "") || null;
+      }
+    }
+
+    if (!resolvedBillId) {
+      const { data: createdBill, error: billError } = await supabase
+        .from("bills")
+        .insert({
+          patient_id: patientId,
+          appointment_id: appointmentId,
+          customer_type: customerType || null,
+          walkin_name: customerType === "walkin" ? walkinName : null,
+          walkin_phone: customerType === "walkin" ? walkinPhone : null,
+          issued_by: user.id,
+          subtotal,
+          discount: discountAmount,
+          discount_reason:
+            discountPercent > 0 ? `POS discount (${discountPercent}%)` : null,
+          total_amount: totalAmount,
+          amount_paid: 0,
+          payment_status: totalAmount > 0 ? "unpaid" : "paid",
+          due_date: nowIso,
+          notes,
+          issued_at: nowIso,
+        })
+        .select("bill_id,display_id")
+        .single();
+
+      if (billError || !createdBill?.bill_id) {
+        const lowerBillErrorMessage = String(billError?.message || "").toLowerCase();
+        const patientConstraintFailure =
+          lowerBillErrorMessage.includes('null value in column "patient_id"') &&
+          lowerBillErrorMessage.includes("violates not-null constraint");
+
+        return NextResponse.json(
+          {
+            success: false,
+            error: patientConstraintFailure
+              ? "Walk-in billing requires bills.patient_id to be nullable. Run sql/make_bills_patient_id_nullable.sql in Supabase SQL editor."
+              : billError?.message || "Failed to create invoice.",
+          },
+          { status: 400 },
+        );
+      }
+
+      resolvedBillId = String(createdBill.bill_id);
+      resolvedBillDisplayId = String(createdBill.display_id || "") || null;
+    }
+
+    if (!resolvedBillId) {
       return NextResponse.json(
         {
           success: false,
-          error: billError?.message || "Failed to create invoice.",
+          error: "Failed to resolve invoice.",
         },
         { status: 400 },
       );
     }
 
     const billItemsPayload = lines.map((line) => ({
-      bill_id: createdBill.bill_id,
+      bill_id: resolvedBillId,
       treatment_id: null,
       description: line.item_name,
       quantity: Number(line.quantity),
@@ -161,8 +240,6 @@ export async function POST(request: NextRequest) {
       .insert(billItemsPayload);
 
     if (billItemsError) {
-      await supabase.from("bills").delete().eq("bill_id", createdBill.bill_id);
-
       return NextResponse.json(
         {
           success: false,
@@ -172,14 +249,83 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const { data: allBillItems, error: billItemsFetchError } = await supabase
+      .from("bill_items")
+      .select("quantity,unit_price")
+      .eq("bill_id", resolvedBillId);
+
+    if (billItemsFetchError) {
+      return NextResponse.json(
+        { success: false, error: billItemsFetchError.message },
+        { status: 400 },
+      );
+    }
+
+    const recalculatedSubtotal = ((allBillItems as Array<{ quantity: number | null; unit_price: number | null }> | null) ?? []).reduce(
+      (sum, row) => sum + (Number(row.quantity) || 0) * (Number(row.unit_price) || 0),
+      0,
+    );
+
+    const { data: existingBillTotals, error: existingBillTotalsError } = await supabase
+      .from("bills")
+      .select("discount,amount_paid")
+      .eq("bill_id", resolvedBillId)
+      .single();
+
+    if (existingBillTotalsError) {
+      return NextResponse.json(
+        { success: false, error: existingBillTotalsError.message },
+        { status: 400 },
+      );
+    }
+
+    const discount = Number(existingBillTotals?.discount) || 0;
+    const amountPaid = Number(existingBillTotals?.amount_paid) || 0;
+    const recalculatedTotal = Math.max(recalculatedSubtotal - discount, 0);
+    const balance = Math.max(recalculatedTotal - amountPaid, 0);
+    const paymentStatus =
+      balance <= 0 ? "paid" : amountPaid > 0 ? "partial" : "unpaid";
+
+    const { error: updateBillError } = await supabase
+      .from("bills")
+      .update({
+        subtotal: recalculatedSubtotal,
+        total_amount: recalculatedTotal,
+        payment_status: paymentStatus,
+      })
+      .eq("bill_id", resolvedBillId);
+
+    if (updateBillError) {
+      return NextResponse.json(
+        { success: false, error: updateBillError.message },
+        { status: 400 },
+      );
+    }
+
+    const { data: finalBill, error: finalBillError } = await supabase
+      .from("bills")
+      .select("bill_id,display_id,total_amount,payment_status")
+      .eq("bill_id", resolvedBillId)
+      .single();
+
+    if (finalBillError || !finalBill?.bill_id) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: finalBillError?.message || "Failed to load invoice after checkout.",
+        },
+        { status: 400 },
+      );
+    }
+
     return NextResponse.json(
       {
         success: true,
         data: {
-          bill_id: createdBill.bill_id,
-          display_id: createdBill.display_id,
-          total_amount: createdBill.total_amount,
-          payment_status: createdBill.payment_status,
+          bill_id: finalBill.bill_id,
+          display_id: finalBill.display_id || resolvedBillDisplayId,
+          total_amount: finalBill.total_amount,
+          payment_status: finalBill.payment_status,
         },
       },
       { status: 201 },
