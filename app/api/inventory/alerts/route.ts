@@ -14,7 +14,9 @@ type InventoryStockRow = {
 };
 
 type InventoryExpiringRow = {
+  item_id: string;
   expiry_date: string | null;
+  quantity_remaining: number | null;
   inventory_items:
     | { item_name: string | null }
     | { item_name: string | null }[]
@@ -120,15 +122,17 @@ export async function GET() {
     }
 
     const { data: expiringItems, error: expiringError } = await supabase
-      .from("inventory_transactions")
-      .select("expiry_date, inventory_items(item_name)")
-      .eq("transaction_type", "purchase")
+      .from("inventory_stock_batches")
+      .select("item_id, expiry_date, quantity_remaining, inventory_items(item_name)")
+      .gt("quantity_remaining", 0)
       .not("expiry_date", "is", null);
 
     const isMissingExpiryColumn =
       !!expiringError && expiringError.message.includes("expiry_date");
+    const isMissingBatchTable =
+      !!expiringError && expiringError.message.includes("inventory_stock_batches");
 
-    if (expiringError && !isMissingExpiryColumn) {
+    if (expiringError && !isMissingExpiryColumn && !isMissingBatchTable) {
       return NextResponse.json(
         { success: false, error: expiringError.message },
         { status: 400 },
@@ -143,10 +147,13 @@ export async function GET() {
       const thirtyDaysFromNow = new Date(
         now.getTime() + 30 * 24 * 60 * 60 * 1000,
       );
-      const seenItems = new Set<string>();
+      const soonestExpiryByItem = new Map<
+        string,
+        { itemName: string; expiryDate: Date }
+      >();
 
       for (const row of typedExpiringRows) {
-        if (!row.expiry_date) {
+        if (!row.expiry_date || (Number(row.quantity_remaining) || 0) <= 0) {
           continue;
         }
 
@@ -160,10 +167,16 @@ export async function GET() {
           : row.inventory_items;
         const itemName = inventoryItem?.item_name || "Unknown Item";
 
-        if (seenItems.has(itemName)) {
-          continue;
+        const existing = soonestExpiryByItem.get(row.item_id);
+        if (!existing || expiryDate < existing.expiryDate) {
+          soonestExpiryByItem.set(row.item_id, {
+            itemName,
+            expiryDate,
+          });
         }
+      }
 
+      for (const { itemName, expiryDate } of soonestExpiryByItem.values()) {
         const expiryDays = Math.ceil(
           (expiryDate.getTime() - now.getTime()) / (24 * 60 * 60 * 1000),
         );
@@ -174,8 +187,6 @@ export async function GET() {
           item: itemName,
           expiryDays,
         });
-
-        seenItems.add(itemName);
       }
     }
 

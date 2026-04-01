@@ -162,7 +162,7 @@ export async function PATCH(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { order_id, location_id, received_quantity, received_items } = body;
+    const { order_id, location_id, received_items } = body;
 
     if (!order_id || !location_id) {
       return NextResponse.json(
@@ -193,23 +193,7 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
-    // Update purchase order status
-    const { error: updatePoError } = await supabase
-      .from("inventory_purchase_orders")
-      .update({
-        status: "received",
-        actual_delivery_date: new Date().toISOString(),
-      })
-      .eq("order_id", order_id);
-
-    if (updatePoError) {
-      return NextResponse.json(
-        { success: false, error: updatePoError.message },
-        { status: 400 },
-      );
-    }
-
-    // Create transactions and update stock for each item
+    // Create transactions and update stock for each explicitly received item.
     const items = poData.items || [];
     const receivedItemsMap = new Map<
       string,
@@ -245,27 +229,54 @@ export async function PATCH(request: NextRequest) {
       }
     }
 
+    if (receivedItemsMap.size === 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "No received items were provided.",
+        },
+        { status: 400 },
+      );
+    }
+
     const transactionResults = [];
 
     for (const item of items) {
       const override = receivedItemsMap.get(item.item_id);
-      const quantityToAdd = override
-        ? Number(override.quantity_received || 0)
-        : Number(received_quantity?.[item.item_id] || item.quantity_ordered || 0);
+      if (!override) {
+        continue;
+      }
+
+      const quantityToAdd = Number(override.quantity_received || 0);
 
       if (!Number.isFinite(quantityToAdd) || quantityToAdd <= 0) {
         continue;
       }
 
+      const alreadyReceived = Number(item.quantity_received || 0);
+      const orderedQty = Number(item.quantity_ordered || 0);
+      const remainingToReceive = Math.max(orderedQty - alreadyReceived, 0);
+
+      if (quantityToAdd > remainingToReceive) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: `Receive quantity for item ${item.item_id} exceeds remaining ordered quantity (${remainingToReceive}).`,
+          },
+          { status: 400 },
+        );
+      }
+
       // Get current stock
       const { data: stock } = await supabase
         .from("inventory_stock")
-        .select("quantity_on_hand")
+        .select("quantity_on_hand, quantity_reserved")
         .eq("item_id", item.item_id)
         .eq("location_id", location_id)
         .single();
 
       const currentQuantity = stock?.quantity_on_hand || 0;
+      const currentReserved = stock?.quantity_reserved || 0;
       const newQuantity = currentQuantity + quantityToAdd;
 
       const lotNumber = override?.lot_number?.trim() || null;
@@ -308,7 +319,7 @@ export async function PATCH(request: NextRequest) {
             item_id: item.item_id,
             location_id,
             quantity_on_hand: newQuantity,
-            quantity_reserved: 0,
+            quantity_reserved: currentReserved,
             updated_at: new Date().toISOString(),
             last_updated_by: user.id,
           },
@@ -404,12 +415,43 @@ export async function PATCH(request: NextRequest) {
       });
     }
 
+    // Update purchase order status after successful processing of all rows.
+    const refreshedItems = items.map((item) => {
+      const override = receivedItemsMap.get(item.item_id);
+      const appliedQty = override ? Number(override.quantity_received || 0) : 0;
+      return {
+        quantity_ordered: Number(item.quantity_ordered || 0),
+        quantity_received: Number(item.quantity_received || 0) + Math.max(appliedQty, 0),
+      };
+    });
+
+    const allReceived = refreshedItems.every(
+      (row) => row.quantity_received >= row.quantity_ordered,
+    );
+
+    const nextStatus = allReceived ? "received" : "ordered";
+
+    const { error: updatePoError } = await supabase
+      .from("inventory_purchase_orders")
+      .update({
+        status: nextStatus,
+        actual_delivery_date: allReceived ? new Date().toISOString() : null,
+      })
+      .eq("order_id", order_id);
+
+    if (updatePoError) {
+      return NextResponse.json(
+        { success: false, error: updatePoError.message },
+        { status: 400 },
+      );
+    }
+
     return NextResponse.json(
       {
         success: true,
         data: {
           order_id,
-          status: "received",
+          status: nextStatus,
           transactions: transactionResults,
         },
         message: "Purchase order received and stock updated successfully",

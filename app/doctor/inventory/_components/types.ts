@@ -52,6 +52,7 @@ export type ReceiveTransaction = {
   item_id: string;
   location_id: string;
   quantity_change: number;
+  quantity_after?: number;
 };
 
 export type PurchaseOrder = {

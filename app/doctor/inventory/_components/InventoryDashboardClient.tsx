@@ -180,14 +180,17 @@ export default function InventoryDashboardClient({
           <PurchaseOrdersView
             orders={purchaseOrdersState}
             locations={locations}
-            onOrderReceived={(orderId, transactions) => {
+            onOrderReceived={(orderId, status, transactions) => {
               setPurchaseOrdersState((prev) =>
                 prev.map((order) =>
                   order.order_id === orderId
                     ? {
                         ...order,
-                        status: "received",
-                        actual_delivery_date: new Date().toISOString(),
+                        status,
+                        actual_delivery_date:
+                          status === "received"
+                            ? new Date().toISOString()
+                            : order.actual_delivery_date,
                       }
                     : order,
                 ),
@@ -199,8 +202,8 @@ export default function InventoryDashboardClient({
                 deltaMap.set(key, (deltaMap.get(key) || 0) + tx.quantity_change);
               }
 
-              setStockState((prev) =>
-                prev.map((entry) => {
+              setStockState((prev) => {
+                const updated = prev.map((entry) => {
                   const key = `${entry.item_id}:${entry.location_id}`;
                   const delta = deltaMap.get(key);
                   if (!delta) return entry;
@@ -214,8 +217,47 @@ export default function InventoryDashboardClient({
                       0,
                     ),
                   };
-                }),
-              );
+                });
+
+                const existingKeys = new Set(
+                  updated.map((entry) => `${entry.item_id}:${entry.location_id}`),
+                );
+
+                const newRows = transactions
+                  .filter(
+                    (tx) => !existingKeys.has(`${tx.item_id}:${tx.location_id}`),
+                  )
+                  .map((tx) => {
+                    const itemInfo = items.find((item) => item.item_id === tx.item_id);
+                    const locationInfo = locations.find(
+                      (location) => location.location_id === tx.location_id,
+                    );
+                    const quantityOnHand = tx.quantity_after ?? tx.quantity_change;
+
+                    return {
+                      stock_id: `virtual-${tx.item_id}-${tx.location_id}`,
+                      item_id: tx.item_id,
+                      location_id: tx.location_id,
+                      quantity_on_hand: quantityOnHand,
+                      quantity_reserved: 0,
+                      quantity_available: Math.max(quantityOnHand, 0),
+                      item: itemInfo
+                        ? {
+                            item_name: itemInfo.item_name,
+                            display_id: itemInfo.display_id,
+                          }
+                        : null,
+                      location: locationInfo
+                        ? {
+                            location_name: locationInfo.location_name,
+                            display_id: locationInfo.display_id,
+                          }
+                        : null,
+                    };
+                  });
+
+                return newRows.length > 0 ? [...updated, ...newRows] : updated;
+              });
             }}
           />
         )}

@@ -10,7 +10,11 @@ export default function PurchaseOrdersView({
 }: {
   orders: PurchaseOrder[];
   locations: InventoryLocation[];
-  onOrderReceived: (orderId: string, transactions: ReceiveTransaction[]) => void;
+  onOrderReceived: (
+    orderId: string,
+    status: string,
+    transactions: ReceiveTransaction[],
+  ) => void;
 }) {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -393,7 +397,11 @@ export default function PurchaseOrdersView({
                       .map((entry: { transaction?: ReceiveTransaction }) => entry.transaction)
                       .filter((entry: ReceiveTransaction | undefined) => Boolean(entry));
 
-                    onOrderReceived(selectedOrder.order_id, transactions);
+                    onOrderReceived(
+                      selectedOrder.order_id,
+                      payload.data?.status || "ordered",
+                      transactions,
+                    );
                     setSelectedOrder(null);
                   } catch {
                     setReceiveError("Failed to reach server. Please try again.");
