@@ -29,6 +29,32 @@ const ALLOWED_SURFACES = new Set([
 ]);
 const RECORDABLE_APPOINTMENT_STATUSES = new Set(["in_progress", "completed"]);
 const REUSABLE_BILL_STATUSES = new Set(["unpaid", "partial"]);
+const CLINIC_TIME_ZONE = "Asia/Manila";
+
+const toIsoDate = (value: Date) => {
+  const year = value.getUTCFullYear();
+  const month = String(value.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(value.getUTCDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
+const getClinicDatePlusDays = (days: number) => {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: CLINIC_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+
+  const year = Number(parts.find((part) => part.type === "year")?.value || 0);
+  const month = Number(parts.find((part) => part.type === "month")?.value || 0);
+  const day = Number(parts.find((part) => part.type === "day")?.value || 0);
+
+  const baseDate = new Date(Date.UTC(year, month - 1, day));
+  baseDate.setUTCDate(baseDate.getUTCDate() + days);
+
+  return toIsoDate(baseDate);
+};
 
 type InsertedTreatmentRow = {
   treatment_id: string;
@@ -399,8 +425,9 @@ export async function POST(request: NextRequest) {
           );
         }
 
-        const appointmentDate = appointmentContext?.appointment_date;
-        const issuedAtIso = new Date().toISOString();
+        const issuedAt = new Date();
+        const issuedAtIso = issuedAt.toISOString();
+        const dueDateIso = getClinicDatePlusDays(7);
 
         const { data: createdBill, error: createBillError } = await supabase
           .from("bills")
@@ -414,7 +441,7 @@ export async function POST(request: NextRequest) {
             amount_paid: 0,
             payment_status: billTotal > 0 ? "unpaid" : "paid",
             issued_at: issuedAtIso,
-            due_date: appointmentDate || issuedAtIso,
+            due_date: dueDateIso,
           })
           .select("bill_id")
           .single();

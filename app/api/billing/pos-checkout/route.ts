@@ -9,6 +9,32 @@ type CheckoutLine = {
 };
 
 const REUSABLE_BILL_STATUSES = new Set(["unpaid", "partial"]);
+const CLINIC_TIME_ZONE = "Asia/Manila";
+
+const toIsoDate = (value: Date) => {
+  const year = value.getUTCFullYear();
+  const month = String(value.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(value.getUTCDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
+const getClinicDatePlusDays = (days: number) => {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: CLINIC_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+
+  const year = Number(parts.find((part) => part.type === "year")?.value || 0);
+  const month = Number(parts.find((part) => part.type === "month")?.value || 0);
+  const day = Number(parts.find((part) => part.type === "day")?.value || 0);
+
+  const baseDate = new Date(Date.UTC(year, month - 1, day));
+  baseDate.setUTCDate(baseDate.getUTCDate() + days);
+
+  return toIsoDate(baseDate);
+};
 
 export async function POST(request: NextRequest) {
   try {
@@ -130,7 +156,9 @@ export async function POST(request: NextRequest) {
     const taxAmount = (taxableAmount * taxPercent) / 100;
     const totalAmount = taxableAmount + taxAmount;
 
-    const nowIso = new Date().toISOString();
+    const issuedAt = new Date();
+    const nowIso = issuedAt.toISOString();
+    const dueDateIso = getClinicDatePlusDays(7);
 
     console.log("[POS_CHECKOUT_BILL_ISSUED_BY]", {
       authUserId: user.id,
@@ -189,7 +217,7 @@ export async function POST(request: NextRequest) {
           total_amount: totalAmount,
           amount_paid: 0,
           payment_status: totalAmount > 0 ? "unpaid" : "paid",
-          due_date: nowIso,
+          due_date: dueDateIso,
           notes,
           issued_at: nowIso,
         })

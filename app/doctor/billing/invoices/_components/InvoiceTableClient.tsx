@@ -95,6 +95,19 @@ const formatDate = (dateString: string | null | undefined) => {
   if (!dateString) return "N/A";
 
   try {
+    // Keep DATE values (YYYY-MM-DD) timezone-neutral to avoid off-by-one display.
+    if (/^\d{4}-\d{2}-\d{2}$/.test(dateString)) {
+      const [year, month, day] = dateString.split("-").map((part) => Number(part));
+      const date = new Date(Date.UTC(year, month - 1, day));
+
+      return new Intl.DateTimeFormat("en-US", {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+        timeZone: "UTC",
+      }).format(date);
+    }
+
     const date = new Date(dateString);
 
     // Validate date
