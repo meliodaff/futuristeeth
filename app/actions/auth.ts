@@ -1,66 +1,14 @@
 "use server";
 
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { cache } from "react";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
-import bcryptjs from "bcryptjs";
 import { sendPasswordResetEmail as sendPasswordResetEmailFromMailer } from "@/lib/email/mailer";
 import { randomBytes } from "crypto";
 
 export async function loginWithEmail(email: string, password: string) {
   const supabase = await createServerSupabaseClient();
-
-  try {
-    // First, check for pending password reset in users table
-    const { data: userData, error: userError } = await supabase
-      .from("users")
-      .select("user_id, pending_password, pending_password_expires_at")
-      .eq("email", email)
-      .single();
-
-    if (!userError && userData) {
-      // Check if there's a pending password reset
-      if (
-        userData.pending_password &&
-        userData.pending_password_expires_at &&
-        new Date(userData.pending_password_expires_at) > new Date()
-      ) {
-        // Validate password against pending password hash
-        const isPasswordValid = await bcryptjs.compare(
-          password,
-          userData.pending_password
-        );
-
-        if (isPasswordValid) {
-          // Clear pending password and allow login
-          await supabase
-            .from("users")
-            .update({
-              pending_password: null,
-              pending_password_expires_at: null,
-            })
-            .eq("user_id", userData.user_id);
-
-          // Get user role for redirect
-          const { data: roleData } = await supabase
-            .from("users")
-            .select("role")
-            .eq("user_id", userData.user_id)
-            .single();
-
-          const role = roleData?.role || "patient";
-          let redirectUrl = "/patient/home";
-          if (role === "doctor") redirectUrl = "/doctor/home";
-          else if (role === "receptionist") redirectUrl = "/receptionist/home";
-
-          return { success: true, redirectUrl };
-        }
-      }
-    }
-  } catch (err) {
-    console.error("Error checking pending password:", err);
-    // Continue with normal auth flow
-  }
 
   // Normal Supabase authentication flow
   const { data, error } = await supabase.auth.signInWithPassword({
@@ -76,7 +24,7 @@ export async function loginWithEmail(email: string, password: string) {
     return { error: "Authentication failed" };
   }
 
-  // Get user role from custom claims or database
+  // Get user role from database
   const { data: roleData, error: roleError } = await supabase
     .from("users")
     .select("role")
@@ -87,7 +35,6 @@ export async function loginWithEmail(email: string, password: string) {
     return { error: "Failed to fetch user data" };
   }
 
-  // Return success with redirect URL
   const role = roleData?.role || "patient";
   let redirectUrl = "/patient/home";
 
@@ -136,7 +83,6 @@ export async function signUpWithEmail(
 ) {
   const supabase = await createServerSupabaseClient();
 
-  // Sign up with Supabase Auth
   const { data: authData, error: authError } = await supabase.auth.signUp({
     email,
     password,
@@ -150,7 +96,6 @@ export async function signUpWithEmail(
     return { error: "Sign up failed" };
   }
 
-  // Create user record in users table
   const { error: dbError } = await supabase.from("users").insert({
     user_id: authData.user.id,
     email,
@@ -223,11 +168,7 @@ export async function sendPasswordResetEmail(email: string) {
 }
 
 /**
- * Verify reset token and store pending password reset
- *
- * This approach stores the new password hash in the users table temporarily.
- * On next login, if the user enters the new password, it's accepted and the
- * pending password is cleared. This works without needing service role key.
+ * Reset password using admin client to directly update Supabase Auth
  */
 export async function resetPasswordWithToken(
   email: string,
@@ -235,6 +176,7 @@ export async function resetPasswordWithToken(
   newPassword: string,
 ) {
   const supabase = await createServerSupabaseClient();
+  const adminSupabase = createAdminSupabaseClient();
 
   try {
     // 1. Verify reset token validity
@@ -255,49 +197,36 @@ export async function resetPasswordWithToken(
       return { error: "Reset link has expired. Please request a new one." };
     }
 
-    // 3. Verify user exists
-    const { data: userData, error: userError } = await supabase
-      .from("users")
-      .select("user_id")
-      .eq("email", email)
-      .single();
+    // 3. Find the user in Supabase Auth
+    const { data: listData, error: listError } =
+      await adminSupabase.auth.admin.listUsers();
 
-    if (userError || !userData) {
+    if (listError) {
+      console.error("listUsers error:", listError);
+      return { error: "Failed to find user account" };
+    }
+
+    const authUser = listData.users.find((u) => u.email === email);
+    if (!authUser) {
       return { error: "User not found" };
     }
 
-    // 4. Hash the new password
-    const hashedPassword = await bcryptjs.hash(newPassword, 10);
-
-    // 5. Store the pending password reset in users table
-    // Set expiration to 24 hours from now
-    const pendingPasswordExpiresAt = new Date(
-      Date.now() + 24 * 60 * 60 * 1000
-    ).toISOString();
-
-    const { error: updateError } = await supabase
-      .from("users")
-      .update({
-        pending_password: hashedPassword,
-        pending_password_expires_at: pendingPasswordExpiresAt,
-      })
-      .eq("user_id", userData.user_id);
+    // 4. Directly update the password in Supabase Auth
+    const { error: updateError } =
+      await adminSupabase.auth.admin.updateUserById(authUser.id, {
+        password: newPassword,
+      });
 
     if (updateError) {
-      console.error("Failed to store pending password:", updateError);
+      console.error("Auth password update error:", updateError);
       return { error: "Failed to reset password. Please try again." };
     }
 
-    // 6. Mark reset token as used
-    const { error: tokenUpdateError } = await supabase
+    // 5. Mark reset token as used
+    await supabase
       .from("password_reset_tokens")
       .update({ used: true })
       .eq("id", tokenData.id);
-
-    if (tokenUpdateError) {
-      console.error("Token update error:", tokenUpdateError);
-      return { error: "Failed to complete password reset. Please try again." };
-    }
 
     return {
       success: true,
