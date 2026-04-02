@@ -51,7 +51,7 @@ export default function LoginPage() {
           <span className="text-5xl">🦷</span>
         </div>
         <h1 className="text-5xl font-bold text-gray-900 mb-3">Futuristeeth</h1>
-        <p className="text-emerald-700 font-medium text-lg mb-3">
+        <p className="text-gray-800 font-medium text-lg mb-3">
           Your Smile, Our Priority
         </p>
         <p className="text-gray-600 text-sm leading-relaxed max-w-xs">
@@ -68,15 +68,21 @@ export default function LoginPage() {
             <button
               type="button"
               onClick={() => router.push("/")}
-              className="inline-flex items-center gap-2 text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors"
+              className="inline-flex items-center gap-2  hover:text-gray-800  hover:bg-gray-100 px-3 py-1.5 rounded-full text-sm font-medium transition-colors shadow-sm"
             >
-              <svg className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
-                <path
-                  fillRule="evenodd"
-                  d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 11-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z"
-                  clipRule="evenodd"
-                />
-              </svg>
+              <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-white shadow-sm border border-emerald-100">
+                <svg
+                  className="h-3.5 w-3.5"
+                  viewBox="0 0 20 20"
+                  fill="currentColor"
+                >
+                  <path
+                    fillRule="evenodd"
+                    d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 11-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z"
+                    clipRule="evenodd"
+                  />
+                </svg>
+              </span>
               Back
             </button>
           </div>
@@ -113,7 +119,7 @@ export default function LoginPage() {
                 </label>
                 <a
                   href="/login/forgot-password"
-                  className="text-xs text-emerald-600 hover:text-emerald-700 font-medium"
+                  className="text-xs text-gray-500 hover:text-gray-800 font-medium"
                 >
                   Forgot?
                 </a>
@@ -160,26 +166,30 @@ export default function LoginPage() {
             </button>
 
             {/* ✅ New to Futuristeeth — under sign in button */}
-            <div className="border-t border-gray-100 pt-4 text-center">
-              <p className="text-sm text-gray-500 mb-3">New to Futuristeeth?</p>
+            <div className="mt-6 rounded-2xl border border-slate-200 bg-slate-50/80 p-4 text-center shadow-sm">
+              <p className="text-sm font-medium text-slate-700 mb-3">
+                New to Futuristeeth?
+              </p>
               <button
                 type="button"
                 onClick={() => router.push("/signup")}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 border-2 border-emerald-500 text-emerald-700 font-semibold rounded-lg hover:bg-emerald-50 transition-all"
+                className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-linear-to-r from-blue-500 to-indigo-500 text-white font-semibold shadow-md shadow-blue-600/20 hover:from-blue-700 hover:to-indigo-700 hover:shadow-lg hover:shadow-blue-600/25 transition-all"
               >
-                <svg
-                  className="w-4 h-4"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
-                  />
-                </svg>
+                <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-white/20">
+                  <svg
+                    className="w-4 h-4"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
+                    />
+                  </svg>
+                </span>
                 Create an Account
               </button>
             </div>
