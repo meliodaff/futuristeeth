@@ -9,6 +9,6 @@ export function createAdminSupabaseClient() {
         autoRefreshToken: false,
         persistSession: false,
       },
-    }
+    },
   );
 }
