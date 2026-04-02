@@ -7,6 +7,8 @@ import { redirect } from "next/navigation";
 import { sendPasswordResetEmail as sendPasswordResetEmailFromMailer } from "@/lib/email/mailer";
 import { randomBytes } from "crypto";
 
+const PASSWORD_RESET_EMAIL_COOLDOWN_MS = 60 * 1000;
+
 export async function loginWithEmail(email: string, password: string) {
   const supabase = await createServerSupabaseClient();
 
@@ -128,6 +130,33 @@ export async function sendPasswordResetEmail(email: string) {
       return { error: "Email not found in our system" };
     }
 
+    // Enforce cooldown on the server so users cannot bypass it from the UI.
+    const cooldownStart = new Date(
+      Date.now() - PASSWORD_RESET_EMAIL_COOLDOWN_MS,
+    ).toISOString();
+
+    const { data: recentToken, error: recentTokenError } = await supabase
+      .from("password_reset_tokens")
+      .select("id")
+      .eq("email", email)
+      .eq("used", false)
+      .gte("created_at", cooldownStart)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (recentTokenError) {
+      console.error("Recent reset token lookup error:", recentTokenError);
+      return { error: "Failed to process reset request" };
+    }
+
+    if (recentToken) {
+      return {
+        error:
+          "A reset link was already sent recently. Please wait 1 minute before requesting another one.",
+      };
+    }
+
     // Generate reset token
     const token = randomBytes(32).toString("hex");
     const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
@@ -186,18 +215,14 @@ export async function resetPasswordWithToken(
       .eq("token", token)
       .eq("email", email)
       .eq("used", false)
+      .gt("expires_at", new Date().toISOString())
       .single();
 
     if (tokenError || !tokenData) {
       return { error: "Invalid or expired reset token" };
     }
 
-    // 2. Check if token is expired
-    if (new Date(tokenData.expires_at) < new Date()) {
-      return { error: "Reset link has expired. Please request a new one." };
-    }
-
-    // 3. Find the user in Supabase Auth
+    // 2. Find the user in Supabase Auth
     const { data: listData, error: listError } =
       await adminSupabase.auth.admin.listUsers();
 
@@ -206,14 +231,12 @@ export async function resetPasswordWithToken(
       return { error: "Failed to find user account" };
     }
 
-    console.log(listData);
-
     const authUser = listData.users.find((u) => u.email === email);
     if (!authUser) {
       return { error: "User not found" };
     }
 
-    // 4. Directly update the password in Supabase Auth
+    // 3. Directly update the password in Supabase Auth
     const { error: updateError } =
       await adminSupabase.auth.admin.updateUserById(authUser.id, {
         password: newPassword,
@@ -224,7 +247,7 @@ export async function resetPasswordWithToken(
       return { error: "Failed to reset password. Please try again." };
     }
 
-    // 5. Mark reset token as used
+    // 4. Mark reset token as used
     await supabase
       .from("password_reset_tokens")
       .update({ used: true })

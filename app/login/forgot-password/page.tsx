@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { sendPasswordResetEmail } from "@/app/actions/auth";
 
@@ -10,30 +10,50 @@ export default function ForgotPasswordPage() {
   const [error, setError] = useState("");
   const [errorDetails, setErrorDetails] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const [resendCooldownSeconds, setResendCooldownSeconds] = useState(0);
+  const [showResendCooldown, setShowResendCooldown] = useState(false);
   const router = useRouter();
 
-  // Validate email format
   const isValidEmail = (emailValue: string) => {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     return emailRegex.test(emailValue);
   };
 
-  // Get helpful suggestion based on error
-  const getErrorSuggestion = (errorMsg: string) => {
-    if (errorMsg.toLowerCase().includes("not found") || errorMsg.toLowerCase().includes("does not exist")) {
-      return "Make sure the email address is registered with Futuristeeth.";
+  const requestPasswordReset = async (targetEmail: string) => {
+    const result = await sendPasswordResetEmail(targetEmail);
+
+    if (result.success) {
+      setSuccess(true);
+      setResendCooldownSeconds(60);
+      setShowResendCooldown(false);
+      return true;
     }
-    if (errorMsg.toLowerCase().includes("network") || errorMsg.toLowerCase().includes("timeout")) {
-      return "Check your internet connection and try again.";
-    }
-    if (errorMsg.toLowerCase().includes("invalid") || errorMsg.toLowerCase().includes("format")) {
-      return "Please enter a valid email address.";
-    }
-    if (errorMsg.toLowerCase().includes("too many") || errorMsg.toLowerCase().includes("rate")) {
-      return "Too many attempts. Please try again in a few minutes.";
-    }
-    return "If the problem persists, please contact support.";
+
+    setError("Unable to send reset email");
+    setErrorDetails(
+      result.error || "Please try again or contact support if the problem persists.",
+    );
+    return false;
   };
+
+  useEffect(() => {
+    if (resendCooldownSeconds <= 0) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      setResendCooldownSeconds((current) => {
+        if (current <= 1) {
+          window.clearInterval(timer);
+          return 0;
+        }
+
+        return current - 1;
+      });
+    }, 1000);
+
+    return () => window.clearInterval(timer);
+  }, [resendCooldownSeconds]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -41,7 +61,6 @@ export default function ForgotPasswordPage() {
     setErrorDetails(null);
     setSuccess(false);
 
-    // Validate email
     if (!email.trim()) {
       setError("Email address is required");
       setErrorDetails("Please enter your email address to reset your password.");
@@ -57,15 +76,7 @@ export default function ForgotPasswordPage() {
     setIsLoading(true);
 
     try {
-      const result = await sendPasswordResetEmail(email);
-
-      if (result.success) {
-        setSuccess(true);
-        setEmail("");
-      } else {
-        setError("Unable to send reset email");
-        setErrorDetails("Please try again or contact support if the problem persists.");
-      }
+      await requestPasswordReset(email);
     } catch (err) {
       setError("Something went wrong");
       setErrorDetails("An unexpected error occurred. Please try again in a moment.");
@@ -75,9 +86,37 @@ export default function ForgotPasswordPage() {
     }
   };
 
+  const handleResend = async () => {
+    if (!email.trim()) {
+      setError("Email address is required");
+      setErrorDetails("Your email address is missing. Please go back and enter it again.");
+      setSuccess(false);
+      return;
+    }
+
+    if (resendCooldownSeconds > 0) {
+      setShowResendCooldown(true);
+      return;
+    }
+
+    setError("");
+    setErrorDetails(null);
+    setShowResendCooldown(false);
+    setIsLoading(true);
+
+    try {
+      await requestPasswordReset(email);
+    } catch (err) {
+      setError("Something went wrong");
+      setErrorDetails("An unexpected error occurred. Please try again in a moment.");
+      console.error("Password reset resend error:", err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-white flex">
-      {/* Left: Branding */}
       <div className="hidden lg:flex lg:w-1/2 bg-linear-to-br from-emerald-50 to-green-50 flex-col justify-center items-center p-12 text-center">
         <div className="w-24 h-24 bg-linear-to-br from-emerald-400 to-green-500 rounded-full flex items-center justify-center shadow-lg mb-6">
           <span className="text-5xl">🦷</span>
@@ -89,10 +128,8 @@ export default function ForgotPasswordPage() {
         </p>
       </div>
 
-      {/* Right: Forgot Password Form */}
       <div className="w-full lg:w-1/2 flex items-center justify-center px-6 py-12">
         <div className="w-full max-w-md">
-          {/* Back button */}
           <div className="mb-4">
             <button
               type="button"
@@ -100,7 +137,11 @@ export default function ForgotPasswordPage() {
               className="inline-flex items-center gap-2 text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors"
             >
               <svg className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
-                <path fillRule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 11-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clipRule="evenodd" />
+                <path
+                  fillRule="evenodd"
+                  d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 11-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z"
+                  clipRule="evenodd"
+                />
               </svg>
               Back
             </button>
@@ -118,7 +159,11 @@ export default function ForgotPasswordPage() {
               <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-lg">
                 <div className="flex gap-3">
                   <svg className="h-5 w-5 text-emerald-600 shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                    <path
+                      fillRule="evenodd"
+                      d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                      clipRule="evenodd"
+                    />
                   </svg>
                   <div>
                     <p className="text-emerald-800 font-medium">Check your email</p>
@@ -135,16 +180,21 @@ export default function ForgotPasswordPage() {
                 Didn't receive the email?{" "}
                 <button
                   type="button"
-                  onClick={() => setSuccess(false)}
-                  className="text-emerald-600 hover:text-emerald-700 font-medium"
+                  onClick={handleResend}
+                  disabled={isLoading}
+                  className="text-emerald-600 hover:text-emerald-700 font-medium disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Try again
+                  {isLoading ? "Resending..." : "Try again"}
                 </button>
               </p>
+              {showResendCooldown && resendCooldownSeconds > 0 && (
+                <p className="text-center text-xs text-amber-700">
+                  Please wait {resendCooldownSeconds}s before trying again.
+                </p>
+              )}
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
-              {/* Email */}
               <div>
                 <label className="block text-sm font-medium text-gray-900 mb-2">Email Address</label>
                 <div className="relative">
@@ -163,30 +213,34 @@ export default function ForgotPasswordPage() {
                   />
                   {email && isValidEmail(email) && !error && (
                     <svg className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-emerald-500" fill="currentColor" viewBox="0 0 20 20">
-                      <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                      <path
+                        fillRule="evenodd"
+                        d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                        clipRule="evenodd"
+                      />
                     </svg>
                   )}
                 </div>
               </div>
 
-              {/* Error with improved styling */}
               {error && (
                 <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
                   <div className="flex gap-3">
                     <svg className="h-5 w-5 text-red-600 shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
-                      <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
+                      <path
+                        fillRule="evenodd"
+                        d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z"
+                        clipRule="evenodd"
+                      />
                     </svg>
                     <div className="flex-1">
                       <p className="text-red-800 font-semibold text-sm">{error}</p>
-                      {errorDetails && (
-                        <p className="text-red-700 text-sm mt-1">{errorDetails}</p>
-                      )}
+                      {errorDetails && <p className="text-red-700 text-sm mt-1">{errorDetails}</p>}
                     </div>
                   </div>
                 </div>
               )}
 
-              {/* Submit */}
               <button
                 type="submit"
                 disabled={isLoading || !email.trim()}
@@ -205,7 +259,6 @@ export default function ForgotPasswordPage() {
                 )}
               </button>
 
-              {/* Back to login */}
               <div className="text-center pt-4">
                 <p className="text-sm text-gray-600">
                   Remember your password?{" "}
@@ -221,10 +274,13 @@ export default function ForgotPasswordPage() {
             </form>
           )}
 
-          {/* Security */}
           <div className="mt-6 flex gap-2 p-3 bg-emerald-50 rounded-lg border border-emerald-100">
             <svg className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
-              <path fillRule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd" />
+              <path
+                fillRule="evenodd"
+                d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z"
+                clipRule="evenodd"
+              />
             </svg>
             <p className="text-xs text-emerald-800">Your data is secure and encrypted.</p>
           </div>
