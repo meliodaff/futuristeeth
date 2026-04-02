@@ -10,7 +10,10 @@ export async function GET(request: NextRequest) {
     let query = supabase.from("inventory_stock").select(
       `
       *,
-      item:inventory_items(*),
+      item:inventory_items(
+        *,
+        category:inventory_categories(category_id, category_name)
+      ),
       location:inventory_locations(*)
     `,
     );

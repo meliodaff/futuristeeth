@@ -17,6 +17,16 @@ type IncomingTreatmentPayload = {
   description?: string | null;
   duration_minutes?: number | null;
   notes?: string | null;
+  inventory_usage?: IncomingInventoryUsage[] | null;
+};
+
+type IncomingInventoryUsage = {
+  item_id?: string | number | null;
+  location_id?: string | number | null;
+  quantity?: number | null;
+  lot_number?: string | null;
+  expiry_date?: string | null;
+  notes?: string | null;
 };
 
 const ALLOWED_SURFACES = new Set([
@@ -79,6 +89,204 @@ type BillRow = {
   amount_paid: number | null;
   payment_status: string | null;
 };
+
+type TreatmentUsageSummary = {
+  treatment_id: string;
+  item_count: number;
+};
+
+async function recordTreatmentInventoryUsage({
+  supabase,
+  userId,
+  treatmentId,
+  patientId,
+  appointmentId,
+  usageItems,
+}: {
+  supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>;
+  userId: string;
+  treatmentId: string;
+  patientId: string;
+  appointmentId: string;
+  usageItems: IncomingInventoryUsage[];
+}) {
+  let processedCount = 0;
+
+  for (const usageItem of usageItems) {
+    const itemId = String(usageItem.item_id || "").trim();
+    const locationId = String(usageItem.location_id || "").trim();
+    const quantity = Number(usageItem.quantity);
+
+    if (!itemId || !locationId) {
+      return {
+        error: "Each inventory usage item must include item_id and location_id.",
+      };
+    }
+
+    if (!Number.isFinite(quantity) || quantity <= 0) {
+      return {
+        error:
+          "Each inventory usage item must include a quantity greater than zero.",
+      };
+    }
+
+    const { data: stockRow, error: stockError } = await supabase
+      .from("inventory_stock")
+      .select("stock_id, quantity_on_hand")
+      .eq("item_id", itemId)
+      .eq("location_id", locationId)
+      .maybeSingle();
+
+    if (stockError) {
+      return { error: stockError.message };
+    }
+
+    if (!stockRow) {
+      return {
+        error: "No stock record found for the selected item and location.",
+      };
+    }
+
+    const currentQuantity = Number(stockRow.quantity_on_hand) || 0;
+    const quantityChange = -Math.abs(quantity);
+    const newQuantity = currentQuantity + quantityChange;
+
+    if (newQuantity < 0) {
+      return { error: "Insufficient stock for inventory usage." };
+    }
+
+    const { data: transactionData, error: transactionError } = await supabase
+      .from("inventory_transactions")
+      .insert({
+        item_id: itemId,
+        location_id: locationId,
+        transaction_type: "usage",
+        quantity_change: quantityChange,
+        quantity_before: currentQuantity,
+        quantity_after: newQuantity,
+        reference_type: "treatment",
+        reference_id: treatmentId,
+        patient_id: patientId,
+        expiry_date: usageItem.expiry_date || null,
+        lot_number: usageItem.lot_number || null,
+        notes: usageItem.notes || null,
+        created_by: userId,
+      })
+      .select("transaction_id")
+      .single();
+
+    if (transactionError) {
+      return { error: transactionError.message };
+    }
+
+    let qtyToDeduct = Math.abs(quantityChange);
+
+    const { data: existingBatches, error: existingBatchesError } = await supabase
+      .from("inventory_stock_batches")
+      .select("batch_id")
+      .eq("item_id", itemId)
+      .eq("location_id", locationId)
+      .gt("quantity_remaining", 0)
+      .limit(1);
+
+    if (existingBatchesError) {
+      return { error: existingBatchesError.message };
+    }
+
+    if ((!existingBatches || existingBatches.length === 0) && currentQuantity > 0) {
+      const { error: legacyBatchError } = await supabase
+        .from("inventory_stock_batches")
+        .insert({
+          item_id: itemId,
+          location_id: locationId,
+          lot_number: null,
+          expiry_date: null,
+          quantity_received: currentQuantity,
+          quantity_remaining: currentQuantity,
+          notes: "Auto-created legacy batch from treatment usage",
+          created_by: userId,
+        });
+
+      if (legacyBatchError) {
+        return { error: legacyBatchError.message };
+      }
+    }
+
+    const { data: fefoBatches, error: fefoError } = await supabase
+      .from("inventory_stock_batches")
+      .select("batch_id, quantity_remaining")
+      .eq("item_id", itemId)
+      .eq("location_id", locationId)
+      .gt("quantity_remaining", 0)
+      .order("expiry_date", { ascending: true, nullsFirst: false })
+      .order("created_at", { ascending: true });
+
+    if (fefoError) {
+      return { error: fefoError.message };
+    }
+
+    const allocations: Array<{ batch_id: string; qty: number }> = [];
+
+    for (const batch of fefoBatches || []) {
+      if (qtyToDeduct <= 0) break;
+
+      const canTake = Math.min(qtyToDeduct, batch.quantity_remaining || 0);
+      if (canTake <= 0) continue;
+
+      const { error: batchDeductError } = await supabase
+        .from("inventory_stock_batches")
+        .update({
+          quantity_remaining: (batch.quantity_remaining || 0) - canTake,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("batch_id", batch.batch_id);
+
+      if (batchDeductError) {
+        return { error: batchDeductError.message };
+      }
+
+      allocations.push({ batch_id: batch.batch_id, qty: canTake });
+      qtyToDeduct -= canTake;
+    }
+
+    if (qtyToDeduct > 0) {
+      return { error: "Insufficient batch quantity to fulfill treatment usage." };
+    }
+
+    if (transactionData?.transaction_id && allocations.length > 0) {
+      const { error: allocInsertError } = await supabase
+        .from("inventory_transaction_batch_allocations")
+        .insert(
+          allocations.map((allocation) => ({
+            transaction_id: transactionData.transaction_id,
+            batch_id: allocation.batch_id,
+            quantity_allocated: allocation.qty,
+          })),
+        );
+
+      if (allocInsertError) {
+        return { error: allocInsertError.message };
+      }
+    }
+
+    const { error: stockUpdateError } = await supabase
+      .from("inventory_stock")
+      .update({
+        quantity_on_hand: newQuantity,
+        updated_at: new Date().toISOString(),
+        last_updated_by: userId,
+      })
+      .eq("stock_id", stockRow.stock_id);
+
+    if (stockUpdateError) {
+      return { error: stockUpdateError.message };
+    }
+
+    processedCount += 1;
+  }
+
+  return { processedCount };
+}
 
 export async function GET(request: NextRequest) {
   try {
@@ -166,6 +374,9 @@ export async function POST(request: NextRequest) {
             notes: body.notes ?? null,
           },
         ];
+    const defaultInventoryLocationId = String(
+      body.inventory_location_id || body.location_id || "",
+    ).trim();
 
     if (!patient_id || !doctor_id || incomingTreatments.length === 0) {
       return NextResponse.json(
@@ -349,6 +560,43 @@ export async function POST(request: NextRequest) {
     }
 
     const insertedTreatments = (data as InsertedTreatmentRow[] | null) ?? [];
+
+    const usageSummaries: TreatmentUsageSummary[] = [];
+
+    for (let index = 0; index < insertedTreatments.length; index += 1) {
+      const insertedTreatment = insertedTreatments[index];
+      const sourceTreatment = incomingTreatments[index];
+      const rawUsageItems = Array.isArray(sourceTreatment?.inventory_usage)
+        ? sourceTreatment.inventory_usage
+        : [];
+
+      if (rawUsageItems.length === 0) {
+        continue;
+      }
+
+      const normalizedUsageItems = rawUsageItems.map((usageItem) => ({
+        ...usageItem,
+        location_id: usageItem.location_id || defaultInventoryLocationId,
+      }));
+
+      const usageResult = await recordTreatmentInventoryUsage({
+        supabase,
+        userId: user.id,
+        treatmentId: insertedTreatment.treatment_id,
+        patientId: insertedTreatment.patient_id,
+        appointmentId: insertedTreatment.appointment_id,
+        usageItems: normalizedUsageItems,
+      });
+
+      if ("error" in usageResult && usageResult.error) {
+        return NextResponse.json({ error: usageResult.error }, { status: 400 });
+      }
+
+      usageSummaries.push({
+        treatment_id: insertedTreatment.treatment_id,
+        item_count: normalizedUsageItems.length,
+      });
+    }
 
     const reusableBillsByAppointment = new Map<string, BillRow>();
     const { data: existingBills, error: existingBillsError } = await supabase
@@ -575,6 +823,10 @@ export async function POST(request: NextRequest) {
       message: "Treatment recorded successfully",
       data,
       completedAppointmentIds: appointmentIdsToComplete,
+      inventoryUsage: {
+        treatmentCount: usageSummaries.length,
+        itemCount: usageSummaries.reduce((sum, row) => sum + row.item_count, 0),
+      },
       autoBilling: {
         affectedBillCount: affectedBillIds.size,
         createdLineItems: billItemsToInsert.length,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 type TreatmentRecordModalProps = {
   appointment: {
@@ -38,6 +38,48 @@ type ToothSelection = {
   surfaces: SurfaceValue[] | null;
 };
 
+type InventoryUsageEntry = {
+  id: string;
+  item_id: string;
+  quantity: string;
+  notes: string;
+};
+
+type InventoryStockRow = {
+  item_id: string;
+  location_id: string;
+  quantity_available?: number | null;
+  quantity_on_hand?: number | null;
+  item?: {
+    item_id?: string;
+    item_name?: string;
+    display_id?: string;
+    category?: {
+      category_id?: string;
+      category_name?: string;
+    } | null;
+  } | null;
+  location?: {
+    location_id?: string;
+    location_name?: string;
+  } | null;
+};
+
+type InventoryLocationOption = {
+  location_id: string;
+  location_name: string;
+};
+
+type InventoryItemOption = {
+  item_id: string;
+  item_name: string;
+  display_id: string;
+  category_name: string;
+  quantity_available: number;
+};
+
+const USAGE_ALLOWED_CATEGORY_NAMES = new Set(["materials", "consumables", "ppe"]);
+
 type ProcedureCard = {
   id: string;
   procedure: string;
@@ -45,6 +87,7 @@ type ProcedureCard = {
   notes: string;
   selectedTeeth: string[];
   toothSurfaces: Record<string, SurfaceCode[]>;
+  inventoryUsage: InventoryUsageEntry[];
   isCollapsed: boolean;
 };
 
@@ -178,6 +221,7 @@ const createProcedureCard = (): ProcedureCard => ({
   notes: "",
   selectedTeeth: [],
   toothSurfaces: {},
+  inventoryUsage: [],
   isCollapsed: false,
 });
 
@@ -213,10 +257,48 @@ export default function TreatmentRecordModal({
   onSuccess,
 }: TreatmentRecordModalProps) {
   const [cards, setCards] = useState<ProcedureCard[]>([createProcedureCard()]);
+  const [inventoryLocationId, setInventoryLocationId] = useState("");
+  const [stockRows, setStockRows] = useState<InventoryStockRow[]>([]);
+  const [inventoryLoading, setInventoryLoading] = useState(false);
   const [encounterNote, setEncounterNote] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+
+  useEffect(() => {
+    const loadInventoryOptions = async () => {
+      setInventoryLoading(true);
+
+      try {
+        const response = await fetch("/api/inventory/stock");
+        if (!response.ok) {
+          throw new Error("Failed to load inventory stock.");
+        }
+
+        const payload = await response.json();
+        const rows: InventoryStockRow[] = Array.isArray(payload?.data)
+          ? payload.data
+          : [];
+
+        setStockRows(rows);
+
+        const firstLocationId = rows.find((row) => row.location_id)?.location_id;
+        if (firstLocationId) {
+          setInventoryLocationId((prev) => prev || firstLocationId);
+        }
+      } catch (fetchError) {
+        setError(
+          fetchError instanceof Error
+            ? fetchError.message
+            : "Failed to load inventory stock.",
+        );
+      } finally {
+        setInventoryLoading(false);
+      }
+    };
+
+    loadInventoryOptions();
+  }, []);
 
   const groupedProcedures = useMemo(
     () => ({
@@ -233,6 +315,67 @@ export default function TreatmentRecordModal({
     );
     return { subtotal, grandTotal: subtotal };
   }, [cards]);
+
+  const inventoryLocations = useMemo(() => {
+    const map = new Map<string, string>();
+
+    for (const row of stockRows) {
+      const locationId = String(row.location_id || "").trim();
+      const locationName = String(row.location?.location_name || "").trim();
+
+      if (!locationId) continue;
+      map.set(locationId, locationName || `Location ${locationId.slice(0, 8)}`);
+    }
+
+    return Array.from(map.entries()).map(
+      ([location_id, location_name]): InventoryLocationOption => ({
+        location_id,
+        location_name,
+      }),
+    );
+  }, [stockRows]);
+
+  const inventoryItemsForLocation = useMemo(() => {
+    const map = new Map<string, InventoryItemOption>();
+
+    for (const row of stockRows) {
+      if (inventoryLocationId && row.location_id !== inventoryLocationId) {
+        continue;
+      }
+
+      const itemId = String(row.item_id || row.item?.item_id || "").trim();
+      if (!itemId) continue;
+
+      const categoryName = String(row.item?.category?.category_name || "")
+        .trim()
+        .toLowerCase();
+      if (!USAGE_ALLOWED_CATEGORY_NAMES.has(categoryName)) {
+        continue;
+      }
+
+      const itemName = String(row.item?.item_name || "").trim() || "Unknown item";
+      const displayId = String(row.item?.display_id || "").trim();
+      const available =
+        Number(row.quantity_available ?? row.quantity_on_hand ?? 0) || 0;
+
+      const existing = map.get(itemId);
+      if (existing) {
+        existing.quantity_available += available;
+      } else {
+        map.set(itemId, {
+          item_id: itemId,
+          item_name: itemName,
+          display_id: displayId,
+          category_name: String(row.item?.category?.category_name || "").trim(),
+          quantity_available: available,
+        });
+      }
+    }
+
+    return Array.from(map.values()).sort((a, b) =>
+      a.item_name.localeCompare(b.item_name),
+    );
+  }, [inventoryLocationId, stockRows]);
 
   const validationError = useMemo(() => {
     return validateCards();
@@ -337,6 +480,14 @@ export default function TreatmentRecordModal({
   };
 
   function validateCards() {
+    const hasInventoryUsage = cards.some(
+      (card) => card.inventoryUsage.length > 0,
+    );
+
+    if (hasInventoryUsage && !inventoryLocationId) {
+      return "Select an inventory location before adding usage items.";
+    }
+
     for (let index = 0; index < cards.length; index += 1) {
       const card = cards[index];
       const meta = getProcedureMeta(card.procedure);
@@ -363,6 +514,19 @@ export default function TreatmentRecordModal({
           return `Procedure ${index + 1}: select at least one surface for tooth ${missingSurfaceTooth}.`;
         }
       }
+
+      for (let usageIndex = 0; usageIndex < card.inventoryUsage.length; usageIndex += 1) {
+        const usage = card.inventoryUsage[usageIndex];
+
+        if (!usage.item_id) {
+          return `Procedure ${index + 1}: select an inventory item for usage row ${usageIndex + 1}.`;
+        }
+
+        const usageQty = Number(usage.quantity);
+        if (!Number.isFinite(usageQty) || usageQty <= 0) {
+          return `Procedure ${index + 1}: enter a valid quantity for usage row ${usageIndex + 1}.`;
+        }
+      }
     }
 
     return null;
@@ -371,6 +535,7 @@ export default function TreatmentRecordModal({
   const buildSavePayload = () => ({
     patient_id: appointment.patient_id,
     doctor_id: appointment.doctor_id,
+    inventory_location_id: inventoryLocationId || null,
     doctor_note_text: encounterNote.trim() || null,
     treatments: cards.map((card) => {
       const meta = getProcedureMeta(card.procedure);
@@ -389,9 +554,57 @@ export default function TreatmentRecordModal({
         teeth,
         price: parsePrice(card.price),
         notes: card.notes.trim() || null,
+        inventory_usage: card.inventoryUsage.map((usage) => ({
+          item_id: usage.item_id,
+          quantity: Number(usage.quantity),
+          notes: usage.notes.trim() || null,
+        })),
       };
     }),
   });
+
+  const addUsageItem = (cardId: string) => {
+    updateCard(cardId, (card) => ({
+      ...card,
+      inventoryUsage: [
+        ...card.inventoryUsage,
+        {
+          id: makeCardId(),
+          item_id: "",
+          quantity: "1",
+          notes: "",
+        },
+      ],
+    }));
+  };
+
+  const removeUsageItem = (cardId: string, usageId: string) => {
+    updateCard(cardId, (card) => ({
+      ...card,
+      inventoryUsage: card.inventoryUsage.filter((row) => row.id !== usageId),
+    }));
+  };
+
+  const updateUsageItem = (
+    cardId: string,
+    usageId: string,
+    key: keyof Omit<InventoryUsageEntry, "id">,
+    value: string,
+  ) => {
+    updateCard(cardId, (card) => ({
+      ...card,
+      inventoryUsage: card.inventoryUsage.map((row) =>
+        row.id === usageId ? { ...row, [key]: value } : row,
+      ),
+    }));
+  };
+
+  const getAvailableQty = (itemId: string) => {
+    return (
+      inventoryItemsForLocation.find((item) => item.item_id === itemId)
+        ?.quantity_available ?? 0
+    );
+  };
 
   const handleSave = async () => {
     const validationError = validateCards();
@@ -556,6 +769,35 @@ export default function TreatmentRecordModal({
             />
           </div>
 
+          <div className="rounded-xl border border-gray-200 bg-white p-4">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400">
+                  Inventory Location
+                </label>
+                <p className="text-xs text-gray-500">
+                  Usage entries will deduct stock from this location.
+                </p>
+              </div>
+            </div>
+            <select
+              value={inventoryLocationId}
+              onChange={(event) => setInventoryLocationId(event.target.value)}
+              className={`${inputCls} mt-3`}
+              disabled={saving || inventoryLoading}
+            >
+              <option value="">Select inventory location...</option>
+              {inventoryLocations.map((location) => (
+                <option
+                  key={location.location_id}
+                  value={location.location_id}
+                >
+                  {location.location_name}
+                </option>
+              ))}
+            </select>
+          </div>
+
           <div className="space-y-4">
             {cards.map((card, index) => {
               const meta = getProcedureMeta(card.procedure);
@@ -678,6 +920,121 @@ export default function TreatmentRecordModal({
                           rows={3}
                           disabled={saving}
                         />
+                      </div>
+
+                      <div className="rounded-xl border border-gray-200 bg-white p-4">
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                          <div>
+                            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                              Inventory Usage
+                            </p>
+                            <p className="mt-1 text-sm text-gray-500">
+                              Optional: record consumed items for this procedure.
+                            </p>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => addUsageItem(card.id)}
+                            disabled={saving || !inventoryLocationId}
+                            className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            + Add used item
+                          </button>
+                        </div>
+
+                        {card.inventoryUsage.length === 0 ? (
+                          <p className="mt-3 text-xs text-gray-500">
+                            No inventory usage added.
+                          </p>
+                        ) : (
+                          <div className="mt-4 space-y-3">
+                            {card.inventoryUsage.map((usage, usageIndex) => (
+                              <div
+                                key={usage.id}
+                                className="rounded-lg border border-gray-100 bg-gray-50 p-3"
+                              >
+                                <div className="mb-2 flex items-center justify-between">
+                                  <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                                    Usage {usageIndex + 1}
+                                  </p>
+                                  <button
+                                    type="button"
+                                    onClick={() => removeUsageItem(card.id, usage.id)}
+                                    disabled={saving}
+                                    className="rounded border border-gray-200 px-2 py-1 text-xs font-semibold text-gray-500 hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
+                                  >
+                                    Remove
+                                  </button>
+                                </div>
+
+                                <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_120px]">
+                                  <select
+                                    value={usage.item_id}
+                                    onChange={(event) =>
+                                      updateUsageItem(
+                                        card.id,
+                                        usage.id,
+                                        "item_id",
+                                        event.target.value,
+                                      )
+                                    }
+                                    className={inputCls}
+                                    disabled={saving}
+                                  >
+                                    <option value="">Select inventory item...</option>
+                                    {inventoryItemsForLocation.map((item) => (
+                                      <option key={item.item_id} value={item.item_id}>
+                                        {item.display_id
+                                          ? `${item.display_id} - ${item.item_name} (${item.category_name})`
+                                          : `${item.item_name} (${item.category_name})`}
+                                      </option>
+                                    ))}
+                                  </select>
+
+                                  <input
+                                    type="number"
+                                    min="1"
+                                    step="1"
+                                    value={usage.quantity}
+                                    onChange={(event) =>
+                                      updateUsageItem(
+                                        card.id,
+                                        usage.id,
+                                        "quantity",
+                                        event.target.value,
+                                      )
+                                    }
+                                    className={inputCls}
+                                    placeholder="Qty"
+                                    disabled={saving}
+                                  />
+                                </div>
+
+                                <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                                  <p className="text-xs text-gray-500">
+                                    Available: {usage.item_id ? getAvailableQty(usage.item_id) : 0}
+                                  </p>
+                                  <input
+                                    type="text"
+                                    value={usage.notes}
+                                    onChange={(event) =>
+                                      updateUsageItem(
+                                        card.id,
+                                        usage.id,
+                                        "notes",
+                                        event.target.value,
+                                      )
+                                    }
+                                    className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs text-gray-700 focus:border-gray-300 focus:outline-none sm:w-72"
+                                    placeholder="Usage note (optional)"
+                                    disabled={saving}
+                                  />
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 rounded-lg border border-gray-100 bg-gray-50 px-4 py-3">
