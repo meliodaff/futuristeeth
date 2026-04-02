@@ -38,7 +38,7 @@ export async function sendOtpEmail(
     // Validate environment variables
     if (!process.env.GMAIL_USER || !process.env.GMAIL_PASSWORD) {
       throw new Error(
-        "Email service not configured. Please set GMAIL_USER and GMAIL_PASSWORD in .env.local"
+        "Email service not configured. Please set GMAIL_USER and GMAIL_PASSWORD in .env.local",
       );
     }
 
@@ -339,7 +339,7 @@ export async function sendPasswordResetEmail(
     // Validate environment variables
     if (!process.env.GMAIL_USER || !process.env.GMAIL_PASSWORD) {
       throw new Error(
-        "Email service not configured. Please set GMAIL_USER and GMAIL_PASSWORD in .env.local"
+        "Email service not configured. Please set GMAIL_USER and GMAIL_PASSWORD in .env.local",
       );
     }
 
@@ -481,7 +481,7 @@ export async function sendPasswordResetEmail(
 
                 <!-- Instructions -->
                 <div class="instructions">
-                  <strong>⏱️ Important:</strong> This link will expire in 24 hours for security reasons. If the link doesn't work, you can request a new password reset email.
+                  <strong>⏱️ Important:</strong> This link will expire in 1 hour for security reasons. If the link doesn't work, you can request a new password reset email.
                 </div>
 
                 <!-- Security Note -->

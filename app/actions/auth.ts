@@ -130,7 +130,7 @@ export async function sendPasswordResetEmail(email: string) {
 
     // Generate reset token
     const token = randomBytes(32).toString("hex");
-    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
 
     // Store token in password_reset_tokens table
     const { error: tokenError } = await supabase
@@ -206,6 +206,8 @@ export async function resetPasswordWithToken(
       return { error: "Failed to find user account" };
     }
 
+    console.log(listData);
+
     const authUser = listData.users.find((u) => u.email === email);
     if (!authUser) {
       return { error: "User not found" };
@@ -230,7 +232,8 @@ export async function resetPasswordWithToken(
 
     return {
       success: true,
-      message: "Password reset successfully. Please sign in with your new password.",
+      message:
+        "Password reset successfully. Please sign in with your new password.",
     };
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);
