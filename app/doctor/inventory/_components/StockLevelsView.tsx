@@ -148,18 +148,18 @@ export default function StockLevelsView({
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200 bg-white p-3 sm:grid-cols-3">
+      <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-start">
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search item or location"
-          className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
+          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500 sm:w-80"
         />
 
         <select
           value={locationFilter}
           onChange={(e) => setLocationFilter(e.target.value)}
-          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500 sm:max-w-xs"
+          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500 sm:w-48"
         >
           <option value="all">All Locations</option>
           {locations.map((location) => (
@@ -174,7 +174,7 @@ export default function StockLevelsView({
           onChange={(e) =>
             setStatusFilter(e.target.value as "all" | "low" | "ok")
           }
-          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500 sm:max-w-xs"
+          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500 sm:w-48"
         >
           <option value="all">All Statuses</option>
           <option value="low">Low Stock</option>
@@ -183,9 +183,6 @@ export default function StockLevelsView({
       </div>
 
       <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-        <div className="border-b border-slate-100 px-4 py-2 text-xs text-slate-500">
-          Click a column header to sort.
-        </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-200">
             <thead className="border-b border-slate-200 bg-slate-50">

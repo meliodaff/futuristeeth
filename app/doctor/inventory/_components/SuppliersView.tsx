@@ -36,18 +36,18 @@ export default function SuppliersView({
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200 bg-white p-3 sm:grid-cols-2">
+      <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-start">
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search supplier, contact, email, or ID"
-          className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
+          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500 sm:w-80"
         />
 
         <select
           value={cityFilter}
           onChange={(e) => setCityFilter(e.target.value)}
-          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500 sm:max-w-xs"
+          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500 sm:w-48"
         >
           <option value="all">All Cities</option>
           {cities.map((city) => (
