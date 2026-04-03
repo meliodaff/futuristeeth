@@ -84,8 +84,8 @@ export default function Sidebar() {
       return () => window.cancelIdleCallback(idleId);
     }
 
-    const timeoutId = window.setTimeout(runPrefetch, 250);
-    return () => window.clearTimeout(timeoutId);
+    const timeoutId = setTimeout(runPrefetch, 250);
+    return () => clearTimeout(timeoutId);
   }, [router]);
 
   return (
