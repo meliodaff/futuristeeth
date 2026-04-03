@@ -3,7 +3,25 @@
 import { useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { FaSort, FaSortDown, FaSortUp } from "react-icons/fa";
-import type { InventoryLocation, PurchaseOrder, ReceiveTransaction } from "./types";
+import type {
+  InventoryLocation,
+  PurchaseOrder,
+  ReceiveTransaction,
+} from "./types";
+
+const purchaseOrderStatusStyles: Record<string, string> = {
+  pending: "border-amber-200 bg-amber-50 text-amber-700",
+  ordered: "border-blue-200 bg-blue-50 text-blue-700",
+  received: "border-green-200 bg-green-50 text-green-700",
+  cancelled: "border-rose-200 bg-rose-50 text-rose-700",
+};
+
+const statusLegendItems = [
+  { key: "pending", label: "Pending" },
+  { key: "ordered", label: "Ordered" },
+  { key: "received", label: "Received" },
+  { key: "cancelled", label: "Cancelled" },
+];
 
 export default function PurchaseOrdersView({
   orders,
@@ -30,12 +48,17 @@ export default function PurchaseOrdersView({
     | null
   >(null);
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
-  const [selectedOrder, setSelectedOrder] = useState<PurchaseOrder | null>(null);
+  const [selectedOrder, setSelectedOrder] = useState<PurchaseOrder | null>(
+    null,
+  );
   const [selectedLocationId, setSelectedLocationId] = useState("");
   const [isReceiving, setIsReceiving] = useState(false);
   const [receiveError, setReceiveError] = useState("");
   const [receivedItems, setReceivedItems] = useState<
-    Record<string, { quantity: string; lot_number: string; expiry_date: string }>
+    Record<
+      string,
+      { quantity: string; lot_number: string; expiry_date: string }
+    >
   >({});
 
   const todayLocalDate = useMemo(() => {
@@ -85,7 +108,7 @@ export default function PurchaseOrdersView({
                   : Number.NEGATIVE_INFINITY
                 : sortBy === "status"
                   ? a.status || ""
-                  : a.total_amount ?? Number.NEGATIVE_INFINITY;
+                  : (a.total_amount ?? Number.NEGATIVE_INFINITY);
 
       const bValue =
         sortBy === "order_id"
@@ -100,7 +123,7 @@ export default function PurchaseOrdersView({
                   : Number.NEGATIVE_INFINITY
                 : sortBy === "status"
                   ? b.status || ""
-                  : b.total_amount ?? Number.NEGATIVE_INFINITY;
+                  : (b.total_amount ?? Number.NEGATIVE_INFINITY);
 
       if (typeof aValue === "number" && typeof bValue === "number") {
         return aValue - bValue;
@@ -144,19 +167,27 @@ export default function PurchaseOrdersView({
     }
 
     return sortDirection === "asc" ? (
-      <FaSortUp className="h-3 w-3 text-emerald-700" />
+      <FaSortUp className="h-3 w-3 text-blue-700" />
     ) : (
-      <FaSortDown className="h-3 w-3 text-emerald-700" />
+      <FaSortDown className="h-3 w-3 text-blue-700" />
     );
   };
 
   const initializeReceiveForm = (order: PurchaseOrder) => {
-    const map: Record<string, { quantity: string; lot_number: string; expiry_date: string }> = {};
+    const map: Record<
+      string,
+      { quantity: string; lot_number: string; expiry_date: string }
+    > = {};
 
     for (const item of order.items || []) {
       if (!item.item_id) continue;
       map[item.item_id] = {
-        quantity: String(Math.max((item.quantity_ordered || 0) - (item.quantity_received || 0), 0)),
+        quantity: String(
+          Math.max(
+            (item.quantity_ordered || 0) - (item.quantity_received || 0),
+            0,
+          ),
+        ),
         lot_number: "",
         expiry_date: "",
       };
@@ -175,13 +206,13 @@ export default function PurchaseOrdersView({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search PO ID or supplier"
-          className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+          className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
         />
 
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+          className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
         >
           <option value="all">All Statuses</option>
           {statuses.map((status) => (
@@ -193,9 +224,6 @@ export default function PurchaseOrdersView({
       </div>
 
       <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-        <div className="border-b border-slate-100 px-4 py-2 text-xs text-slate-500">
-          Click a column header to sort.
-        </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-260">
             <thead className="border-b border-slate-200 bg-slate-50">
@@ -204,7 +232,7 @@ export default function PurchaseOrdersView({
                   <button
                     type="button"
                     onClick={() => toggleSort("order_id")}
-                    className={`inline-flex items-center gap-1 ${sortBy === "order_id" ? "text-emerald-700" : "hover:text-slate-900"}`}
+                    className={`inline-flex items-center gap-1 ${sortBy === "order_id" ? "text-blue-700" : "hover:text-slate-900"}`}
                   >
                     Order ID {renderSortIcon("order_id")}
                   </button>
@@ -213,7 +241,7 @@ export default function PurchaseOrdersView({
                   <button
                     type="button"
                     onClick={() => toggleSort("supplier")}
-                    className={`inline-flex items-center gap-1 ${sortBy === "supplier" ? "text-emerald-700" : "hover:text-slate-900"}`}
+                    className={`inline-flex items-center gap-1 ${sortBy === "supplier" ? "text-blue-700" : "hover:text-slate-900"}`}
                   >
                     Supplier {renderSortIcon("supplier")}
                   </button>
@@ -222,7 +250,7 @@ export default function PurchaseOrdersView({
                   <button
                     type="button"
                     onClick={() => toggleSort("order_date")}
-                    className={`inline-flex items-center gap-1 ${sortBy === "order_date" ? "text-emerald-700" : "hover:text-slate-900"}`}
+                    className={`inline-flex items-center gap-1 ${sortBy === "order_date" ? "text-blue-700" : "hover:text-slate-900"}`}
                   >
                     Order Date {renderSortIcon("order_date")}
                   </button>
@@ -231,7 +259,7 @@ export default function PurchaseOrdersView({
                   <button
                     type="button"
                     onClick={() => toggleSort("expected_delivery")}
-                    className={`inline-flex items-center gap-1 ${sortBy === "expected_delivery" ? "text-emerald-700" : "hover:text-slate-900"}`}
+                    className={`inline-flex items-center gap-1 ${sortBy === "expected_delivery" ? "text-blue-700" : "hover:text-slate-900"}`}
                   >
                     Expected Delivery {renderSortIcon("expected_delivery")}
                   </button>
@@ -240,7 +268,7 @@ export default function PurchaseOrdersView({
                   <button
                     type="button"
                     onClick={() => toggleSort("status")}
-                    className={`inline-flex items-center gap-1 ${sortBy === "status" ? "text-emerald-700" : "hover:text-slate-900"}`}
+                    className={`inline-flex items-center gap-1 ${sortBy === "status" ? "text-blue-700" : "hover:text-slate-900"}`}
                   >
                     Status {renderSortIcon("status")}
                   </button>
@@ -249,7 +277,7 @@ export default function PurchaseOrdersView({
                   <button
                     type="button"
                     onClick={() => toggleSort("total_amount")}
-                    className={`inline-flex items-center gap-1 ${sortBy === "total_amount" ? "text-emerald-700" : "hover:text-slate-900"}`}
+                    className={`inline-flex items-center gap-1 ${sortBy === "total_amount" ? "text-blue-700" : "hover:text-slate-900"}`}
                   >
                     Total Amount {renderSortIcon("total_amount")}
                   </button>
@@ -272,11 +300,8 @@ export default function PurchaseOrdersView({
               ) : (
                 sortedOrders.map((order) => {
                   const statusColor =
-                    order.status === "received"
-                      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                      : order.status === "pending" || order.status === "ordered"
-                        ? "border-blue-200 bg-blue-50 text-blue-700"
-                        : "border-slate-200 bg-slate-100 text-slate-700";
+                    purchaseOrderStatusStyles[order.status] ||
+                    "border-slate-200 bg-slate-100 text-slate-700";
 
                   return (
                     <tr
@@ -324,11 +349,12 @@ export default function PurchaseOrdersView({
                           : "-"}
                       </td>
                       <td className="px-4 py-3 text-sm">
-                        {(order.status === "pending" || order.status === "ordered") && (
+                        {(order.status === "pending" ||
+                          order.status === "ordered") && (
                           <button
                             type="button"
                             onClick={() => initializeReceiveForm(order)}
-                            className="rounded-md border border-emerald-300 px-2.5 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-50"
+                            className="rounded-md border border-blue-300 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50"
                           >
                             Receive
                           </button>
@@ -347,9 +373,12 @@ export default function PurchaseOrdersView({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
           <div className="w-full max-w-4xl rounded-lg border border-slate-200 bg-white p-4 shadow-lg">
             <div className="mb-3">
-              <h3 className="text-lg font-semibold text-slate-900">Receive Purchase Order</h3>
+              <h3 className="text-lg font-semibold text-slate-900">
+                Receive Purchase Order
+              </h3>
               <p className="mt-1 text-sm text-slate-600">
-                {selectedOrder.display_id} - {selectedOrder.supplier?.supplier_name || "Unknown supplier"}
+                {selectedOrder.display_id} -{" "}
+                {selectedOrder.supplier?.supplier_name || "Unknown supplier"}
               </p>
             </div>
 
@@ -361,11 +390,14 @@ export default function PurchaseOrdersView({
                 <select
                   value={selectedLocationId}
                   onChange={(e) => setSelectedLocationId(e.target.value)}
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
                 >
                   <option value="">Select location</option>
                   {locations.map((location) => (
-                    <option key={location.location_id} value={location.location_id}>
+                    <option
+                      key={location.location_id}
+                      value={location.location_id}
+                    >
                       {location.location_name}
                     </option>
                   ))}
@@ -377,10 +409,18 @@ export default function PurchaseOrdersView({
               <table className="w-full min-w-200">
                 <thead className="border-b border-slate-200 bg-slate-50">
                   <tr>
-                    <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">Item</th>
-                    <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">To Receive</th>
-                    <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">Lot Number</th>
-                    <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">Expiry Date</th>
+                    <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                      Item
+                    </th>
+                    <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                      To Receive
+                    </th>
+                    <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                      Lot Number
+                    </th>
+                    <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                      Expiry Date
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -394,7 +434,10 @@ export default function PurchaseOrdersView({
                     };
 
                     return (
-                      <tr key={item.order_item_id} className="border-b border-slate-100 last:border-b-0">
+                      <tr
+                        key={item.order_item_id}
+                        className="border-b border-slate-100 last:border-b-0"
+                      >
                         <td className="px-3 py-2 text-sm text-slate-800">
                           {item.item?.item_name || item.item_id}
                         </td>
@@ -407,10 +450,13 @@ export default function PurchaseOrdersView({
                             onChange={(e) =>
                               setReceivedItems((prev) => ({
                                 ...prev,
-                                [item.item_id]: { ...state, quantity: e.target.value },
+                                [item.item_id]: {
+                                  ...state,
+                                  quantity: e.target.value,
+                                },
                               }))
                             }
-                            className="w-28 rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                            className="w-28 rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-800 outline-none focus:border-blue-500"
                           />
                         </td>
                         <td className="px-3 py-2">
@@ -420,11 +466,14 @@ export default function PurchaseOrdersView({
                             onChange={(e) =>
                               setReceivedItems((prev) => ({
                                 ...prev,
-                                [item.item_id]: { ...state, lot_number: e.target.value },
+                                [item.item_id]: {
+                                  ...state,
+                                  lot_number: e.target.value,
+                                },
                               }))
                             }
                             placeholder="Optional"
-                            className="w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                            className="w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-800 outline-none focus:border-blue-500"
                           />
                         </td>
                         <td className="px-3 py-2">
@@ -435,10 +484,13 @@ export default function PurchaseOrdersView({
                             onChange={(e) =>
                               setReceivedItems((prev) => ({
                                 ...prev,
-                                [item.item_id]: { ...state, expiry_date: e.target.value },
+                                [item.item_id]: {
+                                  ...state,
+                                  expiry_date: e.target.value,
+                                },
                               }))
                             }
-                            className="w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                            className="w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-800 outline-none focus:border-blue-500"
                           />
                         </td>
                       </tr>
@@ -449,7 +501,9 @@ export default function PurchaseOrdersView({
             </div>
 
             {receiveError && (
-              <p className="mt-3 text-sm font-medium text-red-700">{receiveError}</p>
+              <p className="mt-3 text-sm font-medium text-red-700">
+                {receiveError}
+              </p>
             )}
 
             <div className="mt-4 flex items-center justify-end gap-2">
@@ -492,13 +546,16 @@ export default function PurchaseOrdersView({
                     .filter((row) => row.quantity_received > 0);
 
                   if (payloadItems.length === 0) {
-                    setReceiveError("Please enter at least one item quantity to receive.");
+                    setReceiveError(
+                      "Please enter at least one item quantity to receive.",
+                    );
                     return;
                   }
 
                   if (
                     payloadItems.some(
-                      (row) => row.expiry_date && row.expiry_date < todayLocalDate,
+                      (row) =>
+                        row.expiry_date && row.expiry_date < todayLocalDate,
                     )
                   ) {
                     setReceiveError("Expiry date cannot be in the past.");
@@ -521,15 +578,24 @@ export default function PurchaseOrdersView({
 
                     const payload = await response.json();
                     if (!response.ok || !payload.success) {
-                      setReceiveError(payload.error || "Failed to receive purchase order.");
-                      toast.error(payload.error || "Failed to receive purchase order.");
+                      setReceiveError(
+                        payload.error || "Failed to receive purchase order.",
+                      );
+                      toast.error(
+                        payload.error || "Failed to receive purchase order.",
+                      );
                       setIsReceiving(false);
                       return;
                     }
 
                     const transactions = (payload.data?.transactions || [])
-                      .map((entry: { transaction?: ReceiveTransaction }) => entry.transaction)
-                      .filter((entry: ReceiveTransaction | undefined) => Boolean(entry));
+                      .map(
+                        (entry: { transaction?: ReceiveTransaction }) =>
+                          entry.transaction,
+                      )
+                      .filter((entry: ReceiveTransaction | undefined) =>
+                        Boolean(entry),
+                      );
 
                     onOrderReceived(
                       selectedOrder.order_id,
@@ -539,13 +605,15 @@ export default function PurchaseOrdersView({
                     setSelectedOrder(null);
                     toast.success("Purchase order received and stock updated.");
                   } catch {
-                    setReceiveError("Failed to reach server. Please try again.");
+                    setReceiveError(
+                      "Failed to reach server. Please try again.",
+                    );
                     toast.error("Failed to reach server. Please try again.");
                   } finally {
                     setIsReceiving(false);
                   }
                 }}
-                className="rounded-md bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+                className="rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {isReceiving ? "Receiving..." : "Confirm Receive"}
               </button>

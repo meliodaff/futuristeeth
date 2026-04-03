@@ -15,7 +15,13 @@ export default function InventoryItemsView({
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [stockFilter, setStockFilter] = useState<"all" | "low" | "ok">("all");
   const [sortBy, setSortBy] = useState<
-    "display_id" | "item_name" | "category" | "sku" | "unit_cost" | "available" | null
+    | "display_id"
+    | "item_name"
+    | "category"
+    | "sku"
+    | "unit_cost"
+    | "available"
+    | null
   >(null);
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
 
@@ -84,7 +90,7 @@ export default function InventoryItemsView({
               : sortBy === "sku"
                 ? a.sku || ""
                 : sortBy === "unit_cost"
-                  ? a.unit_cost ?? Number.NEGATIVE_INFINITY
+                  ? (a.unit_cost ?? Number.NEGATIVE_INFINITY)
                   : aAvailable;
 
       const bValue =
@@ -97,7 +103,7 @@ export default function InventoryItemsView({
               : sortBy === "sku"
                 ? b.sku || ""
                 : sortBy === "unit_cost"
-                  ? b.unit_cost ?? Number.NEGATIVE_INFINITY
+                  ? (b.unit_cost ?? Number.NEGATIVE_INFINITY)
                   : bAvailable;
 
       if (typeof aValue === "number" && typeof bValue === "number") {
@@ -111,7 +117,13 @@ export default function InventoryItemsView({
   }, [availableByItemId, filteredItems, sortBy, sortDirection]);
 
   const toggleSort = (
-    key: "display_id" | "item_name" | "category" | "sku" | "unit_cost" | "available",
+    key:
+      | "display_id"
+      | "item_name"
+      | "category"
+      | "sku"
+      | "unit_cost"
+      | "available",
   ) => {
     if (sortBy === key) {
       setSortDirection((prev) => (prev === "asc" ? "desc" : "asc"));
@@ -123,16 +135,22 @@ export default function InventoryItemsView({
   };
 
   const renderSortIcon = (
-    key: "display_id" | "item_name" | "category" | "sku" | "unit_cost" | "available",
+    key:
+      | "display_id"
+      | "item_name"
+      | "category"
+      | "sku"
+      | "unit_cost"
+      | "available",
   ) => {
     if (sortBy !== key) {
       return <FaSort className="h-3 w-3 text-slate-400" />;
     }
 
     return sortDirection === "asc" ? (
-      <FaSortUp className="h-3 w-3 text-emerald-700" />
+      <FaSortUp className="h-3 w-3 text-blue-700" />
     ) : (
-      <FaSortDown className="h-3 w-3 text-emerald-700" />
+      <FaSortDown className="h-3 w-3 text-blue-700" />
     );
   };
 
@@ -143,13 +161,13 @@ export default function InventoryItemsView({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search item, display ID, or SKU"
-          className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+          className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
         />
 
         <select
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value)}
-          className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+          className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
         >
           <option value="all">All Categories</option>
           {categories.map((category) => (
@@ -164,7 +182,7 @@ export default function InventoryItemsView({
           onChange={(e) =>
             setStockFilter(e.target.value as "all" | "low" | "ok")
           }
-          className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+          className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
         >
           <option value="all">All Stock Status</option>
           <option value="low">Low Stock</option>
@@ -173,9 +191,6 @@ export default function InventoryItemsView({
       </div>
 
       <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-        <div className="border-b border-slate-100 px-4 py-2 text-xs text-slate-500">
-          Click a column header to sort.
-        </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-180">
             <thead className="border-b border-slate-200 bg-slate-50">
@@ -184,7 +199,7 @@ export default function InventoryItemsView({
                   <button
                     type="button"
                     onClick={() => toggleSort("display_id")}
-                    className={`inline-flex items-center gap-1 ${sortBy === "display_id" ? "text-emerald-700" : "hover:text-slate-900"}`}
+                    className={`inline-flex items-center gap-1 ${sortBy === "display_id" ? "text-blue-700" : "hover:text-slate-900"}`}
                   >
                     Display ID {renderSortIcon("display_id")}
                   </button>
@@ -193,7 +208,7 @@ export default function InventoryItemsView({
                   <button
                     type="button"
                     onClick={() => toggleSort("item_name")}
-                    className={`inline-flex items-center gap-1 ${sortBy === "item_name" ? "text-emerald-700" : "hover:text-slate-900"}`}
+                    className={`inline-flex items-center gap-1 ${sortBy === "item_name" ? "text-blue-700" : "hover:text-slate-900"}`}
                   >
                     Item Name {renderSortIcon("item_name")}
                   </button>
@@ -202,7 +217,7 @@ export default function InventoryItemsView({
                   <button
                     type="button"
                     onClick={() => toggleSort("category")}
-                    className={`inline-flex items-center gap-1 ${sortBy === "category" ? "text-emerald-700" : "hover:text-slate-900"}`}
+                    className={`inline-flex items-center gap-1 ${sortBy === "category" ? "text-blue-700" : "hover:text-slate-900"}`}
                   >
                     Category {renderSortIcon("category")}
                   </button>
@@ -211,7 +226,7 @@ export default function InventoryItemsView({
                   <button
                     type="button"
                     onClick={() => toggleSort("sku")}
-                    className={`inline-flex items-center gap-1 ${sortBy === "sku" ? "text-emerald-700" : "hover:text-slate-900"}`}
+                    className={`inline-flex items-center gap-1 ${sortBy === "sku" ? "text-blue-700" : "hover:text-slate-900"}`}
                   >
                     SKU {renderSortIcon("sku")}
                   </button>
@@ -220,7 +235,7 @@ export default function InventoryItemsView({
                   <button
                     type="button"
                     onClick={() => toggleSort("unit_cost")}
-                    className={`inline-flex items-center gap-1 ${sortBy === "unit_cost" ? "text-emerald-700" : "hover:text-slate-900"}`}
+                    className={`inline-flex items-center gap-1 ${sortBy === "unit_cost" ? "text-blue-700" : "hover:text-slate-900"}`}
                   >
                     Unit Cost {renderSortIcon("unit_cost")}
                   </button>
@@ -229,7 +244,7 @@ export default function InventoryItemsView({
                   <button
                     type="button"
                     onClick={() => toggleSort("available")}
-                    className={`inline-flex items-center gap-1 ${sortBy === "available" ? "text-emerald-700" : "hover:text-slate-900"}`}
+                    className={`inline-flex items-center gap-1 ${sortBy === "available" ? "text-blue-700" : "hover:text-slate-900"}`}
                   >
                     Available {renderSortIcon("available")}
                   </button>
@@ -276,7 +291,7 @@ export default function InventoryItemsView({
                       <td className="px-4 py-3 text-sm font-medium">
                         <span
                           className={
-                            isLow ? "text-amber-700" : "text-emerald-700"
+                            isLow ? "text-amber-700" : "text-blue-700"
                           }
                         >
                           {available}

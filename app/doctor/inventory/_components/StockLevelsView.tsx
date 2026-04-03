@@ -140,9 +140,9 @@ export default function StockLevelsView({
     }
 
     return sortDirection === "asc" ? (
-      <FaSortUp className="h-3 w-3 text-emerald-700" />
+      <FaSortUp className="h-3 w-3 text-blue-700" />
     ) : (
-      <FaSortDown className="h-3 w-3 text-emerald-700" />
+      <FaSortDown className="h-3 w-3 text-blue-700" />
     );
   };
 
@@ -153,13 +153,13 @@ export default function StockLevelsView({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search item or location"
-          className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+          className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
         />
 
         <select
           value={locationFilter}
           onChange={(e) => setLocationFilter(e.target.value)}
-          className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+          className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
         >
           <option value="all">All Locations</option>
           {locations.map((location) => (
@@ -174,7 +174,7 @@ export default function StockLevelsView({
           onChange={(e) =>
             setStatusFilter(e.target.value as "all" | "low" | "ok")
           }
-          className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+          className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
         >
           <option value="all">All Statuses</option>
           <option value="low">Low Stock</option>
@@ -194,7 +194,7 @@ export default function StockLevelsView({
                   <button
                     type="button"
                     onClick={() => toggleSort("item")}
-                    className={`inline-flex items-center gap-1 ${sortBy === "item" ? "text-emerald-700" : "hover:text-slate-900"}`}
+                    className={`inline-flex items-center gap-1 ${sortBy === "item" ? "text-blue-700" : "hover:text-slate-900"}`}
                   >
                     Item {renderSortIcon("item")}
                   </button>
@@ -203,7 +203,7 @@ export default function StockLevelsView({
                   <button
                     type="button"
                     onClick={() => toggleSort("location")}
-                    className={`inline-flex items-center gap-1 ${sortBy === "location" ? "text-emerald-700" : "hover:text-slate-900"}`}
+                    className={`inline-flex items-center gap-1 ${sortBy === "location" ? "text-blue-700" : "hover:text-slate-900"}`}
                   >
                     Location {renderSortIcon("location")}
                   </button>
@@ -212,7 +212,7 @@ export default function StockLevelsView({
                   <button
                     type="button"
                     onClick={() => toggleSort("on_hand")}
-                    className={`inline-flex items-center gap-1 ${sortBy === "on_hand" ? "text-emerald-700" : "hover:text-slate-900"}`}
+                    className={`inline-flex items-center gap-1 ${sortBy === "on_hand" ? "text-blue-700" : "hover:text-slate-900"}`}
                   >
                     On Hand {renderSortIcon("on_hand")}
                   </button>
@@ -221,7 +221,7 @@ export default function StockLevelsView({
                   <button
                     type="button"
                     onClick={() => toggleSort("reserved")}
-                    className={`inline-flex items-center gap-1 ${sortBy === "reserved" ? "text-emerald-700" : "hover:text-slate-900"}`}
+                    className={`inline-flex items-center gap-1 ${sortBy === "reserved" ? "text-blue-700" : "hover:text-slate-900"}`}
                   >
                     Reserved {renderSortIcon("reserved")}
                   </button>
@@ -230,7 +230,7 @@ export default function StockLevelsView({
                   <button
                     type="button"
                     onClick={() => toggleSort("available")}
-                    className={`inline-flex items-center gap-1 ${sortBy === "available" ? "text-emerald-700" : "hover:text-slate-900"}`}
+                    className={`inline-flex items-center gap-1 ${sortBy === "available" ? "text-blue-700" : "hover:text-slate-900"}`}
                   >
                     Available {renderSortIcon("available")}
                   </button>
@@ -239,7 +239,7 @@ export default function StockLevelsView({
                   <button
                     type="button"
                     onClick={() => toggleSort("status")}
-                    className={`inline-flex items-center gap-1 ${sortBy === "status" ? "text-emerald-700" : "hover:text-slate-900"}`}
+                    className={`inline-flex items-center gap-1 ${sortBy === "status" ? "text-blue-700" : "hover:text-slate-900"}`}
                   >
                     Status {renderSortIcon("status")}
                   </button>
@@ -287,7 +287,7 @@ export default function StockLevelsView({
                       <td className="px-4 py-3 text-sm font-medium">
                         <span
                           className={
-                            isLow ? "text-amber-700" : "text-emerald-700"
+                            isLow ? "text-amber-700" : "text-blue-700"
                           }
                         >
                           {entry.quantity_available}
@@ -298,7 +298,7 @@ export default function StockLevelsView({
                           className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${
                             isLow
                               ? "border-amber-200 bg-amber-50 text-amber-700"
-                              : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                              : "border-blue-200 bg-blue-50 text-blue-700"
                           }`}
                         >
                           {isLow ? "Low Stock" : "In Stock"}
@@ -315,7 +315,7 @@ export default function StockLevelsView({
                             setRestockNotes("");
                             setSubmitError("");
                           }}
-                          className="rounded-md border border-emerald-300 px-2.5 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-50"
+                          className="rounded-md border border-blue-300 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50"
                         >
                           Restock
                         </button>
@@ -353,7 +353,7 @@ export default function StockLevelsView({
                   step={1}
                   value={restockQuantity}
                   onChange={(e) => setRestockQuantity(e.target.value)}
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
                 />
               </div>
 
@@ -366,7 +366,7 @@ export default function StockLevelsView({
                   value={restockLotNumber}
                   onChange={(e) => setRestockLotNumber(e.target.value)}
                   placeholder="Optional (ex: LOT-2403-A)"
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
                 />
               </div>
 
@@ -379,7 +379,7 @@ export default function StockLevelsView({
                   min={todayLocalDate}
                   value={restockExpiryDate}
                   onChange={(e) => setRestockExpiryDate(e.target.value)}
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
                 />
               </div>
 
@@ -392,7 +392,7 @@ export default function StockLevelsView({
                   onChange={(e) => setRestockNotes(e.target.value)}
                   placeholder="Optional note (invoice ref, supplier, etc.)"
                   rows={3}
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
                 />
               </div>
 
@@ -433,10 +433,7 @@ export default function StockLevelsView({
                     return;
                   }
 
-                  if (
-                    restockExpiryDate &&
-                    restockExpiryDate < todayLocalDate
-                  ) {
+                  if (restockExpiryDate && restockExpiryDate < todayLocalDate) {
                     setSubmitError("Expiry date cannot be in the past.");
                     return;
                   }
@@ -484,12 +481,14 @@ export default function StockLevelsView({
                     setSubmitError(
                       "Failed to reach the server. Please try again.",
                     );
-                    toast.error("Failed to reach the server. Please try again.");
+                    toast.error(
+                      "Failed to reach the server. Please try again.",
+                    );
                   } finally {
                     setIsSubmitting(false);
                   }
                 }}
-                className="rounded-md bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+                className="rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {isSubmitting ? "Restocking..." : "Confirm Restock"}
               </button>

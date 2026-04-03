@@ -112,6 +112,14 @@ export default function InventoryDashboardClient({
     (po) => po.status === "pending" || po.status === "ordered",
   ).length;
 
+  const todayLocalDate = useMemo(() => {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }, []);
+
   return (
     <div className="space-y-4 sm:space-y-6">
       <div>
@@ -167,21 +175,21 @@ export default function InventoryDashboardClient({
       <div className="border-b border-slate-200 pb-2">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex gap-2 overflow-x-auto">
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-2 whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
-                activeTab === tab.id
-                  ? "border-emerald-600 text-emerald-600"
-                  : "border-transparent text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              {tab.icon}
-              {tab.label}
-            </button>
-          ))}
+            {tabs.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`flex items-center gap-2 whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
+                  activeTab === tab.id
+                    ? "border-blue-600 text-blue-700"
+                    : "border-transparent text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                {tab.icon}
+                {tab.label}
+              </button>
+            ))}
           </div>
 
           <div className="shrink-0">
@@ -192,7 +200,7 @@ export default function InventoryDashboardClient({
                   setItemError("");
                   setIsCreateItemOpen(true);
                 }}
-                className="rounded-md bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700"
+                className="rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700"
               >
                 Add Item
               </button>
@@ -205,7 +213,7 @@ export default function InventoryDashboardClient({
                   setPoError("");
                   setIsCreatePOpen(true);
                 }}
-                className="rounded-md bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700"
+                className="rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700"
               >
                 Create Purchase Order
               </button>
@@ -268,7 +276,10 @@ export default function InventoryDashboardClient({
               const deltaMap = new Map<string, number>();
               for (const tx of transactions) {
                 const key = `${tx.item_id}:${tx.location_id}`;
-                deltaMap.set(key, (deltaMap.get(key) || 0) + tx.quantity_change);
+                deltaMap.set(
+                  key,
+                  (deltaMap.get(key) || 0) + tx.quantity_change,
+                );
               }
 
               setStockState((prev) => {
@@ -289,12 +300,15 @@ export default function InventoryDashboardClient({
                 });
 
                 const existingKeys = new Set(
-                  updated.map((entry) => `${entry.item_id}:${entry.location_id}`),
+                  updated.map(
+                    (entry) => `${entry.item_id}:${entry.location_id}`,
+                  ),
                 );
 
                 const newRows = transactions
                   .filter(
-                    (tx) => !existingKeys.has(`${tx.item_id}:${tx.location_id}`),
+                    (tx) =>
+                      !existingKeys.has(`${tx.item_id}:${tx.location_id}`),
                   )
                   .map((tx) => {
                     const itemInfo = itemsState.find(
@@ -303,7 +317,8 @@ export default function InventoryDashboardClient({
                     const locationInfo = locations.find(
                       (location) => location.location_id === tx.location_id,
                     );
-                    const quantityOnHand = tx.quantity_after ?? tx.quantity_change;
+                    const quantityOnHand =
+                      tx.quantity_after ?? tx.quantity_change;
 
                     return {
                       stock_id: `virtual-${tx.item_id}-${tx.location_id}`,
@@ -337,7 +352,9 @@ export default function InventoryDashboardClient({
       {isCreateItemOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
           <div className="w-full max-w-2xl rounded-lg border border-slate-200 bg-white p-4 shadow-lg">
-            <h3 className="text-lg font-semibold text-slate-900">Add Inventory Item</h3>
+            <h3 className="text-lg font-semibold text-slate-900">
+              Add Inventory Item
+            </h3>
 
             <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
@@ -348,9 +365,12 @@ export default function InventoryDashboardClient({
                   type="text"
                   value={itemForm.item_name}
                   onChange={(e) =>
-                    setItemForm((prev) => ({ ...prev, item_name: e.target.value }))
+                    setItemForm((prev) => ({
+                      ...prev,
+                      item_name: e.target.value,
+                    }))
                   }
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
                 />
               </div>
 
@@ -361,13 +381,19 @@ export default function InventoryDashboardClient({
                 <select
                   value={itemForm.category_id}
                   onChange={(e) =>
-                    setItemForm((prev) => ({ ...prev, category_id: e.target.value }))
+                    setItemForm((prev) => ({
+                      ...prev,
+                      category_id: e.target.value,
+                    }))
                   }
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
                 >
                   <option value="">Select category</option>
                   {categories.map((category) => (
-                    <option key={category.category_id} value={category.category_id}>
+                    <option
+                      key={category.category_id}
+                      value={category.category_id}
+                    >
                       {category.category_name}
                     </option>
                   ))}
@@ -384,7 +410,7 @@ export default function InventoryDashboardClient({
                   onChange={(e) =>
                     setItemForm((prev) => ({ ...prev, sku: e.target.value }))
                   }
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
                 />
               </div>
 
@@ -395,9 +421,12 @@ export default function InventoryDashboardClient({
                 <select
                   value={itemForm.unit_of_measure}
                   onChange={(e) =>
-                    setItemForm((prev) => ({ ...prev, unit_of_measure: e.target.value }))
+                    setItemForm((prev) => ({
+                      ...prev,
+                      unit_of_measure: e.target.value,
+                    }))
                   }
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
                 >
                   <option value="pcs">Pieces (pcs)</option>
                   <option value="box">Box</option>
@@ -424,9 +453,12 @@ export default function InventoryDashboardClient({
                   min={1}
                   value={itemForm.reorder_level}
                   onChange={(e) =>
-                    setItemForm((prev) => ({ ...prev, reorder_level: e.target.value }))
+                    setItemForm((prev) => ({
+                      ...prev,
+                      reorder_level: e.target.value,
+                    }))
                   }
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
                 />
               </div>
 
@@ -439,9 +471,12 @@ export default function InventoryDashboardClient({
                   min={1}
                   value={itemForm.reorder_quantity}
                   onChange={(e) =>
-                    setItemForm((prev) => ({ ...prev, reorder_quantity: e.target.value }))
+                    setItemForm((prev) => ({
+                      ...prev,
+                      reorder_quantity: e.target.value,
+                    }))
                   }
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
                 />
               </div>
 
@@ -455,9 +490,12 @@ export default function InventoryDashboardClient({
                   step="0.01"
                   value={itemForm.unit_cost}
                   onChange={(e) =>
-                    setItemForm((prev) => ({ ...prev, unit_cost: e.target.value }))
+                    setItemForm((prev) => ({
+                      ...prev,
+                      unit_cost: e.target.value,
+                    }))
                   }
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
                 />
               </div>
 
@@ -468,13 +506,19 @@ export default function InventoryDashboardClient({
                 <select
                   value={itemForm.preferred_supplier_id}
                   onChange={(e) =>
-                    setItemForm((prev) => ({ ...prev, preferred_supplier_id: e.target.value }))
+                    setItemForm((prev) => ({
+                      ...prev,
+                      preferred_supplier_id: e.target.value,
+                    }))
                   }
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
                 >
                   <option value="">Select supplier</option>
                   {suppliers.map((supplier) => (
-                    <option key={supplier.supplier_id} value={supplier.supplier_id}>
+                    <option
+                      key={supplier.supplier_id}
+                      value={supplier.supplier_id}
+                    >
                       {supplier.supplier_name}
                     </option>
                   ))}
@@ -491,12 +535,16 @@ export default function InventoryDashboardClient({
                   onChange={(e) =>
                     setItemForm((prev) => ({ ...prev, notes: e.target.value }))
                   }
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
                 />
               </div>
             </div>
 
-            {itemError && <p className="mt-3 text-sm font-medium text-red-700">{itemError}</p>}
+            {itemError && (
+              <p className="mt-3 text-sm font-medium text-red-700">
+                {itemError}
+              </p>
+            )}
 
             <div className="mt-4 flex justify-end gap-2">
               <button
@@ -522,8 +570,12 @@ export default function InventoryDashboardClient({
                   setItemError("");
 
                   const reorderLevel = Number(itemForm.reorder_level || "0");
-                  const reorderQuantity = Number(itemForm.reorder_quantity || "0");
-                  const unitCost = itemForm.unit_cost ? Number(itemForm.unit_cost) : null;
+                  const reorderQuantity = Number(
+                    itemForm.reorder_quantity || "0",
+                  );
+                  const unitCost = itemForm.unit_cost
+                    ? Number(itemForm.unit_cost)
+                    : null;
 
                   try {
                     const response = await fetch("/api/inventory/items", {
@@ -533,12 +585,20 @@ export default function InventoryDashboardClient({
                         item_name: itemForm.item_name.trim(),
                         category_id: itemForm.category_id,
                         sku: itemForm.sku.trim() || null,
-                        unit_of_measure: itemForm.unit_of_measure.trim() || null,
-                        reorder_level: Number.isFinite(reorderLevel) && reorderLevel > 0 ? reorderLevel : null,
+                        unit_of_measure:
+                          itemForm.unit_of_measure.trim() || null,
+                        reorder_level:
+                          Number.isFinite(reorderLevel) && reorderLevel > 0
+                            ? reorderLevel
+                            : null,
                         reorder_quantity:
-                          Number.isFinite(reorderQuantity) && reorderQuantity > 0 ? reorderQuantity : null,
+                          Number.isFinite(reorderQuantity) &&
+                          reorderQuantity > 0
+                            ? reorderQuantity
+                            : null,
                         unit_cost: unitCost,
-                        preferred_supplier_id: itemForm.preferred_supplier_id || null,
+                        preferred_supplier_id:
+                          itemForm.preferred_supplier_id || null,
                         notes: itemForm.notes.trim() || null,
                       }),
                     });
@@ -587,7 +647,7 @@ export default function InventoryDashboardClient({
                     setIsSavingItem(false);
                   }
                 }}
-                className="rounded-md bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+                className="rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {isSavingItem ? "Saving..." : "Save Item"}
               </button>
@@ -599,7 +659,9 @@ export default function InventoryDashboardClient({
       {isCreatePOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
           <div className="w-full max-w-4xl rounded-lg border border-slate-200 bg-white p-4 shadow-lg">
-            <h3 className="text-lg font-semibold text-slate-900">Create Purchase Order</h3>
+            <h3 className="text-lg font-semibold text-slate-900">
+              Create Purchase Order
+            </h3>
 
             <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
@@ -609,13 +671,19 @@ export default function InventoryDashboardClient({
                 <select
                   value={poForm.supplier_id}
                   onChange={(e) =>
-                    setPoForm((prev) => ({ ...prev, supplier_id: e.target.value }))
+                    setPoForm((prev) => ({
+                      ...prev,
+                      supplier_id: e.target.value,
+                    }))
                   }
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
                 >
                   <option value="">Select supplier</option>
                   {suppliers.map((supplier) => (
-                    <option key={supplier.supplier_id} value={supplier.supplier_id}>
+                    <option
+                      key={supplier.supplier_id}
+                      value={supplier.supplier_id}
+                    >
                       {supplier.supplier_name}
                     </option>
                   ))}
@@ -628,11 +696,16 @@ export default function InventoryDashboardClient({
                 </label>
                 <input
                   type="date"
+                  min={todayLocalDate}
+                  required
                   value={poForm.expected_delivery_date}
                   onChange={(e) =>
-                    setPoForm((prev) => ({ ...prev, expected_delivery_date: e.target.value }))
+                    setPoForm((prev) => ({
+                      ...prev,
+                      expected_delivery_date: e.target.value,
+                    }))
                   }
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
                 />
               </div>
 
@@ -646,7 +719,7 @@ export default function InventoryDashboardClient({
                   onChange={(e) =>
                     setPoForm((prev) => ({ ...prev, notes: e.target.value }))
                   }
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
                 />
               </div>
             </div>
@@ -655,21 +728,37 @@ export default function InventoryDashboardClient({
               <table className="w-full min-w-200">
                 <thead className="border-b border-slate-200 bg-slate-50">
                   <tr>
-                    <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">Item</th>
-                    <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">Qty</th>
-                    <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">Unit Price</th>
-                    <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">Line Total</th>
-                    <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">Action</th>
+                    <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                      Item
+                    </th>
+                    <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                      Qty
+                    </th>
+                    <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                      Unit Price
+                    </th>
+                    <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                      Line Total
+                    </th>
+                    <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                      Action
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {poForm.items.map((row, index) => {
                     const qty = Number(row.quantity_ordered || "0");
                     const unitPrice = Number(row.unit_price || "0");
-                    const lineTotal = Number.isFinite(qty) && Number.isFinite(unitPrice) ? qty * unitPrice : 0;
+                    const lineTotal =
+                      Number.isFinite(qty) && Number.isFinite(unitPrice)
+                        ? qty * unitPrice
+                        : 0;
 
                     return (
-                      <tr key={`row-${index}`} className="border-b border-slate-100 last:border-b-0">
+                      <tr
+                        key={`row-${index}`}
+                        className="border-b border-slate-100 last:border-b-0"
+                      >
                         <td className="px-3 py-2">
                           <select
                             value={row.item_id}
@@ -684,15 +773,17 @@ export default function InventoryDashboardClient({
                                         unit_price:
                                           entry.unit_price ||
                                           String(
-                                            itemsState.find((item) => item.item_id === e.target.value)
-                                              ?.unit_cost || "",
+                                            itemsState.find(
+                                              (item) =>
+                                                item.item_id === e.target.value,
+                                            )?.unit_cost || "",
                                           ),
                                       }
                                     : entry,
                                 ),
                               }))
                             }
-                            className="w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                            className="w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-800 outline-none focus:border-blue-500"
                           >
                             <option value="">Select item</option>
                             {itemsState.map((item) => (
@@ -712,12 +803,15 @@ export default function InventoryDashboardClient({
                                 ...prev,
                                 items: prev.items.map((entry, entryIndex) =>
                                   entryIndex === index
-                                    ? { ...entry, quantity_ordered: e.target.value }
+                                    ? {
+                                        ...entry,
+                                        quantity_ordered: e.target.value,
+                                      }
                                     : entry,
                                 ),
                               }))
                             }
-                            className="w-24 rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                            className="w-24 rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-800 outline-none focus:border-blue-500"
                           />
                         </td>
                         <td className="px-3 py-2">
@@ -736,7 +830,7 @@ export default function InventoryDashboardClient({
                                 ),
                               }))
                             }
-                            className="w-28 rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                            className="w-28 rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-800 outline-none focus:border-blue-500"
                           />
                         </td>
                         <td className="px-3 py-2 text-sm font-medium text-slate-700">
@@ -750,7 +844,9 @@ export default function InventoryDashboardClient({
                                 ...prev,
                                 items:
                                   prev.items.length > 1
-                                    ? prev.items.filter((_, entryIndex) => entryIndex !== index)
+                                    ? prev.items.filter(
+                                        (_, entryIndex) => entryIndex !== index,
+                                      )
                                     : prev.items,
                               }))
                             }
@@ -778,7 +874,7 @@ export default function InventoryDashboardClient({
                     ],
                   }))
                 }
-                className="rounded-md border border-emerald-300 px-3 py-1.5 text-sm font-medium text-emerald-700 hover:bg-emerald-50"
+                className="rounded-md border border-blue-300 px-3 py-1.5 text-sm font-medium text-blue-700 hover:bg-blue-50"
               >
                 Add Line Item
               </button>
@@ -789,14 +885,17 @@ export default function InventoryDashboardClient({
                   .reduce((sum, row) => {
                     const qty = Number(row.quantity_ordered || "0");
                     const unitPrice = Number(row.unit_price || "0");
-                    if (!Number.isFinite(qty) || !Number.isFinite(unitPrice)) return sum;
+                    if (!Number.isFinite(qty) || !Number.isFinite(unitPrice))
+                      return sum;
                     return sum + qty * unitPrice;
                   }, 0)
                   .toFixed(2)}
               </p>
             </div>
 
-            {poError && <p className="mt-3 text-sm font-medium text-red-700">{poError}</p>}
+            {poError && (
+              <p className="mt-3 text-sm font-medium text-red-700">{poError}</p>
+            )}
 
             <div className="mt-4 flex justify-end gap-2">
               <button
@@ -815,6 +914,19 @@ export default function InventoryDashboardClient({
                 onClick={async () => {
                   if (!poForm.supplier_id) {
                     setPoError("Supplier is required.");
+                    return;
+                  }
+
+                  if (!poForm.expected_delivery_date) {
+                    setPoError("Expected delivery date is required.");
+                    return;
+                  }
+
+                  if (
+                    poForm.expected_delivery_date &&
+                    poForm.expected_delivery_date < todayLocalDate
+                  ) {
+                    setPoError("Expected delivery date cannot be in the past.");
                     return;
                   }
 
@@ -847,7 +959,8 @@ export default function InventoryDashboardClient({
                       headers: { "Content-Type": "application/json" },
                       body: JSON.stringify({
                         supplier_id: poForm.supplier_id,
-                        expected_delivery_date: poForm.expected_delivery_date || null,
+                        expected_delivery_date:
+                          poForm.expected_delivery_date || null,
                         items: lines,
                         notes: poForm.notes.trim() || null,
                       }),
@@ -855,8 +968,12 @@ export default function InventoryDashboardClient({
 
                     const payload = await response.json();
                     if (!response.ok || !payload.success) {
-                      setPoError(payload.error || "Failed to create purchase order.");
-                      toast.error(payload.error || "Failed to create purchase order.");
+                      setPoError(
+                        payload.error || "Failed to create purchase order.",
+                      );
+                      toast.error(
+                        payload.error || "Failed to create purchase order.",
+                      );
                       setIsSavingPO(false);
                       return;
                     }
@@ -867,17 +984,24 @@ export default function InventoryDashboardClient({
                     );
 
                     const createdOrder: PurchaseOrder = {
-                      order_id: payload.data?.order_id || `local-po-${Date.now()}`,
+                      order_id:
+                        payload.data?.order_id || `local-po-${Date.now()}`,
                       display_id: payload.data?.display_id || "Pending ID",
                       status: payload.data?.status || "pending",
                       order_date: payload.data?.order_date || nowIso,
-                      expected_delivery_date: poForm.expected_delivery_date || null,
+                      expected_delivery_date:
+                        poForm.expected_delivery_date || null,
                       actual_delivery_date: null,
                       total_amount:
                         payload.data?.total_amount ||
                         lines.reduce(
-                          (sum: number, line: { quantity_ordered: number; unit_price: number }) =>
-                            sum + line.quantity_ordered * line.unit_price,
+                          (
+                            sum: number,
+                            line: {
+                              quantity_ordered: number;
+                              unit_price: number;
+                            },
+                          ) => sum + line.quantity_ordered * line.unit_price,
                           0,
                         ),
                       supplier: supplier
@@ -913,7 +1037,9 @@ export default function InventoryDashboardClient({
                       supplier_id: "",
                       expected_delivery_date: "",
                       notes: "",
-                      items: [{ item_id: "", quantity_ordered: "1", unit_price: "" }],
+                      items: [
+                        { item_id: "", quantity_ordered: "1", unit_price: "" },
+                      ],
                     });
                   } catch {
                     setPoError("Failed to reach server. Please try again.");
@@ -922,7 +1048,7 @@ export default function InventoryDashboardClient({
                     setIsSavingPO(false);
                   }
                 }}
-                className="rounded-md bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+                className="rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {isSavingPO ? "Saving..." : "Save Purchase Order"}
               </button>

@@ -64,11 +64,35 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { supplier_id, expected_delivery_date, items, notes } = body;
 
-    if (!supplier_id || !items || items.length === 0) {
+    if (
+      !supplier_id ||
+      !expected_delivery_date ||
+      !items ||
+      items.length === 0
+    ) {
       return NextResponse.json(
         {
           success: false,
-          error: "Supplier ID and at least one item are required",
+          error:
+            "Supplier ID, expected delivery date, and at least one item are required",
+        },
+        { status: 400 },
+      );
+    }
+
+    const parsedExpectedDate = new Date(expected_delivery_date);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    parsedExpectedDate.setHours(0, 0, 0, 0);
+
+    if (
+      Number.isNaN(parsedExpectedDate.getTime()) ||
+      parsedExpectedDate < today
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Expected delivery date cannot be in the past.",
         },
         { status: 400 },
       );
