@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { Montserrat, Orbitron } from "next/font/google";
 import type { ReactNode } from "react";
 
@@ -529,7 +530,13 @@ export default function Home() {
             >
               <div className="relative grid aspect-[4/3] place-items-center bg-[linear-gradient(130deg,#deeaef_0%,#b9d4e1_45%,#a8c7d8_100%)]">
                 <div className="pointer-events-none absolute -inset-y-full left-0 w-full rotate-12 bg-[linear-gradient(90deg,transparent_0%,#ffffff4f_50%,transparent_100%)] transition-all duration-700 group-hover:translate-y-[180%]" />
-                <p className="w-full bg-[#2c63804a] p-3 sm:p-4 text-center text-lg sm:text-2xl font-black text-[#0e4461] md:text-3xl">Map Placeholder</p>
+                <Image
+                  src="/map.png"
+                  alt="Clinic Location Map"
+                  fill
+                  className="object-cover"
+                  priority
+                />
               </div>
             </Link>
             <p className="mt-3 sm:mt-4 text-center text-xs sm:text-sm font-medium text-[#a8c4c5] md:text-base">Click the map to get directions</p>
