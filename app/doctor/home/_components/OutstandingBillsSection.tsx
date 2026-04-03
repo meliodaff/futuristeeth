@@ -36,21 +36,20 @@ export default async function OutstandingBillsSection() {
   const { data: outstandingBillsData = [] } = await supabase
     .from("bills")
     .select(
-      "bill_id, display_id, total_amount, amount_paid, payment_status, issued_at, appointments(type, patients(first_name, last_name))",
+      "bill_id, display_id, total_amount, amount_paid, payment_status, issued_at, patients(first_name, last_name), appointments(type, patients(first_name, last_name))",
     )
     .in("payment_status", ["unpaid", "partial"])
     .order("issued_at", { ascending: false })
     .limit(5);
+
+  console.log(outstandingBillsData);
 
   const billsList: OutstandingBillRow[] = (outstandingBillsData || []).map(
     (bill: any) => ({
       bill_id: bill.bill_id,
       display_id: bill.display_id,
       patient_name:
-        [
-          bill.appointments?.patients?.first_name,
-          bill.appointments?.patients?.last_name,
-        ]
+        [bill.patients?.first_name, bill.patients?.last_name]
           .filter(Boolean)
           .join(" ") || "Unknown Patient",
       appointment_type: bill.appointments?.type || "Appointment",
