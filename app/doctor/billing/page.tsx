@@ -5,6 +5,10 @@ import { BillRecord } from "./_components/billingUtils";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { unstable_noStore as noStore } from "next/cache";
 
+const BILLING_CACHE_TTL_MS = 60_000;
+const billingCache = new Map<string, { expiresAt: number; data: BillRecord[] }>();
+const billingRequestInFlight = new Map<string, Promise<BillRecord[]>>();
+
 export default async function BillingPage() {
   noStore();
   const supabase = await createServerSupabaseClient();
@@ -16,16 +20,52 @@ export default async function BillingPage() {
   let bills: BillRecord[] = [];
   let errorMessage: string | null = null;
 
-  const { data, error } = await supabase
-    .from("bills")
-    .select("*")
-    .order("issued_at", { ascending: false })
-    .limit(200);
+  const cacheKey = `doctor-billing|${user?.id || "anonymous"}`;
+  const now = Date.now();
+  const cachedBills = billingCache.get(cacheKey);
 
-  if (error) {
-    errorMessage = error.message;
+  if (cachedBills && cachedBills.expiresAt > now) {
+    bills = cachedBills.data;
   } else {
-    bills = (data as BillRecord[] | null) ?? [];
+    if (!billingRequestInFlight.has(cacheKey)) {
+      const request = (async () => {
+        const { data, error } = await supabase
+          .from("bills")
+          .select("*")
+          .order("issued_at", { ascending: false })
+          .limit(200);
+
+        if (error) {
+          throw error;
+        }
+
+        return (data as BillRecord[] | null) ?? [];
+      })();
+
+      billingRequestInFlight.set(cacheKey, request);
+      request.finally(() => {
+        billingRequestInFlight.delete(cacheKey);
+      });
+    }
+
+    try {
+      bills = await billingRequestInFlight.get(cacheKey)!;
+      billingCache.set(cacheKey, {
+        expiresAt: Date.now() + BILLING_CACHE_TTL_MS,
+        data: bills,
+      });
+
+      if (billingCache.size > 200) {
+        for (const [key, value] of billingCache.entries()) {
+          if (value.expiresAt <= Date.now()) {
+            billingCache.delete(key);
+          }
+        }
+      }
+    } catch (error) {
+      errorMessage = error instanceof Error ? error.message : "Failed to load billing records.";
+      bills = cachedBills?.data ?? [];
+    }
   }
 
   return (
