@@ -1,41 +1,22 @@
 import Link from "next/link";
 import { FaStore, FaFileInvoice, FaClockRotateLeft } from "react-icons/fa6";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 const formatAmount = (amount: number) =>
   new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" }).format(amount);
 
-export default async function BillingActionCards() {
-  try {
-    const supabase = await createServerSupabaseClient();
+type BillingActionCardsProps = {
+  todaysSales: number;
+  invoicesToday: number;
+  recordCount: number;
+};
 
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-
-    const { data: todayBills = [], error: billsError } = await supabase
-      .from("bills")
-      .select("total_amount, issued_at")
-      .gte("issued_at", today.toISOString())
-      .lt("issued_at", tomorrow.toISOString());
-
-    const { count: totalRecords, error: countError } = await supabase
-      .from("payments")
-      .select("*", { count: "exact", head: true });
-
-    if (billsError || countError) {
-      console.error("Error fetching billing data:", billsError || countError);
-    }
-
-    const todaysSales = Array.isArray(todayBills)
-      ? todayBills.reduce((sum, bill) => sum + (typeof bill.total_amount === "number" ? bill.total_amount : 0), 0)
-      : 0;
-    const invoicesToday = Array.isArray(todayBills) ? todayBills.length : 0;
-    const recordCount = typeof totalRecords === "number" ? totalRecords : 0;
-
-    return (
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+export default function BillingActionCards({
+  todaysSales,
+  invoicesToday,
+  recordCount,
+}: BillingActionCardsProps) {
+  return (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {/* ✅ Links updated to /receptionist/billing/... */}
         <Link href="/receptionist/pos" className="rounded-xl border border-gray-300 bg-white p-5 shadow-sm py-10">
           <div className="flex justify-between items-start">
@@ -81,18 +62,6 @@ export default async function BillingActionCards() {
             <p className="mt-1 text-2xl font-bold text-black">{recordCount}</p>
           </div>
         </Link>
-      </div>
-    );
-  } catch (error) {
-    console.error("Error rendering BillingActionCards:", error);
-    return (
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        {[1, 2, 3].map((i) => (
-          <div key={i} className="rounded-lg border border-gray-300 bg-white p-4">
-            <p className="text-sm text-black">Failed to load billing data</p>
-          </div>
-        ))}
-      </div>
-    );
-  }
+    </div>
+  );
 }
