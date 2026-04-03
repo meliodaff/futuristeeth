@@ -67,6 +67,7 @@ export type ReceiveTransaction = {
 export type PurchaseOrder = {
   order_id: string;
   display_id: string;
+  supplier_id?: string | null;
   status: string;
   order_date: string;
   expected_delivery_date: string | null;

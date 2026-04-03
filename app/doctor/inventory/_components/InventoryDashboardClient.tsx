@@ -67,6 +67,7 @@ export default function InventoryDashboardClient({
   const [isSavingPO, setIsSavingPO] = useState(false);
   const [itemError, setItemError] = useState("");
   const [poError, setPoError] = useState("");
+  const [poSubmitAttempted, setPoSubmitAttempted] = useState(false);
 
   const [itemForm, setItemForm] = useState({
     item_name: "",
@@ -211,6 +212,7 @@ export default function InventoryDashboardClient({
                 type="button"
                 onClick={() => {
                   setPoError("");
+                  setPoSubmitAttempted(false);
                   setIsCreatePOpen(true);
                 }}
                 className="rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700"
@@ -687,7 +689,11 @@ export default function InventoryDashboardClient({
                       supplier_id: e.target.value,
                     }))
                   }
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
+                  className={`w-full rounded-md px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500 ${
+                    poSubmitAttempted && !poForm.supplier_id
+                      ? "border border-rose-400"
+                      : "border border-slate-300"
+                  }`}
                 >
                   <option value="">Select supplier</option>
                   {suppliers.map((supplier) => (
@@ -716,7 +722,11 @@ export default function InventoryDashboardClient({
                       expected_delivery_date: e.target.value,
                     }))
                   }
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
+                  className={`w-full rounded-md px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500 ${
+                    poSubmitAttempted && !poForm.expected_delivery_date
+                      ? "border border-rose-400"
+                      : "border border-slate-300"
+                  }`}
                 />
               </div>
 
@@ -794,7 +804,11 @@ export default function InventoryDashboardClient({
                                 ),
                               }))
                             }
-                            className="w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-800 outline-none focus:border-blue-500"
+                            className={`w-full rounded-md px-2 py-1.5 text-sm text-slate-800 outline-none focus:border-blue-500 ${
+                              poSubmitAttempted && !row.item_id
+                                ? "border border-rose-400"
+                                : "border border-slate-300"
+                            }`}
                           >
                             <option value="">Select item</option>
                             {itemsState.map((item) => (
@@ -822,7 +836,13 @@ export default function InventoryDashboardClient({
                                 ),
                               }))
                             }
-                            className="w-24 rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-800 outline-none focus:border-blue-500"
+                            className={`w-24 rounded-md px-2 py-1.5 text-sm text-slate-800 outline-none focus:border-blue-500 ${
+                              poSubmitAttempted &&
+                              (!row.quantity_ordered ||
+                                Number(row.quantity_ordered || "0") <= 0)
+                                ? "border border-rose-400"
+                                : "border border-slate-300"
+                            }`}
                           />
                         </td>
                         <td className="px-3 py-2">
@@ -841,7 +861,11 @@ export default function InventoryDashboardClient({
                                 ),
                               }))
                             }
-                            className="w-28 rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-800 outline-none focus:border-blue-500"
+                            className={`w-28 rounded-md px-2 py-1.5 text-sm text-slate-800 outline-none focus:border-blue-500 ${
+                              poSubmitAttempted && row.unit_price === ""
+                                ? "border border-rose-400"
+                                : "border border-slate-300"
+                            }`}
                           />
                         </td>
                         <td className="px-3 py-2 text-sm font-medium text-slate-700">
@@ -913,6 +937,7 @@ export default function InventoryDashboardClient({
                 type="button"
                 onClick={() => {
                   if (isSavingPO) return;
+                  setPoSubmitAttempted(false);
                   setIsCreatePOpen(false);
                 }}
                 className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
@@ -923,6 +948,8 @@ export default function InventoryDashboardClient({
                 type="button"
                 disabled={isSavingPO}
                 onClick={async () => {
+                  setPoSubmitAttempted(true);
+
                   if (!poForm.supplier_id) {
                     setPoError("Supplier is required.");
                     return;
@@ -998,6 +1025,7 @@ export default function InventoryDashboardClient({
                       order_id:
                         payload.data?.order_id || `local-po-${Date.now()}`,
                       display_id: payload.data?.display_id || "Pending ID",
+                      supplier_id: poForm.supplier_id,
                       status: payload.data?.status || "pending",
                       order_date: payload.data?.order_date || nowIso,
                       expected_delivery_date:
@@ -1017,6 +1045,7 @@ export default function InventoryDashboardClient({
                         ),
                       supplier: supplier
                         ? {
+                            supplier_id: supplier.supplier_id,
                             supplier_name: supplier.supplier_name,
                             display_id: supplier.display_id,
                           }
@@ -1043,6 +1072,7 @@ export default function InventoryDashboardClient({
 
                     setPurchaseOrdersState((prev) => [createdOrder, ...prev]);
                     setIsCreatePOpen(false);
+                    setPoSubmitAttempted(false);
                     toast.success("Purchase order created successfully.");
                     setPoForm({
                       supplier_id: "",

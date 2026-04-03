@@ -74,7 +74,11 @@ export default function PurchaseOrdersView({
   const [editOrder, setEditOrder] = useState<PurchaseOrder | null>(null);
   const [isUpdatingOrder, setIsUpdatingOrder] = useState(false);
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
+  const [updatingOrderAction, setUpdatingOrderAction] = useState<
+    "mark_ordered" | "mark_pending" | "cancel" | null
+  >(null);
   const [editError, setEditError] = useState("");
+  const [editSubmitAttempted, setEditSubmitAttempted] = useState(false);
   const [editItemsChanged, setEditItemsChanged] = useState(false);
   const [editForm, setEditForm] = useState<{
     supplier_id: string;
@@ -258,7 +262,7 @@ export default function PurchaseOrdersView({
 
     setEditOrder(order);
     setEditForm({
-      supplier_id: order.supplier?.supplier_id || "",
+      supplier_id: order.supplier?.supplier_id || order.supplier_id || "",
       status: editablePurchaseOrderStatuses.includes(order.status)
         ? order.status
         : "pending",
@@ -270,12 +274,14 @@ export default function PurchaseOrdersView({
           : [{ item_id: "", quantity_ordered: "1", unit_price: "" }],
     });
     setEditItemsChanged(false);
+    setEditSubmitAttempted(false);
     setEditError("");
   };
 
   const submitOrderUpdate = async (params: {
     order: PurchaseOrder;
     status: string;
+    action?: "mark_ordered" | "mark_pending" | "cancel";
     supplierId?: string;
     expectedDeliveryDate?: string;
     notes?: string;
@@ -289,6 +295,7 @@ export default function PurchaseOrdersView({
     const {
       order,
       status,
+      action,
       supplierId,
       expectedDeliveryDate,
       notes,
@@ -296,7 +303,8 @@ export default function PurchaseOrdersView({
       toastMessage,
     } = params;
 
-    const resolvedSupplierId = supplierId || order.supplier?.supplier_id || "";
+    const resolvedSupplierId =
+      supplierId || order.supplier?.supplier_id || order.supplier_id || "";
     const resolvedExpectedDeliveryDate =
       expectedDeliveryDate || order.expected_delivery_date?.slice(0, 10) || "";
 
@@ -316,6 +324,7 @@ export default function PurchaseOrdersView({
     }
 
     setUpdatingOrderId(order.order_id);
+    setUpdatingOrderAction(action || null);
 
     try {
       const response = await fetch("/api/inventory/orders", {
@@ -345,6 +354,7 @@ export default function PurchaseOrdersView({
       return false;
     } finally {
       setUpdatingOrderId(null);
+      setUpdatingOrderAction(null);
     }
   };
 
@@ -457,6 +467,10 @@ export default function PurchaseOrdersView({
                   const statusColor =
                     purchaseOrderStatusStyles[order.status] ||
                     "border-slate-200 bg-slate-100 text-slate-700";
+                  const rowActionsDisabled =
+                    updatingOrderId === order.order_id ||
+                    selectedOrder?.order_id === order.order_id ||
+                    editOrder?.order_id === order.order_id;
 
                   return (
                     <tr
@@ -510,33 +524,37 @@ export default function PurchaseOrdersView({
                           <div className="flex flex-wrap items-center gap-2">
                             <button
                               type="button"
+                              disabled={rowActionsDisabled}
                               onClick={() => initializeEditForm(order)}
-                              className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                              className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
                             >
                               Edit
                             </button>
                             <button
                               type="button"
+                              disabled={rowActionsDisabled || order.status !== "ordered"}
                               onClick={() => initializeReceiveForm(order)}
-                              className="rounded-md border border-blue-300 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50"
+                              className="rounded-md border border-blue-300 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-60"
                             >
                               Receive
                             </button>
                             {order.status === "pending" && (
                               <button
                                 type="button"
-                                disabled={updatingOrderId === order.order_id}
+                                disabled={rowActionsDisabled}
                                 onClick={() =>
                                   void submitOrderUpdate({
                                     order,
                                     status: "ordered",
+                                    action: "mark_ordered",
                                     toastMessage:
                                       "Purchase order marked as ordered.",
                                   })
                                 }
                                 className="rounded-md border border-blue-300 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-60"
                               >
-                                {updatingOrderId === order.order_id
+                                {updatingOrderId === order.order_id &&
+                                updatingOrderAction === "mark_ordered"
                                   ? "Saving..."
                                   : "Mark Ordered"}
                               </button>
@@ -544,35 +562,39 @@ export default function PurchaseOrdersView({
                             {order.status === "ordered" && (
                               <button
                                 type="button"
-                                disabled={updatingOrderId === order.order_id}
+                                disabled={rowActionsDisabled}
                                 onClick={() =>
                                   void submitOrderUpdate({
                                     order,
                                     status: "pending",
+                                    action: "mark_pending",
                                     toastMessage:
                                       "Purchase order moved back to pending.",
                                   })
                                 }
                                 className="rounded-md border border-amber-300 px-2.5 py-1 text-xs font-medium text-amber-700 hover:bg-amber-50 disabled:cursor-not-allowed disabled:opacity-60"
                               >
-                                {updatingOrderId === order.order_id
+                                {updatingOrderId === order.order_id &&
+                                updatingOrderAction === "mark_pending"
                                   ? "Saving..."
                                   : "Mark Pending"}
                               </button>
                             )}
                             <button
                               type="button"
-                              disabled={updatingOrderId === order.order_id}
+                              disabled={rowActionsDisabled}
                               onClick={() =>
                                 void submitOrderUpdate({
                                   order,
                                   status: "cancelled",
+                                  action: "cancel",
                                   toastMessage: "Purchase order cancelled.",
                                 })
                               }
                               className="rounded-md border border-rose-300 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60"
                             >
-                              {updatingOrderId === order.order_id
+                              {updatingOrderId === order.order_id &&
+                              updatingOrderAction === "cancel"
                                 ? "Saving..."
                                 : "Cancel"}
                             </button>
@@ -937,7 +959,11 @@ export default function PurchaseOrdersView({
                       expected_delivery_date: e.target.value,
                     }))
                   }
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
+                  className={`w-full rounded-md px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500 ${
+                    editSubmitAttempted && !editForm.expected_delivery_date
+                      ? "border border-rose-400"
+                      : "border border-slate-300"
+                  }`}
                 />
               </div>
             </div>
@@ -1134,6 +1160,7 @@ export default function PurchaseOrdersView({
                 type="button"
                 onClick={() => {
                   if (isUpdatingOrder) return;
+                  setEditSubmitAttempted(false);
                   setEditOrder(null);
                 }}
                 className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
@@ -1145,6 +1172,8 @@ export default function PurchaseOrdersView({
                 disabled={isUpdatingOrder}
                 onClick={async () => {
                   if (!editOrder) return;
+
+                  setEditSubmitAttempted(true);
 
                   if (!editForm.supplier_id) {
                     setEditError("Please select a supplier.");
@@ -1228,6 +1257,7 @@ export default function PurchaseOrdersView({
                     }
 
                     onOrderUpdated(payload.data as PurchaseOrder);
+                    setEditSubmitAttempted(false);
                     setEditOrder(null);
                     toast.success("Purchase order updated successfully.");
                   } catch {
