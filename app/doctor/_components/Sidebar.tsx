@@ -75,7 +75,10 @@ export default function Sidebar() {
   }, [isMinimized]);
 
   useEffect(() => {
-    const prefetchTargets = [...sidebarItems.map((item) => item.href), "/doctor/setting"];
+    const prefetchTargets = [
+      ...sidebarItems.map((item) => item.href),
+      "/doctor/setting",
+    ];
 
     const runPrefetch = () => {
       prefetchTargets.forEach((href) => {
@@ -88,8 +91,8 @@ export default function Sidebar() {
       return () => window.cancelIdleCallback(idleId);
     }
 
-    const timeoutId = window.setTimeout(runPrefetch, 250);
-    return () => window.clearTimeout(timeoutId);
+    const timeoutId = setTimeout(runPrefetch, 250);
+    return () => clearTimeout(timeoutId);
   }, [router]);
 
   return (
