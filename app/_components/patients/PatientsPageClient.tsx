@@ -72,6 +72,39 @@ function formatDate(value?: string | null) {
   });
 }
 
+function PatientsTableSkeleton({ theme }: { theme: Theme }) {
+  return (
+    <div className={theme.containerClassName}>
+      <div className="overflow-x-auto">
+        <table className={theme.tableClassName}>
+          <thead className={theme.headClassName}>
+            <tr>
+              {Array.from({ length: 5 }).map((_, index) => (
+                <th key={index} className={theme.headCellClassName}>
+                  <div className="h-4 w-24 animate-pulse rounded bg-slate-200" />
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {Array.from({ length: 6 }).map((_, rowIndex) => (
+              <tr key={rowIndex} className={theme.rowClassName}>
+                {Array.from({ length: 5 }).map((_, cellIndex) => (
+                  <td key={cellIndex} className="p-0">
+                    <div className={`px-4 py-3 ${theme.cellClassName}`}>
+                      <div className="h-4 w-full animate-pulse rounded bg-slate-200" />
+                    </div>
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 async function fetchPatients(): Promise<PatientView[]> {
   const response = await fetch("/api/patients", {
     method: "GET",
@@ -204,9 +237,7 @@ export default function PatientsPageClient({
 
       <div className={theme.containerClassName}>
         {loading && patients.length === 0 ? (
-          <div className="px-4 py-8 text-center text-sm text-slate-500">
-            Loading patients...
-          </div>
+          <PatientsTableSkeleton theme={theme} />
         ) : (
           <div className="overflow-x-auto">
             <table className={theme.tableClassName}>

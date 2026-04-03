@@ -18,7 +18,7 @@ export async function GET() {
     const { data, error } = await supabase
       .from("patients")
       .select(
-        "patient_id, id, display_id, patient_name, first_name, middle_name, last_name, email, phone, contact_number, created_at",
+        "patient_id, display_id, patient_name, first_name, middle_name, last_name, email, phone, contact_number, created_at",
       )
       .order("created_at", { ascending: false });
 
