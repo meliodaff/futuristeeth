@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   FaHome,
@@ -55,6 +55,7 @@ const sidebarItems = [
 
 export default function Sidebar() {
   const pathname = usePathname();
+  const router = useRouter();
   const [isOpen, setIsOpen] = useState(true);
   const { isMinimized, setIsMinimized } = useSidebar();
 
@@ -68,6 +69,24 @@ export default function Sidebar() {
       document.body.classList.remove("receptionist-sidebar-minimized");
     };
   }, [isMinimized]);
+
+  useEffect(() => {
+    const prefetchTargets = sidebarItems.map((item) => item.href);
+
+    const runPrefetch = () => {
+      prefetchTargets.forEach((href) => {
+        router.prefetch(href);
+      });
+    };
+
+    if (typeof window !== "undefined" && "requestIdleCallback" in window) {
+      const idleId = window.requestIdleCallback(runPrefetch);
+      return () => window.cancelIdleCallback(idleId);
+    }
+
+    const timeoutId = window.setTimeout(runPrefetch, 250);
+    return () => window.clearTimeout(timeoutId);
+  }, [router]);
 
   return (
     <>
