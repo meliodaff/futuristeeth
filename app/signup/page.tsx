@@ -71,7 +71,7 @@ export default function SignupPage() {
                 <button
                   type="button"
                   onClick={() => router.push("/login")}
-                  className="inline-flex items-center gap-2  hover:text-gray-800  hover:bg-gray-100 px-3 py-1.5 rounded-full text-sm font-medium transition-colors shadow-sm"
+                  className="inline-flex items-center gap-2  cursor-pointer text-slate-500  hover:text-slate-900 transition hover:shadow-md px-3 py-1.5 rounded-full text-sm font-medium shadow-sm"
                 >
                   <svg
                     className="h-4 w-4"

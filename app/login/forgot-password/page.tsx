@@ -29,7 +29,7 @@ export default function ForgotPasswordPage() {
       return true;
     }
 
-    setError("Unable to send reset email");
+    setError("Email is not registered");
     setErrorDetails(
       result.error ||
         "Please try again or contact support if the problem persists.",
@@ -148,9 +148,9 @@ export default function ForgotPasswordPage() {
             <button
               type="button"
               onClick={() => router.push("/login")}
-              className="inline-flex items-center gap-2  hover:text-gray-800  hover:bg-gray-100 px-3 py-1.5 rounded-full text-sm font-medium transition-colors shadow-sm"
+              className="inline-flex items-center gap-2 cursor-pointer text-slate-500  hover:text-slate-900 transition hover:shadow-md px-3 py-1.5 rounded-full text-sm font-medium shadow-sm"
             >
-              <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-white shadow-sm border border-emerald-100">
+              <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-white shadow-sm border border-slate-100">
                 <svg
                   className="h-3.5 w-3.5"
                   viewBox="0 0 20 20"
@@ -242,7 +242,7 @@ export default function ForgotPasswordPage() {
                     className={`w-full px-4 py-2.5 border rounded-lg focus:outline-none focus:ring-2 focus:border-transparent disabled:bg-gray-50 disabled:cursor-not-allowed text-gray-900 placeholder-gray-400 transition-colors ${
                       error && !isValidEmail(email) && email
                         ? "border-red-300 focus:ring-red-500"
-                        : "border-gray-300 focus:ring-emerald-500"
+                        : "border-gray-300 focus:ring-blue-500"
                     }`}
                     required
                   />
@@ -293,7 +293,7 @@ export default function ForgotPasswordPage() {
               <button
                 type="submit"
                 disabled={isLoading || !email.trim()}
-                className="w-full bg-emerald-600 text-white font-medium py-2.5 rounded-lg hover:bg-emerald-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed mt-6"
+                className="cursor-pointer w-full bg-emerald-600 text-white font-medium py-2.5 rounded-lg hover:bg-emerald-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed mt-6"
               >
                 {isLoading ? (
                   <span className="flex items-center justify-center gap-2">
@@ -329,7 +329,7 @@ export default function ForgotPasswordPage() {
                   <button
                     type="button"
                     onClick={() => router.push("/login")}
-                    className="text-emerald-600 hover:text-emerald-700 font-medium"
+                    className="cursor-pointer font-medium text-blue-700 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 transition"
                   >
                     Sign in
                   </button>

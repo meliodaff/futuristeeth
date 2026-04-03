@@ -68,9 +68,9 @@ export default function LoginPage() {
             <button
               type="button"
               onClick={() => router.push("/")}
-              className="inline-flex items-center gap-2  hover:text-gray-800  hover:bg-gray-100 px-3 py-1.5 rounded-full text-sm font-medium transition-colors shadow-sm"
+              className="inline-flex items-center gap-2 cursor-pointer text-slate-500  hover:text-slate-900 px-3 py-1.5 rounded-full text-sm font-medium transition shadow-sm hover:shadow-md"
             >
-              <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-white shadow-sm border border-emerald-100">
+              <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-white shadow-sm border border-slate-100">
                 <svg
                   className="h-3.5 w-3.5"
                   viewBox="0 0 20 20"
@@ -106,7 +106,7 @@ export default function LoginPage() {
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
                 disabled={isLoading}
-                className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent disabled:bg-gray-50 disabled:cursor-not-allowed text-gray-900 placeholder-gray-400"
+                className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-50 disabled:cursor-not-allowed text-gray-900 placeholder-gray-400"
                 required
               />
             </div>
@@ -131,14 +131,14 @@ export default function LoginPage() {
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
                   disabled={isLoading}
-                  className="w-full px-4 py-2.5 pr-12 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent disabled:bg-gray-50 disabled:cursor-not-allowed text-gray-900 placeholder-gray-400"
+                  className="w-full px-4 py-2.5 pr-12 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent disabled:bg-gray-50 disabled:cursor-not-allowed text-gray-900 placeholder-gray-400"
                   required
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   disabled={isLoading}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 disabled:cursor-not-allowed transition-colors"
+                  className="cursor-pointer absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 disabled:cursor-not-allowed transition-colors"
                 >
                   {showPassword ? (
                     <IoEyeOff className="w-5 h-5" />
@@ -160,7 +160,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full bg-emerald-600 text-white font-medium py-2.5 rounded-lg hover:bg-emerald-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed mt-2"
+              className="cursor-pointer w-full bg-emerald-600 text-white font-medium py-2.5 rounded-lg hover:bg-emerald-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed mt-2"
             >
               {isLoading ? "Signing in..." : "Sign In"}
             </button>
@@ -173,7 +173,7 @@ export default function LoginPage() {
               <button
                 type="button"
                 onClick={() => router.push("/signup")}
-                className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-linear-to-r from-blue-500 to-indigo-500 text-white font-semibold shadow-md shadow-blue-600/20 hover:from-blue-700 hover:to-indigo-700 hover:shadow-lg hover:shadow-blue-600/25 transition-all"
+                className="cursor-pointer w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-linear-to-r from-blue-500 to-indigo-500 text-white font-semibold shadow-md shadow-blue-600/20 hover:from-blue-700 hover:to-indigo-700 hover:shadow-lg hover:shadow-blue-600/25 transition-all"
               >
                 <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-white/20">
                   <svg

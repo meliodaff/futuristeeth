@@ -3,10 +3,7 @@
 import { useState, useEffect } from "react";
 import { IoEye, IoEyeOff } from "react-icons/io5";
 import { FaFacebook } from "react-icons/fa";
-import {
-  getProvinces,
-  getCitiesByProvince,
-} from "@/lib/data/philippines";
+import { getProvinces, getCitiesByProvince } from "@/lib/data/philippines";
 import { FormState } from "./types";
 import ErrorAlert from "./ErrorAlert";
 import PasswordValidation from "./PasswordValidation";
@@ -17,7 +14,9 @@ interface DetailsStepProps {
   isLoading: boolean;
   error: string;
   fieldErrors: FieldErrors;
-  onInputChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void;
+  onInputChange: (
+    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
+  ) => void;
   onSubmit: () => void;
 }
 
@@ -26,7 +25,11 @@ function FieldError({ message }: { message?: string }) {
   if (!message) return null;
   return (
     <p className="mt-1 text-xs text-red-500 flex items-center gap-1">
-      <svg className="w-3 h-3 flex-shrink-0" viewBox="0 0 20 20" fill="currentColor">
+      <svg
+        className="w-3 h-3 flex-shrink-0"
+        viewBox="0 0 20 20"
+        fill="currentColor"
+      >
         <path
           fillRule="evenodd"
           d="M10 18a8 8 0 100-16 8 8 0 000 16zm-.75-11.25a.75.75 0 011.5
@@ -43,7 +46,7 @@ export default function DetailsStep({
   formData,
   isLoading,
   error,
-  fieldErrors = {},        // ← FIX 1: default to empty object so it's never undefined
+  fieldErrors = {}, // ← FIX 1: default to empty object so it's never undefined
   onInputChange,
   onSubmit,
 }: DetailsStepProps) {
@@ -76,7 +79,7 @@ export default function DetailsStep({
       "w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 disabled:bg-gray-100 transition-colors",
       hasError
         ? "border-red-400 bg-red-50 focus:ring-red-300"
-        : "border-gray-300 focus:ring-emerald-500",
+        : "border-gray-300 focus:ring-blue-500",
     ].join(" ");
   };
 
@@ -166,7 +169,8 @@ export default function DetailsStep({
           <FieldError message={fieldErrors.phone} />
         ) : (
           <p className="text-xs text-gray-500 mt-1">
-            Enter 11-digit Philippine mobile number starting with 09<br />
+            Enter 11-digit Philippine mobile number starting with 09
+            <br />
             (e.g. 09171234567 or 09712345678)
           </p>
         )}
@@ -370,7 +374,8 @@ export default function DetailsStep({
           <FieldError message={fieldErrors.facebookLink} />
         ) : (
           <p className="text-xs text-gray-500 mt-1">
-            Must be a valid Facebook URL (e.g. https://www.facebook.com/yourname)
+            Must be a valid Facebook URL (e.g.
+            https://www.facebook.com/yourname)
           </p>
         )}
       </div>
