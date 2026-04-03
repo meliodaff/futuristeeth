@@ -13,6 +13,13 @@ type OutstandingBillRow = {
   days_old: number;
 };
 
+const capitalizeFirstLetter = (value?: string | null) => {
+  if (!value) return "";
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+  return trimmed.charAt(0).toUpperCase() + trimmed.slice(1).toLowerCase();
+};
+
 const OUTSTANDING_BILLS_TTL_MS = 60_000;
 const outstandingBillsCache = new Map<
   string,
@@ -42,14 +49,15 @@ export default async function OutstandingBillsSection() {
     .order("issued_at", { ascending: false })
     .limit(5);
 
-  console.log(outstandingBillsData);
-
   const billsList: OutstandingBillRow[] = (outstandingBillsData || []).map(
     (bill: any) => ({
       bill_id: bill.bill_id,
       display_id: bill.display_id,
       patient_name:
-        [bill.patients?.first_name, bill.patients?.last_name]
+        [
+          capitalizeFirstLetter(bill.patients?.first_name),
+          capitalizeFirstLetter(bill.patients?.last_name),
+        ]
           .filter(Boolean)
           .join(" ") || "Unknown Patient",
       appointment_type: bill.appointments?.type || "Appointment",
