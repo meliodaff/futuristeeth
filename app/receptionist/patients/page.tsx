@@ -15,6 +15,13 @@ type PatientRow = {
   created_at?: string | null;
 };
 
+const PATIENTS_CACHE_TTL_MS = 60_000;
+const patientsCache = new Map<
+  string,
+  { expiresAt: number; data: PatientRow[] }
+>();
+const patientsRequestInFlight = new Map<string, Promise<PatientRow[]>>();
+
 const getPatientName = (patient: PatientRow) => {
   if (patient.patient_name) return patient.patient_name;
   const parts = [patient.first_name, patient.middle_name, patient.last_name]
@@ -38,12 +45,62 @@ const formatDate = (value?: string | null) => {
 export default async function ReceptionistPatientsPage() {
   const supabase = await createServerSupabaseClient();
 
-  const { data, error } = await supabase
-    .from("patients")
-    .select("*")
-    .order("created_at", { ascending: false });
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
-  const patients = ((data as PatientRow[] | null) ?? []).map((patient) => ({
+  const cacheKey = `receptionist-patients|${user?.id || "anonymous"}`;
+  const now = Date.now();
+  const cachedPatients = patientsCache.get(cacheKey);
+
+  let data: PatientRow[] = [];
+  let errorMessage: string | null = null;
+
+  if (cachedPatients && cachedPatients.expiresAt > now) {
+    data = cachedPatients.data;
+  } else {
+    if (!patientsRequestInFlight.has(cacheKey)) {
+      const request = (async () => {
+        const { data: freshData, error } = await supabase
+          .from("patients")
+          .select("*")
+          .order("created_at", { ascending: false });
+
+        if (error) {
+          throw error;
+        }
+
+        return (freshData as PatientRow[] | null) ?? [];
+      })();
+
+      patientsRequestInFlight.set(cacheKey, request);
+      request.finally(() => {
+        patientsRequestInFlight.delete(cacheKey);
+      });
+    }
+
+    try {
+      data = await patientsRequestInFlight.get(cacheKey)!;
+      patientsCache.set(cacheKey, {
+        expiresAt: Date.now() + PATIENTS_CACHE_TTL_MS,
+        data,
+      });
+
+      if (patientsCache.size > 200) {
+        for (const [key, value] of patientsCache.entries()) {
+          if (value.expiresAt <= Date.now()) {
+            patientsCache.delete(key);
+          }
+        }
+      }
+    } catch (error) {
+      errorMessage =
+        error instanceof Error ? error.message : "Failed to load patients.";
+      data = cachedPatients?.data ?? [];
+    }
+  }
+
+  const patients = data.map((patient) => ({
     ...patient,
     _id: patient.patient_id || patient.id || "",
     _displayId: patient.display_id || "",
@@ -62,9 +119,9 @@ export default async function ReceptionistPatientsPage() {
         </p>
       </div>
 
-      {error && (
+      {errorMessage && (
         <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-sm text-red-700">
-          Failed to load patients: {error.message}
+          Failed to load patients: {errorMessage}
         </div>
       )}
 

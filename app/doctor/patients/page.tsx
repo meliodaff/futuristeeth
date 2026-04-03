@@ -20,6 +20,7 @@ const patientsCache = new Map<
   string,
   { expiresAt: number; data: PatientRow[] }
 >();
+const patientsRequestInFlight = new Map<string, Promise<PatientRow[]>>();
 
 const getPatientName = (patient: PatientRow) => {
   if (patient.patient_name) return patient.patient_name;
@@ -53,24 +54,37 @@ export default async function ProfilePage() {
   } = await supabase.auth.getUser();
 
   const cacheKey = `doctor-patients|${user?.id || "anonymous"}`;
+  const now = Date.now();
   const cachedPatients = patientsCache.get(cacheKey);
 
   let data: PatientRow[] | null = null;
   let errorMessage: string | null = null;
 
-  if (cachedPatients && cachedPatients.expiresAt > Date.now()) {
+  if (cachedPatients && cachedPatients.expiresAt > now) {
     data = cachedPatients.data;
   } else {
-    const { data: freshData, error } = await supabase
-      .from("patients")
-      .select("*")
-      .order("created_at", { ascending: false });
+    if (!patientsRequestInFlight.has(cacheKey)) {
+      const request = (async () => {
+        const { data: freshData, error } = await supabase
+          .from("patients")
+          .select("*")
+          .order("created_at", { ascending: false });
 
-    if (error) {
-      errorMessage = error.message;
-      data = [];
-    } else {
-      data = (freshData as PatientRow[] | null) ?? [];
+        if (error) {
+          throw error;
+        }
+
+        return (freshData as PatientRow[] | null) ?? [];
+      })();
+
+      patientsRequestInFlight.set(cacheKey, request);
+      request.finally(() => {
+        patientsRequestInFlight.delete(cacheKey);
+      });
+    }
+
+    try {
+      data = await patientsRequestInFlight.get(cacheKey)!;
       patientsCache.set(cacheKey, {
         expiresAt: Date.now() + PATIENTS_CACHE_TTL_MS,
         data,
@@ -83,6 +97,10 @@ export default async function ProfilePage() {
           }
         }
       }
+    } catch (error) {
+      errorMessage =
+        error instanceof Error ? error.message : "Failed to load patients.";
+      data = cachedPatients?.data ?? [];
     }
   }
 
