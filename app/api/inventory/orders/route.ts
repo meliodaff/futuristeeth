@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import type { InventoryPurchaseOrderItem } from "@/lib/types/inventory";
 
 export async function GET(request: NextRequest) {
   try {
@@ -194,10 +195,14 @@ export async function PATCH(request: NextRequest) {
     }
 
     // Create transactions and update stock for each explicitly received item.
-    const items = poData.items || [];
+    const items: InventoryPurchaseOrderItem[] = poData.items || [];
     const receivedItemsMap = new Map<
       string,
-      { quantity_received: number; lot_number?: string | null; expiry_date?: string | null }
+      {
+        quantity_received: number;
+        lot_number?: string | null;
+        expiry_date?: string | null;
+      }
     >();
 
     if (Array.isArray(received_items)) {
@@ -338,7 +343,8 @@ export async function PATCH(request: NextRequest) {
 
       // Update order-item received quantity
       if (item.order_item_id) {
-        const nextReceived = Number(item.quantity_received || 0) + quantityToAdd;
+        const nextReceived =
+          Number(item.quantity_received || 0) + quantityToAdd;
         const { error: poItemUpdateError } = await supabase
           .from("inventory_purchase_order_items")
           .update({ quantity_received: nextReceived })
@@ -369,8 +375,10 @@ export async function PATCH(request: NextRequest) {
         const { error: batchUpdateError } = await supabase
           .from("inventory_stock_batches")
           .update({
-            quantity_received: (existingBatch.quantity_received || 0) + quantityToAdd,
-            quantity_remaining: (existingBatch.quantity_remaining || 0) + quantityToAdd,
+            quantity_received:
+              (existingBatch.quantity_received || 0) + quantityToAdd,
+            quantity_remaining:
+              (existingBatch.quantity_remaining || 0) + quantityToAdd,
             updated_at: new Date().toISOString(),
           })
           .eq("batch_id", existingBatch.batch_id);
@@ -421,7 +429,8 @@ export async function PATCH(request: NextRequest) {
       const appliedQty = override ? Number(override.quantity_received || 0) : 0;
       return {
         quantity_ordered: Number(item.quantity_ordered || 0),
-        quantity_received: Number(item.quantity_received || 0) + Math.max(appliedQty, 0),
+        quantity_received:
+          Number(item.quantity_received || 0) + Math.max(appliedQty, 0),
       };
     });
 
