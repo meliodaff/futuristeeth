@@ -42,7 +42,10 @@ type Theme = {
 };
 
 const PATIENTS_CACHE_TTL_MS = 60_000;
-const patientsCache = new Map<string, { expiresAt: number; data: PatientView[] }>();
+const patientsCache = new Map<
+  string,
+  { expiresAt: number; data: PatientView[] }
+>();
 const patientsRequestInFlight = new Map<string, Promise<PatientView[]>>();
 
 function getPatientName(patient: PatientRow) {
@@ -194,7 +197,9 @@ export default function PatientsPageClient({
       </div>
 
       {errorMessage && (
-        <div className={theme.errorClassName}>{`Failed to load patients: ${errorMessage}`}</div>
+        <div
+          className={theme.errorClassName}
+        >{`Failed to load patients: ${errorMessage}`}</div>
       )}
 
       <div className={theme.containerClassName}>
@@ -234,7 +239,10 @@ export default function PatientsPageClient({
                       >
                         <td className={`p-0 text-sm ${theme.cellClassName}`}>
                           {patient._id ? (
-                            <Link href={profileHref} className={theme.linkClassName}>
+                            <Link
+                              href={profileHref}
+                              className={theme.linkClassName}
+                            >
                               {patient._displayId || "-"}
                             </Link>
                           ) : (
@@ -243,7 +251,9 @@ export default function PatientsPageClient({
                             </span>
                           )}
                         </td>
-                        <td className={`p-0 text-sm ${theme.nameCellClassName}`}>
+                        <td
+                          className={`p-0 text-sm ${theme.nameCellClassName}`}
+                        >
                           {patient._id ? (
                             <Link
                               href={profileHref}
@@ -259,7 +269,10 @@ export default function PatientsPageClient({
                         </td>
                         <td className={`p-0 text-sm ${theme.cellClassName}`}>
                           {patient._id ? (
-                            <Link href={profileHref} className={theme.linkClassName}>
+                            <Link
+                              href={profileHref}
+                              className={theme.linkClassName}
+                            >
                               {patient._contact}
                             </Link>
                           ) : (
@@ -270,7 +283,10 @@ export default function PatientsPageClient({
                         </td>
                         <td className={`p-0 text-sm ${theme.cellClassName}`}>
                           {patient._id ? (
-                            <Link href={profileHref} className={theme.linkClassName}>
+                            <Link
+                              href={profileHref}
+                              className={theme.linkClassName}
+                            >
                               {patient.email || "-"}
                             </Link>
                           ) : (
@@ -281,7 +297,10 @@ export default function PatientsPageClient({
                         </td>
                         <td className={`p-0 text-sm ${theme.cellClassName}`}>
                           {patient._id ? (
-                            <Link href={profileHref} className={theme.linkClassName}>
+                            <Link
+                              href={profileHref}
+                              className={theme.linkClassName}
+                            >
                               {formatDate(patient.created_at)}
                             </Link>
                           ) : (
