@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import toast from "react-hot-toast";
 import type { InventoryLocation, PurchaseOrder, ReceiveTransaction } from "./types";
 
 export default function PurchaseOrdersView({
@@ -389,6 +390,7 @@ export default function PurchaseOrdersView({
                     const payload = await response.json();
                     if (!response.ok || !payload.success) {
                       setReceiveError(payload.error || "Failed to receive purchase order.");
+                      toast.error(payload.error || "Failed to receive purchase order.");
                       setIsReceiving(false);
                       return;
                     }
@@ -403,8 +405,10 @@ export default function PurchaseOrdersView({
                       transactions,
                     );
                     setSelectedOrder(null);
+                    toast.success("Purchase order received and stock updated.");
                   } catch {
                     setReceiveError("Failed to reach server. Please try again.");
+                    toast.error("Failed to reach server. Please try again.");
                   } finally {
                     setIsReceiving(false);
                   }

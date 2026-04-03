@@ -2,11 +2,13 @@
 
 import { useMemo, useState } from "react";
 import { FaBox, FaHistory, FaTruck, FaWarehouse } from "react-icons/fa";
+import toast from "react-hot-toast";
 import InventoryItemsView from "./InventoryItemsView";
 import PurchaseOrdersView from "./PurchaseOrdersView";
 import StockLevelsView from "./StockLevelsView";
 import SuppliersView from "./SuppliersView";
 import type {
+  InventoryCategory,
   InventoryLocation,
   InventoryItem,
   PurchaseOrder,
@@ -40,6 +42,7 @@ type Props = {
   items: InventoryItem[];
   stock: StockItem[];
   suppliers: Supplier[];
+  categories: InventoryCategory[];
   purchaseOrders: PurchaseOrder[];
   locations: InventoryLocation[];
 };
@@ -49,25 +52,61 @@ export default function InventoryDashboardClient({
   items,
   stock,
   suppliers,
+  categories,
   purchaseOrders,
   locations,
 }: Props) {
   const [activeTab, setActiveTab] = useState<Tab>(initialTab);
+  const [itemsState, setItemsState] = useState<InventoryItem[]>(items);
   const [stockState, setStockState] = useState<StockItem[]>(stock);
   const [purchaseOrdersState, setPurchaseOrdersState] =
     useState<PurchaseOrder[]>(purchaseOrders);
+  const [isCreateItemOpen, setIsCreateItemOpen] = useState(false);
+  const [isCreatePOpen, setIsCreatePOpen] = useState(false);
+  const [isSavingItem, setIsSavingItem] = useState(false);
+  const [isSavingPO, setIsSavingPO] = useState(false);
+  const [itemError, setItemError] = useState("");
+  const [poError, setPoError] = useState("");
+
+  const [itemForm, setItemForm] = useState({
+    item_name: "",
+    category_id: "",
+    sku: "",
+    unit_of_measure: "pcs",
+    reorder_level: "10",
+    reorder_quantity: "50",
+    unit_cost: "",
+    preferred_supplier_id: "",
+    notes: "",
+  });
+
+  const [poForm, setPoForm] = useState<{
+    supplier_id: string;
+    expected_delivery_date: string;
+    notes: string;
+    items: Array<{
+      item_id: string;
+      quantity_ordered: string;
+      unit_price: string;
+    }>;
+  }>({
+    supplier_id: "",
+    expected_delivery_date: "",
+    notes: "",
+    items: [{ item_id: "", quantity_ordered: "1", unit_price: "" }],
+  });
 
   const lowStockItems = useMemo(() => {
-    return items.filter((item) => {
+    return itemsState.filter((item) => {
       const totalStock = stockState
         .filter((entry) => entry.item_id === item.item_id)
         .reduce((sum, entry) => sum + (entry.quantity_available || 0), 0);
 
       return totalStock <= (item.reorder_level || 10);
     });
-  }, [items, stockState]);
+  }, [itemsState, stockState]);
 
-  const totalItems = items.length;
+  const totalItems = itemsState.length;
   const totalSuppliers = suppliers.length;
   const pendingOrders = purchaseOrdersState.filter(
     (po) => po.status === "pending" || po.status === "ordered",
@@ -125,8 +164,9 @@ export default function InventoryDashboardClient({
         </div>
       )}
 
-      <div className="border-b border-slate-200">
-        <div className="flex gap-2 overflow-x-auto">
+      <div className="border-b border-slate-200 pb-2">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex gap-2 overflow-x-auto">
           {tabs.map((tab) => (
             <button
               key={tab.id}
@@ -142,17 +182,46 @@ export default function InventoryDashboardClient({
               {tab.label}
             </button>
           ))}
+          </div>
+
+          <div className="shrink-0">
+            {activeTab === "items" && (
+              <button
+                type="button"
+                onClick={() => {
+                  setItemError("");
+                  setIsCreateItemOpen(true);
+                }}
+                className="rounded-md bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700"
+              >
+                Add Item
+              </button>
+            )}
+
+            {activeTab === "orders" && (
+              <button
+                type="button"
+                onClick={() => {
+                  setPoError("");
+                  setIsCreatePOpen(true);
+                }}
+                className="rounded-md bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700"
+              >
+                Create Purchase Order
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
       <div>
         {activeTab === "items" && (
-          <InventoryItemsView items={items} stock={stockState} />
+          <InventoryItemsView items={itemsState} stock={stockState} />
         )}
         {activeTab === "stock" && (
           <StockLevelsView
             stock={stockState}
-            items={items}
+            items={itemsState}
             onStockUpdated={(stockId, newQuantityOnHand) => {
               setStockState((prev) =>
                 prev.map((entry) => {
@@ -228,7 +297,9 @@ export default function InventoryDashboardClient({
                     (tx) => !existingKeys.has(`${tx.item_id}:${tx.location_id}`),
                   )
                   .map((tx) => {
-                    const itemInfo = items.find((item) => item.item_id === tx.item_id);
+                    const itemInfo = itemsState.find(
+                      (item) => item.item_id === tx.item_id,
+                    );
                     const locationInfo = locations.find(
                       (location) => location.location_id === tx.location_id,
                     );
@@ -262,6 +333,603 @@ export default function InventoryDashboardClient({
           />
         )}
       </div>
+
+      {isCreateItemOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+          <div className="w-full max-w-2xl rounded-lg border border-slate-200 bg-white p-4 shadow-lg">
+            <h3 className="text-lg font-semibold text-slate-900">Add Inventory Item</h3>
+
+            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Item Name
+                </label>
+                <input
+                  type="text"
+                  value={itemForm.item_name}
+                  onChange={(e) =>
+                    setItemForm((prev) => ({ ...prev, item_name: e.target.value }))
+                  }
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Category
+                </label>
+                <select
+                  value={itemForm.category_id}
+                  onChange={(e) =>
+                    setItemForm((prev) => ({ ...prev, category_id: e.target.value }))
+                  }
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                >
+                  <option value="">Select category</option>
+                  {categories.map((category) => (
+                    <option key={category.category_id} value={category.category_id}>
+                      {category.category_name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  SKU
+                </label>
+                <input
+                  type="text"
+                  value={itemForm.sku}
+                  onChange={(e) =>
+                    setItemForm((prev) => ({ ...prev, sku: e.target.value }))
+                  }
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Unit of Measure
+                </label>
+                <select
+                  value={itemForm.unit_of_measure}
+                  onChange={(e) =>
+                    setItemForm((prev) => ({ ...prev, unit_of_measure: e.target.value }))
+                  }
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                >
+                  <option value="pcs">Pieces (pcs)</option>
+                  <option value="box">Box</option>
+                  <option value="pack">Pack</option>
+                  <option value="set">Set</option>
+                  <option value="pair">Pair</option>
+                  <option value="bottle">Bottle</option>
+                  <option value="vial">Vial</option>
+                  <option value="tube">Tube</option>
+                  <option value="syringe">Syringe</option>
+                  <option value="ml">Milliliter (mL)</option>
+                  <option value="l">Liter (L)</option>
+                  <option value="g">Gram (g)</option>
+                  <option value="kg">Kilogram (kg)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Reorder Level
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  value={itemForm.reorder_level}
+                  onChange={(e) =>
+                    setItemForm((prev) => ({ ...prev, reorder_level: e.target.value }))
+                  }
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Reorder Quantity
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  value={itemForm.reorder_quantity}
+                  onChange={(e) =>
+                    setItemForm((prev) => ({ ...prev, reorder_quantity: e.target.value }))
+                  }
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Unit Cost (PHP)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={itemForm.unit_cost}
+                  onChange={(e) =>
+                    setItemForm((prev) => ({ ...prev, unit_cost: e.target.value }))
+                  }
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Preferred Supplier
+                </label>
+                <select
+                  value={itemForm.preferred_supplier_id}
+                  onChange={(e) =>
+                    setItemForm((prev) => ({ ...prev, preferred_supplier_id: e.target.value }))
+                  }
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                >
+                  <option value="">Select supplier</option>
+                  {suppliers.map((supplier) => (
+                    <option key={supplier.supplier_id} value={supplier.supplier_id}>
+                      {supplier.supplier_name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Notes
+                </label>
+                <textarea
+                  rows={3}
+                  value={itemForm.notes}
+                  onChange={(e) =>
+                    setItemForm((prev) => ({ ...prev, notes: e.target.value }))
+                  }
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                />
+              </div>
+            </div>
+
+            {itemError && <p className="mt-3 text-sm font-medium text-red-700">{itemError}</p>}
+
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (isSavingItem) return;
+                  setIsCreateItemOpen(false);
+                }}
+                className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isSavingItem}
+                onClick={async () => {
+                  if (!itemForm.item_name.trim() || !itemForm.category_id) {
+                    setItemError("Item name and category are required.");
+                    return;
+                  }
+
+                  setIsSavingItem(true);
+                  setItemError("");
+
+                  const reorderLevel = Number(itemForm.reorder_level || "0");
+                  const reorderQuantity = Number(itemForm.reorder_quantity || "0");
+                  const unitCost = itemForm.unit_cost ? Number(itemForm.unit_cost) : null;
+
+                  try {
+                    const response = await fetch("/api/inventory/items", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        item_name: itemForm.item_name.trim(),
+                        category_id: itemForm.category_id,
+                        sku: itemForm.sku.trim() || null,
+                        unit_of_measure: itemForm.unit_of_measure.trim() || null,
+                        reorder_level: Number.isFinite(reorderLevel) && reorderLevel > 0 ? reorderLevel : null,
+                        reorder_quantity:
+                          Number.isFinite(reorderQuantity) && reorderQuantity > 0 ? reorderQuantity : null,
+                        unit_cost: unitCost,
+                        preferred_supplier_id: itemForm.preferred_supplier_id || null,
+                        notes: itemForm.notes.trim() || null,
+                      }),
+                    });
+
+                    const payload = await response.json();
+                    if (!response.ok || !payload.success) {
+                      setItemError(payload.error || "Failed to create item.");
+                      toast.error(payload.error || "Failed to create item.");
+                      setIsSavingItem(false);
+                      return;
+                    }
+
+                    const created = payload.data as InventoryItem;
+                    const category = categories.find(
+                      (entry) => entry.category_id === itemForm.category_id,
+                    );
+
+                    setItemsState((prev) => [
+                      {
+                        ...created,
+                        category_id: itemForm.category_id,
+                        category: category
+                          ? { category_name: category.category_name }
+                          : created.category,
+                      },
+                      ...prev,
+                    ]);
+
+                    setIsCreateItemOpen(false);
+                    toast.success("Inventory item added successfully.");
+                    setItemForm({
+                      item_name: "",
+                      category_id: "",
+                      sku: "",
+                      unit_of_measure: "pcs",
+                      reorder_level: "10",
+                      reorder_quantity: "50",
+                      unit_cost: "",
+                      preferred_supplier_id: "",
+                      notes: "",
+                    });
+                  } catch {
+                    setItemError("Failed to reach server. Please try again.");
+                    toast.error("Failed to reach server. Please try again.");
+                  } finally {
+                    setIsSavingItem(false);
+                  }
+                }}
+                className="rounded-md bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isSavingItem ? "Saving..." : "Save Item"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {isCreatePOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+          <div className="w-full max-w-4xl rounded-lg border border-slate-200 bg-white p-4 shadow-lg">
+            <h3 className="text-lg font-semibold text-slate-900">Create Purchase Order</h3>
+
+            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Supplier
+                </label>
+                <select
+                  value={poForm.supplier_id}
+                  onChange={(e) =>
+                    setPoForm((prev) => ({ ...prev, supplier_id: e.target.value }))
+                  }
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                >
+                  <option value="">Select supplier</option>
+                  {suppliers.map((supplier) => (
+                    <option key={supplier.supplier_id} value={supplier.supplier_id}>
+                      {supplier.supplier_name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Expected Delivery Date
+                </label>
+                <input
+                  type="date"
+                  value={poForm.expected_delivery_date}
+                  onChange={(e) =>
+                    setPoForm((prev) => ({ ...prev, expected_delivery_date: e.target.value }))
+                  }
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Notes
+                </label>
+                <textarea
+                  rows={2}
+                  value={poForm.notes}
+                  onChange={(e) =>
+                    setPoForm((prev) => ({ ...prev, notes: e.target.value }))
+                  }
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                />
+              </div>
+            </div>
+
+            <div className="mt-4 overflow-x-auto rounded-md border border-slate-200">
+              <table className="w-full min-w-200">
+                <thead className="border-b border-slate-200 bg-slate-50">
+                  <tr>
+                    <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">Item</th>
+                    <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">Qty</th>
+                    <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">Unit Price</th>
+                    <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">Line Total</th>
+                    <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {poForm.items.map((row, index) => {
+                    const qty = Number(row.quantity_ordered || "0");
+                    const unitPrice = Number(row.unit_price || "0");
+                    const lineTotal = Number.isFinite(qty) && Number.isFinite(unitPrice) ? qty * unitPrice : 0;
+
+                    return (
+                      <tr key={`row-${index}`} className="border-b border-slate-100 last:border-b-0">
+                        <td className="px-3 py-2">
+                          <select
+                            value={row.item_id}
+                            onChange={(e) =>
+                              setPoForm((prev) => ({
+                                ...prev,
+                                items: prev.items.map((entry, entryIndex) =>
+                                  entryIndex === index
+                                    ? {
+                                        ...entry,
+                                        item_id: e.target.value,
+                                        unit_price:
+                                          entry.unit_price ||
+                                          String(
+                                            itemsState.find((item) => item.item_id === e.target.value)
+                                              ?.unit_cost || "",
+                                          ),
+                                      }
+                                    : entry,
+                                ),
+                              }))
+                            }
+                            className="w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                          >
+                            <option value="">Select item</option>
+                            {itemsState.map((item) => (
+                              <option key={item.item_id} value={item.item_id}>
+                                {item.item_name}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                        <td className="px-3 py-2">
+                          <input
+                            type="number"
+                            min={1}
+                            value={row.quantity_ordered}
+                            onChange={(e) =>
+                              setPoForm((prev) => ({
+                                ...prev,
+                                items: prev.items.map((entry, entryIndex) =>
+                                  entryIndex === index
+                                    ? { ...entry, quantity_ordered: e.target.value }
+                                    : entry,
+                                ),
+                              }))
+                            }
+                            className="w-24 rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                          />
+                        </td>
+                        <td className="px-3 py-2">
+                          <input
+                            type="number"
+                            min={0}
+                            step="0.01"
+                            value={row.unit_price}
+                            onChange={(e) =>
+                              setPoForm((prev) => ({
+                                ...prev,
+                                items: prev.items.map((entry, entryIndex) =>
+                                  entryIndex === index
+                                    ? { ...entry, unit_price: e.target.value }
+                                    : entry,
+                                ),
+                              }))
+                            }
+                            className="w-28 rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-800 outline-none focus:border-emerald-500"
+                          />
+                        </td>
+                        <td className="px-3 py-2 text-sm font-medium text-slate-700">
+                          PHP {lineTotal.toFixed(2)}
+                        </td>
+                        <td className="px-3 py-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPoForm((prev) => ({
+                                ...prev,
+                                items:
+                                  prev.items.length > 1
+                                    ? prev.items.filter((_, entryIndex) => entryIndex !== index)
+                                    : prev.items,
+                              }))
+                            }
+                            className="rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-700 hover:bg-slate-50"
+                          >
+                            Remove
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="mt-3 flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() =>
+                  setPoForm((prev) => ({
+                    ...prev,
+                    items: [
+                      ...prev.items,
+                      { item_id: "", quantity_ordered: "1", unit_price: "" },
+                    ],
+                  }))
+                }
+                className="rounded-md border border-emerald-300 px-3 py-1.5 text-sm font-medium text-emerald-700 hover:bg-emerald-50"
+              >
+                Add Line Item
+              </button>
+
+              <p className="text-sm font-semibold text-slate-800">
+                Total: PHP{" "}
+                {poForm.items
+                  .reduce((sum, row) => {
+                    const qty = Number(row.quantity_ordered || "0");
+                    const unitPrice = Number(row.unit_price || "0");
+                    if (!Number.isFinite(qty) || !Number.isFinite(unitPrice)) return sum;
+                    return sum + qty * unitPrice;
+                  }, 0)
+                  .toFixed(2)}
+              </p>
+            </div>
+
+            {poError && <p className="mt-3 text-sm font-medium text-red-700">{poError}</p>}
+
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (isSavingPO) return;
+                  setIsCreatePOpen(false);
+                }}
+                className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isSavingPO}
+                onClick={async () => {
+                  if (!poForm.supplier_id) {
+                    setPoError("Supplier is required.");
+                    return;
+                  }
+
+                  const lines = poForm.items
+                    .map((row) => ({
+                      item_id: row.item_id,
+                      quantity_ordered: Number(row.quantity_ordered || "0"),
+                      unit_price: Number(row.unit_price || "0"),
+                    }))
+                    .filter(
+                      (row) =>
+                        row.item_id &&
+                        Number.isFinite(row.quantity_ordered) &&
+                        row.quantity_ordered > 0 &&
+                        Number.isFinite(row.unit_price) &&
+                        row.unit_price >= 0,
+                    );
+
+                  if (lines.length === 0) {
+                    setPoError("Add at least one valid line item.");
+                    return;
+                  }
+
+                  setIsSavingPO(true);
+                  setPoError("");
+
+                  try {
+                    const response = await fetch("/api/inventory/orders", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        supplier_id: poForm.supplier_id,
+                        expected_delivery_date: poForm.expected_delivery_date || null,
+                        items: lines,
+                        notes: poForm.notes.trim() || null,
+                      }),
+                    });
+
+                    const payload = await response.json();
+                    if (!response.ok || !payload.success) {
+                      setPoError(payload.error || "Failed to create purchase order.");
+                      toast.error(payload.error || "Failed to create purchase order.");
+                      setIsSavingPO(false);
+                      return;
+                    }
+
+                    const nowIso = new Date().toISOString();
+                    const supplier = suppliers.find(
+                      (entry) => entry.supplier_id === poForm.supplier_id,
+                    );
+
+                    const createdOrder: PurchaseOrder = {
+                      order_id: payload.data?.order_id || `local-po-${Date.now()}`,
+                      display_id: payload.data?.display_id || "Pending ID",
+                      status: payload.data?.status || "pending",
+                      order_date: payload.data?.order_date || nowIso,
+                      expected_delivery_date: poForm.expected_delivery_date || null,
+                      actual_delivery_date: null,
+                      total_amount:
+                        payload.data?.total_amount ||
+                        lines.reduce(
+                          (sum: number, line: { quantity_ordered: number; unit_price: number }) =>
+                            sum + line.quantity_ordered * line.unit_price,
+                          0,
+                        ),
+                      supplier: supplier
+                        ? {
+                            supplier_name: supplier.supplier_name,
+                            display_id: supplier.display_id,
+                          }
+                        : null,
+                      items: lines.map((line, index) => {
+                        const item = itemsState.find(
+                          (entry) => entry.item_id === line.item_id,
+                        );
+                        return {
+                          order_item_id: `local-order-item-${Date.now()}-${index}`,
+                          item_id: line.item_id,
+                          quantity_ordered: line.quantity_ordered,
+                          quantity_received: 0,
+                          unit_price: line.unit_price,
+                          item: item
+                            ? {
+                                item_name: item.item_name,
+                                display_id: item.display_id,
+                              }
+                            : null,
+                        };
+                      }),
+                    };
+
+                    setPurchaseOrdersState((prev) => [createdOrder, ...prev]);
+                    setIsCreatePOpen(false);
+                    toast.success("Purchase order created successfully.");
+                    setPoForm({
+                      supplier_id: "",
+                      expected_delivery_date: "",
+                      notes: "",
+                      items: [{ item_id: "", quantity_ordered: "1", unit_price: "" }],
+                    });
+                  } catch {
+                    setPoError("Failed to reach server. Please try again.");
+                    toast.error("Failed to reach server. Please try again.");
+                  } finally {
+                    setIsSavingPO(false);
+                  }
+                }}
+                className="rounded-md bg-emerald-600 px-3 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isSavingPO ? "Saving..." : "Save Purchase Order"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

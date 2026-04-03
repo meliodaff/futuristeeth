@@ -1,9 +1,18 @@
 export type Tab = "items" | "stock" | "suppliers" | "orders";
 
+export type InventoryCategory = {
+  category_id: string;
+  display_id: string;
+  category_name: string;
+};
+
 export type InventoryItem = {
   item_id: string;
   display_id: string;
   item_name: string;
+  category_id?: string | null;
+  reorder_quantity?: number | null;
+  preferred_supplier_id?: string | null;
   sku: string | null;
   unit_cost: number | null;
   reorder_level: number | null;

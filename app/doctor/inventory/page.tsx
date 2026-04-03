@@ -1,6 +1,7 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import InventoryDashboardClient from "@/app/doctor/inventory/_components/InventoryDashboardClient";
 import {
+  InventoryCategory,
   InventoryLocation,
   InventoryItem,
   PurchaseOrder,
@@ -53,6 +54,12 @@ export default async function InventoryPage({
     .eq("is_active", true)
     .order("supplier_name");
 
+  const { data: categoriesData } = await supabase
+    .from("inventory_categories")
+    .select("category_id, display_id, category_name")
+    .eq("is_active", true)
+    .order("category_name", { ascending: true });
+
   // Fetch purchase orders
   const { data: purchaseOrdersData } = await supabase
     .from("inventory_purchase_orders")
@@ -74,6 +81,7 @@ export default async function InventoryPage({
   const items = (itemsData ?? []) as InventoryItem[];
   const stock = (stockData ?? []) as StockItem[];
   const suppliers = (suppliersData ?? []) as Supplier[];
+  const categories = (categoriesData ?? []) as InventoryCategory[];
   const purchaseOrders = (purchaseOrdersData ?? []) as PurchaseOrder[];
   const locations = (locationsData ?? []) as InventoryLocation[];
 
@@ -83,6 +91,7 @@ export default async function InventoryPage({
       items={items}
       stock={stock}
       suppliers={suppliers}
+      categories={categories}
       purchaseOrders={purchaseOrders}
       locations={locations}
     />

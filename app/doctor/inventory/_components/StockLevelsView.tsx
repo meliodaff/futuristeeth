@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import toast from "react-hot-toast";
 import type { InventoryItem, StockItem } from "./types";
 
 export default function StockLevelsView({
@@ -350,6 +351,7 @@ export default function StockLevelsView({
                       setSubmitError(
                         payload.error || "Failed to restock item.",
                       );
+                      toast.error(payload.error || "Failed to restock item.");
                       setIsSubmitting(false);
                       return;
                     }
@@ -358,10 +360,12 @@ export default function StockLevelsView({
                       selectedStock.quantity_on_hand + parsedQty;
                     onStockUpdated(selectedStock.stock_id, newQuantityOnHand);
                     setSelectedStock(null);
+                    toast.success("Stock restocked successfully.");
                   } catch {
                     setSubmitError(
                       "Failed to reach the server. Please try again.",
                     );
+                    toast.error("Failed to reach the server. Please try again.");
                   } finally {
                     setIsSubmitting(false);
                   }

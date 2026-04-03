@@ -11,7 +11,7 @@ import {
   FaChartLine,
 } from "react-icons/fa";
 import { IoMdPeople } from "react-icons/io";
-import { IoSettings, IoHelpCircleOutline } from "react-icons/io5";
+import { IoCubeOutline, IoSettings, IoHelpCircleOutline } from "react-icons/io5";
 import { MdChevronLeft, MdChevronRight } from "react-icons/md";
 import { useSidebar } from "@/app/receptionist/_contexts/SidebarContext";
 
@@ -40,6 +40,11 @@ const sidebarItems = [
     name: "POS",
     href: "/receptionist/pos",
     icon: <FaCashRegister />,
+  },
+  {
+    name: "Inventory",
+    href: "/receptionist/inventory",
+    icon: <IoCubeOutline />,
   },
   {
     name: "Reports",
