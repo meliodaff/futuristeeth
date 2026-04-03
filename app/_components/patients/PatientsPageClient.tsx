@@ -8,12 +8,10 @@ type PatientRow = {
   id?: string;
   display_id?: string | null;
   first_name?: string | null;
-  middle_name?: string | null;
   last_name?: string | null;
   patient_name?: string | null;
   email?: string | null;
   phone?: string | null;
-  contact_number?: string | null;
   created_at?: string | null;
 };
 
@@ -51,7 +49,7 @@ const patientsRequestInFlight = new Map<string, Promise<PatientView[]>>();
 function getPatientName(patient: PatientRow) {
   if (patient.patient_name) return patient.patient_name;
 
-  const parts = [patient.first_name, patient.middle_name, patient.last_name]
+  const parts = [patient.first_name, patient.last_name]
     .filter(Boolean)
     .join(" ")
     .trim();
@@ -126,7 +124,7 @@ async function fetchPatients(): Promise<PatientView[]> {
     _id: patient.patient_id || patient.id || "",
     _displayId: patient.display_id || "",
     _name: getPatientName(patient),
-    _contact: patient.contact_number || patient.phone || "-",
+    _contact: patient.phone || "-",
   }));
 }
 
