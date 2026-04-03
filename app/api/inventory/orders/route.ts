@@ -173,6 +173,346 @@ export async function POST(request: NextRequest) {
   }
 }
 
+export async function PUT(request: NextRequest) {
+  try {
+    const supabase = await createServerSupabaseClient();
+    const { data } = await supabase.auth.getUser();
+    const user = data?.user;
+
+    if (!user) {
+      return NextResponse.json(
+        { success: false, error: "Unauthorized" },
+        { status: 401 },
+      );
+    }
+
+    const body = await request.json();
+    const {
+      order_id,
+      supplier_id,
+      status,
+      expected_delivery_date,
+      notes,
+      items,
+    } = body;
+
+    const editableStatuses = [
+      "pending",
+      "ordered",
+      "partially_received",
+      "cancelled",
+    ];
+    const hasItemsUpdate = Array.isArray(items);
+
+    if (!order_id || !supplier_id || !status || !expected_delivery_date) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            "Order ID, supplier ID, status, and expected delivery date are required",
+        },
+        { status: 400 },
+      );
+    }
+
+    if (hasItemsUpdate && items.length === 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            "At least one line item is required when updating order items.",
+        },
+        { status: 400 },
+      );
+    }
+
+    if (!editableStatuses.includes(status)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Purchase order status cannot be edited to that value.",
+        },
+        { status: 400 },
+      );
+    }
+
+    const parsedExpectedDate = new Date(expected_delivery_date);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    parsedExpectedDate.setHours(0, 0, 0, 0);
+
+    if (
+      Number.isNaN(parsedExpectedDate.getTime()) ||
+      parsedExpectedDate < today
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Expected delivery date cannot be in the past.",
+        },
+        { status: 400 },
+      );
+    }
+
+    const normalizedItems = hasItemsUpdate
+      ? items
+          .map(
+            (item: {
+              item_id?: string;
+              quantity_ordered?: number;
+              unit_price?: number;
+            }) => ({
+              item_id: item.item_id,
+              quantity_ordered: Number(item.quantity_ordered || 0),
+              unit_price: Number(item.unit_price || 0),
+            }),
+          )
+          .filter(
+            (item: {
+              item_id?: string;
+              quantity_ordered: number;
+              unit_price: number;
+            }) =>
+              item.item_id &&
+              Number.isFinite(item.quantity_ordered) &&
+              item.quantity_ordered > 0 &&
+              Number.isFinite(item.unit_price) &&
+              item.unit_price >= 0,
+          )
+      : [];
+
+    if (hasItemsUpdate && normalizedItems.length === 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "At least one valid line item is required.",
+        },
+        { status: 400 },
+      );
+    }
+
+    const { data: existingOrder, error: existingOrderError } = await supabase
+      .from("inventory_purchase_orders")
+      .select("order_id, display_id, status")
+      .eq("order_id", order_id)
+      .single();
+
+    if (existingOrderError || !existingOrder) {
+      return NextResponse.json(
+        { success: false, error: "Purchase order not found." },
+        { status: 404 },
+      );
+    }
+
+    const canEditHeader = ["pending", "ordered", "partially_received"].includes(
+      existingOrder.status,
+    );
+
+    if (!canEditHeader) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            "Only pending, ordered, or partially received purchase orders can be edited.",
+        },
+        { status: 400 },
+      );
+    }
+
+    let existingItems: Array<{
+      order_item_id: string;
+      quantity_received: number | null;
+    }> = [];
+
+    if (hasItemsUpdate) {
+      if (existingOrder.status === "partially_received") {
+        return NextResponse.json(
+          {
+            success: false,
+            error:
+              "Line items cannot be edited after receiving has started. You can still update expected delivery date and notes.",
+          },
+          { status: 400 },
+        );
+      }
+
+      const { data: existingItemsData, error: existingItemsError } =
+        await supabase
+          .from("inventory_purchase_order_items")
+          .select("order_item_id, quantity_received")
+          .eq("order_id", order_id);
+
+      if (existingItemsError) {
+        return NextResponse.json(
+          { success: false, error: existingItemsError.message },
+          { status: 400 },
+        );
+      }
+
+      existingItems = existingItemsData || [];
+
+      const hasReceivedRows = (existingItems || []).some(
+        (item) => Number(item.quantity_received || 0) > 0,
+      );
+
+      if (hasReceivedRows) {
+        return NextResponse.json(
+          {
+            success: false,
+            error:
+              "Cannot edit purchase order lines after items have started receiving.",
+          },
+          { status: 400 },
+        );
+      }
+    }
+
+    const totalAmount = hasItemsUpdate
+      ? normalizedItems.reduce(
+          (
+            sum: number,
+            item: { quantity_ordered: number; unit_price: number },
+          ) => sum + item.quantity_ordered * item.unit_price,
+          0,
+        )
+      : null;
+
+    const orderUpdatePayload: {
+      supplier_id: string;
+      status: string;
+      expected_delivery_date: string;
+      notes: string | null;
+      total_amount?: number;
+    } = {
+      supplier_id,
+      status,
+      expected_delivery_date,
+      notes: notes ?? null,
+    };
+
+    if (typeof totalAmount === "number") {
+      orderUpdatePayload.total_amount = totalAmount;
+    }
+
+    const { count: updatedCount, error: updateOrderError } = await supabase
+      .from("inventory_purchase_orders")
+      .update(orderUpdatePayload, { count: "exact" })
+      .eq("order_id", order_id);
+
+    if (updateOrderError) {
+      return NextResponse.json(
+        { success: false, error: updateOrderError.message },
+        { status: 400 },
+      );
+    }
+
+    if (typeof updatedCount === "number" && updatedCount === 0) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            "Purchase order was not updated. You may not have permission or the record is locked.",
+        },
+        { status: 403 },
+      );
+    }
+
+    if (hasItemsUpdate) {
+      const expectedDeleteCount = existingItems?.length || 0;
+
+      const { count: deletedCount, error: deleteItemsError } = await supabase
+        .from("inventory_purchase_order_items")
+        .delete({ count: "exact" })
+        .eq("order_id", order_id);
+
+      if (deleteItemsError) {
+        return NextResponse.json(
+          { success: false, error: deleteItemsError.message },
+          { status: 400 },
+        );
+      }
+
+      if (
+        expectedDeleteCount > 0 &&
+        typeof deletedCount === "number" &&
+        deletedCount < expectedDeleteCount
+      ) {
+        return NextResponse.json(
+          {
+            success: false,
+            error:
+              "Purchase order items could not be fully replaced. Missing delete permission on purchase order items.",
+          },
+          { status: 403 },
+        );
+      }
+
+      const insertItems = normalizedItems.map(
+        (item: {
+          item_id?: string;
+          quantity_ordered: number;
+          unit_price: number;
+        }) => ({
+          order_id,
+          item_id: item.item_id,
+          quantity_ordered: item.quantity_ordered,
+          unit_price: item.unit_price,
+        }),
+      );
+
+      const { error: insertItemsError } = await supabase
+        .from("inventory_purchase_order_items")
+        .insert(insertItems);
+
+      if (insertItemsError) {
+        return NextResponse.json(
+          { success: false, error: insertItemsError.message },
+          { status: 400 },
+        );
+      }
+    }
+
+    const { data: updatedOrder, error: updatedOrderError } = await supabase
+      .from("inventory_purchase_orders")
+      .select(
+        `
+        *,
+        supplier:inventory_suppliers(*),
+        items:inventory_purchase_order_items(*, item:inventory_items(item_id, item_name, display_id))
+      `,
+      )
+      .eq("order_id", order_id)
+      .single();
+
+    if (updatedOrderError) {
+      return NextResponse.json(
+        { success: false, error: updatedOrderError.message },
+        { status: 400 },
+      );
+    }
+
+    return NextResponse.json(
+      {
+        success: true,
+        data: updatedOrder,
+        message: "Purchase order updated successfully",
+      },
+      { status: 200 },
+    );
+  } catch (error) {
+    return NextResponse.json(
+      {
+        success: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : "Failed to update purchase order",
+      },
+      { status: 500 },
+    );
+  }
+}
+
 export async function PATCH(request: NextRequest) {
   try {
     const supabase = await createServerSupabaseClient();
@@ -232,6 +572,16 @@ export async function PATCH(request: NextRequest) {
     if (Array.isArray(received_items)) {
       for (const row of received_items) {
         if (!row?.item_id) continue;
+
+        if (Number(row.quantity_received || 0) > 0 && !row.expiry_date) {
+          return NextResponse.json(
+            {
+              success: false,
+              error: "Expiry date is required for received items.",
+            },
+            { status: 400 },
+          );
+        }
 
         if (row.expiry_date) {
           const today = new Date();
@@ -462,7 +812,7 @@ export async function PATCH(request: NextRequest) {
       (row) => row.quantity_received >= row.quantity_ordered,
     );
 
-    const nextStatus = allReceived ? "received" : "ordered";
+    const nextStatus = allReceived ? "received" : "partially_received";
 
     const { error: updatePoError } = await supabase
       .from("inventory_purchase_orders")

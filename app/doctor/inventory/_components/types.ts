@@ -72,6 +72,11 @@ export type PurchaseOrder = {
   expected_delivery_date: string | null;
   actual_delivery_date: string | null;
   total_amount: number | null;
-  supplier?: { supplier_name: string; display_id: string } | null;
+  notes?: string | null;
+  supplier?: {
+    supplier_id?: string;
+    supplier_name: string;
+    display_id: string;
+  } | null;
   items?: PurchaseOrderItem[];
 };

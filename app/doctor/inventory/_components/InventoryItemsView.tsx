@@ -167,7 +167,7 @@ export default function InventoryItemsView({
         <select
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value)}
-          className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
+          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500 sm:max-w-xs"
         >
           <option value="all">All Categories</option>
           {categories.map((category) => (
@@ -182,7 +182,7 @@ export default function InventoryItemsView({
           onChange={(e) =>
             setStockFilter(e.target.value as "all" | "low" | "ok")
           }
-          className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
+          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500 sm:max-w-xs"
         >
           <option value="all">All Stock Status</option>
           <option value="low">Low Stock</option>
@@ -290,9 +290,7 @@ export default function InventoryItemsView({
                       </td>
                       <td className="px-4 py-3 text-sm font-medium">
                         <span
-                          className={
-                            isLow ? "text-amber-700" : "text-blue-700"
-                          }
+                          className={isLow ? "text-amber-700" : "text-blue-700"}
                         >
                           {available}
                         </span>

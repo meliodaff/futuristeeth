@@ -47,7 +47,7 @@ export default function SuppliersView({
         <select
           value={cityFilter}
           onChange={(e) => setCityFilter(e.target.value)}
-          className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
+          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500 sm:max-w-xs"
         >
           <option value="all">All Cities</option>
           {cities.map((city) => (

@@ -159,7 +159,7 @@ export default function StockLevelsView({
         <select
           value={locationFilter}
           onChange={(e) => setLocationFilter(e.target.value)}
-          className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
+          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500 sm:max-w-xs"
         >
           <option value="all">All Locations</option>
           {locations.map((location) => (
@@ -174,7 +174,7 @@ export default function StockLevelsView({
           onChange={(e) =>
             setStatusFilter(e.target.value as "all" | "low" | "ok")
           }
-          className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
+          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500 sm:max-w-xs"
         >
           <option value="all">All Statuses</option>
           <option value="low">Low Stock</option>
@@ -286,9 +286,7 @@ export default function StockLevelsView({
                       </td>
                       <td className="px-4 py-3 text-sm font-medium">
                         <span
-                          className={
-                            isLow ? "text-amber-700" : "text-blue-700"
-                          }
+                          className={isLow ? "text-amber-700" : "text-blue-700"}
                         >
                           {entry.quantity_available}
                         </span>

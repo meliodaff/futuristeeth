@@ -256,6 +256,8 @@ export default function InventoryDashboardClient({
         {activeTab === "orders" && (
           <PurchaseOrdersView
             orders={purchaseOrdersState}
+            suppliers={suppliers}
+            items={itemsState}
             locations={locations}
             onOrderReceived={(orderId, status, transactions) => {
               setPurchaseOrdersState((prev) =>
@@ -344,6 +346,15 @@ export default function InventoryDashboardClient({
 
                 return newRows.length > 0 ? [...updated, ...newRows] : updated;
               });
+            }}
+            onOrderUpdated={(updatedOrder) => {
+              setPurchaseOrdersState((prev) =>
+                prev.map((order) =>
+                  order.order_id === updatedOrder.order_id
+                    ? updatedOrder
+                    : order,
+                ),
+              );
             }}
           />
         )}
