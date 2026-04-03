@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import toast from "react-hot-toast";
+import { FaSort, FaSortDown, FaSortUp } from "react-icons/fa";
 import type { InventoryItem, StockItem } from "./types";
 
 export default function StockLevelsView({
@@ -17,6 +18,10 @@ export default function StockLevelsView({
   const [locationFilter, setLocationFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState<"all" | "low" | "ok">("all");
   const [selectedStock, setSelectedStock] = useState<StockItem | null>(null);
+  const [sortBy, setSortBy] = useState<
+    "item" | "location" | "on_hand" | "reserved" | "available" | "status" | null
+  >(null);
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [restockQuantity, setRestockQuantity] = useState("1");
   const [restockLotNumber, setRestockLotNumber] = useState("");
   const [restockExpiryDate, setRestockExpiryDate] = useState("");
@@ -66,6 +71,81 @@ export default function StockLevelsView({
     });
   }, [items, locationFilter, search, statusFilter, stock]);
 
+  const sortedStock = useMemo(() => {
+    if (!sortBy) return filteredStock;
+
+    const sorted = [...filteredStock].sort((a, b) => {
+      const aItem = items.find((row) => row.item_id === a.item_id);
+      const bItem = items.find((row) => row.item_id === b.item_id);
+      const aIsLow = a.quantity_available <= (aItem?.reorder_level || 10);
+      const bIsLow = b.quantity_available <= (bItem?.reorder_level || 10);
+
+      const aValue =
+        sortBy === "item"
+          ? a.item?.item_name || ""
+          : sortBy === "location"
+            ? a.location?.location_name || ""
+            : sortBy === "on_hand"
+              ? a.quantity_on_hand
+              : sortBy === "reserved"
+                ? a.quantity_reserved
+                : sortBy === "available"
+                  ? a.quantity_available
+                  : aIsLow
+                    ? 0
+                    : 1;
+
+      const bValue =
+        sortBy === "item"
+          ? b.item?.item_name || ""
+          : sortBy === "location"
+            ? b.location?.location_name || ""
+            : sortBy === "on_hand"
+              ? b.quantity_on_hand
+              : sortBy === "reserved"
+                ? b.quantity_reserved
+                : sortBy === "available"
+                  ? b.quantity_available
+                  : bIsLow
+                    ? 0
+                    : 1;
+
+      if (typeof aValue === "number" && typeof bValue === "number") {
+        return aValue - bValue;
+      }
+
+      return String(aValue).localeCompare(String(bValue));
+    });
+
+    return sortDirection === "asc" ? sorted : sorted.reverse();
+  }, [filteredStock, items, sortBy, sortDirection]);
+
+  const toggleSort = (
+    key: "item" | "location" | "on_hand" | "reserved" | "available" | "status",
+  ) => {
+    if (sortBy === key) {
+      setSortDirection((prev) => (prev === "asc" ? "desc" : "asc"));
+      return;
+    }
+
+    setSortBy(key);
+    setSortDirection("asc");
+  };
+
+  const renderSortIcon = (
+    key: "item" | "location" | "on_hand" | "reserved" | "available" | "status",
+  ) => {
+    if (sortBy !== key) {
+      return <FaSort className="h-3 w-3 text-slate-400" />;
+    }
+
+    return sortDirection === "asc" ? (
+      <FaSortUp className="h-3 w-3 text-emerald-700" />
+    ) : (
+      <FaSortDown className="h-3 w-3 text-emerald-700" />
+    );
+  };
+
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200 bg-white p-3 sm:grid-cols-3">
@@ -103,27 +183,66 @@ export default function StockLevelsView({
       </div>
 
       <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+        <div className="border-b border-slate-100 px-4 py-2 text-xs text-slate-500">
+          Click a column header to sort.
+        </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-200">
             <thead className="border-b border-slate-200 bg-slate-50">
               <tr>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
-                  Item
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("item")}
+                    className={`inline-flex items-center gap-1 ${sortBy === "item" ? "text-emerald-700" : "hover:text-slate-900"}`}
+                  >
+                    Item {renderSortIcon("item")}
+                  </button>
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
-                  Location
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("location")}
+                    className={`inline-flex items-center gap-1 ${sortBy === "location" ? "text-emerald-700" : "hover:text-slate-900"}`}
+                  >
+                    Location {renderSortIcon("location")}
+                  </button>
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
-                  On Hand
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("on_hand")}
+                    className={`inline-flex items-center gap-1 ${sortBy === "on_hand" ? "text-emerald-700" : "hover:text-slate-900"}`}
+                  >
+                    On Hand {renderSortIcon("on_hand")}
+                  </button>
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
-                  Reserved
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("reserved")}
+                    className={`inline-flex items-center gap-1 ${sortBy === "reserved" ? "text-emerald-700" : "hover:text-slate-900"}`}
+                  >
+                    Reserved {renderSortIcon("reserved")}
+                  </button>
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
-                  Available
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("available")}
+                    className={`inline-flex items-center gap-1 ${sortBy === "available" ? "text-emerald-700" : "hover:text-slate-900"}`}
+                  >
+                    Available {renderSortIcon("available")}
+                  </button>
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
-                  Status
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("status")}
+                    className={`inline-flex items-center gap-1 ${sortBy === "status" ? "text-emerald-700" : "hover:text-slate-900"}`}
+                  >
+                    Status {renderSortIcon("status")}
+                  </button>
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
                   Action
@@ -131,7 +250,7 @@ export default function StockLevelsView({
               </tr>
             </thead>
             <tbody>
-              {filteredStock.length === 0 ? (
+              {sortedStock.length === 0 ? (
                 <tr>
                   <td
                     colSpan={7}
@@ -141,7 +260,7 @@ export default function StockLevelsView({
                   </td>
                 </tr>
               ) : (
-                filteredStock.map((entry) => {
+                sortedStock.map((entry) => {
                   const item = items.find(
                     (row) => row.item_id === entry.item_id,
                   );

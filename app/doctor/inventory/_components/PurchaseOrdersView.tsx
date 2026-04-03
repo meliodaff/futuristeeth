@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import toast from "react-hot-toast";
+import { FaSort, FaSortDown, FaSortUp } from "react-icons/fa";
 import type { InventoryLocation, PurchaseOrder, ReceiveTransaction } from "./types";
 
 export default function PurchaseOrdersView({
@@ -19,6 +20,16 @@ export default function PurchaseOrdersView({
 }) {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [sortBy, setSortBy] = useState<
+    | "order_id"
+    | "supplier"
+    | "order_date"
+    | "expected_delivery"
+    | "status"
+    | "total_amount"
+    | null
+  >(null);
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [selectedOrder, setSelectedOrder] = useState<PurchaseOrder | null>(null);
   const [selectedLocationId, setSelectedLocationId] = useState("");
   const [isReceiving, setIsReceiving] = useState(false);
@@ -56,6 +67,88 @@ export default function PurchaseOrdersView({
       return matchesSearch && matchesStatus;
     });
   }, [orders, search, statusFilter]);
+
+  const sortedOrders = useMemo(() => {
+    if (!sortBy) return filteredOrders;
+
+    const sorted = [...filteredOrders].sort((a, b) => {
+      const aValue =
+        sortBy === "order_id"
+          ? a.display_id || ""
+          : sortBy === "supplier"
+            ? a.supplier?.supplier_name || ""
+            : sortBy === "order_date"
+              ? new Date(a.order_date).getTime()
+              : sortBy === "expected_delivery"
+                ? a.expected_delivery_date
+                  ? new Date(a.expected_delivery_date).getTime()
+                  : Number.NEGATIVE_INFINITY
+                : sortBy === "status"
+                  ? a.status || ""
+                  : a.total_amount ?? Number.NEGATIVE_INFINITY;
+
+      const bValue =
+        sortBy === "order_id"
+          ? b.display_id || ""
+          : sortBy === "supplier"
+            ? b.supplier?.supplier_name || ""
+            : sortBy === "order_date"
+              ? new Date(b.order_date).getTime()
+              : sortBy === "expected_delivery"
+                ? b.expected_delivery_date
+                  ? new Date(b.expected_delivery_date).getTime()
+                  : Number.NEGATIVE_INFINITY
+                : sortBy === "status"
+                  ? b.status || ""
+                  : b.total_amount ?? Number.NEGATIVE_INFINITY;
+
+      if (typeof aValue === "number" && typeof bValue === "number") {
+        return aValue - bValue;
+      }
+
+      return String(aValue).localeCompare(String(bValue));
+    });
+
+    return sortDirection === "asc" ? sorted : sorted.reverse();
+  }, [filteredOrders, sortBy, sortDirection]);
+
+  const toggleSort = (
+    key:
+      | "order_id"
+      | "supplier"
+      | "order_date"
+      | "expected_delivery"
+      | "status"
+      | "total_amount",
+  ) => {
+    if (sortBy === key) {
+      setSortDirection((prev) => (prev === "asc" ? "desc" : "asc"));
+      return;
+    }
+
+    setSortBy(key);
+    setSortDirection("asc");
+  };
+
+  const renderSortIcon = (
+    key:
+      | "order_id"
+      | "supplier"
+      | "order_date"
+      | "expected_delivery"
+      | "status"
+      | "total_amount",
+  ) => {
+    if (sortBy !== key) {
+      return <FaSort className="h-3 w-3 text-slate-400" />;
+    }
+
+    return sortDirection === "asc" ? (
+      <FaSortUp className="h-3 w-3 text-emerald-700" />
+    ) : (
+      <FaSortDown className="h-3 w-3 text-emerald-700" />
+    );
+  };
 
   const initializeReceiveForm = (order: PurchaseOrder) => {
     const map: Record<string, { quantity: string; lot_number: string; expiry_date: string }> = {};
@@ -100,27 +193,66 @@ export default function PurchaseOrdersView({
       </div>
 
       <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+        <div className="border-b border-slate-100 px-4 py-2 text-xs text-slate-500">
+          Click a column header to sort.
+        </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-260">
             <thead className="border-b border-slate-200 bg-slate-50">
               <tr>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
-                  Order ID
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("order_id")}
+                    className={`inline-flex items-center gap-1 ${sortBy === "order_id" ? "text-emerald-700" : "hover:text-slate-900"}`}
+                  >
+                    Order ID {renderSortIcon("order_id")}
+                  </button>
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
-                  Supplier
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("supplier")}
+                    className={`inline-flex items-center gap-1 ${sortBy === "supplier" ? "text-emerald-700" : "hover:text-slate-900"}`}
+                  >
+                    Supplier {renderSortIcon("supplier")}
+                  </button>
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
-                  Order Date
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("order_date")}
+                    className={`inline-flex items-center gap-1 ${sortBy === "order_date" ? "text-emerald-700" : "hover:text-slate-900"}`}
+                  >
+                    Order Date {renderSortIcon("order_date")}
+                  </button>
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
-                  Expected Delivery
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("expected_delivery")}
+                    className={`inline-flex items-center gap-1 ${sortBy === "expected_delivery" ? "text-emerald-700" : "hover:text-slate-900"}`}
+                  >
+                    Expected Delivery {renderSortIcon("expected_delivery")}
+                  </button>
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
-                  Status
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("status")}
+                    className={`inline-flex items-center gap-1 ${sortBy === "status" ? "text-emerald-700" : "hover:text-slate-900"}`}
+                  >
+                    Status {renderSortIcon("status")}
+                  </button>
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
-                  Total Amount
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("total_amount")}
+                    className={`inline-flex items-center gap-1 ${sortBy === "total_amount" ? "text-emerald-700" : "hover:text-slate-900"}`}
+                  >
+                    Total Amount {renderSortIcon("total_amount")}
+                  </button>
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
                   Actions
@@ -128,7 +260,7 @@ export default function PurchaseOrdersView({
               </tr>
             </thead>
             <tbody>
-              {filteredOrders.length === 0 ? (
+              {sortedOrders.length === 0 ? (
                 <tr>
                   <td
                     colSpan={7}
@@ -138,7 +270,7 @@ export default function PurchaseOrdersView({
                   </td>
                 </tr>
               ) : (
-                filteredOrders.map((order) => {
+                sortedOrders.map((order) => {
                   const statusColor =
                     order.status === "received"
                       ? "border-emerald-200 bg-emerald-50 text-emerald-700"

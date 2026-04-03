@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { FaSort, FaSortDown, FaSortUp } from "react-icons/fa";
 import type { InventoryItem, StockItem } from "./types";
 
 export default function InventoryItemsView({
@@ -13,6 +14,10 @@ export default function InventoryItemsView({
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [stockFilter, setStockFilter] = useState<"all" | "low" | "ok">("all");
+  const [sortBy, setSortBy] = useState<
+    "display_id" | "item_name" | "category" | "sku" | "unit_cost" | "available" | null
+  >(null);
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
 
   const categories = useMemo(() => {
     return Array.from(
@@ -62,6 +67,75 @@ export default function InventoryItemsView({
     });
   }, [availableByItemId, categoryFilter, items, search, stockFilter]);
 
+  const sortedItems = useMemo(() => {
+    if (!sortBy) return filteredItems;
+
+    const sorted = [...filteredItems].sort((a, b) => {
+      const aAvailable = availableByItemId.get(a.item_id) || 0;
+      const bAvailable = availableByItemId.get(b.item_id) || 0;
+
+      const aValue =
+        sortBy === "display_id"
+          ? a.display_id || ""
+          : sortBy === "item_name"
+            ? a.item_name || ""
+            : sortBy === "category"
+              ? a.category?.category_name || ""
+              : sortBy === "sku"
+                ? a.sku || ""
+                : sortBy === "unit_cost"
+                  ? a.unit_cost ?? Number.NEGATIVE_INFINITY
+                  : aAvailable;
+
+      const bValue =
+        sortBy === "display_id"
+          ? b.display_id || ""
+          : sortBy === "item_name"
+            ? b.item_name || ""
+            : sortBy === "category"
+              ? b.category?.category_name || ""
+              : sortBy === "sku"
+                ? b.sku || ""
+                : sortBy === "unit_cost"
+                  ? b.unit_cost ?? Number.NEGATIVE_INFINITY
+                  : bAvailable;
+
+      if (typeof aValue === "number" && typeof bValue === "number") {
+        return aValue - bValue;
+      }
+
+      return String(aValue).localeCompare(String(bValue));
+    });
+
+    return sortDirection === "asc" ? sorted : sorted.reverse();
+  }, [availableByItemId, filteredItems, sortBy, sortDirection]);
+
+  const toggleSort = (
+    key: "display_id" | "item_name" | "category" | "sku" | "unit_cost" | "available",
+  ) => {
+    if (sortBy === key) {
+      setSortDirection((prev) => (prev === "asc" ? "desc" : "asc"));
+      return;
+    }
+
+    setSortBy(key);
+    setSortDirection("asc");
+  };
+
+  const renderSortIcon = (
+    key: "display_id" | "item_name" | "category" | "sku" | "unit_cost" | "available",
+  ) => {
+    if (sortBy !== key) {
+      return <FaSort className="h-3 w-3 text-slate-400" />;
+    }
+
+    return sortDirection === "asc" ? (
+      <FaSortUp className="h-3 w-3 text-emerald-700" />
+    ) : (
+      <FaSortDown className="h-3 w-3 text-emerald-700" />
+    );
+  };
+
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200 bg-white p-3 sm:grid-cols-3">
@@ -99,32 +173,71 @@ export default function InventoryItemsView({
       </div>
 
       <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+        <div className="border-b border-slate-100 px-4 py-2 text-xs text-slate-500">
+          Click a column header to sort.
+        </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-180">
             <thead className="border-b border-slate-200 bg-slate-50">
               <tr>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
-                  Display ID
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("display_id")}
+                    className={`inline-flex items-center gap-1 ${sortBy === "display_id" ? "text-emerald-700" : "hover:text-slate-900"}`}
+                  >
+                    Display ID {renderSortIcon("display_id")}
+                  </button>
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
-                  Item Name
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("item_name")}
+                    className={`inline-flex items-center gap-1 ${sortBy === "item_name" ? "text-emerald-700" : "hover:text-slate-900"}`}
+                  >
+                    Item Name {renderSortIcon("item_name")}
+                  </button>
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
-                  Category
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("category")}
+                    className={`inline-flex items-center gap-1 ${sortBy === "category" ? "text-emerald-700" : "hover:text-slate-900"}`}
+                  >
+                    Category {renderSortIcon("category")}
+                  </button>
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
-                  SKU
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("sku")}
+                    className={`inline-flex items-center gap-1 ${sortBy === "sku" ? "text-emerald-700" : "hover:text-slate-900"}`}
+                  >
+                    SKU {renderSortIcon("sku")}
+                  </button>
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
-                  Unit Cost
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("unit_cost")}
+                    className={`inline-flex items-center gap-1 ${sortBy === "unit_cost" ? "text-emerald-700" : "hover:text-slate-900"}`}
+                  >
+                    Unit Cost {renderSortIcon("unit_cost")}
+                  </button>
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
-                  Available
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("available")}
+                    className={`inline-flex items-center gap-1 ${sortBy === "available" ? "text-emerald-700" : "hover:text-slate-900"}`}
+                  >
+                    Available {renderSortIcon("available")}
+                  </button>
                 </th>
               </tr>
             </thead>
             <tbody>
-              {filteredItems.length === 0 ? (
+              {sortedItems.length === 0 ? (
                 <tr>
                   <td
                     colSpan={6}
@@ -134,7 +247,7 @@ export default function InventoryItemsView({
                   </td>
                 </tr>
               ) : (
-                filteredItems.map((item) => {
+                sortedItems.map((item) => {
                   const available = availableByItemId.get(item.item_id) || 0;
                   const isLow = available <= (item.reorder_level || 10);
 
