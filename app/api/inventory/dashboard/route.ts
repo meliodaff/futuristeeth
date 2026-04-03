@@ -1,0 +1,107 @@
+import { NextResponse } from "next/server";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+
+export async function GET() {
+  try {
+    const supabase = await createServerSupabaseClient();
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError || !user) {
+      return NextResponse.json(
+        { success: false, error: "Unauthorized" },
+        { status: 401 },
+      );
+    }
+
+    const [itemsResult, stockResult, suppliersResult, categoriesResult, purchaseOrdersResult, locationsResult] =
+      await Promise.all([
+        supabase
+          .from("inventory_items")
+          .select(
+            `
+            *,
+            category:inventory_categories(*),
+            supplier:inventory_suppliers(*)
+          `,
+          )
+          .eq("is_active", true)
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("inventory_stock")
+          .select(
+            `
+            *,
+            item:inventory_items(*),
+            location:inventory_locations(*)
+          `,
+          )
+          .order("updated_at", { ascending: false }),
+        supabase
+          .from("inventory_suppliers")
+          .select("*")
+          .eq("is_active", true)
+          .order("supplier_name"),
+        supabase
+          .from("inventory_categories")
+          .select("category_id, display_id, category_name")
+          .eq("is_active", true)
+          .order("category_name", { ascending: true }),
+        supabase
+          .from("inventory_purchase_orders")
+          .select(
+            `
+            *,
+            supplier:inventory_suppliers(*),
+            items:inventory_purchase_order_items(*, item:inventory_items(item_id, item_name, display_id))
+          `,
+          )
+          .order("order_date", { ascending: false }),
+        supabase
+          .from("inventory_locations")
+          .select("location_id, display_id, location_name")
+          .eq("is_active", true)
+          .order("location_name", { ascending: true }),
+      ]);
+
+    const firstError =
+      itemsResult.error ||
+      stockResult.error ||
+      suppliersResult.error ||
+      categoriesResult.error ||
+      purchaseOrdersResult.error ||
+      locationsResult.error;
+
+    if (firstError) {
+      return NextResponse.json(
+        { success: false, error: firstError.message },
+        { status: 400 },
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      data: {
+        items: itemsResult.data ?? [],
+        stock: stockResult.data ?? [],
+        suppliers: suppliersResult.data ?? [],
+        categories: categoriesResult.data ?? [],
+        purchaseOrders: purchaseOrdersResult.data ?? [],
+        locations: locationsResult.data ?? [],
+      },
+    });
+  } catch (error) {
+    return NextResponse.json(
+      {
+        success: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : "Failed to fetch inventory dashboard data",
+      },
+      { status: 500 },
+    );
+  }
+}

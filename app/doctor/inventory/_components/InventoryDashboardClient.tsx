@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { FaBox, FaHistory, FaTruck, FaWarehouse } from "react-icons/fa";
 import toast from "react-hot-toast";
 import InventoryItemsView from "./InventoryItemsView";
@@ -17,6 +17,52 @@ import type {
   Supplier,
   Tab,
 } from "./types";
+
+const INVENTORY_CACHE_TTL_MS = 60_000;
+
+type InventoryDashboardData = {
+  items: InventoryItem[];
+  stock: StockItem[];
+  suppliers: Supplier[];
+  categories: InventoryCategory[];
+  purchaseOrders: PurchaseOrder[];
+  locations: InventoryLocation[];
+};
+
+const EMPTY_DASHBOARD_DATA: InventoryDashboardData = {
+  items: [],
+  stock: [],
+  suppliers: [],
+  categories: [],
+  purchaseOrders: [],
+  locations: [],
+};
+
+let inventoryDashboardCache:
+  | { data: InventoryDashboardData; fetchedAt: number }
+  | null = null;
+let inventoryDashboardRequestInFlight:
+  | Promise<InventoryDashboardData>
+  | null = null;
+
+async function fetchInventoryDashboardData(): Promise<InventoryDashboardData> {
+  const response = await fetch("/api/inventory/dashboard", {
+    method: "GET",
+    cache: "no-store",
+  });
+
+  const payload = (await response.json()) as {
+    success?: boolean;
+    data?: InventoryDashboardData;
+    error?: string;
+  };
+
+  if (!response.ok || !payload.success || !payload.data) {
+    throw new Error(payload.error || "Failed to load inventory data.");
+  }
+
+  return payload.data;
+}
 
 const tabs: Array<{ id: Tab; label: string; icon: React.ReactNode }> = [
   { id: "items", label: "Items", icon: <FaBox className="h-4 w-4" /> },
@@ -39,28 +85,21 @@ const tabs: Array<{ id: Tab; label: string; icon: React.ReactNode }> = [
 
 type Props = {
   initialTab: Tab;
-  items: InventoryItem[];
-  stock: StockItem[];
-  suppliers: Supplier[];
-  categories: InventoryCategory[];
-  purchaseOrders: PurchaseOrder[];
-  locations: InventoryLocation[];
 };
 
 export default function InventoryDashboardClient({
   initialTab,
-  items,
-  stock,
-  suppliers,
-  categories,
-  purchaseOrders,
-  locations,
 }: Props) {
   const [activeTab, setActiveTab] = useState<Tab>(initialTab);
-  const [itemsState, setItemsState] = useState<InventoryItem[]>(items);
-  const [stockState, setStockState] = useState<StockItem[]>(stock);
+  const [itemsState, setItemsState] = useState<InventoryItem[]>([]);
+  const [stockState, setStockState] = useState<StockItem[]>([]);
   const [purchaseOrdersState, setPurchaseOrdersState] =
-    useState<PurchaseOrder[]>(purchaseOrders);
+    useState<PurchaseOrder[]>([]);
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [categories, setCategories] = useState<InventoryCategory[]>([]);
+  const [locations, setLocations] = useState<InventoryLocation[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [isCreateItemOpen, setIsCreateItemOpen] = useState(false);
   const [isCreatePOpen, setIsCreatePOpen] = useState(false);
   const [isSavingItem, setIsSavingItem] = useState(false);
@@ -121,6 +160,94 @@ export default function InventoryDashboardClient({
     return `${year}-${month}-${day}`;
   }, []);
 
+  const applyInventoryData = (data: InventoryDashboardData) => {
+    setItemsState(data.items);
+    setStockState(data.stock);
+    setSuppliers(data.suppliers);
+    setCategories(data.categories);
+    setPurchaseOrdersState(data.purchaseOrders);
+    setLocations(data.locations);
+  };
+
+  const loadInventoryData = async ({
+    forceRefresh = false,
+  }: {
+    forceRefresh?: boolean;
+  } = {}) => {
+    const now = Date.now();
+    const hasFreshCache =
+      !forceRefresh &&
+      inventoryDashboardCache &&
+      now - inventoryDashboardCache.fetchedAt < INVENTORY_CACHE_TTL_MS;
+
+    if (hasFreshCache && inventoryDashboardCache) {
+      applyInventoryData(inventoryDashboardCache.data);
+      setLoading(false);
+      return;
+    }
+
+    const shouldShowLoading = !hasLoadedData;
+
+    if (shouldShowLoading) {
+      setLoading(true);
+    }
+
+    setError(null);
+
+    try {
+      if (!inventoryDashboardRequestInFlight) {
+        inventoryDashboardRequestInFlight = fetchInventoryDashboardData();
+      }
+
+      const freshData = await inventoryDashboardRequestInFlight;
+      inventoryDashboardCache = {
+        data: freshData,
+        fetchedAt: Date.now(),
+      };
+      applyInventoryData(freshData);
+    } catch (fetchError) {
+      console.error("Inventory dashboard query error:", fetchError);
+      const message =
+        fetchError && typeof fetchError === "object" && "message" in fetchError
+          ? String(fetchError.message)
+          : "Failed to load inventory data.";
+      setError(message);
+      applyInventoryData(EMPTY_DASHBOARD_DATA);
+    } finally {
+      inventoryDashboardRequestInFlight = null;
+      if (shouldShowLoading) {
+        setLoading(false);
+      }
+    }
+  };
+
+  useEffect(() => {
+    void loadInventoryData();
+  }, []);
+
+  const hasLoadedData =
+    itemsState.length > 0 ||
+    stockState.length > 0 ||
+    suppliers.length > 0 ||
+    categories.length > 0 ||
+    purchaseOrdersState.length > 0 ||
+    locations.length > 0;
+
+  if (loading && !hasLoadedData) {
+    return <InventoryDashboardLoading />;
+  }
+
+  if (error && !hasLoadedData) {
+    return (
+      <InventoryDashboardError
+        error={error}
+        onRetry={() => {
+          void loadInventoryData({ forceRefresh: true });
+        }}
+      />
+    );
+  }
+
   return (
     <div className="space-y-4 sm:space-y-6">
       <div>
@@ -130,6 +257,11 @@ export default function InventoryDashboardClient({
         <p className="mt-1 text-sm text-slate-600 sm:text-base">
           Manage supplies, track stock levels, and order from suppliers.
         </p>
+        {error && hasLoadedData && (
+          <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            {error}
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -348,6 +480,8 @@ export default function InventoryDashboardClient({
 
                 return newRows.length > 0 ? [...updated, ...newRows] : updated;
               });
+
+              void loadInventoryData({ forceRefresh: true });
             }}
             onOrderUpdated={(updatedOrder) => {
               setPurchaseOrdersState((prev) =>
@@ -357,6 +491,8 @@ export default function InventoryDashboardClient({
                     : order,
                 ),
               );
+
+              void loadInventoryData({ forceRefresh: true });
             }}
           />
         )}
@@ -642,6 +778,7 @@ export default function InventoryDashboardClient({
 
                     setIsCreateItemOpen(false);
                     toast.success("Inventory item added successfully.");
+                    void loadInventoryData({ forceRefresh: true });
                     setItemForm({
                       item_name: "",
                       category_id: "",
@@ -1074,6 +1211,7 @@ export default function InventoryDashboardClient({
                     setIsCreatePOpen(false);
                     setPoSubmitAttempted(false);
                     toast.success("Purchase order created successfully.");
+                    void loadInventoryData({ forceRefresh: true });
                     setPoForm({
                       supplier_id: "",
                       expected_delivery_date: "",
@@ -1097,6 +1235,70 @@ export default function InventoryDashboardClient({
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function InventoryDashboardLoading() {
+  return (
+    <div className="space-y-4 sm:space-y-6">
+      <div>
+        <div className="h-10 w-72 animate-pulse rounded bg-slate-200" />
+        <div className="mt-2 h-5 w-[32rem] max-w-full animate-pulse rounded bg-slate-200" />
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, index) => (
+          <div
+            key={index}
+            className="rounded-lg border border-slate-200 bg-white p-4 animate-pulse"
+          >
+            <div className="h-3 w-20 rounded bg-slate-200" />
+            <div className="mt-2 h-6 w-12 rounded bg-slate-200" />
+          </div>
+        ))}
+      </div>
+
+      <div className="rounded-lg border border-slate-200 bg-white p-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <div
+              key={index}
+              className="h-9 w-32 animate-pulse rounded-md bg-slate-200"
+            />
+          ))}
+        </div>
+      </div>
+
+      <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+        <div className="space-y-3 p-3">
+          <div className="h-10 w-full animate-pulse rounded-md bg-slate-200" />
+          <div className="h-10 w-full animate-pulse rounded-md bg-slate-200" />
+          <div className="h-[420px] w-full animate-pulse rounded-md bg-slate-200" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function InventoryDashboardError({
+  error,
+  onRetry,
+}: {
+  error: string;
+  onRetry: () => void;
+}) {
+  return (
+    <div className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-rose-900">
+      <p className="text-sm font-semibold">Failed to load inventory.</p>
+      <p className="mt-1 text-sm">{error}</p>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="mt-4 rounded-md bg-rose-600 px-3 py-2 text-sm font-medium text-white hover:bg-rose-700"
+      >
+        Retry
+      </button>
     </div>
   );
 }
