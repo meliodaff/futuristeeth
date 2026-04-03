@@ -460,22 +460,53 @@ export default function Home() {
         </section>
 
         {/* Call to action */}
-        <section data-reveal className="section-enter section-enter-delay-4 border-b border-[#1f7b70] bg-[radial-gradient(circle_at_top,#2f8a72_0%,#1a6a66_46%,#0d5759_100%)] px-4 py-12 sm:px-6 sm:py-20">
+        <section
+          data-reveal
+          className="section-enter section-enter-delay-4 relative isolate overflow-hidden border-b border-[#1f7b70] bg-[radial-gradient(circle_at_top,#2f8a72_0%,#1a6a66_46%,#0d5759_100%)] px-4 py-12 sm:px-6 sm:py-20"
+        >
+          <div className="pointer-events-none absolute inset-0 opacity-[0.14] [background:radial-gradient(circle_at_14%_22%,#9cf6ef55_0%,transparent_38%),radial-gradient(circle_at_86%_66%,#ffd95a36_0%,transparent_40%)]" />
+          <div className="pointer-events-none absolute -left-14 top-10 h-40 w-40 rounded-full border border-[#8cf3ea57]" />
+          <div className="pointer-events-none absolute bottom-14 right-6 h-28 w-28 rounded-[1.6rem] border border-[#ffe06f5e]" />
+
           <div className="mx-auto w-full max-w-6xl">
-            <div className="rounded-[1.5rem] sm:rounded-[2.25rem] border border-[#9cab3f] bg-[#12615f]/90 p-6 sm:p-8 md:p-14 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_26px_70px_-32px_#0d2d2f]">
-              <h2 className="text-center text-2xl sm:text-3xl md:text-4xl font-black text-[#ffcd08] [font-family:var(--font-heading)]">
-                Your Key to Future Health!
-              </h2>
-              <p className="mx-auto mt-4 sm:mt-6 max-w-4xl text-center text-sm sm:text-base font-medium leading-relaxed text-[#d4e4e5] md:text-lg">
-                Take the first step towards a healthier, brighter smile. Book your appointment today and experience world-class dental care.
-              </p>
-              <div className="mt-6 sm:mt-10 flex justify-center">
-                <Link
-                  href="/login"
-                  className={`${actionButtonClass} w-full sm:w-auto px-6 py-2.5 sm:px-9 sm:py-3.5 text-sm sm:text-base md:text-lg bg-[#ffcd08] text-[#0a4e50] hover:bg-[#ffe05a] focus-visible:ring-[#ffcd08]`}
-                >
-                  Book Your Appointment
-                </Link>
+            <div className="group relative overflow-hidden rounded-[1.5rem] border border-[#9cab3f] bg-[linear-gradient(135deg,#136766f0_0%,#105b5bf2_55%,#0d4f52f0_100%)] p-6 sm:rounded-[2.25rem] sm:p-8 md:p-12 lg:p-14 transition-all duration-500 hover:-translate-y-1 hover:border-[#bfcd62] hover:shadow-[0_30px_78px_-34px_#0d2d2f]">
+              <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-[#83efe72b] blur-3xl transition-transform duration-700 group-hover:scale-110" />
+              <div className="pointer-events-none absolute -bottom-24 -left-16 h-64 w-64 rounded-full bg-[#ffd95b29] blur-3xl transition-transform duration-700 group-hover:scale-110" />
+              <div className="pointer-events-none absolute inset-0 opacity-[0.1] [background-size:42px_42px] [background-image:linear-gradient(135deg,#c0f0ea2f_10%,transparent_10%,transparent_50%,#c0f0ea2f_50%,#c0f0ea2f_60%,transparent_60%,transparent)]" />
+
+              <div className="relative mx-auto max-w-5xl">
+                <p className="text-center text-[0.68rem] font-extrabold uppercase tracking-[0.33em] text-[#7df0ea] sm:text-xs">
+                  Smile Transformation Starts Here
+                </p>
+
+                <h2 className="mt-3 text-center text-2xl font-black text-[#ffcd08] sm:mt-5 sm:text-3xl md:text-4xl lg:text-[2.7rem] [font-family:var(--font-heading)]">
+                  Your Key to Future Health!
+                </h2>
+
+                <p className="mx-auto mt-4 max-w-4xl text-center text-sm font-medium leading-relaxed text-[#d4e4e5] sm:mt-6 sm:text-base md:text-lg">
+                  Take the first step towards a healthier, brighter smile. Book your appointment today and experience world-class dental care.
+                </p>
+
+                <div className="mx-auto mt-6 grid max-w-3xl gap-2 text-center sm:mt-8 sm:grid-cols-3 sm:gap-3">
+                  <span className="rounded-full border border-[#8feee66e] bg-[#0f65688f] px-4 py-2 text-[0.72rem] font-extrabold uppercase tracking-[0.16em] text-[#d8f5f3] sm:text-xs">
+                    Licensed Specialists
+                  </span>
+                  <span className="rounded-full border border-[#ffe07d73] bg-[#0f65688f] px-4 py-2 text-[0.72rem] font-extrabold uppercase tracking-[0.16em] text-[#d8f5f3] sm:text-xs">
+                    Modern Equipment
+                  </span>
+                  <span className="rounded-full border border-[#8feee66e] bg-[#0f65688f] px-4 py-2 text-[0.72rem] font-extrabold uppercase tracking-[0.16em] text-[#d8f5f3] sm:text-xs">
+                    Patient-First Care
+                  </span>
+                </div>
+
+                <div className="mt-8 flex items-center justify-center sm:mt-10">
+                  <Link
+                    href="/login"
+                    className={`${actionButtonClass} w-full sm:w-auto px-6 py-3 text-sm sm:px-9 sm:py-3.5 sm:text-base md:text-lg bg-[linear-gradient(135deg,#ffe05a_0%,#ffcd08_48%,#f2b800_100%)] text-[#0a4e50] hover:shadow-[0_24px_58px_-25px_#f1c300] focus-visible:ring-[#ffcd08]`}
+                  >
+                    Book Your Appointment
+                  </Link>
+                </div>
               </div>
             </div>
           </div>
