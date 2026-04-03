@@ -358,7 +358,7 @@ function HeroSection() {
             <div className="pointer-events-none absolute -inset-y-full left-0 w-full rotate-12 bg-[linear-gradient(90deg,transparent_0%,#ffffff38_50%,transparent_100%)] transition-all duration-700 group-hover:translate-y-[200%]" />
             <div className="pointer-events-none absolute inset-0 opacity-65 [background:radial-gradient(circle_at_78%_26%,#eaf7ff88_0%,transparent_44%),radial-gradient(circle_at_18%_82%,#8ff3ff52_0%,transparent_40%)]" />
             <video
-              className="h-full w-full object-cover"
+              className="h-full w-full object-cover object-top"
               autoPlay
               loop
               muted
