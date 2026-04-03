@@ -77,7 +77,7 @@ export default function AppointmentCalendar({
           start: apt.time,
           backgroundColor: style.event + "22",
           borderColor: style.event,
-          textColor: style.event,
+          textColor: "#0f172a",
         };
       }),
     [appointments],
@@ -232,7 +232,7 @@ export default function AppointmentCalendar({
 
           .fc .fc-col-header-cell { background: #f9fafb; }
           .fc .fc-col-header-cell-cushion {
-            font-size: 12px; font-weight: 600; color: #6b7280;
+            font-size: 12px; font-weight: 600; color: #0f172a;
             letter-spacing: 0.05em; text-transform: uppercase;
             text-decoration: none !important; padding: 10px 0; display: block;
           }
@@ -241,7 +241,7 @@ export default function AppointmentCalendar({
             font-size: 13px; font-weight: 500; color: #111827;
             text-decoration: none !important; padding: 6px 8px; line-height: 1;
           }
-          .fc .fc-day-other .fc-daygrid-day-number { color: #d1d5db !important; }
+          .fc .fc-day-other .fc-daygrid-day-number { color: #0f172a !important; opacity: 0.38; }
 
           .fc .fc-day-today { background: #fff !important; }
           .fc .fc-day-today .fc-daygrid-day-number {
@@ -276,19 +276,43 @@ export default function AppointmentCalendar({
           }
           .fc .fc-event-time {
             font-size: 11px !important; font-weight: 700 !important;
-            white-space: nowrap !important; flex-shrink: 0 !important; color: inherit !important;
+            white-space: nowrap !important; flex-shrink: 0 !important; color: #0f172a !important;
           }
           .fc .fc-event-title {
             font-size: 11px !important; font-weight: 600 !important;
             white-space: nowrap !important; overflow: hidden !important;
             text-overflow: ellipsis !important; flex: 1 !important;
-            min-width: 0 !important; color: inherit !important;
+            min-width: 0 !important; color: #0f172a !important;
           }
           .fc .fc-daygrid-more-link {
-            font-size: 11px; font-weight: 600; color: #6b7280;
+            font-size: 11px; font-weight: 600; color: #0f172a;
             margin-left: 6px; text-decoration: none;
           }
-          .fc .fc-daygrid-more-link:hover { color: #374151; }
+          .fc .fc-daygrid-more-link:hover { color: #0f172a; }
+          .fc .fc-popover {
+            border-color: #e5e7eb !important;
+            box-shadow: 0 10px 25px rgba(15, 23, 42, 0.12) !important;
+          }
+          .fc .fc-popover-header {
+            background: #f8fafc !important;
+            color: #0f172a !important;
+          }
+          .fc .fc-popover-title,
+          .fc .fc-popover-header .fc-popover-title,
+          .fc .fc-popover-header .fc-popover-close,
+          .fc .fc-more-popover .fc-popover-title,
+          .fc .fc-more-popover .fc-popover-close {
+            color: #0f172a !important;
+          }
+          .fc .fc-popover-body {
+            background: #ffffff !important;
+            color: #0f172a !important;
+          }
+          .fc .fc-popover-body .fc-daygrid-event,
+          .fc .fc-popover-body .fc-daygrid-event .fc-event-title,
+          .fc .fc-popover-body .fc-daygrid-event .fc-event-time {
+            color: #0f172a !important;
+          }
           .fc .fc-daygrid-day:hover .fc-daygrid-day-frame {
             background: rgba(5, 150, 105, 0.02);
           }
@@ -296,7 +320,7 @@ export default function AppointmentCalendar({
             border-radius: 5px !important; cursor: pointer;
           }
           .fc .fc-timegrid-event:hover { filter: brightness(0.92); }
-          .fc .fc-timegrid-slot-label-cushion { font-size: 11px; color: #9ca3af; }
+          .fc .fc-timegrid-slot-label-cushion { font-size: 11px; color: #0f172a; }
 
           @media (max-width: 640px) {
             .fc .fc-col-header-cell-cushion { font-size: 10px; }

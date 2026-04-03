@@ -467,10 +467,10 @@ export default function AppointmentsClient({
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-xl sm:text-2xl md:text-3xl font-bold">
+        <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-slate-900">
           Appointments
         </h1>
-        <p className="text-xs sm:text-sm  mt-0.5">
+        <p className="text-xs sm:text-sm  mt-0.5 text-slate-600">
           Manage your patient appointments
         </p>
       </div>

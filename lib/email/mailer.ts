@@ -38,7 +38,7 @@ export async function sendOtpEmail(
     // Validate environment variables
     if (!process.env.GMAIL_USER || !process.env.GMAIL_PASSWORD) {
       throw new Error(
-        "Email service not configured. Please set GMAIL_USER and GMAIL_PASSWORD in .env.local"
+        "Email service not configured. Please set GMAIL_USER and GMAIL_PASSWORD in .env.local",
       );
     }
 
@@ -323,6 +323,205 @@ export async function testEmailConnection() {
     return {
       success: false,
       error: "Email service configuration failed",
+      details: errorMessage,
+    };
+  }
+}
+
+/**
+ * Sends password reset email
+ */
+export async function sendPasswordResetEmail(
+  recipientEmail: string,
+  resetLink: string,
+) {
+  try {
+    // Validate environment variables
+    if (!process.env.GMAIL_USER || !process.env.GMAIL_PASSWORD) {
+      throw new Error(
+        "Email service not configured. Please set GMAIL_USER and GMAIL_PASSWORD in .env.local",
+      );
+    }
+
+    const mailOptions = {
+      from: `Futuristeeth <${process.env.GMAIL_USER}>`,
+      to: recipientEmail,
+      subject: "Reset Your Futuristeeth Password",
+      html: `
+        <!DOCTYPE html>
+        <html lang="en">
+          <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <style>
+              body {
+                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+                background-color: #f5f5f5;
+                margin: 0;
+                padding: 20px;
+              }
+              .container {
+                max-width: 600px;
+                margin: 0 auto;
+                background-color: white;
+                border-radius: 12px;
+                overflow: hidden;
+                box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+              }
+              .header {
+                background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+                color: white;
+                padding: 30px;
+                text-align: center;
+              }
+              .header h1 {
+                margin: 0;
+                font-size: 28px;
+                font-weight: bold;
+              }
+              .header p {
+                margin: 5px 0 0 0;
+                opacity: 0.9;
+                font-size: 14px;
+              }
+              .content {
+                padding: 40px 30px;
+              }
+              .greeting {
+                font-size: 16px;
+                color: #333;
+                margin-bottom: 20px;
+              }
+              .reset-button {
+                display: inline-block;
+                background-color: #10b981;
+                color: white;
+                padding: 14px 32px;
+                border-radius: 8px;
+                text-decoration: none;
+                font-weight: 600;
+                margin: 30px 0;
+                text-align: center;
+              }
+              .reset-button:hover {
+                background-color: #059669;
+              }
+              .instructions {
+                background-color: #fef3c7;
+                border-left: 4px solid #f59e0b;
+                padding: 15px;
+                border-radius: 4px;
+                margin: 25px 0;
+                font-size: 14px;
+                color: #333;
+              }
+              .security-note {
+                font-size: 12px;
+                color: #666;
+                background-color: #f9fafb;
+                padding: 15px;
+                border-radius: 4px;
+                margin-top: 25px;
+              }
+              .security-note ul {
+                margin: 10px 0;
+                padding-left: 20px;
+              }
+              .security-note li {
+                margin: 5px 0;
+              }
+              .footer {
+                background-color: #f9fafb;
+                padding: 20px 30px;
+                text-align: center;
+                font-size: 12px;
+                color: #666;
+                border-top: 1px solid #e5e7eb;
+              }
+              .footer p {
+                margin: 5px 0;
+              }
+              .alt-link {
+                word-break: break-all;
+                color: #10b981;
+                font-size: 12px;
+                margin-top: 15px;
+              }
+            </style>
+          </head>
+          <body>
+            <div class="container">
+              <!-- Header -->
+              <div class="header">
+                <h1>🦷 Futuristeeth</h1>
+                <p>Your Smile, Our Priority</p>
+              </div>
+
+              <!-- Content -->
+              <div class="content">
+                <p class="greeting">
+                  Password Reset Request
+                </p>
+
+                <p>
+                  We received a request to reset your Futuristeeth account password. If you didn't make this request, you can safely ignore this email.
+                </p>
+
+                <!-- Reset Button -->
+                <div style="text-align: center;">
+                  <a href="${resetLink}" class="reset-button">Reset Your Password</a>
+                </div>
+
+                <p style="text-align: center; font-size: 12px; color: #666;">
+                  Or copy and paste this link in your browser:
+                </p>
+                <p class="alt-link">
+                  ${resetLink}
+                </p>
+
+                <!-- Instructions -->
+                <div class="instructions">
+                  <strong>⏱️ Important:</strong> This link will expire in 1 hour for security reasons. If the link doesn't work, you can request a new password reset email.
+                </div>
+
+                <!-- Security Note -->
+                <div class="security-note">
+                  <strong>🔒 Security Tips:</strong>
+                  <ul>
+                    <li>Never share this password reset link with anyone</li>
+                    <li>Futuristeeth staff will never ask for your password</li>
+                    <li>Always verify the URL matches futuristeeth.com before entering your password</li>
+                  </ul>
+                </div>
+              </div>
+
+              <!-- Footer -->
+              <div class="footer">
+                <p>© 2026 Futuristeeth. All rights reserved.</p>
+                <p>This is an automated email. Please do not reply to this message.</p>
+                <p>For support, please visit <a href="https://futuristeeth.com/support">futuristeeth.com/support</a></p>
+              </div>
+            </div>
+          </body>
+        </html>
+      `,
+    };
+
+    const info = await transporter.sendMail(mailOptions);
+    console.log("✅ Password reset email sent successfully:", info.response);
+
+    return {
+      success: true,
+      message: "Password reset email sent",
+      messageId: info.messageId,
+    };
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    console.error("❌ Failed to send password reset email:", errorMessage);
+
+    return {
+      success: false,
+      error: "Failed to send password reset email. Please try again later.",
       details: errorMessage,
     };
   }

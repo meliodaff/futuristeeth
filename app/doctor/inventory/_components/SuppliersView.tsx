@@ -36,18 +36,18 @@ export default function SuppliersView({
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200 bg-white p-3 sm:grid-cols-2">
+      <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-start">
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search supplier, contact, email, or ID"
-          className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500 sm:w-80"
         />
 
         <select
           value={cityFilter}
           onChange={(e) => setCityFilter(e.target.value)}
-          className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500"
+          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500 sm:w-48"
         >
           <option value="all">All Cities</option>
           {cities.map((city) => (
@@ -67,13 +67,13 @@ export default function SuppliersView({
           filteredSuppliers.map((supplier) => (
             <div
               key={supplier.supplier_id}
-              className="rounded-lg border border-slate-200 bg-white p-4 transition-colors hover:border-emerald-300"
+              className="rounded-lg border border-slate-200 bg-white p-4 transition-colors hover:border-blue-300"
             >
               <div className="mb-3 flex items-start justify-between gap-3">
                 <h3 className="font-semibold text-slate-900">
                   {supplier.supplier_name}
                 </h3>
-                <span className="rounded bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700">
+                <span className="rounded bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-700">
                   {supplier.display_id}
                 </span>
               </div>

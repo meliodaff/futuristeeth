@@ -22,13 +22,12 @@ export default function SuccessStep() {
           Account Created Successfully!
         </h3>
         <p className="text-gray-600 text-sm">
-          Your patient account has been created. Please check your email for
-          confirmation details.
+          Welcome to Futuristeeth! Your patient account has been created and you're being signed in.
         </p>
       </div>
 
       <div className="bg-emerald-50 border border-emerald-200 p-3 rounded-lg text-sm text-emerald-800">
-        <p>Redirecting to login page in a moment...</p>
+        <p>Redirecting to your dashboard...</p>
       </div>
     </div>
   );

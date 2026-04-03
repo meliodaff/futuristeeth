@@ -14,18 +14,33 @@ import DetailsStep from "./DetailsStep";
 import OtpStep from "./OtpStep";
 import SuccessStep from "./SuccessStep";
 
+// ─── Per-field error map — exported so DetailsStep can import the type ────────
+export type FieldErrors = Partial<Record<keyof FormState, string>>;
+
 interface SignupFormProps {
   onSuccess?: () => void;
+  onStepChange?: (step: Step) => void;
 }
 
-export default function SignupForm({ onSuccess }: SignupFormProps) {
+export default function SignupForm({ onSuccess, onStepChange }: SignupFormProps) {
   const [currentStep, setCurrentStep] = useState<Step>("details");
   const [formData, setFormData] = useState<FormState>(INITIAL_FORM_STATE);
 
   const [otpCode, setOtpCode] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+
+  // Global error (network / server / OTP errors — not field-level)
   const [error, setError] = useState("");
   const [errorType, setErrorType] = useState<ErrorType>("");
+
+  // Per-field inline errors shown next to each input
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+
+  // OTP field error — shown below the OTP input with red styling
+  const [otpFieldError, setOtpFieldError] = useState<string>("");
+
+  // Only run live re-validation after the user has pressed Submit once
+  const [submitted, setSubmitted] = useState(false);
 
   const [otpTimeLeft, setOtpTimeLeft] = useState(3600);
   const [canResendOtp, setCanResendOtp] = useState(false);
@@ -34,46 +49,31 @@ export default function SignupForm({ onSuccess }: SignupFormProps) {
   const otpIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const resendIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
-  // OTP countdown timer
+  // ─── OTP countdown ────────────────────────────────────────────────────────
   useEffect(() => {
     if (currentStep !== "otp") return;
-
     otpIntervalRef.current = setInterval(() => {
       setOtpTimeLeft((prev) => {
-        if (prev <= 1) {
-          clearInterval(otpIntervalRef.current!);
-          return 0;
-        }
+        if (prev <= 1) { clearInterval(otpIntervalRef.current!); return 0; }
         return prev - 1;
       });
     }, 1000);
-
-    return () => {
-      if (otpIntervalRef.current) clearInterval(otpIntervalRef.current);
-    };
+    return () => { if (otpIntervalRef.current) clearInterval(otpIntervalRef.current); };
   }, [currentStep]);
 
-  // Resend cooldown timer
+  // ─── Resend cooldown ──────────────────────────────────────────────────────
   useEffect(() => {
     if (resendCooldown <= 0 || currentStep !== "otp") return;
-
     resendIntervalRef.current = setInterval(() => {
       setResendCooldown((prev) => {
-        if (prev <= 1) {
-          clearInterval(resendIntervalRef.current!);
-          setCanResendOtp(true);
-          return 0;
-        }
+        if (prev <= 1) { clearInterval(resendIntervalRef.current!); setCanResendOtp(true); return 0; }
         return prev - 1;
       });
     }, 1000);
-
-    return () => {
-      if (resendIntervalRef.current) clearInterval(resendIntervalRef.current);
-    };
+    return () => { if (resendIntervalRef.current) clearInterval(resendIntervalRef.current); };
   }, [resendCooldown, currentStep]);
 
-  // Cleanup on unmount
+  // ─── Cleanup ──────────────────────────────────────────────────────────────
   useEffect(() => {
     return () => {
       if (otpIntervalRef.current) clearInterval(otpIntervalRef.current);
@@ -81,169 +81,138 @@ export default function SignupForm({ onSuccess }: SignupFormProps) {
     };
   }, []);
 
-  const clearError = useCallback(() => {
-    setError("");
-    setErrorType("");
-  }, []);
+  const clearError = useCallback(() => { setError(""); setErrorType(""); }, []);
 
   const setAccountError = useCallback((msg: string) => {
-    setError(msg);
-    setErrorType("account");
+    setError(msg); setErrorType("account");
   }, []);
 
-  // ─── Form Validation ─────────────────────────────────────────────────────
-  const validateForm = useCallback((): boolean => {
-    clearError();
+  // ─── Build a map of ALL field errors at once ──────────────────────────────
+  const buildFieldErrors = useCallback((data: FormState): FieldErrors => {
+    const errs: FieldErrors = {};
 
-    if (!formData.firstName?.trim()) {
-      setError("First name is required");
-      return false;
-    }
-    if (!formData.lastName?.trim()) {
-      setError("Last name is required");
-      return false;
-    }
-    if (!formData.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
-      setError("Please enter a valid email address");
-      return false;
-    }
+    if (!data.firstName?.trim())
+      errs.firstName = "First name is required";
 
-    // Phone validation — supports all PH prefixes including 0971
-    if (!formData.phone) {
-      setError("Phone number is required");
-      return false;
-    }
-    if (!/^\d{11}$/.test(formData.phone)) {
-      setError("Phone number must be exactly 11 digits (e.g. 09171234567)");
-      return false;
-    }
-    if (!formData.phone.startsWith("09")) {
-      setError("Mobile number must start with 09");
-      return false;
-    }
-    const validPrefixes = ["090","091","092","093","094","095","096","097","098","099"];
-    if (!validPrefixes.includes(formData.phone.substring(0, 3))) {
-      setError("Please enter a valid Philippine mobile number");
-      return false;
+    if (!data.lastName?.trim())
+      errs.lastName = "Last name is required";
+
+    if (!data.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email))
+      errs.email = "Please enter a valid email address";
+
+    if (!data.phone)
+      errs.phone = "Phone number is required";
+    else if (!/^\d{11}$/.test(data.phone))
+      errs.phone = "Phone number must be exactly 11 digits (e.g. 09171234567)";
+    else if (!data.phone.startsWith("09"))
+      errs.phone = "Mobile number must start with 09";
+    else {
+      const validPrefixes = ["090","091","092","093","094","095","096","097","098","099"];
+      if (!validPrefixes.includes(data.phone.substring(0, 3)))
+        errs.phone = "Please enter a valid Philippine mobile number";
     }
 
-    // Password validation
-    if (!formData.password || formData.password.length < 8) {
-      setError("Password must be at least 8 characters long");
-      return false;
-    }
-    if (!/[A-Z]/.test(formData.password)) {
-      setError("Password must contain at least one uppercase letter");
-      return false;
-    }
-    if (!/[a-z]/.test(formData.password)) {
-      setError("Password must contain at least one lowercase letter");
-      return false;
-    }
-    if (!/[0-9]/.test(formData.password)) {
-      setError("Password must contain at least one number");
-      return false;
-    }
-    if (formData.password !== formData.confirmPassword) {
-      setError("Passwords do not match");
-      return false;
+    if (!data.password || data.password.length < 8)
+      errs.password = "Password must be at least 8 characters long";
+    else if (!/[A-Z]/.test(data.password))
+      errs.password = "Password must contain at least one uppercase letter";
+    else if (!/[a-z]/.test(data.password))
+      errs.password = "Password must contain at least one lowercase letter";
+    else if (!/[0-9]/.test(data.password))
+      errs.password = "Password must contain at least one number";
+
+    if (!errs.password && data.password !== data.confirmPassword)
+      errs.confirmPassword = "Passwords do not match";
+
+    if (!data.dateOfBirth) {
+      errs.dateOfBirth = "Date of birth is required";
+    } else {
+      const birth = new Date(data.dateOfBirth);
+      const today = new Date();
+      let age = today.getFullYear() - birth.getFullYear();
+      if (today < new Date(birth.setFullYear(today.getFullYear()))) age--;
+      if (age < 0) errs.dateOfBirth = "You must be at least 0 years old to register";
     }
 
-    // Age validation (18+)
-    if (!formData.dateOfBirth) {
-      setError("Date of birth is required");
-      return false;
-    }
-    const birthDate = new Date(formData.dateOfBirth);
-    const today = new Date();
-    let age = today.getFullYear() - birthDate.getFullYear();
-    if (today < new Date(birthDate.setFullYear(today.getFullYear()))) age--;
-    if (age < 18) {
-      setError("You must be at least 18 years old to register");
-      return false;
-    }
+    if (!data.gender || data.gender === "-- Select Gender --")
+      errs.gender = "Please select your gender";
 
-    if (!formData.gender || formData.gender === "-- Select Gender --") {
-      setError("Please select your gender");
-      return false;
-    }
-    if (!formData.address?.trim()) {
-      setError("Street address is required");
-      return false;
-    }
-    if (!formData.province || formData.province === "-- Select Province --") {
-      setError("Please select your province");
-      return false;
-    }
-    if (!formData.city || formData.city === "-- Select City --") {
-      setError("Please select your city");
-      return false;
-    }
+    if (!data.address?.trim())
+      errs.address = "Street address is required";
 
-    // Facebook link validation (optional field)
-    if (formData.facebookLink && formData.facebookLink.trim() !== "") {
-      const fbUrl = formData.facebookLink.trim();
+    if (!data.province || data.province === "-- Select Province --")
+      errs.province = "Please select your province";
 
-      // Must be a valid URL
+    if (!data.city || data.city === "-- Select City --")
+      errs.city = "Please select your city";
+
+    if (data.facebookLink?.trim()) {
       try {
-        const url = new URL(fbUrl);
-
-        // Must use http or https
-        if (url.protocol !== "http:" && url.protocol !== "https:") {
-          setError("Facebook link must start with http:// or https://");
-          return false;
-        }
-
-        // Must be a facebook.com domain
-        const validFbDomains = ["facebook.com", "www.facebook.com", "m.facebook.com", "fb.com", "www.fb.com"];
-        if (!validFbDomains.includes(url.hostname)) {
-          setError("Please enter a valid Facebook profile URL (e.g. https://www.facebook.com/yourname)");
-          return false;
-        }
-
-        // Must have a path beyond just "/"
-        if (url.pathname === "/" || url.pathname === "") {
-          setError("Facebook link must point to a specific profile, not just the homepage");
-          return false;
+        const url = new URL(data.facebookLink.trim());
+        if (url.protocol !== "http:" && url.protocol !== "https:")
+          errs.facebookLink = "Facebook link must start with http:// or https://";
+        else {
+          const validFbDomains = ["facebook.com","www.facebook.com","m.facebook.com","fb.com","www.fb.com"];
+          if (!validFbDomains.includes(url.hostname))
+            errs.facebookLink = "Please enter a valid Facebook profile URL";
+          else if (url.pathname === "/" || url.pathname === "")
+            errs.facebookLink = "Facebook link must point to a specific profile, not the homepage";
         }
       } catch {
-        setError("Please enter a valid Facebook URL (e.g. https://www.facebook.com/yourname)");
-        return false;
+        errs.facebookLink = "Please enter a valid Facebook URL (e.g. https://www.facebook.com/yourname)";
       }
     }
 
-    return true;
-  }, [formData, clearError]);
+    return errs;
+  }, []);
 
-  // ─── Input Handler ───────────────────────────────────────────────────────
+  // ─── Scroll & focus the first invalid field ───────────────────────────────
+  const scrollToFirstError = useCallback((errs: FieldErrors) => {
+    const firstKey = Object.keys(errs)[0] as keyof FormState | undefined;
+    if (!firstKey) return;
+
+    const el =
+      document.querySelector<HTMLElement>(`[name="${firstKey}"]`) ??
+      document.getElementById(firstKey);
+
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.focus({ preventScroll: true });
+    }
+  }, []);
+
+  // ─── Input handler — re-validates live after first submit attempt ──────────
   const handleInputChange = useCallback((
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
   ) => {
     const { name, value } = e.target;
 
-    if (name === "phone") {
-      const cleaned = value.replace(/\D/g, "").slice(0, 11);
-      setFormData((prev) => ({ ...prev, phone: cleaned }));
-      return;
-    }
+    setFormData((prev) => {
+      let next = { ...prev };
 
-    if (name === "province") {
-      setFormData((prev) => ({ ...prev, province: value, city: "", zipCode: "" }));
-      return;
-    }
+      if (name === "phone") {
+        next.phone = value.replace(/\D/g, "").slice(0, 11);
+      } else if (name === "province") {
+        next = { ...next, province: value, city: "", zipCode: "" };
+      } else if (name === "city") {
+        next = {
+          ...next,
+          city: value,
+          zipCode: getZipCodeByCity(value) || "",
+          province: getProvinceByCity(value) || prev.province,
+        };
+      } else {
+        (next as Record<string, unknown>)[name] = value;
+      }
 
-    if (name === "city") {
-      setFormData((prev) => ({
-        ...prev,
-        city: value,
-        zipCode: getZipCodeByCity(value) || "",
-        province: getProvinceByCity(value) || prev.province,
-      }));
-      return;
-    }
+      // Live re-validation: only after the first submit attempt
+      if (submitted) {
+        setFieldErrors(buildFieldErrors(next));
+      }
 
-    setFormData((prev) => ({ ...prev, [name]: value }));
-  }, []);
+      return next;
+    });
+  }, [submitted, buildFieldErrors]);
 
   const resetOtpState = useCallback(() => {
     setOtpTimeLeft(3600);
@@ -251,73 +220,61 @@ export default function SignupForm({ onSuccess }: SignupFormProps) {
     setResendCooldown(30);
   }, []);
 
-  // ─── Send OTP ────────────────────────────────────────────────────────────
+  // ─── Send OTP ─────────────────────────────────────────────────────────────
   const handleSendOtp = useCallback(async () => {
-    if (!validateForm()) return;
+    setSubmitted(true);                        // Flip flag so live validation kicks in
+    const errs = buildFieldErrors(formData);
+    setFieldErrors(errs);
+
+    if (Object.keys(errs).length > 0) {
+      scrollToFirstError(errs);               // Bring first broken field into view
+      return;
+    }
 
     setIsLoading(true);
     clearError();
 
     try {
       const result = await sendOtpEmailAction(formData.email);
-      if (result.error) {
-        setError(result.error);
-        return;
-      }
+      if (result.error) { setError(result.error); return; }
       setCurrentStep("otp");
+      onStepChange?.("otp");
       resetOtpState();
     } catch {
       setError("Failed to send OTP. Please try again.");
     } finally {
       setIsLoading(false);
     }
-  }, [formData.email, validateForm, clearError, resetOtpState]);
+  }, [formData, buildFieldErrors, scrollToFirstError, clearError, resetOtpState]);
 
-  // ─── Verify OTP & Create Account ─────────────────────────────────────────
+  // ─── Verify OTP & Create Account ──────────────────────────────────────────
   const handleVerifyOtp = useCallback(async () => {
-    if (otpCode.length !== 6) {
-      setError("OTP must be 6 digits");
-      return;
-    }
-    if (otpTimeLeft <= 0) {
-      setError("OTP has expired. Please request a new one.");
-      return;
-    }
+    if (otpCode.length !== 6) { setOtpFieldError("OTP must be exactly 6 digits"); return; }
+    if (otpTimeLeft <= 0) { setOtpFieldError("OTP has expired. Please request a new one."); return; }
+    
+    // Clear field error when attempting to verify with valid OTP
+    setOtpFieldError("");
 
     setIsLoading(true);
     clearError();
 
     try {
-      // Step 1: Verify OTP
       const verifyResult = await verifyOtpAction(formData.email, otpCode);
-      if (verifyResult.error) {
-        setError(verifyResult.error);
-        return;
-      }
+      if (verifyResult.error) { setOtpFieldError(verifyResult.error); return; }
 
-      // Step 2: Create account
       const createResult = await createPatientAccountAction(formData, formData.email);
-
       if (createResult.error) {
         const msg = createResult.error.toLowerCase();
-        if (
-          msg.includes("already") ||
-          msg.includes("exists") ||
-          msg.includes("duplicate")
-        ) {
-          setAccountError(
-            "An account with this email already exists. Please log in instead."
-          );
-        } else {
-          setAccountError(
-            `Failed to create account: ${createResult.error}`
-          );
-        }
+        setAccountError(
+          msg.includes("already") || msg.includes("exists") || msg.includes("duplicate")
+            ? "An account with this email already exists. Please log in instead."
+            : `Failed to create account: ${createResult.error}`
+        );
         return;
       }
 
-      // Success!
       setCurrentStep("success");
+      onStepChange?.("success");
       if (onSuccess) setTimeout(onSuccess, 2000);
     } catch (err) {
       console.error("Verify OTP error:", err);
@@ -327,19 +284,14 @@ export default function SignupForm({ onSuccess }: SignupFormProps) {
     }
   }, [otpCode, otpTimeLeft, formData, clearError, setAccountError, onSuccess]);
 
-  // ─── Resend OTP ──────────────────────────────────────────────────────────
+  // ─── Resend OTP ───────────────────────────────────────────────────────────
   const handleResendOtp = useCallback(async () => {
     if (!canResendOtp || isLoading) return;
-
     setIsLoading(true);
     clearError();
-
     try {
       const result = await sendOtpEmailAction(formData.email);
-      if (result.error) {
-        setError(result.error);
-        return;
-      }
+      if (result.error) { setError(result.error); return; }
       setOtpCode("");
       resetOtpState();
     } catch {
@@ -349,12 +301,14 @@ export default function SignupForm({ onSuccess }: SignupFormProps) {
     }
   }, [canResendOtp, isLoading, formData.email, clearError, resetOtpState]);
 
-  // ─── Back to Details ─────────────────────────────────────────────────────
+  // ─── Back to Details ──────────────────────────────────────────────────────
   const handleBackToDetails = useCallback(() => {
     setCurrentStep("details");
+    onStepChange?.("details");
     clearError();
     setOtpCode("");
-  }, [clearError]);
+    setOtpFieldError("");
+  }, [clearError, onStepChange]);
 
   return (
     <div>
@@ -365,6 +319,7 @@ export default function SignupForm({ onSuccess }: SignupFormProps) {
           formData={formData}
           isLoading={isLoading}
           error={error}
+          fieldErrors={fieldErrors}            // ← passes per-field errors down
           onInputChange={handleInputChange}
           onSubmit={handleSendOtp}
         />
@@ -380,11 +335,11 @@ export default function SignupForm({ onSuccess }: SignupFormProps) {
           isLoading={isLoading}
           error={error}
           errorType={errorType}
+          otpFieldError={otpFieldError}
           onOtpChange={setOtpCode}
           onVerify={handleVerifyOtp}
           onResend={handleResendOtp}
           onBack={handleBackToDetails}
-          onGoBackToFix={handleBackToDetails}
         />
       )}
 

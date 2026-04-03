@@ -2,6 +2,7 @@ import Link from "next/link";
 import { IoArrowForward } from "react-icons/io5";
 import { FaStore, FaFileInvoice, FaClockRotateLeft } from "react-icons/fa6";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { unstable_noStore as noStore } from "next/cache";
 
 const formatAmount = (amount: number) => {
   return new Intl.NumberFormat("en-PH", {
@@ -11,6 +12,7 @@ const formatAmount = (amount: number) => {
 };
 
 export default async function BillingActionCards() {
+  noStore();
   try {
     const supabase = await createServerSupabaseClient();
 

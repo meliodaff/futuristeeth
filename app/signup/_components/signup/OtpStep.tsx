@@ -12,11 +12,11 @@ interface OtpStepProps {
   isLoading: boolean;
   error: string;
   errorType: ErrorType;
+  otpFieldError: string;
   onOtpChange: (value: string) => void;
   onVerify: () => void;
   onResend: () => void;
   onBack: () => void;
-  onGoBackToFix: () => void;
 }
 
 function formatTimeLeft(seconds: number) {
@@ -34,27 +34,23 @@ export default function OtpStep({
   isLoading,
   error,
   errorType,
+  otpFieldError,
   onOtpChange,
   onVerify,
   onResend,
   onBack,
-  onGoBackToFix,
 }: OtpStepProps) {
   const isExpired = otpTimeLeft <= 0;
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <button
-          onClick={onBack}
-          className="flex items-center gap-1 text-gray-500 hover:text-gray-700 mb-4 text-sm" // ✅ gray instead of emerald
-        >
-          ← Back
-        </button>
-        <h1 className="text-2xl font-bold text-gray-900">Verify Your Email</h1>
-        <p className="text-gray-500 mt-1">Enter the OTP sent to your email</p>
-      </div>
+      {/* Back Button */}
+      <button
+        onClick={onBack}
+        className="flex items-center gap-1 text-gray-900 hover:text-gray-700 text-sm font-medium"
+      >
+        ← Go back and fix my details
+      </button>
 
       {/* OTP Sent Info — neutral gray instead of green */}
       <div className="bg-gray-50 border border-gray-200 p-4 rounded-xl"> 
@@ -69,7 +65,7 @@ export default function OtpStep({
       </div>
 
       {/* Error */}
-      <ErrorAlert error={error} errorType={errorType} onGoBack={onGoBackToFix} />
+      <ErrorAlert error={error} errorType={errorType} />
 
       {/* OTP Input */}
       <div>
@@ -101,8 +97,8 @@ export default function OtpStep({
         {isLoading ? "Verifying OTP..." : "Verify OTP"}
       </button>
 
-      {/* Resend + Back */}
-      <div className="text-center space-y-3">
+      {/* Resend OTP */}
+      <div className="text-center">
         {resendCooldown > 0 ? (
           <p className="text-gray-400 text-sm">
             You can resend OTP in{" "}
@@ -117,22 +113,7 @@ export default function OtpStep({
             Resend OTP
           </button>
         )}
-
-        <button
-          onClick={onGoBackToFix}
-          className="block w-full text-gray-400 hover:text-gray-600 text-sm transition-colors"
-        >
-          ← Go back and fix my details
-        </button>
       </div>
-
-      {/* Login link */}
-      <p className="text-center text-sm text-gray-400 pt-2">
-        Already have an account?{" "}
-        <a href="/login" className="text-emerald-600 hover:underline font-medium">
-          Login here
-        </a>
-      </p>
     </div>
   );
 }

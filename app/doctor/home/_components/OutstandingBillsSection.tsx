@@ -13,6 +13,13 @@ type OutstandingBillRow = {
   days_old: number;
 };
 
+const capitalizeFirstLetter = (value?: string | null) => {
+  if (!value) return "";
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+  return trimmed.charAt(0).toUpperCase() + trimmed.slice(1).toLowerCase();
+};
+
 const OUTSTANDING_BILLS_TTL_MS = 60_000;
 const outstandingBillsCache = new Map<
   string,
@@ -36,7 +43,7 @@ export default async function OutstandingBillsSection() {
   const { data: outstandingBillsData = [] } = await supabase
     .from("bills")
     .select(
-      "bill_id, display_id, total_amount, amount_paid, payment_status, issued_at, appointments(type, patients(first_name, last_name))",
+      "bill_id, display_id, total_amount, amount_paid, payment_status, issued_at, patients(first_name, last_name), appointments(type, patients(first_name, last_name))",
     )
     .in("payment_status", ["unpaid", "partial"])
     .order("issued_at", { ascending: false })
@@ -48,8 +55,8 @@ export default async function OutstandingBillsSection() {
       display_id: bill.display_id,
       patient_name:
         [
-          bill.appointments?.patients?.first_name,
-          bill.appointments?.patients?.last_name,
+          capitalizeFirstLetter(bill.patients?.first_name),
+          capitalizeFirstLetter(bill.patients?.last_name),
         ]
           .filter(Boolean)
           .join(" ") || "Unknown Patient",

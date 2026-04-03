@@ -37,12 +37,6 @@ function StatusBadge({ status }: { status: string }) {
       dot: "bg-[#8B5CF6]",
       label: "Re Scheduled",
     },
-    pending: {
-      bg: "bg-[#EAB308]/10",
-      text: "text-[#EAB308]",
-      dot: "bg-[#EAB308]",
-      label: "Pending",
-    },
     "in-progress": {
       bg: "bg-[#EAB308]/10",
       text: "text-[#EAB308]",

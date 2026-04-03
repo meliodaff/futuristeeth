@@ -39,6 +39,7 @@ type InvoiceBreakdownData = {
   items: Array<{
     item_id: string;
     display_id?: string | null;
+    treatment_id?: string | null;
     description?: string | null;
     quantity: number;
     unit_price: number;
@@ -94,6 +95,19 @@ const formatDate = (dateString: string | null | undefined) => {
   if (!dateString) return "N/A";
 
   try {
+    // Keep DATE values (YYYY-MM-DD) timezone-neutral to avoid off-by-one display.
+    if (/^\d{4}-\d{2}-\d{2}$/.test(dateString)) {
+      const [year, month, day] = dateString.split("-").map((part) => Number(part));
+      const date = new Date(Date.UTC(year, month - 1, day));
+
+      return new Intl.DateTimeFormat("en-US", {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+        timeZone: "UTC",
+      }).format(date);
+    }
+
     const date = new Date(dateString);
 
     // Validate date
@@ -129,6 +143,73 @@ const formatDescription = (
         : word.charAt(0).toUpperCase() + word.slice(1).toLowerCase(),
     )
     .join(" ");
+};
+
+const getLineItemType = (item: {
+  treatment_id?: string | null;
+  treatments?: { treatment_name: string | null } | null;
+}) => {
+  const treatmentId = String(item.treatment_id || "").trim();
+  if (treatmentId) {
+    return "Treatment";
+  }
+
+  const treatmentName = String(item.treatments?.treatment_name || "").trim();
+  if (treatmentName) {
+    return "Treatment";
+  }
+
+  return "Clinic Product";
+};
+
+const resolveInvoiceApptType = (
+  invoice: BillRecord & {
+    patients?: { first_name: string; last_name: string } | null;
+    appointments?: { type: string } | null;
+  },
+) => {
+  const explicitType = String(
+    invoice.appointments?.type || invoice.appointment_type || "",
+  ).trim();
+
+  if (explicitType) {
+    return prettifyEnumLabel(explicitType);
+  }
+
+  const hasAppointment = Boolean(String(invoice.appointment_id || "").trim());
+  if (hasAppointment) {
+    return "Appointment";
+  }
+
+  if (String(invoice.customer_type || "").toLowerCase() === "walkin") {
+    return "POS - Walk-in";
+  }
+
+  const hasRegisteredPatient = Boolean(String(invoice.patient_id || "").trim());
+
+  return hasRegisteredPatient ? "POS - Registered" : "POS - Walk-in";
+};
+
+const resolveInvoicePatientName = (
+  invoice: BillRecord & {
+    patients?: { first_name: string; last_name: string } | null;
+  },
+) => {
+  if (invoice.patients) {
+    return `${invoice.patients.first_name} ${invoice.patients.last_name}`;
+  }
+
+  const walkinName = String(invoice.walkin_name || "").trim();
+  if (walkinName) {
+    return walkinName;
+  }
+
+  const walkinPhone = String(invoice.walkin_phone || "").trim();
+  if (walkinPhone) {
+    return `Walk-in (${walkinPhone})`;
+  }
+
+  return "N/A";
 };
 
 export default function InvoiceTableClient({
@@ -422,12 +503,8 @@ export default function InvoiceTableClient({
       const term = searchTerm.toLowerCase().trim();
       filtered = filtered.filter((invoice) => {
         const displayId = (invoice.display_id || "").toString().toLowerCase();
-        const patientName = (invoice.patient_name || "")
-          .toString()
-          .toLowerCase();
-        const appointmentType = (invoice.appointment_type || "")
-          .toString()
-          .toLowerCase();
+        const patientName = resolveInvoicePatientName(invoice).toLowerCase();
+        const appointmentType = resolveInvoiceApptType(invoice).toLowerCase();
 
         return (
           displayId.includes(term) ||
@@ -605,14 +682,10 @@ export default function InvoiceTableClient({
                           </span>
                         </td>
                         <td className="px-6 py-4 text-sm text-gray-700">
-                          {invoice.patients
-                            ? `${invoice.patients.first_name} ${invoice.patients.last_name}`
-                            : "N/A"}
+                          {resolveInvoicePatientName(invoice)}
                         </td>
                         <td className="px-6 py-4 text-sm text-gray-700">
-                          {invoice.appointments?.type
-                            ? prettifyEnumLabel(invoice.appointments.type)
-                            : "N/A"}
+                          {resolveInvoiceApptType(invoice)}
                         </td>
                         <td className="px-6 py-4 text-sm text-right text-black font-medium">
                           {formatAmount(totalAmount)}
@@ -724,6 +797,9 @@ export default function InvoiceTableClient({
                                           <th className="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
                                             Description
                                           </th>
+                                          <th className="px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
+                                            Type
+                                          </th>
                                           <th className="px-4 py-2 text-right text-xs font-semibold uppercase tracking-wide text-gray-500">
                                             Qty
                                           </th>
@@ -739,42 +815,56 @@ export default function InvoiceTableClient({
                                         {breakdownData.items.length === 0 ? (
                                           <tr>
                                             <td
-                                              colSpan={5}
+                                              colSpan={6}
                                               className="px-4 py-6 text-center text-sm text-gray-600"
                                             >
                                               No line items found.
                                             </td>
                                           </tr>
                                         ) : (
-                                          breakdownData.items.map((item) => (
-                                            <tr
-                                              key={item.item_id}
-                                              className="border-b border-gray-100"
-                                            >
-                                              <td className="px-4 py-2 text-sm text-black">
-                                                {item.display_id ||
-                                                  item.item_id.slice(0, 8)}
-                                              </td>
-                                              <td className="px-4 py-2 text-sm text-gray-700">
-                                                <span className="block max-w-xs whitespace-normal break-words leading-5">
-                                                  {formatDescription(
-                                                    item.description,
-                                                    item.treatments
-                                                      ?.treatment_name,
+                                          breakdownData.items.map((item) => {
+                                            const lineItemType =
+                                              getLineItemType(item);
+
+                                            return (
+                                              <tr
+                                                key={item.item_id}
+                                                className="border-b border-gray-100"
+                                              >
+                                                <td className="px-4 py-2 text-sm text-black">
+                                                  {item.display_id ||
+                                                    item.item_id.slice(0, 8)}
+                                                </td>
+                                                <td className="px-4 py-2 text-sm text-gray-700">
+                                                  <span className="block max-w-xs whitespace-normal break-words leading-5">
+                                                    {formatDescription(
+                                                      item.description,
+                                                      item.treatments
+                                                        ?.treatment_name,
+                                                    )}
+                                                  </span>
+                                                </td>
+                                                <td className="px-4 py-2 text-sm text-gray-700">
+                                                  <span className="text-sm font-medium text-gray-700">
+                                                    {lineItemType}
+                                                  </span>
+                                                </td>
+                                                <td className="px-4 py-2 text-right text-sm text-gray-700">
+                                                  {item.quantity}
+                                                </td>
+                                                <td className="px-4 py-2 text-right text-sm text-gray-700">
+                                                  {formatAmount(
+                                                    item.unit_price,
                                                   )}
-                                                </span>
-                                              </td>
-                                              <td className="px-4 py-2 text-right text-sm text-gray-700">
-                                                {item.quantity}
-                                              </td>
-                                              <td className="px-4 py-2 text-right text-sm text-gray-700">
-                                                {formatAmount(item.unit_price)}
-                                              </td>
-                                              <td className="px-4 py-2 text-right text-sm font-semibold text-black">
-                                                {formatAmount(item.line_total)}
-                                              </td>
-                                            </tr>
-                                          ))
+                                                </td>
+                                                <td className="px-4 py-2 text-right text-sm font-semibold text-black">
+                                                  {formatAmount(
+                                                    item.line_total,
+                                                  )}
+                                                </td>
+                                              </tr>
+                                            );
+                                          })
                                         )}
                                       </tbody>
                                     </table>
