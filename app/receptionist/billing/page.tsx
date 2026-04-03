@@ -5,7 +5,10 @@ import { BillRecord } from "./_components/billingUtils";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 const BILLING_CACHE_TTL_MS = 60_000;
-const billingCache = new Map<string, { expiresAt: number; data: BillRecord[] }>();
+const billingCache = new Map<
+  string,
+  { expiresAt: number; data: BillRecord[] }
+>();
 const billingRequestInFlight = new Map<string, Promise<BillRecord[]>>();
 
 export default async function BillingPage() {
@@ -61,9 +64,11 @@ export default async function BillingPage() {
         }
       }
     } catch (error) {
-      errorMessage = error instanceof Error ? error.message : "Failed to load billing records.";
+      errorMessage =
+        error instanceof Error
+          ? error.message
+          : "Failed to load billing records.";
       bills = cachedBills?.data ?? [];
-      }
     }
   }
 
