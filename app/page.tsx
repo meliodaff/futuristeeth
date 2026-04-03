@@ -274,20 +274,20 @@ function ServiceCard({ item, index }: { item: IconItem; index: number }) {
 function Header() {
   return (
     <header className="sticky top-0 z-30 border-b border-[#1f7b70] bg-[#045458]/95 backdrop-blur">
-      <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-4 sm:gap-4 sm:px-6 sm:py-5">
+      <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-3 py-3 sm:gap-4 sm:px-6 sm:py-4 md:py-5">
         <Link
           href="#home"
-          className="text-xl font-extrabold uppercase tracking-wide text-[#ffcd08] transition-all duration-300 hover:drop-shadow-[0_0_10px_#ffd84a] sm:text-2xl md:text-3xl [font-family:var(--font-heading)]"
+          className="text-lg sm:text-xl md:text-2xl lg:text-3xl font-extrabold uppercase tracking-wide text-[#ffcd08] transition-all duration-300 hover:drop-shadow-[0_0_10px_#ffd84a] [font-family:var(--font-heading)]"
         >
           Futuristeeth
         </Link>
 
-        <nav className="hidden items-center gap-8 md:flex">
+        <nav className="hidden items-center gap-6 md:gap-8 md:flex">
           {navItems.map((item) => (
             <Link
               key={item.label}
               href={item.href}
-              className="relative text-sm font-bold text-[#d2e5e6] transition-colors duration-300 hover:text-white after:absolute after:-bottom-1 after:left-0 after:h-[2px] after:w-full after:origin-left after:scale-x-0 after:bg-[#44e7df] after:transition-transform after:duration-300 hover:after:scale-x-100 md:text-base"
+              className="relative text-xs md:text-sm font-bold text-[#d2e5e6] transition-colors duration-300 hover:text-white after:absolute after:-bottom-1 after:left-0 after:h-[2px] after:w-full after:origin-left after:scale-x-0 after:bg-[#44e7df] after:transition-transform after:duration-300 hover:after:scale-x-100"
             >
               {item.label}
             </Link>
@@ -296,7 +296,7 @@ function Header() {
 
         <Link
           href="/login"
-          className={`${actionButtonClass} bg-[#ffcd08] px-4 py-2.5 text-sm text-[#084244] hover:bg-[#ffe05a] focus-visible:ring-[#ffcd08] sm:px-6 sm:py-3 sm:text-base`}
+          className={`${actionButtonClass} bg-[#ffcd08] text-[#084244] hover:bg-[#ffe05a] focus-visible:ring-[#ffcd08] px-3 py-1.5 text-xs sm:px-5 sm:py-2 sm:text-sm md:px-6 md:py-3 md:text-base`}
         >
           <span className="sm:hidden">Book</span>
           <span className="hidden sm:inline">Book Appointment</span>
@@ -323,28 +323,28 @@ function HeroSection() {
       <div className="pointer-events-none absolute -left-4 top-12 h-16 w-16 rounded-full border-2 border-[#ffcd08]/35" />
       <div className="pointer-events-none absolute right-14 top-28 h-10 w-10 rotate-12 rounded-xl border-2 border-[#ffcd08]/50" />
 
-      <div className="relative mx-auto grid w-full max-w-6xl gap-10 px-5 py-18 sm:px-6 sm:py-20 lg:grid-cols-[0.95fr_1.05fr] lg:items-center lg:gap-12 lg:py-28">
+      <div className="relative mx-auto grid w-full max-w-6xl gap-6 px-4 py-12 sm:gap-8 sm:px-6 sm:py-20 lg:grid-cols-[0.95fr_1.05fr] lg:items-center lg:gap-12 lg:py-28">
         <div>
-          <p className="mb-4 text-sm font-semibold uppercase tracking-[0.24em] text-[#35e3e7] md:text-base">Futuristeeth</p>
-          <h1 className="mb-5 text-[2.15rem] font-black leading-tight text-[#ffcd08] sm:text-5xl [font-family:var(--font-heading)]">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.24em] text-[#35e3e7] sm:mb-4 sm:text-sm md:text-base">Futuristeeth</p>
+          <h1 className="mb-3 text-[1.75rem] font-black leading-tight text-[#ffcd08] sm:mb-5 sm:text-4xl md:text-5xl [font-family:var(--font-heading)]">
             Your Key to
-            <span className="mt-2 block text-[#ecf5f5]">Future Health!</span>
+            <span className="mt-1 block text-[#ecf5f5] sm:mt-2">Future Health!</span>
           </h1>
-          <p className="mb-6 max-w-xl text-base font-semibold leading-snug text-[#deeded] md:text-xl">
+          <p className="mb-3 text-sm font-semibold leading-relaxed text-[#deeded] sm:mb-6 sm:text-base md:text-lg">
             We treat you with passion, ensuring high-quality service through excellence and proficiency.
           </p>
-          <p className="mb-9 max-w-xl text-base font-bold text-[#11d4db] sm:text-lg md:text-xl">Your oral health is our top priority.</p>
+          <p className="mb-5 text-xs font-bold text-[#11d4db] sm:mb-8 sm:text-sm md:text-base">Your oral health is our top priority.</p>
 
-          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:gap-4">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-3 md:gap-4">
             <Link
               href="/login"
-              className={`${actionButtonClass} w-full bg-[#ffcd08] text-[#064245] hover:bg-[#ffe05a] focus-visible:ring-[#ffcd08] sm:w-auto`}
+              className={`${actionButtonClass} w-full px-4 py-2 text-xs bg-[#ffcd08] text-[#064245] hover:bg-[#ffe05a] focus-visible:ring-[#ffcd08] sm:w-auto sm:px-6 sm:py-3 sm:text-sm md:text-base`}
             >
               Book Appointment
             </Link>
             <Link
               href="#contact"
-              className={`${actionButtonClass} w-full border-2 border-[#14d9dd] text-[#14d9dd] hover:bg-[#14d9dd] hover:text-[#0b5054] focus-visible:ring-[#14d9dd] sm:w-auto`}
+              className={`${actionButtonClass} w-full px-4 py-2 text-xs border-2 border-[#14d9dd] text-[#14d9dd] hover:bg-[#14d9dd] hover:text-[#0b5054] focus-visible:ring-[#14d9dd] sm:w-auto sm:px-6 sm:py-3 sm:text-sm md:text-base`}
             >
               Contact Us
             </Link>
@@ -352,11 +352,20 @@ function HeroSection() {
         </div>
 
         <div className="relative mx-auto w-full max-w-2xl lg:max-w-none">
-          <div className="absolute -inset-7 rounded-[2rem] bg-[#2ae4ea29] blur-2xl" />
-          <div className="group relative grid aspect-[16/10] min-h-[15rem] sm:min-h-[18rem] lg:min-h-[21rem] place-items-center overflow-hidden rounded-[1.85rem] border border-[#62ecf191] bg-[linear-gradient(135deg,#5ea8ef_0%,#3d7ecf_48%,#8cb9ee_100%)] shadow-[0_26px_78px_-28px_#0f1314] transition-all duration-500 hover:-translate-y-1 hover:shadow-[0_30px_88px_-28px_#101819] lg:origin-left lg:scale-[1.03]">
+          <div className="absolute -inset-5 sm:-inset-7 rounded-[2rem] bg-[#2ae4ea29] blur-2xl" />
+          <div className="group relative grid aspect-[16/10] min-h-[12rem] sm:min-h-[15rem] md:min-h-[18rem] lg:min-h-[21rem] place-items-center overflow-hidden rounded-[1.25rem] sm:rounded-[1.85rem] border border-[#62ecf191] bg-[linear-gradient(135deg,#5ea8ef_0%,#3d7ecf_48%,#8cb9ee_100%)] shadow-[0_10px_30px_-18px_#0f1314] sm:shadow-[0_26px_78px_-28px_#0f1314] transition-all duration-500 hover:-translate-y-1 hover:shadow-[0_20px_60px_-24px_#101819] sm:hover:shadow-[0_30px_88px_-28px_#101819] lg:origin-left lg:scale-[1.03]">
             <div className="pointer-events-none absolute -inset-y-full left-0 w-full rotate-12 bg-[linear-gradient(90deg,transparent_0%,#ffffff38_50%,transparent_100%)] transition-all duration-700 group-hover:translate-y-[200%]" />
             <div className="pointer-events-none absolute inset-0 opacity-65 [background:radial-gradient(circle_at_78%_26%,#eaf7ff88_0%,transparent_44%),radial-gradient(circle_at_18%_82%,#8ff3ff52_0%,transparent_40%)]" />
-            <p className="w-full bg-[#0f2d5745] p-4 text-center text-2xl font-black text-white md:text-3xl">Hero Image Placeholder</p>
+            <video
+              className="h-full w-full object-cover"
+              autoPlay
+              loop
+              muted
+              playsInline
+              preload="metadata"
+            >
+              <source src="/landingone.mp4" type="video/mp4" />
+            </video>
           </div>
         </div>
       </div>
@@ -402,19 +411,19 @@ export default function Home() {
           className="section-enter section-enter-delay-2 scroll-mt-24 relative border-b border-[#1f7b70] bg-[linear-gradient(180deg,#075c5f_0%,#045457_100%)]"
         >
           <div className="pointer-events-none absolute inset-0 opacity-30 [background-size:52px_52px] [background-image:linear-gradient(135deg,#26a88f26_9%,transparent_10%,transparent_50%,#26a88f26_51%,#26a88f26_59%,transparent_60%,transparent)]" />
-          <div className="relative mx-auto w-full max-w-6xl px-6 py-20 md:py-24">
+          <div className="relative mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 sm:py-20 md:py-24">
             <SectionHeading
               title="About Us"
               subtitle="At Futuristeeth Dental Clinic, we combine cutting-edge technology with compassionate care to deliver exceptional dental services."
             />
 
-            <div className="mt-16 grid gap-7 md:mt-20 md:grid-cols-2 md:gap-8 lg:grid-cols-4">
+            <div className="mt-12 sm:mt-16 grid gap-4 sm:gap-6 md:gap-7 md:grid-cols-2 lg:grid-cols-4">
               {values.map((value, index) => (
                 <ValueCard key={value.title} item={value} index={index} />
               ))}
             </div>
 
-            <article className="group relative mt-20 overflow-hidden rounded-[2rem] border border-[#4ac4ad66] bg-[linear-gradient(155deg,#1f8a81_0%,#166b67_58%,#125d61_100%)] px-8 py-14 shadow-[0_26px_64px_-34px_#0a2f30] transition-all duration-500 hover:-translate-y-1 hover:border-[#73e9d8a3] hover:shadow-[0_34px_82px_-38px_#0a3335] md:mt-24 md:px-14 md:py-16">
+            <article className="group relative mt-12 sm:mt-20 md:mt-24 overflow-hidden rounded-[2rem] border border-[#4ac4ad66] bg-[linear-gradient(155deg,#1f8a81_0%,#166b67_58%,#125d61_100%)] px-6 py-10 sm:px-8 sm:py-14 md:px-14 md:py-16 shadow-[0_26px_64px_-34px_#0a2f30] transition-all duration-500 hover:-translate-y-1 hover:border-[#73e9d8a3] hover:shadow-[0_34px_82px_-38px_#0a3335]">
               <div className="pointer-events-none absolute -right-16 -top-16 h-52 w-52 rounded-full bg-[#7bece722] blur-3xl transition-all duration-500 group-hover:scale-110" />
               <div className="pointer-events-none absolute -left-20 -bottom-20 h-56 w-56 rounded-full bg-[#ffe3811f] blur-3xl transition-all duration-500 group-hover:scale-110" />
               <div className="pointer-events-none absolute inset-0 opacity-[0.09] [background-size:44px_44px] [background-image:linear-gradient(135deg,#b7efe92b_11%,transparent_11%,transparent_50%,#b7efe92b_50%,#b7efe92b_61%,transparent_61%,transparent)]" />
@@ -431,38 +440,38 @@ export default function Home() {
 
         {/* Services */}
         <section id="services" data-reveal className="section-enter section-enter-delay-3 scroll-mt-24 border-b border-[#1f7b70] bg-[linear-gradient(180deg,#035d60_0%,#045154_100%)]">
-          <div className="mx-auto w-full max-w-6xl px-6 py-16 md:py-20">
+          <div className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 sm:py-16 md:py-20">
             <SectionHeading
               title="Our Services"
               subtitle="Comprehensive dental care solutions tailored to your unique needs, delivered with precision and care."
             />
 
-            <div className="mt-14 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-10 sm:mt-12 md:mt-14 grid gap-4 sm:gap-5 md:gap-6 md:grid-cols-2 lg:grid-cols-4">
               {services.map((service, index) => (
                 <ServiceCard key={service.title} item={service} index={index} />
               ))}
             </div>
 
-            <p className="mt-10 text-center text-sm font-medium text-[#a9c6c7] md:text-base">
+            <p className="mt-8 sm:mt-10 text-center text-xs sm:text-sm font-medium text-[#a9c6c7] md:text-base">
               All services performed with state-of-the-art equipment and sterilization protocols.
             </p>
           </div>
         </section>
 
         {/* Call to action */}
-        <section data-reveal className="section-enter section-enter-delay-4 border-b border-[#1f7b70] bg-[radial-gradient(circle_at_top,#2f8a72_0%,#1a6a66_46%,#0d5759_100%)] px-6 py-20">
+        <section data-reveal className="section-enter section-enter-delay-4 border-b border-[#1f7b70] bg-[radial-gradient(circle_at_top,#2f8a72_0%,#1a6a66_46%,#0d5759_100%)] px-4 py-12 sm:px-6 sm:py-20">
           <div className="mx-auto w-full max-w-6xl">
-            <div className="rounded-[2.25rem] border border-[#9cab3f] bg-[#12615f]/90 p-8 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_26px_70px_-32px_#0d2d2f] md:p-14">
-              <h2 className="text-center text-4xl font-black text-[#ffcd08] md:text-[2.75rem] [font-family:var(--font-heading)]">
+            <div className="rounded-[1.5rem] sm:rounded-[2.25rem] border border-[#9cab3f] bg-[#12615f]/90 p-6 sm:p-8 md:p-14 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_26px_70px_-32px_#0d2d2f]">
+              <h2 className="text-center text-2xl sm:text-3xl md:text-4xl font-black text-[#ffcd08] [font-family:var(--font-heading)]">
                 Your Key to Future Health!
               </h2>
-              <p className="mx-auto mt-6 max-w-4xl text-center text-base font-medium leading-relaxed text-[#d4e4e5] md:text-xl">
+              <p className="mx-auto mt-4 sm:mt-6 max-w-4xl text-center text-sm sm:text-base font-medium leading-relaxed text-[#d4e4e5] md:text-lg">
                 Take the first step towards a healthier, brighter smile. Book your appointment today and experience world-class dental care.
               </p>
-              <div className="mt-10 flex justify-center">
+              <div className="mt-6 sm:mt-10 flex justify-center">
                 <Link
                   href="/login"
-                  className={`${actionButtonClass} w-full bg-[#ffcd08] px-9 py-3.5 text-lg text-[#0a4e50] hover:bg-[#ffe05a] focus-visible:ring-[#ffcd08] sm:w-auto`}
+                  className={`${actionButtonClass} w-full sm:w-auto px-6 py-2.5 sm:px-9 sm:py-3.5 text-sm sm:text-base md:text-lg bg-[#ffcd08] text-[#0a4e50] hover:bg-[#ffe05a] focus-visible:ring-[#ffcd08]`}
                 >
                   Book Your Appointment
                 </Link>
@@ -478,16 +487,16 @@ export default function Home() {
         data-reveal
         className="section-enter section-enter-delay-4 scroll-mt-24 bg-[radial-gradient(circle_at_bottom,#023b40_0%,#02484d_45%,#024f53_100%)] px-6 py-16"
       >
-        <div className="mx-auto grid w-full max-w-6xl gap-12 border-b border-[#1f7b70] pb-12 lg:grid-cols-2">
+        <div className="mx-auto grid w-full max-w-6xl gap-8 sm:gap-12 border-b border-[#1f7b70] pb-8 sm:pb-12 lg:grid-cols-2">
           <div>
-            <h2 className="text-4xl font-black uppercase text-[#ffcd08] md:text-[2.75rem] [font-family:var(--font-heading)]">
+            <h2 className="text-2xl sm:text-3xl md:text-4xl font-black uppercase text-[#ffcd08] [font-family:var(--font-heading)]">
               Futuristeeth
             </h2>
-            <p className="mt-6 max-w-xl text-base font-medium leading-relaxed text-[#d6e6e7] md:text-lg">
+            <p className="mt-3 sm:mt-6 max-w-xl text-sm sm:text-base font-medium leading-relaxed text-[#d6e6e7] md:text-lg">
               Your trusted partner in achieving optimal oral health. Experience the future of dental care today.
             </p>
 
-            <div className="mt-8 space-y-5 text-sm font-medium md:text-base">
+            <div className="mt-6 sm:mt-8 space-y-3 sm:space-y-5 text-xs sm:text-sm font-medium md:text-base">
               <p>
                 <span className="mb-1 block text-[#16d9dd]">Address</span>
                 T-009 2nd Floor, Sta. Monica Shop and Ride, Quirino Highway, Novaliches Bayan, Quezon City, Philippines, 1123
@@ -505,29 +514,29 @@ export default function Home() {
             <Link
               href="https://www.facebook.com"
               target="_blank"
-              className="mt-8 inline-flex w-full items-center justify-center rounded-full bg-gradient-to-r from-[#0a89ff] to-[#005ddf] px-7 py-3 text-lg font-extrabold text-white transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_20px_48px_-24px_#0a89ff] sm:w-auto"
+              className="mt-6 sm:mt-8 inline-flex w-full items-center justify-center rounded-full bg-gradient-to-r from-[#0a89ff] to-[#005ddf] px-5 sm:px-7 py-2.5 sm:py-3 text-sm sm:text-base md:text-lg font-extrabold text-white transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_20px_48px_-24px_#0a89ff] sm:w-auto"
             >
               Visit our Facebook Page
             </Link>
           </div>
 
           <div>
-            <h3 className="text-4xl font-black text-white md:text-[2.75rem] [font-family:var(--font-heading)]">Visit Us</h3>
+            <h3 className="text-2xl sm:text-3xl md:text-4xl font-black text-white [font-family:var(--font-heading)]">Visit Us</h3>
             <Link
               href="https://maps.google.com"
               target="_blank"
-              className="group mt-5 block overflow-hidden rounded-2xl border border-[#4ce5e7] transition-all duration-300 hover:-translate-y-1 hover:border-[#8ff8f2] hover:shadow-[0_22px_62px_-30px_#4ce5e7]"
+              className="group mt-4 sm:mt-5 block overflow-hidden rounded-xl sm:rounded-2xl border border-[#4ce5e7] transition-all duration-300 hover:-translate-y-1 hover:border-[#8ff8f2] hover:shadow-[0_22px_62px_-30px_#4ce5e7]"
             >
               <div className="relative grid aspect-[4/3] place-items-center bg-[linear-gradient(130deg,#deeaef_0%,#b9d4e1_45%,#a8c7d8_100%)]">
                 <div className="pointer-events-none absolute -inset-y-full left-0 w-full rotate-12 bg-[linear-gradient(90deg,transparent_0%,#ffffff4f_50%,transparent_100%)] transition-all duration-700 group-hover:translate-y-[180%]" />
-                <p className="w-full bg-[#2c63804a] p-4 text-center text-2xl font-black text-[#0e4461] md:text-3xl">Map Placeholder</p>
+                <p className="w-full bg-[#2c63804a] p-3 sm:p-4 text-center text-lg sm:text-2xl font-black text-[#0e4461] md:text-3xl">Map Placeholder</p>
               </div>
             </Link>
-            <p className="mt-4 text-center text-base font-medium text-[#a8c4c5] md:text-lg">Click the map to get directions</p>
+            <p className="mt-3 sm:mt-4 text-center text-xs sm:text-sm font-medium text-[#a8c4c5] md:text-base">Click the map to get directions</p>
           </div>
         </div>
 
-        <p className="pt-8 text-center text-sm font-medium text-[#a9c6c7] md:text-base">
+        <p className="pt-6 sm:pt-8 text-center text-xs sm:text-sm font-medium text-[#a9c6c7] md:text-base">
           Copyright 2026 Futuristeeth Dental Clinic. All rights reserved.
         </p>
       </footer>
