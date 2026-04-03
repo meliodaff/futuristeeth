@@ -49,6 +49,10 @@ const homeAppointmentsCache = new Map<
   string,
   { expiresAt: number; data: HomeAppointmentRow[] }
 >();
+const homeAppointmentsRequestInFlight = new Map<
+  string,
+  Promise<HomeAppointmentRow[]>
+>();
 
 export default async function HomePage({
   searchParams,
@@ -93,17 +97,22 @@ export default async function HomePage({
     day: "2-digit",
   }).format(new Date());
 
-  const appointmentsQuery = supabase
-    .from("appointments")
-    .select(
-      "appointment_id, patient_id, display_id, appointment_date, appointment_time, duration_minutes, type, status, patients(first_name, last_name, date_of_birth, display_id), doctors(first_name, last_name)",
-    )
-    .eq("appointment_date", clinicToday)
-    .order("appointment_time", { ascending: true });
+  const fetchAppointmentsForScope = async () => {
+    const appointmentsQuery = supabase
+      .from("appointments")
+      .select(
+        "appointment_id, patient_id, display_id, appointment_date, appointment_time, duration_minutes, type, status, patients(first_name, last_name, date_of_birth, display_id), doctors(first_name, last_name)",
+      )
+      .eq("appointment_date", clinicToday)
+      .order("appointment_time", { ascending: true });
 
-  if (!canViewAllDoctors || scope === "mine") {
-    appointmentsQuery.eq("doctor_id", doctorId);
-  }
+    if (!canViewAllDoctors || scope === "mine") {
+      appointmentsQuery.eq("doctor_id", doctorId);
+    }
+
+    const { data: appointments = [] } = await appointmentsQuery;
+    return (appointments as HomeAppointmentRow[]) || [];
+  };
 
   const appointmentsCacheKey = [
     authUser?.id || "anonymous",
@@ -120,8 +129,16 @@ export default async function HomePage({
   if (cachedAppointments && cachedAppointments.expiresAt > Date.now()) {
     appointmentsData = cachedAppointments.data;
   } else {
-    const { data: appointments = [] } = await appointmentsQuery;
-    appointmentsData = (appointments as HomeAppointmentRow[]) || [];
+    if (!homeAppointmentsRequestInFlight.has(appointmentsCacheKey)) {
+      const request = fetchAppointmentsForScope();
+      homeAppointmentsRequestInFlight.set(appointmentsCacheKey, request);
+      request.finally(() => {
+        homeAppointmentsRequestInFlight.delete(appointmentsCacheKey);
+      });
+    }
+
+    appointmentsData =
+      (await homeAppointmentsRequestInFlight.get(appointmentsCacheKey)) || [];
 
     homeAppointmentsCache.set(appointmentsCacheKey, {
       expiresAt: Date.now() + HOME_APPOINTMENTS_TTL_MS,
