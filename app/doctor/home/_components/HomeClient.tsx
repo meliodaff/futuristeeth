@@ -59,6 +59,7 @@ let appointmentsRequestInFlight: Promise<HomeAppointmentRow[]> | null = null;
 // Expose cache reset function globally for other components
 export function invalidateHomeCache() {
   appointmentsCache = null;
+  appointmentsRequestInFlight = null;
   // Emit storage event to trigger refresh
   if (typeof window !== "undefined") {
     // Set a timestamp to ensure every call triggers an event
@@ -94,6 +95,7 @@ type Props = {
   doctorId: string;
   role: string | null;
   clinicToday: string;
+  initialAppointments?: HomeAppointmentRow[];
 };
 
 export default function HomeClient({
@@ -103,12 +105,13 @@ export default function HomeClient({
   doctorId,
   role,
   clinicToday,
+  initialAppointments,
 }: Props) {
   const [scope, setScope] = useState<string>(initialScope);
   const [appointmentsData, setAppointmentsData] = useState<
     HomeAppointmentRow[]
-  >([]);
-  const [loading, setLoading] = useState(true);
+  >(initialAppointments || []);
+  const [loading, setLoading] = useState(initialAppointments === undefined);
   const [error, setError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -131,14 +134,27 @@ export default function HomeClient({
       setError(null);
 
       try {
-        // Simple cache key - no version versioning complexity
         const cacheKey = [
           authUserId,
           scope,
           canViewAllDoctors ? "all" : "restricted",
         ].join("|");
 
-        // Check if we have valid cached data
+        // First mount: hydrate from server data and seed cache.
+        if (
+          refreshKey === 0 &&
+          scope === initialScope &&
+          initialAppointments !== undefined
+        ) {
+          appointmentsCache = {
+            data: initialAppointments,
+            fetchedAt: Date.now(),
+          };
+          setAppointmentsData(initialAppointments);
+          setLoading(false);
+          return;
+        }
+
         if (
           appointmentsCache &&
           appointmentsCache.fetchedAt + HOME_APPOINTMENTS_CACHE_TTL_MS >
@@ -149,7 +165,6 @@ export default function HomeClient({
           return;
         }
 
-        // Dedup in-flight requests
         if (!appointmentsRequestInFlight) {
           appointmentsRequestInFlight = fetchAppointmentsFromAPI(scope);
         }
@@ -171,7 +186,14 @@ export default function HomeClient({
     };
 
     loadAppointments();
-  }, [scope, authUserId, canViewAllDoctors, refreshKey]);
+  }, [
+    scope,
+    authUserId,
+    canViewAllDoctors,
+    refreshKey,
+    initialScope,
+    initialAppointments,
+  ]);
 
   const stats = useMemo(() => {
     const totalAppointments = appointmentsData?.length || 0;

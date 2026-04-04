@@ -1,6 +1,41 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import HomeClient from "./_components/HomeClient";
 
+type HomeAppointmentRow = {
+  appointment_id: string;
+  patient_id: string;
+  display_id: string;
+  appointment_date: string;
+  appointment_time: string;
+  duration_minutes: number | null;
+  type: string;
+  status: string;
+  patients:
+    | {
+        first_name?: string | null;
+        last_name?: string | null;
+        date_of_birth?: string | null;
+        display_id?: string | null;
+      }
+    | Array<{
+        first_name?: string | null;
+        last_name?: string | null;
+        date_of_birth?: string | null;
+        display_id?: string | null;
+      }>
+    | null;
+  doctors:
+    | {
+        first_name?: string | null;
+        last_name?: string | null;
+      }
+    | Array<{
+        first_name?: string | null;
+        last_name?: string | null;
+      }>
+    | null;
+};
+
 export default async function HomePage({
   searchParams,
 }: {
@@ -46,6 +81,27 @@ export default async function HomePage({
     day: "2-digit",
   }).format(new Date());
 
+  let initialAppointments: HomeAppointmentRow[] = [];
+
+  try {
+    const appointmentsQuery = supabase
+      .from("appointments")
+      .select(
+        "appointment_id, patient_id, display_id, appointment_date, appointment_time, duration_minutes, type, status, patients(first_name, last_name, date_of_birth, display_id), doctors(first_name, last_name)",
+      )
+      .eq("appointment_date", clinicToday)
+      .order("appointment_time", { ascending: true });
+
+    if (!canViewAllDoctors || scope === "mine") {
+      appointmentsQuery.eq("doctor_id", doctorId);
+    }
+
+    const { data: appointments = [] } = await appointmentsQuery;
+    initialAppointments = (appointments as HomeAppointmentRow[]) || [];
+  } catch {
+    initialAppointments = [];
+  }
+
   return (
     <HomeClient
       initialScope={scope}
@@ -54,6 +110,7 @@ export default async function HomePage({
       doctorId={doctorId}
       role={role}
       clinicToday={clinicToday}
+      initialAppointments={initialAppointments}
     />
   );
 }
