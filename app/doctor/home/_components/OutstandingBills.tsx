@@ -64,7 +64,7 @@ export default function OutstandingBills({
           </h2>
           <Link
             href="/doctor/billing/invoices"
-            className="text-emerald-600 hover:text-emerald-700 text-xs font-medium"
+            className="text-slate-600 hover:text-slate-900 text-xs font-medium"
           >
             View All →
           </Link>
@@ -93,7 +93,10 @@ export default function OutstandingBills({
           </p>
         ) : (
           displayBills.slice(0, 5).map((bill) => (
-            <Link key={bill.bill_id} href={`/doctor/bill/${bill.bill_id}`}>
+            <Link
+              key={bill.bill_id}
+              href={`/doctor/billing/invoices?billId=${bill.bill_id}`}
+            >
               <div className="p-2 bg-gray-50 hover:bg-red-50 rounded transition-colors duration-150 border border-gray-200 hover:border-red-200 cursor-pointer">
                 <div className="flex items-center justify-between">
                   <div className="flex-1 min-w-0">

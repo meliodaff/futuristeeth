@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useEffect } from "react";
+import { useSearchParams } from "next/navigation";
 import { BillRecord } from "../../_components/billingUtils";
 import { IoSearch } from "react-icons/io5";
 import {
@@ -162,6 +163,17 @@ const getLineItemType = (item: {
   return "Clinic Product";
 };
 
+const formatPersonName = (value?: string | null) => {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+
+  return raw
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+    .join(" ");
+};
+
 const resolveInvoiceApptType = (
   invoice: BillRecord & {
     patients?: { first_name: string; last_name: string } | null;
@@ -196,12 +208,20 @@ const resolveInvoicePatientName = (
   },
 ) => {
   if (invoice.patients) {
-    return `${invoice.patients.first_name} ${invoice.patients.last_name}`;
+    const fullName = [
+      formatPersonName(invoice.patients.first_name),
+      formatPersonName(invoice.patients.last_name),
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .trim();
+
+    if (fullName) return fullName;
   }
 
   const walkinName = String(invoice.walkin_name || "").trim();
   if (walkinName) {
-    return walkinName;
+    return formatPersonName(walkinName);
   }
 
   const walkinPhone = String(invoice.walkin_phone || "").trim();
@@ -216,6 +236,7 @@ export default function InvoiceTableClient({
   invoices,
   initialBreakdowns = {},
 }: InvoiceTableClientProps) {
+  const searchParams = useSearchParams();
   const [invoiceRows, setInvoiceRows] = useState(invoices);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -239,6 +260,7 @@ export default function InvoiceTableClient({
   const [breakdownError, setBreakdownError] = useState<string | null>(null);
   const [breakdownData, setBreakdownData] =
     useState<InvoiceBreakdownData | null>(null);
+  const [hasAutoOpenedFromQuery, setHasAutoOpenedFromQuery] = useState(false);
   const [breakdownCache, setBreakdownCache] = useState<
     Record<string, InvoiceBreakdownData>
   >(() => {
@@ -483,6 +505,29 @@ export default function InvoiceTableClient({
 
     await loadInvoiceBreakdown(billId);
   };
+
+  useEffect(() => {
+    if (hasAutoOpenedFromQuery) return;
+
+    const billIdFromQuery = String(searchParams.get("billId") || "").trim();
+    if (!billIdFromQuery) return;
+
+    const targetInvoiceExists = invoiceRows.some(
+      (invoice) => String(invoice.bill_id || "").trim() === billIdFromQuery,
+    );
+
+    if (!targetInvoiceExists) {
+      setHasAutoOpenedFromQuery(true);
+      return;
+    }
+
+    // Ensure deep-linked invoice remains visible even when stale filters exist.
+    setSearchTerm("");
+    setStatusFilter("all");
+
+    void toggleBreakdown(billIdFromQuery);
+    setHasAutoOpenedFromQuery(true);
+  }, [hasAutoOpenedFromQuery, invoiceRows, searchParams]);
 
   const filteredAndSortedInvoices = useMemo(() => {
     // Handle empty invoices array
