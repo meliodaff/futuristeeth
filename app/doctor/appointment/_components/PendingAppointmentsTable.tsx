@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { FaSort, FaSortDown, FaSortUp } from "react-icons/fa";
 import { formatLabel, getStatusStyle } from "@/app/doctor/appointment/types";
 
 const normalizeFacebookUrl = (value?: string) => {
@@ -11,7 +12,6 @@ const normalizeFacebookUrl = (value?: string) => {
   return `https://${trimmed}`;
 };
 
-// Status Badge Component
 function StatusBadge({ status }: { status: string }) {
   const normalizedStatus = String(status || "")
     .trim()
@@ -28,6 +28,22 @@ function StatusBadge({ status }: { status: string }) {
     </span>
   );
 }
+
+type AppointmentRow = {
+  id: string;
+  patient_id?: string | null;
+  display_id: string;
+  dateValue: string;
+  date: string;
+  time: string;
+  doctor_name: string;
+  patient_name: string;
+  facebook_link: string;
+  has_schedule_conflict: boolean;
+  conflict_count: number;
+  appointment_type: string;
+  status: string;
+};
 
 export default function AllAppointmentsTable({
   appointments,
@@ -59,160 +75,177 @@ export default function AllAppointmentsTable({
     conflict_count: number;
   } | null>(null);
 
-  // Filter state
-  const [filters, setFilters] = useState({
-    doctor: "",
-    patient: "",
-    type: "",
-    dateFrom: "",
-    dateTo: "",
-  });
+  const [searchQuery, setSearchQuery] = useState("");
+  const [monthFrom, setMonthFrom] = useState("");
+  const [monthTo, setMonthTo] = useState("");
 
   const [sortConfig, setSortConfig] = useState<{
-    key: string;
+    key: keyof AppointmentRow;
     direction: "asc" | "desc";
   }>({
     key: "date",
     direction: "asc",
   });
 
-  const transformedAppointments = (appointments || [])
-    .filter((apt: any) => apt.status === "pending") // Show only pending (unconfirmed) appointments
-    .map((apt: any) => {
-      const hasScheduleConflict = (appointments || []).some((other: any) => {
-        if (!other) return false;
-        const otherId = other.appointment_id || other.id;
-        const aptId = apt.appointment_id || apt.id;
-        if (!otherId || !aptId || otherId === aptId) return false;
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
 
-        const sameDoctor =
-          String(other.doctor_id || "") === String(apt.doctor_id || "") ||
-          String(other.doctor || "") === String(apt.doctor || "");
+  const transformedAppointments = useMemo<AppointmentRow[]>(() => {
+    return (appointments || [])
+      .filter(
+        (apt: any) => String(apt.status || "").toLowerCase() === "pending",
+      )
+      .map((apt: any) => {
+        const hasScheduleConflict = (appointments || []).some((other: any) => {
+          if (!other) return false;
+          const otherId = other.appointment_id || other.id;
+          const aptId = apt.appointment_id || apt.id;
+          if (!otherId || !aptId || otherId === aptId) return false;
 
-        const sameTime = String(other.time || "") === String(apt.time || "");
-        const otherStatus = String(other.status || "").toLowerCase();
-        const blocksSchedule = [
-          "confirmed",
-          "in_progress",
-          "re_scheduled",
-          "pending",
-        ].includes(otherStatus);
+          const sameDoctor =
+            String(other.doctor_id || "") === String(apt.doctor_id || "") ||
+            String(other.doctor || "") === String(apt.doctor || "");
+          const sameTime = String(other.time || "") === String(apt.time || "");
+          const otherStatus = String(other.status || "").toLowerCase();
+          const blocksSchedule = [
+            "confirmed",
+            "in_progress",
+            "re_scheduled",
+            "pending",
+          ].includes(otherStatus);
 
-        return sameDoctor && sameTime && blocksSchedule;
+          return sameDoctor && sameTime && blocksSchedule;
+        });
+
+        const conflictCount = (appointments || []).filter((other: any) => {
+          if (!other) return false;
+          const otherId = other.appointment_id || other.id;
+          const aptId = apt.appointment_id || apt.id;
+          if (!otherId || !aptId || otherId === aptId) return false;
+
+          const sameDoctor =
+            String(other.doctor_id || "") === String(apt.doctor_id || "") ||
+            String(other.doctor || "") === String(apt.doctor || "");
+          const sameTime = String(other.time || "") === String(apt.time || "");
+          const otherStatus = String(other.status || "").toLowerCase();
+
+          return (
+            sameDoctor &&
+            sameTime &&
+            ["confirmed", "in_progress", "re_scheduled", "pending"].includes(
+              otherStatus,
+            )
+          );
+        }).length;
+
+        const dateObj = new Date(apt.time);
+        const dateStr = dateObj.toLocaleDateString("en-US", {
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        });
+        const timeStr = dateObj.toLocaleTimeString("en-US", {
+          hour: "numeric",
+          minute: "2-digit",
+          hour12: true,
+        });
+
+        return {
+          id: apt.appointment_id || apt.id,
+          patient_id: apt.patient_id,
+          display_id: apt.display_id || "—",
+          dateValue: apt.time,
+          date: dateStr,
+          time: timeStr,
+          doctor_name: apt.doctor || "Unassigned",
+          patient_name: apt.patient || "Unknown Patient",
+          facebook_link: normalizeFacebookUrl(apt.facebookLink),
+          has_schedule_conflict: hasScheduleConflict,
+          conflict_count: conflictCount,
+          appointment_type: apt.typeLabel || apt.type || "—",
+          status: apt.status,
+        } as AppointmentRow;
       });
-      const conflictCount = (appointments || []).filter((other: any) => {
-        if (!other) return false;
-        const otherId = other.appointment_id || other.id;
-        const aptId = apt.appointment_id || apt.id;
-        if (!otherId || !aptId || otherId === aptId) return false;
+  }, [appointments]);
 
-        const sameDoctor =
-          String(other.doctor_id || "") === String(apt.doctor_id || "") ||
-          String(other.doctor || "") === String(apt.doctor || "");
-        const sameTime = String(other.time || "") === String(apt.time || "");
-        const otherStatus = String(other.status || "").toLowerCase();
+  const sortedAppointments = useMemo(() => {
+    const keyword = searchQuery.trim().toLowerCase();
 
-        return (
-          sameDoctor &&
-          sameTime &&
-          ["confirmed", "in_progress", "re_scheduled", "pending"].includes(
-            otherStatus,
-          )
-        );
-      }).length;
+    return [...transformedAppointments]
+      .filter((apt) => {
+        const appointmentDate = new Date(apt.dateValue);
+        const appointmentMonth = Number.isNaN(appointmentDate.getTime())
+          ? ""
+          : `${appointmentDate.getFullYear()}-${String(
+              appointmentDate.getMonth() + 1,
+            ).padStart(2, "0")}`;
 
-      // Parse the ISO datetime to extract date and time
-      const dateObj = new Date(apt.time);
-      const dateStr = dateObj.toLocaleDateString("en-US", {
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
+        if (monthFrom && appointmentMonth < monthFrom) {
+          return false;
+        }
+
+        if (monthTo && appointmentMonth > monthTo) {
+          return false;
+        }
+
+        if (!keyword) {
+          return true;
+        }
+
+        const haystack = [
+          apt.display_id,
+          apt.date,
+          apt.time,
+          apt.doctor_name,
+          apt.patient_name,
+          apt.appointment_type,
+          apt.status,
+        ]
+          .join(" ")
+          .toLowerCase();
+
+        return haystack.includes(keyword);
+      })
+      .sort((a, b) => {
+        const aValue = String(a[sortConfig.key] ?? "");
+        const bValue = String(b[sortConfig.key] ?? "");
+
+        if (aValue < bValue) {
+          return sortConfig.direction === "asc" ? -1 : 1;
+        }
+        if (aValue > bValue) {
+          return sortConfig.direction === "asc" ? 1 : -1;
+        }
+        return 0;
       });
-      const timeStr = dateObj.toLocaleTimeString("en-US", {
-        hour: "numeric",
-        minute: "2-digit",
-        hour12: true,
-      });
+  }, [
+    monthFrom,
+    monthTo,
+    searchQuery,
+    sortConfig.direction,
+    sortConfig.key,
+    transformedAppointments,
+  ]);
 
-      return {
-        id: apt.appointment_id || apt.id,
-        patient_id: apt.patient_id,
-        display_id: apt.display_id || "—",
-        date: dateStr,
-        time: timeStr,
-        doctor_name: apt.doctor || "Unassigned",
-        patient_name: apt.patient || "Unknown Patient",
-        facebook_link: normalizeFacebookUrl(apt.facebookLink),
-        has_schedule_conflict: hasScheduleConflict,
-        conflict_count: conflictCount,
-        appointment_type: apt.typeLabel || apt.type || "—",
-        status: apt.status,
-      };
-    });
-
-  const sortedAppointments = [...transformedAppointments]
-    .filter((apt) => {
-      // Filter by doctor
-      if (
-        filters.doctor &&
-        !apt.doctor_name.toLowerCase().includes(filters.doctor.toLowerCase())
-      ) {
-        return false;
-      }
-
-      // Filter by patient
-      if (
-        filters.patient &&
-        !apt.patient_name.toLowerCase().includes(filters.patient.toLowerCase())
-      ) {
-        return false;
-      }
-
-      // Filter by appointment type
-      if (
-        filters.type &&
-        !apt.appointment_type.toLowerCase().includes(filters.type.toLowerCase())
-      ) {
-        return false;
-      }
-
-      // Filter by date range
-      if (filters.dateFrom) {
-        const aptDate = new Date(apt.date);
-        const fromDate = new Date(filters.dateFrom);
-        if (aptDate < fromDate) return false;
-      }
-
-      if (filters.dateTo) {
-        const aptDate = new Date(apt.date);
-        const toDate = new Date(filters.dateTo);
-        if (aptDate > toDate) return false;
-      }
-
-      return true;
-    })
-    .sort((a, b) => {
-      let aValue: any = a[sortConfig.key as keyof typeof a];
-      let bValue: any = b[sortConfig.key as keyof typeof b];
-
-      if (aValue < bValue) {
-        return sortConfig.direction === "asc" ? -1 : 1;
-      }
-      if (aValue > bValue) {
-        return sortConfig.direction === "asc" ? 1 : -1;
-      }
-      return 0;
-    });
-
-  const handleSort = (key: string) => {
-    setSortConfig({
+  const handleSort = (key: keyof AppointmentRow) => {
+    setSortConfig((prev) => ({
       key,
-      direction:
-        sortConfig.key === key && sortConfig.direction === "asc"
-          ? "desc"
-          : "asc",
-    });
+      direction: prev.key === key && prev.direction === "asc" ? "desc" : "asc",
+    }));
+    setCurrentPage(1);
   };
+
+  const totalPages = Math.max(
+    1,
+    Math.ceil(sortedAppointments.length / itemsPerPage),
+  );
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+  const safeStartIndex = (safeCurrentPage - 1) * itemsPerPage;
+  const safeEndIndex = safeStartIndex + itemsPerPage;
+  const paginatedAppointments = sortedAppointments.slice(
+    safeStartIndex,
+    safeEndIndex,
+  );
 
   const handleAcceptSchedule = async (appointmentId: string) => {
     setAcceptingId(appointmentId);
@@ -246,14 +279,14 @@ export default function AllAppointmentsTable({
     }
   };
 
-  const SortIcon = ({ column }: { column: string }) => {
+  const SortIcon = ({ column }: { column: keyof AppointmentRow }) => {
     if (sortConfig.key !== column) {
-      return <span className="text-gray-300">↕</span>;
+      return <FaSort className="h-3 w-3 text-slate-400" />;
     }
     return sortConfig.direction === "asc" ? (
-      <span className="text-black">↑</span>
+      <FaSortUp className="h-3 w-3 text-blue-700" />
     ) : (
-      <span className="text-black">↓</span>
+      <FaSortDown className="h-3 w-3 text-blue-700" />
     );
   };
 
@@ -265,78 +298,60 @@ export default function AllAppointmentsTable({
         </div>
       )}
 
-      {/* Filters Section */}
       <div className="border-b border-slate-200 bg-slate-50 px-4 py-4">
         <div className="flex flex-col gap-4">
-          <h3 className="text-sm font-semibold text-slate-900">Filters</h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3">
-            {/* Doctor Filter */}
+          <h3 className="text-sm font-semibold text-slate-900">Search</h3>
+
+          <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,460px)_180px_180px] lg:items-end">
             <input
               type="text"
-              placeholder="Doctor name..."
-              value={filters.doctor}
-              onChange={(e) =>
-                setFilters({ ...filters, doctor: e.target.value })
-              }
-              className="px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              placeholder="Search appointment ID, patient, doctor, type, date..."
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
 
-            {/* Patient Filter */}
-            <input
-              type="text"
-              placeholder="Patient name..."
-              value={filters.patient}
-              onChange={(e) =>
-                setFilters({ ...filters, patient: e.target.value })
-              }
-              className="px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
+            <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
+                From
+                <input
+                  type="month"
+                  value={monthFrom}
+                  onChange={(e) => {
+                    setMonthFrom(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                  className="px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+            </label>
 
-            {/* Type Filter */}
-            <input
-              type="text"
-              placeholder="Appointment type..."
-              value={filters.type}
-              onChange={(e) => setFilters({ ...filters, type: e.target.value })}
-              className="px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-
-            {/* Date From Filter */}
-            <input
-              type="date"
-              value={filters.dateFrom}
-              onChange={(e) =>
-                setFilters({ ...filters, dateFrom: e.target.value })
-              }
-              className="px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-
-            {/* Date To Filter */}
-            <input
-              type="date"
-              value={filters.dateTo}
-              onChange={(e) =>
-                setFilters({ ...filters, dateTo: e.target.value })
-              }
-              className="px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
+            <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
+                To
+                <input
+                  type="month"
+                  value={monthTo}
+                  onChange={(e) => {
+                    setMonthTo(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                  className="px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+            </label>
           </div>
 
-          {/* Clear Filters Button */}
-          {Object.values(filters).some((val) => val) && (
+          {(searchQuery || monthFrom || monthTo) && (
             <button
-              onClick={() =>
-                setFilters({
-                  doctor: "",
-                  patient: "",
-                  type: "",
-                  dateFrom: "",
-                  dateTo: "",
-                })
-              }
+              onClick={() => {
+                setSearchQuery("");
+                setMonthFrom("");
+                setMonthTo("");
+                setCurrentPage(1);
+              }}
               className="text-xs font-medium text-blue-600 hover:text-blue-700 self-start"
             >
-              Clear all filters
+              Clear search and month range
             </button>
           )}
         </div>
@@ -346,8 +361,13 @@ export default function AllAppointmentsTable({
         <table className="w-full text-sm">
           <thead>
             <tr className="bg-slate-50 border-b border-slate-200">
-              <th className="px-4 py-3 text-left font-semibold text-black whitespace-nowrap">
-                Apt ID
+              <th className="px-4 py-3 text-left whitespace-nowrap">
+                <button
+                  onClick={() => handleSort("display_id")}
+                  className="flex items-center gap-2 hover:text-black font-semibold text-black"
+                >
+                  Apt ID <SortIcon column="display_id" />
+                </button>
               </th>
               <th className="px-4 py-3 text-left whitespace-nowrap">
                 <button
@@ -403,7 +423,7 @@ export default function AllAppointmentsTable({
             </tr>
           </thead>
           <tbody>
-            {sortedAppointments.map((appointment) => (
+            {paginatedAppointments.map((appointment) => (
               <tr
                 key={appointment.id}
                 className="border-b border-slate-100 hover:bg-slate-50 transition-colors"
@@ -502,6 +522,49 @@ export default function AllAppointmentsTable({
             ))}
           </tbody>
         </table>
+      </div>
+
+      <div className="flex items-center justify-between border-t border-slate-200 px-4 py-3 bg-slate-50">
+        <div className="text-xs text-slate-600">
+          Showing {sortedAppointments.length === 0 ? 0 : safeStartIndex + 1}-
+          {Math.min(safeEndIndex, sortedAppointments.length)} of{" "}
+          {sortedAppointments.length}
+        </div>
+        <div className="flex gap-2">
+          <button
+            onClick={() => setCurrentPage(1)}
+            disabled={safeCurrentPage === 1}
+            className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            First
+          </button>
+          <button
+            onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+            disabled={safeCurrentPage === 1}
+            className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Previous
+          </button>
+          <div className="flex items-center gap-1">
+            <span className="text-xs text-slate-600">
+              Page {safeCurrentPage} of {totalPages}
+            </span>
+          </div>
+          <button
+            onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+            disabled={safeCurrentPage === totalPages}
+            className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Next
+          </button>
+          <button
+            onClick={() => setCurrentPage(totalPages)}
+            disabled={safeCurrentPage === totalPages}
+            className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Last
+          </button>
+        </div>
       </div>
 
       {sortedAppointments.length === 0 && (

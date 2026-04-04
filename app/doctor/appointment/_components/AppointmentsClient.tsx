@@ -18,7 +18,7 @@ import AppointmentSidebar from "@/app/doctor/appointment/_components/Appointment
 import AppointmentDetailModal from "@/app/doctor/appointment/_components/AppointmentDetailModal";
 import AddAppointmentModal from "@/app/doctor/appointment/_components/AddAppointmentModal";
 import AppointmentsSkeleton from "@/app/doctor/appointment/_components/AppointmentsSkeleton";
-import AllAppointmentsTable from "@/app/doctor/appointment/_components/PendingAppointmentsTable";
+import AllAppointmentsTable from "./PendingAppointmentsTable";
 
 type CalendarView = "dayGridMonth" | "timeGridWeek" | "timeGridDay";
 type Breakpoint = "mobile" | "tablet" | "desktop";
@@ -66,6 +66,13 @@ let appointmentsCache: {
 } | null = null;
 let appointmentsRequestInFlight: Promise<AppointmentView[]> | null = null;
 
+let pendingAppointmentsCache: {
+  data: AppointmentView[];
+  fetchedAt: number;
+} | null = null;
+let pendingAppointmentsRequestInFlight: Promise<AppointmentView[]> | null =
+  null;
+
 const fetchAppointmentsFromSupabase = async (): Promise<AppointmentView[]> => {
   const { data: rawData, error: err } = await supabase
     .from("appointments")
@@ -93,6 +100,192 @@ const fetchAppointmentsFromSupabase = async (): Promise<AppointmentView[]> => {
       `,
     )
     .neq("status", "pending")
+    .order("appointment_date", { ascending: true })
+    .order("appointment_time", { ascending: true });
+
+  const data = rawData as EnrichedAppointment[] | null;
+
+  if (err) {
+    throw err;
+  }
+
+  if (!data) {
+    return [];
+  }
+
+  // Identify all IDs we need to fetch in parallel
+  const bookedByIds = [
+    ...new Set(
+      data
+        .filter((apt) => apt.booked_by && !apt.receptionists && !apt.doctors)
+        .map((apt) => apt.booked_by),
+    ),
+  ];
+
+  const doctorIds = [
+    ...new Set(
+      data
+        .filter((apt) => apt.doctor_id && !apt.doctors)
+        .map((apt) => apt.doctor_id),
+    ),
+  ];
+
+  const rescheduledByIds = [
+    ...new Set(
+      data
+        .filter((apt) => apt.rescheduled_by && !apt.rescheduledBy)
+        .map((apt) => apt.rescheduled_by),
+    ),
+  ];
+
+  const receptionistIds = [
+    ...new Set(
+      data
+        .filter((apt) => apt.booked_by && !apt.receptionists)
+        .map((apt) => apt.booked_by),
+    ),
+  ];
+
+  // Fetch all related data in parallel
+  const [
+    bookedByReceptionists,
+    bookedByDoctors,
+    doctors,
+    rescheduledDoctors,
+    rescheduledReceptionists,
+    legacyReceptionists,
+  ] = await Promise.all([
+    bookedByIds.length > 0
+      ? supabase
+          .from("receptionists")
+          .select("receptionist_id, first_name, last_name")
+          .in("receptionist_id", bookedByIds)
+          .then((res) => res.data)
+      : Promise.resolve([]),
+    bookedByIds.length > 0
+      ? supabase
+          .from("doctors")
+          .select("user_id, first_name, last_name")
+          .in("user_id", bookedByIds)
+          .then((res) => res.data)
+      : Promise.resolve([]),
+    doctorIds.length > 0
+      ? supabase
+          .from("doctors")
+          .select("doctor_id, first_name, last_name")
+          .in("doctor_id", doctorIds)
+          .then((res) => res.data)
+      : Promise.resolve([]),
+    rescheduledByIds.length > 0
+      ? supabase
+          .from("doctors")
+          .select("user_id, first_name, last_name")
+          .in("user_id", rescheduledByIds)
+          .then((res) => res.data)
+      : Promise.resolve([]),
+    rescheduledByIds.length > 0
+      ? supabase
+          .from("receptionists")
+          .select("user_id, first_name, last_name")
+          .in("user_id", rescheduledByIds)
+          .then((res) => res.data)
+      : Promise.resolve([]),
+    receptionistIds.length > 0
+      ? supabase
+          .from("receptionists")
+          .select("receptionist_id, first_name, last_name")
+          .in("receptionist_id", receptionistIds)
+          .then((res) => res.data)
+      : Promise.resolve([]),
+  ]);
+
+  // Enrich appointments with fetched data
+  // Enrich booked_by data (can be either receptionist or doctor)
+  data.forEach((apt) => {
+    if (apt.booked_by && !apt.receptionists && !apt.doctors) {
+      const foundReceptionist = (bookedByReceptionists || []).find(
+        (r) => r.receptionist_id === apt.booked_by,
+      );
+      if (foundReceptionist) {
+        apt.receptionists = foundReceptionist;
+      } else {
+        const foundDoctor = (bookedByDoctors || []).find(
+          (d) => d.user_id === apt.booked_by,
+        );
+        if (foundDoctor) {
+          apt.doctors = foundDoctor;
+        }
+      }
+    }
+  });
+
+  // Enrich receptionist data (legacy)
+  const receptionistMap = new Map(
+    (legacyReceptionists || []).map((r) => [r.receptionist_id, r]),
+  );
+  data.forEach((apt) => {
+    if (
+      apt.booked_by &&
+      !apt.receptionists &&
+      receptionistMap.has(apt.booked_by)
+    ) {
+      apt.receptionists = receptionistMap.get(apt.booked_by);
+    }
+  });
+
+  // Enrich doctor data
+  const doctorMap = new Map((doctors || []).map((d) => [d.doctor_id, d]));
+  data.forEach((apt) => {
+    if (apt.doctor_id && !apt.doctors && doctorMap.has(apt.doctor_id)) {
+      apt.doctors = doctorMap.get(apt.doctor_id);
+    }
+  });
+
+  // Enrich rescheduler data
+  const reschedulerMap = new Map();
+  (rescheduledDoctors || []).forEach((d) => reschedulerMap.set(d.user_id, d));
+  (rescheduledReceptionists || []).forEach((r) =>
+    reschedulerMap.set(r.user_id, r),
+  );
+  data.forEach((apt) => {
+    if (apt.rescheduled_by && reschedulerMap.has(apt.rescheduled_by)) {
+      const person = reschedulerMap.get(apt.rescheduled_by);
+      apt.rescheduledBy = `${person.first_name} ${person.last_name}`.trim();
+    }
+  });
+
+  return data.map(toViewAppointment);
+};
+
+const fetchPendingAppointmentsFromSupabase = async (): Promise<
+  AppointmentView[]
+> => {
+  const { data: rawData, error: err } = await supabase
+    .from("appointments")
+    .select(
+      `
+        display_id,
+        appointment_id,
+        patient_id,
+        doctor_id,
+        booked_by,
+        rescheduled_by,
+        rescheduled_at,
+        appointment_date,
+        appointment_time,
+        duration_minutes,
+        type,
+        status,
+        reason,
+        receptionist_notes,
+        patients (
+          first_name,
+          last_name,
+          facebook_link
+        )
+      `,
+    )
+    .eq("status", "pending")
     .order("appointment_date", { ascending: true })
     .order("appointment_time", { ascending: true });
 
@@ -282,7 +475,11 @@ export default function AppointmentsClient({
 
   // ── State ────────────────────────────────────────────────────────────────
   const [appointments, setAppointments] = useState<AppointmentView[]>([]);
+  const [pendingAppointments, setPendingAppointments] = useState<
+    AppointmentView[]
+  >([]);
   const [loading, setLoading] = useState(true);
+  const [pendingLoading, setPendingLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [currentView, setCurrentView] = useState<CalendarView>("dayGridMonth");
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
@@ -345,8 +542,48 @@ export default function AppointmentsClient({
     }
   };
 
+  const loadPendingAppointments = async ({
+    forceRefresh = false,
+  }: {
+    forceRefresh?: boolean;
+  } = {}) => {
+    const now = Date.now();
+    const hasFreshCache =
+      !forceRefresh &&
+      pendingAppointmentsCache &&
+      now - pendingAppointmentsCache.fetchedAt < APPOINTMENTS_CACHE_TTL_MS;
+
+    if (hasFreshCache && pendingAppointmentsCache) {
+      setPendingAppointments(pendingAppointmentsCache.data);
+      setPendingLoading(false);
+      return;
+    }
+
+    setPendingLoading(true);
+    try {
+      if (!pendingAppointmentsRequestInFlight) {
+        pendingAppointmentsRequestInFlight =
+          fetchPendingAppointmentsFromSupabase();
+      }
+
+      const freshPendingAppointments = await pendingAppointmentsRequestInFlight;
+      pendingAppointmentsCache = {
+        data: freshPendingAppointments,
+        fetchedAt: Date.now(),
+      };
+      setPendingAppointments(freshPendingAppointments);
+    } catch (err) {
+      console.error("Pending appointments query error:", err);
+      setPendingAppointments([]);
+    } finally {
+      pendingAppointmentsRequestInFlight = null;
+      setPendingLoading(false);
+    }
+  };
+
   useEffect(() => {
     loadAppointments();
+    loadPendingAppointments();
   }, []);
 
   // Auto-open detail modal if appointmentId is in query params
@@ -379,10 +616,8 @@ export default function AppointmentsClient({
   }, [appointments, selectedDate]);
 
   const pendingAppointmentsCount = useMemo(() => {
-    return appointments.filter(
-      (a) => a.status?.toLowerCase() === "pending",
-    ).length;
-  }, [appointments]);
+    return pendingAppointments.length;
+  }, [pendingAppointments]);
 
   // ── Modal helpers ────────────────────────────────────────────────────────
   const openAddModal = (dateStr?: string) => {
@@ -492,7 +727,7 @@ export default function AppointmentsClient({
       <div className="flex gap-2 border-b border-slate-200">
         <button
           onClick={() => setViewMode("calendar")}
-          className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
+          className={`cursor-pointer px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
             viewMode === "calendar"
               ? "border-blue-600 text-blue-600"
               : "border-transparent text-slate-600 hover:text-slate-900"
@@ -502,7 +737,7 @@ export default function AppointmentsClient({
         </button>
         <button
           onClick={() => setViewMode("table")}
-          className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 ${
+          className={`cursor-pointer relative px-4 py-2 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 ${
             viewMode === "table"
               ? "border-blue-600 text-blue-600"
               : "border-transparent text-slate-600 hover:text-slate-900"
@@ -510,7 +745,7 @@ export default function AppointmentsClient({
         >
           Pending Appointments
           {pendingAppointmentsCount > 0 && (
-            <span className="bg-red-500 text-white text-xs font-bold rounded-full w-6 h-6 flex items-center justify-center">
+            <span className="bg-red-500 text-white text-xs font-bold rounded-full w-6 h-6 flex items-center justify-center absolute -top-2 -right-2">
               {pendingAppointmentsCount}
             </span>
           )}
@@ -550,9 +785,9 @@ export default function AppointmentsClient({
 
           {viewMode === "table" && (
             <AllAppointmentsTable
-              appointments={appointments}
-              onAppointmentUpdated={(appointmentId, newStatus) => {
-                setAppointments((prev) =>
+              appointments={pendingAppointments}
+              onAppointmentUpdated={(appointmentId: string, newStatus: string) => {
+                setPendingAppointments((prev) =>
                   prev.map((apt) =>
                     apt.appointment_id === appointmentId
                       ? {
@@ -563,7 +798,7 @@ export default function AppointmentsClient({
                       : apt,
                   ),
                 );
-                loadAppointments({ forceRefresh: true });
+                loadPendingAppointments({ forceRefresh: true });
               }}
             />
           )}
