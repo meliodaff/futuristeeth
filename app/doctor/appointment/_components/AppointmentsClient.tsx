@@ -92,6 +92,7 @@ const fetchAppointmentsFromSupabase = async (): Promise<AppointmentView[]> => {
         )
       `,
     )
+    .neq("status", "pending")
     .order("appointment_date", { ascending: true })
     .order("appointment_time", { ascending: true });
 
