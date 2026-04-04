@@ -3,6 +3,7 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { BillRecord } from "../../_components/billingUtils";
+import toast from "react-hot-toast";
 import { FaSort, FaSortDown, FaSortUp } from "react-icons/fa";
 import { IoCashOutline, IoPrintOutline, IoSearch } from "react-icons/io5";
 import {
@@ -452,7 +453,9 @@ export default function InvoiceTableClient({
 
   const handleSubmitPayment = async () => {
     if (!selectedInvoice?.bill_id) {
-      setPayError("Missing bill reference.");
+      const message = "Missing bill reference.";
+      setPayError(message);
+      toast.error(message);
       return;
     }
 
@@ -470,12 +473,16 @@ export default function InvoiceTableClient({
 
     const parsedAmount = Number(paymentAmount);
     if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
-      setPayError("Enter a valid amount greater than 0.");
+      const message = "Enter a valid amount greater than 0.";
+      setPayError(message);
+      toast.error(message);
       return;
     }
 
     if (parsedAmount > balance) {
-      setPayError("Payment amount cannot exceed remaining balance.");
+      const message = "Payment amount cannot exceed remaining balance.";
+      setPayError(message);
+      toast.error(message);
       return;
     }
 
@@ -525,12 +532,15 @@ export default function InvoiceTableClient({
         await loadInvoiceBreakdown(updatedBill.bill_id);
       }
 
+      toast.success("Payment saved successfully.");
+
       setIsPayModalOpen(false);
       setSelectedInvoice(null);
     } catch (error) {
-      setPayError(
-        error instanceof Error ? error.message : "Failed to record payment.",
-      );
+      const message =
+        error instanceof Error ? error.message : "Failed to record payment.";
+      setPayError(message);
+      toast.error(message);
     } finally {
       setIsSubmittingPayment(false);
     }

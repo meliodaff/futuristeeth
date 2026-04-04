@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import toast from "react-hot-toast";
 
 type TreatmentRecordModalProps = {
   appointment: {
@@ -287,11 +288,12 @@ export default function TreatmentRecordModal({
           setInventoryLocationId((prev) => prev || firstLocationId);
         }
       } catch (fetchError) {
-        setError(
+        const message =
           fetchError instanceof Error
             ? fetchError.message
-            : "Failed to load inventory stock.",
-        );
+            : "Failed to load inventory stock.";
+        setError(message);
+        toast.error(message);
       } finally {
         setInventoryLoading(false);
       }
@@ -610,6 +612,7 @@ export default function TreatmentRecordModal({
     const validationError = validateCards();
     if (validationError) {
       setError(validationError);
+      toast.error(validationError);
       return;
     }
 
@@ -636,6 +639,7 @@ export default function TreatmentRecordModal({
           : undefined;
 
       setSuccess(true);
+      toast.success("Treatments recorded successfully.");
       setSaving(false);
 
       setTimeout(() => {
@@ -643,7 +647,9 @@ export default function TreatmentRecordModal({
         onSuccess(nextStatus);
       }, 900);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "An error occurred");
+      const message = err instanceof Error ? err.message : "An error occurred";
+      setError(message);
+      toast.error(message);
       setSaving(false);
     }
   };
@@ -736,6 +742,162 @@ export default function TreatmentRecordModal({
             </div>
           )}
 
+          <div className="rounded-xl border border-gray-200 bg-white p-4">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400">
+                  Inventory Location
+                </label>
+                <p className="text-xs text-gray-500">
+                  Usage entries will deduct stock from this location.
+                </p>
+              </div>
+            </div>
+            <select
+              value={inventoryLocationId}
+              onChange={(event) => setInventoryLocationId(event.target.value)}
+              className={`${inputCls} mt-3`}
+              disabled={saving || inventoryLoading}
+            >
+              <option value="">Select inventory location...</option>
+              {inventoryLocations.map((location) => (
+                <option
+                  key={location.location_id}
+                  value={location.location_id}
+                >
+                  {location.location_name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="rounded-xl border border-gray-200 bg-white p-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                  Inventory Usage
+                </p>
+                <p className="mt-1 text-sm text-gray-500">
+                  Optional: record consumed items per procedure.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-4 space-y-4">
+              {cards.map((card, index) => (
+                <div
+                  key={`usage-${card.id}`}
+                  className="rounded-lg border border-gray-100 bg-gray-50 p-3"
+                >
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                      Procedure {index + 1} Usage
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => addUsageItem(card.id)}
+                      disabled={saving || !inventoryLocationId}
+                      className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      + Add used item
+                    </button>
+                  </div>
+
+                  {card.inventoryUsage.length === 0 ? (
+                    <p className="text-xs text-gray-500">No inventory usage added.</p>
+                  ) : (
+                    <div className="space-y-3">
+                      {card.inventoryUsage.map((usage, usageIndex) => (
+                        <div
+                          key={usage.id}
+                          className="rounded-lg border border-gray-200 bg-white p-3"
+                        >
+                          <div className="mb-2 flex items-center justify-between">
+                            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                              Usage {usageIndex + 1}
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => removeUsageItem(card.id, usage.id)}
+                              disabled={saving}
+                              className="rounded border border-gray-200 px-2 py-1 text-xs font-semibold text-gray-500 hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              Remove
+                            </button>
+                          </div>
+
+                          <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_120px]">
+                            <select
+                              value={usage.item_id}
+                              onChange={(event) =>
+                                updateUsageItem(
+                                  card.id,
+                                  usage.id,
+                                  "item_id",
+                                  event.target.value,
+                                )
+                              }
+                              className={inputCls}
+                              disabled={saving}
+                            >
+                              <option value="">Select inventory item...</option>
+                              {inventoryItemsForLocation.map((item) => (
+                                <option key={item.item_id} value={item.item_id}>
+                                  {item.display_id
+                                    ? `${item.display_id} - ${item.item_name} (${item.category_name})`
+                                    : `${item.item_name} (${item.category_name})`}
+                                </option>
+                              ))}
+                            </select>
+
+                            <input
+                              type="number"
+                              min="1"
+                              step="1"
+                              value={usage.quantity}
+                              onChange={(event) =>
+                                updateUsageItem(
+                                  card.id,
+                                  usage.id,
+                                  "quantity",
+                                  event.target.value,
+                                )
+                              }
+                              className={inputCls}
+                              placeholder="Qty"
+                              disabled={saving}
+                            />
+                          </div>
+
+                          <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                            <p className="text-xs text-gray-500">
+                              Available: {usage.item_id ? getAvailableQty(usage.item_id) : 0}
+                            </p>
+                            <input
+                              type="text"
+                              value={usage.notes}
+                              onChange={(event) =>
+                                updateUsageItem(
+                                  card.id,
+                                  usage.id,
+                                  "notes",
+                                  event.target.value,
+                                )
+                              }
+                              className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs text-gray-700 focus:border-gray-300 focus:outline-none sm:w-72"
+                              placeholder="Usage note (optional)"
+                              disabled={saving}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h4 className="text-xs font-semibold uppercase tracking-wide text-gray-400">
@@ -767,35 +929,6 @@ export default function TreatmentRecordModal({
               rows={3}
               disabled={saving}
             />
-          </div>
-
-          <div className="rounded-xl border border-gray-200 bg-white p-4">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400">
-                  Inventory Location
-                </label>
-                <p className="text-xs text-gray-500">
-                  Usage entries will deduct stock from this location.
-                </p>
-              </div>
-            </div>
-            <select
-              value={inventoryLocationId}
-              onChange={(event) => setInventoryLocationId(event.target.value)}
-              className={`${inputCls} mt-3`}
-              disabled={saving || inventoryLoading}
-            >
-              <option value="">Select inventory location...</option>
-              {inventoryLocations.map((location) => (
-                <option
-                  key={location.location_id}
-                  value={location.location_id}
-                >
-                  {location.location_name}
-                </option>
-              ))}
-            </select>
           </div>
 
           <div className="space-y-4">
@@ -920,121 +1053,6 @@ export default function TreatmentRecordModal({
                           rows={3}
                           disabled={saving}
                         />
-                      </div>
-
-                      <div className="rounded-xl border border-gray-200 bg-white p-4">
-                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                          <div>
-                            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
-                              Inventory Usage
-                            </p>
-                            <p className="mt-1 text-sm text-gray-500">
-                              Optional: record consumed items for this procedure.
-                            </p>
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={() => addUsageItem(card.id)}
-                            disabled={saving || !inventoryLocationId}
-                            className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
-                          >
-                            + Add used item
-                          </button>
-                        </div>
-
-                        {card.inventoryUsage.length === 0 ? (
-                          <p className="mt-3 text-xs text-gray-500">
-                            No inventory usage added.
-                          </p>
-                        ) : (
-                          <div className="mt-4 space-y-3">
-                            {card.inventoryUsage.map((usage, usageIndex) => (
-                              <div
-                                key={usage.id}
-                                className="rounded-lg border border-gray-100 bg-gray-50 p-3"
-                              >
-                                <div className="mb-2 flex items-center justify-between">
-                                  <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
-                                    Usage {usageIndex + 1}
-                                  </p>
-                                  <button
-                                    type="button"
-                                    onClick={() => removeUsageItem(card.id, usage.id)}
-                                    disabled={saving}
-                                    className="rounded border border-gray-200 px-2 py-1 text-xs font-semibold text-gray-500 hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
-                                  >
-                                    Remove
-                                  </button>
-                                </div>
-
-                                <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_120px]">
-                                  <select
-                                    value={usage.item_id}
-                                    onChange={(event) =>
-                                      updateUsageItem(
-                                        card.id,
-                                        usage.id,
-                                        "item_id",
-                                        event.target.value,
-                                      )
-                                    }
-                                    className={inputCls}
-                                    disabled={saving}
-                                  >
-                                    <option value="">Select inventory item...</option>
-                                    {inventoryItemsForLocation.map((item) => (
-                                      <option key={item.item_id} value={item.item_id}>
-                                        {item.display_id
-                                          ? `${item.display_id} - ${item.item_name} (${item.category_name})`
-                                          : `${item.item_name} (${item.category_name})`}
-                                      </option>
-                                    ))}
-                                  </select>
-
-                                  <input
-                                    type="number"
-                                    min="1"
-                                    step="1"
-                                    value={usage.quantity}
-                                    onChange={(event) =>
-                                      updateUsageItem(
-                                        card.id,
-                                        usage.id,
-                                        "quantity",
-                                        event.target.value,
-                                      )
-                                    }
-                                    className={inputCls}
-                                    placeholder="Qty"
-                                    disabled={saving}
-                                  />
-                                </div>
-
-                                <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                                  <p className="text-xs text-gray-500">
-                                    Available: {usage.item_id ? getAvailableQty(usage.item_id) : 0}
-                                  </p>
-                                  <input
-                                    type="text"
-                                    value={usage.notes}
-                                    onChange={(event) =>
-                                      updateUsageItem(
-                                        card.id,
-                                        usage.id,
-                                        "notes",
-                                        event.target.value,
-                                      )
-                                    }
-                                    className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs text-gray-700 focus:border-gray-300 focus:outline-none sm:w-72"
-                                    placeholder="Usage note (optional)"
-                                    disabled={saving}
-                                  />
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        )}
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 rounded-lg border border-gray-100 bg-gray-50 px-4 py-3">
