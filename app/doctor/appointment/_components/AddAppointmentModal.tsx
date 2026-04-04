@@ -308,7 +308,7 @@ export default function AddAppointmentModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-2xl bg-white shadow-2xl flex flex-col max-h-[90vh]"
+        className="w-full max-w-4xl rounded-2xl bg-white shadow-2xl flex flex-col max-h-[90vh]"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="border-b border-gray-100 bg-white px-6 py-5 flex-shrink-0">
