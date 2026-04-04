@@ -75,6 +75,8 @@ const PAYMENT_METHODS = [
   "bank_transfer",
 ];
 
+const PAGE_SIZE = 10;
+
 const formatAmount = (amount: number | null | undefined) => {
   // Handle null, undefined, NaN, or invalid values
   const validAmount = typeof amount === "number" && !isNaN(amount) ? amount : 0;
@@ -322,6 +324,7 @@ export default function InvoiceTableClient({
   const [statusFilter, setStatusFilter] = useState("all");
   const [sortKey, setSortKey] = useState<SortKey>("issued");
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
+  const [currentPage, setCurrentPage] = useState(1);
   const [isPayModalOpen, setIsPayModalOpen] = useState(false);
   const [selectedInvoice, setSelectedInvoice] = useState<
     | (BillRecord & {
@@ -381,6 +384,10 @@ export default function InvoiceTableClient({
   useEffect(() => {
     setInvoiceRows(invoices);
   }, [invoices]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, statusFilter, sortKey, sortDirection, invoiceRows.length]);
 
   useEffect(() => {
     setBreakdownCache((prev) => {
@@ -874,6 +881,25 @@ export default function InvoiceTableClient({
     return filtered;
   }, [invoiceRows, searchTerm, statusFilter, sortKey, sortDirection]);
 
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredAndSortedInvoices.length / PAGE_SIZE),
+  );
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+  const safeStartIndex = (safeCurrentPage - 1) * PAGE_SIZE;
+  const safeEndIndex = safeStartIndex + PAGE_SIZE;
+
+  const paginatedInvoices = useMemo(() => {
+    const start = (safeCurrentPage - 1) * PAGE_SIZE;
+    return filteredAndSortedInvoices.slice(start, start + PAGE_SIZE);
+  }, [filteredAndSortedInvoices, safeCurrentPage]);
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
+
   const toggleSort = (column: SortKey) => {
     if (sortKey === column) {
       setSortDirection((currentDirection) =>
@@ -1019,8 +1045,8 @@ export default function InvoiceTableClient({
               </tr>
             </thead>
             <tbody>
-              {filteredAndSortedInvoices.length > 0 ? (
-                filteredAndSortedInvoices.map((invoice) => {
+              {paginatedInvoices.length > 0 ? (
+                paginatedInvoices.map((invoice) => {
                   // Defensive checks for all required fields
                   if (!invoice || !invoice.bill_id) {
                     return null;
@@ -1380,16 +1406,53 @@ export default function InvoiceTableClient({
         </div>
       </div>
 
-      {/* Results Count */}
-      <div className="text-sm text-gray-600">
-        {invoiceRows.length === 0 ? (
-          <span>No invoices in the system</span>
-        ) : (
-          <span>
-            Showing {filteredAndSortedInvoices.length} of {invoiceRows.length}{" "}
-            {invoiceRows.length === 1 ? "invoice" : "invoices"}
-          </span>
-        )}
+      <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
+        <div className="text-xs text-slate-600">
+          {filteredAndSortedInvoices.length === 0
+            ? "Showing 0 of 0"
+            : `Showing ${safeStartIndex + 1}-${Math.min(safeEndIndex, filteredAndSortedInvoices.length)} of ${filteredAndSortedInvoices.length}`}
+        </div>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setCurrentPage(1)}
+            disabled={safeCurrentPage === 1}
+            className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            First
+          </button>
+          <button
+            type="button"
+            onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
+            disabled={safeCurrentPage === 1}
+            className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Previous
+          </button>
+          <div className="flex items-center gap-1">
+            <span className="text-xs text-slate-600">
+              Page {safeCurrentPage} of {totalPages}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              setCurrentPage((page) => Math.min(totalPages, page + 1))
+            }
+            disabled={safeCurrentPage === totalPages}
+            className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Next
+          </button>
+          <button
+            type="button"
+            onClick={() => setCurrentPage(totalPages)}
+            disabled={safeCurrentPage === totalPages}
+            className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Last
+          </button>
+        </div>
       </div>
 
       {isPayModalOpen && selectedInvoice && (

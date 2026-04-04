@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { FaSort, FaSortDown, FaSortUp } from "react-icons/fa";
 import type {
@@ -65,6 +65,8 @@ export default function PurchaseOrdersView({
     | null
   >(null);
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
   const [selectedOrder, setSelectedOrder] = useState<PurchaseOrder | null>(
     null,
   );
@@ -178,6 +180,20 @@ export default function PurchaseOrdersView({
 
     return sortDirection === "asc" ? sorted : sorted.reverse();
   }, [filteredOrders, sortBy, sortDirection]);
+
+  const totalPages = Math.max(1, Math.ceil(sortedOrders.length / itemsPerPage));
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+  const safeStartIndex = (safeCurrentPage - 1) * itemsPerPage;
+  const safeEndIndex = safeStartIndex + itemsPerPage;
+  const paginatedOrders = sortedOrders.slice(safeStartIndex, safeEndIndex);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, statusFilter, sortBy, sortDirection]);
+
+  useEffect(() => {
+    setCurrentPage((prev) => Math.min(prev, totalPages));
+  }, [totalPages]);
 
   const toggleSort = (
     key:
@@ -463,7 +479,7 @@ export default function PurchaseOrdersView({
                   </td>
                 </tr>
               ) : (
-                sortedOrders.map((order) => {
+                paginatedOrders.map((order) => {
                   const statusColor =
                     purchaseOrderStatusStyles[order.status] ||
                     "border-slate-200 bg-slate-100 text-slate-700";
@@ -609,6 +625,55 @@ export default function PurchaseOrdersView({
               )}
             </tbody>
           </table>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
+        <div className="text-xs text-slate-600">
+          {sortedOrders.length === 0
+            ? "Showing 0 of 0"
+            : `Showing ${safeStartIndex + 1}-${Math.min(safeEndIndex, sortedOrders.length)} of ${sortedOrders.length}`}
+        </div>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setCurrentPage(1)}
+            disabled={safeCurrentPage === 1}
+            className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            First
+          </button>
+          <button
+            type="button"
+            onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
+            disabled={safeCurrentPage === 1}
+            className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Previous
+          </button>
+          <div className="flex items-center gap-1">
+            <span className="text-xs text-slate-600">
+              Page {safeCurrentPage} of {totalPages}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              setCurrentPage((prev) => Math.min(totalPages, prev + 1))
+            }
+            disabled={safeCurrentPage === totalPages}
+            className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Next
+          </button>
+          <button
+            type="button"
+            onClick={() => setCurrentPage(totalPages)}
+            disabled={safeCurrentPage === totalPages}
+            className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Last
+          </button>
         </div>
       </div>
 

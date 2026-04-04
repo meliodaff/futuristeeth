@@ -308,10 +308,9 @@ export default function PatientsPageClient({
 
   const totalPages = Math.max(1, Math.ceil(sortedPatients.length / pageSize));
   const safeCurrentPage = Math.min(currentPage, totalPages);
-  const paginatedPatients = sortedPatients.slice(
-    (safeCurrentPage - 1) * pageSize,
-    safeCurrentPage * pageSize,
-  );
+  const safeStartIndex = (safeCurrentPage - 1) * pageSize;
+  const safeEndIndex = safeStartIndex + pageSize;
+  const paginatedPatients = sortedPatients.slice(safeStartIndex, safeEndIndex);
 
   useEffect(() => {
     setCurrentPage(1);
@@ -546,51 +545,51 @@ export default function PatientsPageClient({
         </div>
 
         {filteredPatients.length > 0 && (
-          <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm text-slate-600">
-              Page {safeCurrentPage} of {totalPages}
-            </p>
-            <div className="flex items-center gap-2">
+          <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-4 py-3">
+            <div className="text-xs text-slate-600">
+              Showing {safeStartIndex + 1}-
+              {Math.min(safeEndIndex, sortedPatients.length)} of{" "}
+              {sortedPatients.length}
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setCurrentPage(1)}
+                disabled={safeCurrentPage === 1}
+                className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                First
+              </button>
               <button
                 type="button"
                 onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
                 disabled={safeCurrentPage === 1}
-                className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Previous
               </button>
-
               <div className="flex items-center gap-1">
-                {Array.from({ length: totalPages }).map((_, index) => {
-                  const pageNumber = index + 1;
-                  const isActive = pageNumber === safeCurrentPage;
-
-                  return (
-                    <button
-                      key={pageNumber}
-                      type="button"
-                      onClick={() => setCurrentPage(pageNumber)}
-                      className={`min-w-9 rounded-md px-3 py-2 text-sm font-medium transition-colors ${
-                        isActive
-                          ? "bg-blue-600 text-white"
-                          : "border border-slate-300 text-slate-700 hover:bg-slate-50"
-                      }`}
-                    >
-                      {pageNumber}
-                    </button>
-                  );
-                })}
+                <span className="text-xs text-slate-600">
+                  Page {safeCurrentPage} of {totalPages}
+                </span>
               </div>
-
               <button
                 type="button"
                 onClick={() =>
                   setCurrentPage((prev) => Math.min(totalPages, prev + 1))
                 }
                 disabled={safeCurrentPage === totalPages}
-                className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Next
+              </button>
+              <button
+                type="button"
+                onClick={() => setCurrentPage(totalPages)}
+                disabled={safeCurrentPage === totalPages}
+                className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Last
               </button>
             </div>
           </div>

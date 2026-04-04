@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { FaSort, FaSortDown, FaSortUp } from "react-icons/fa";
 import type { InventoryItem, StockItem } from "./types";
@@ -22,6 +22,8 @@ export default function StockLevelsView({
     "item" | "location" | "on_hand" | "reserved" | "available" | "status" | null
   >(null);
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
   const [restockQuantity, setRestockQuantity] = useState("1");
   const [restockLotNumber, setRestockLotNumber] = useState("");
   const [restockExpiryDate, setRestockExpiryDate] = useState("");
@@ -119,6 +121,20 @@ export default function StockLevelsView({
 
     return sortDirection === "asc" ? sorted : sorted.reverse();
   }, [filteredStock, items, sortBy, sortDirection]);
+
+  const totalPages = Math.max(1, Math.ceil(sortedStock.length / itemsPerPage));
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+  const safeStartIndex = (safeCurrentPage - 1) * itemsPerPage;
+  const safeEndIndex = safeStartIndex + itemsPerPage;
+  const paginatedStock = sortedStock.slice(safeStartIndex, safeEndIndex);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, locationFilter, statusFilter, sortBy, sortDirection]);
+
+  useEffect(() => {
+    setCurrentPage((prev) => Math.min(prev, totalPages));
+  }, [totalPages]);
 
   const toggleSort = (
     key: "item" | "location" | "on_hand" | "reserved" | "available" | "status",
@@ -257,7 +273,7 @@ export default function StockLevelsView({
                   </td>
                 </tr>
               ) : (
-                sortedStock.map((entry) => {
+                paginatedStock.map((entry) => {
                   const item = items.find(
                     (row) => row.item_id === entry.item_id,
                   );
@@ -321,6 +337,55 @@ export default function StockLevelsView({
               )}
             </tbody>
           </table>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
+        <div className="text-xs text-slate-600">
+          {sortedStock.length === 0
+            ? "Showing 0 of 0"
+            : `Showing ${safeStartIndex + 1}-${Math.min(safeEndIndex, sortedStock.length)} of ${sortedStock.length}`}
+        </div>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setCurrentPage(1)}
+            disabled={safeCurrentPage === 1}
+            className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            First
+          </button>
+          <button
+            type="button"
+            onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
+            disabled={safeCurrentPage === 1}
+            className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Previous
+          </button>
+          <div className="flex items-center gap-1">
+            <span className="text-xs text-slate-600">
+              Page {safeCurrentPage} of {totalPages}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              setCurrentPage((prev) => Math.min(totalPages, prev + 1))
+            }
+            disabled={safeCurrentPage === totalPages}
+            className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Next
+          </button>
+          <button
+            type="button"
+            onClick={() => setCurrentPage(totalPages)}
+            disabled={safeCurrentPage === totalPages}
+            className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Last
+          </button>
         </div>
       </div>
 
