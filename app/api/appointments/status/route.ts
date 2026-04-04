@@ -174,11 +174,20 @@ export async function POST(request: NextRequest) {
     revalidatePath("/receptionist/home");
     revalidatePath("/receptionist/appointment");
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       status: requestedStatus,
       auto_cancelled_conflicts: autoCancelledConflicts,
     });
+
+    response.cookies.set("home_refresh_key", Date.now().toString(), {
+      path: "/",
+      sameSite: "lax",
+      httpOnly: false,
+      maxAge: 60 * 60 * 24,
+    });
+
+    return response;
   } catch (error) {
     return NextResponse.json(
       {

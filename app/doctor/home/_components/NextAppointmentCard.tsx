@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { IoArrowForward } from "react-icons/io5";
 import { FaClock, FaTooth } from "react-icons/fa";
 import { markAppointmentInProgress } from "@/app/actions/appointments";
@@ -25,6 +25,8 @@ export default function NextAppointmentCard({
   appointment,
 }: NextAppointmentProps) {
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const [isRefreshing, startRefresh] = useTransition();
   const [isStarting, setIsStarting] = useState(false);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
@@ -35,6 +37,16 @@ export default function NextAppointmentCard({
   const [appointmentStatus, setAppointmentStatus] = useState(
     appointment?.status || "",
   );
+
+  const revalidateHomeData = () => {
+    const params = new URLSearchParams(searchParams?.toString() || "");
+    params.set("refreshKey", Date.now().toString());
+    const query = params.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname);
+    startRefresh(() => {
+      router.refresh();
+    });
+  };
 
   useEffect(() => {
     setAppointmentStatus(appointment?.status || "");
@@ -183,9 +195,7 @@ export default function NextAppointmentCard({
     // Update local status state
     setAppointmentStatus("in_progress");
     // Refresh server component data to update appointments table
-    startRefresh(() => {
-      router.refresh();
-    });
+    revalidateHomeData();
   };
 
   const updateAppointmentStatus = async (nextStatus: string) => {
@@ -216,9 +226,7 @@ export default function NextAppointmentCard({
 
       setAppointmentStatus(nextStatus);
       setIsUpdatingStatus(false);
-      startRefresh(() => {
-        router.refresh();
-      });
+      revalidateHomeData();
       return { ok: true };
     } catch {
       setError("Failed to update appointment status.");

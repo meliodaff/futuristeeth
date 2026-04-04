@@ -2,6 +2,7 @@ import { FaCalendar, FaCheckCircle, FaTimesCircle } from "react-icons/fa";
 import Link from "next/link";
 import { FaClock } from "react-icons/fa6";
 import { Suspense } from "react";
+import { cookies } from "next/headers";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import AppointmentsTable from "./_components/AppointmentsTable";
 import NextAppointmentCard from "./_components/NextAppointmentCard";
@@ -57,10 +58,15 @@ const homeAppointmentsRequestInFlight = new Map<
 export default async function HomePage({
   searchParams,
 }: {
-  searchParams?: Promise<{ scope?: string }>;
+  searchParams?: Promise<{ scope?: string; refreshKey?: string }>;
 }) {
   const resolvedSearchParams = (await searchParams) ?? {};
   const scope = resolvedSearchParams.scope === "all" ? "all" : "mine";
+  const refreshKey = String(resolvedSearchParams.refreshKey || "");
+  const cookieStore = await cookies();
+  const cookieRefreshKey = cookieStore.get("home_refresh_key")?.value || "";
+  const cacheVersion = refreshKey || cookieRefreshKey || "v0";
+  const shouldBypassCache = Boolean(refreshKey);
 
   const supabase = await createServerSupabaseClient();
   const {
@@ -120,13 +126,18 @@ export default async function HomePage({
     scope,
     canViewAllDoctors ? "all" : "restricted",
     doctorId || "none",
+    cacheVersion,
   ].join("|");
 
   const cachedAppointments = homeAppointmentsCache.get(appointmentsCacheKey);
 
   let appointmentsData: HomeAppointmentRow[] = [];
 
-  if (cachedAppointments && cachedAppointments.expiresAt > Date.now()) {
+  if (
+    !shouldBypassCache &&
+    cachedAppointments &&
+    cachedAppointments.expiresAt > Date.now()
+  ) {
     appointmentsData = cachedAppointments.data;
   } else {
     if (!homeAppointmentsRequestInFlight.has(appointmentsCacheKey)) {
@@ -261,6 +272,8 @@ export default async function HomePage({
           scope={scope}
           canViewAllDoctors={canViewAllDoctors}
           doctorId={doctorId}
+          refreshKey={refreshKey}
+          cacheVersion={cacheVersion}
         />
       </Suspense>
 
@@ -339,7 +352,10 @@ export default async function HomePage({
       </div>
 
       <Suspense fallback={null}>
-        <OutstandingBillsSection />
+        <OutstandingBillsSection
+          refreshKey={refreshKey}
+          cacheVersion={cacheVersion}
+        />
       </Suspense>
     </div>
   );
