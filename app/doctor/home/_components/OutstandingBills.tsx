@@ -18,11 +18,35 @@ interface Bill {
 
 interface OutstandingBillsProps {
   bills?: Bill[];
+  loading?: boolean;
+}
+
+function OutstandingBillsSkeleton() {
+  return (
+    <div className="animate-pulse rounded-xl border border-slate-200 bg-white p-4">
+      <div className="h-5 w-40 rounded bg-slate-200" />
+      <div className="mt-4 space-y-3">
+        {Array.from({ length: 4 }).map((_, index) => (
+          <div key={index} className="grid grid-cols-12 gap-2">
+            <div className="col-span-4 h-4 rounded bg-slate-200" />
+            <div className="col-span-4 h-4 rounded bg-slate-200" />
+            <div className="col-span-2 h-4 rounded bg-slate-200" />
+            <div className="col-span-2 h-4 rounded bg-slate-200" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 export default function OutstandingBills({
   bills = [],
+  loading = false,
 }: OutstandingBillsProps) {
+  if (loading) {
+    return <OutstandingBillsSkeleton />;
+  }
+
   const displayBills = bills || [];
   const totalOutstanding = displayBills.reduce(
     (sum, bill) => sum + bill.amount_due,

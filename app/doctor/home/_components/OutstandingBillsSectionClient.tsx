@@ -74,5 +74,5 @@ export default function OutstandingBillsSectionClient() {
     loadOutstandingBills();
   }, []);
 
-  return <OutstandingBills bills={data} />;
+  return <OutstandingBills bills={data} loading={loading} />;
 }
