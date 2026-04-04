@@ -1,0 +1,194 @@
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { NextRequest, NextResponse } from "next/server";
+
+type HomeAppointmentRow = {
+  appointment_id: string;
+  patient_id: string;
+  display_id: string;
+  appointment_date: string;
+  appointment_time: string;
+  duration_minutes: number | null;
+  type: string;
+  status: string;
+  patients:
+    | {
+        first_name?: string | null;
+        last_name?: string | null;
+        date_of_birth?: string | null;
+        display_id?: string | null;
+      }
+    | Array<{
+        first_name?: string | null;
+        last_name?: string | null;
+        date_of_birth?: string | null;
+        display_id?: string | null;
+      }>
+    | null;
+  doctors:
+    | {
+        first_name?: string | null;
+        last_name?: string | null;
+      }
+    | Array<{
+        first_name?: string | null;
+        last_name?: string | null;
+      }>
+    | null;
+};
+
+type PendingNoteRow = {
+  appointment_id: string;
+  patient_name: string;
+  appointment_type: string;
+  appointment_time: string;
+};
+
+type OutstandingBillRow = {
+  bill_id: string;
+  display_id?: string;
+  patient_name: string;
+  appointment_type: string;
+  amount_due: number;
+  total_amount: number;
+  amount_paid: number;
+  payment_status: string;
+  days_old: number;
+};
+
+const capitalizeFirstLetter = (value?: string | null) => {
+  if (!value) return "";
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+  return trimmed.charAt(0).toUpperCase() + trimmed.slice(1).toLowerCase();
+};
+
+export async function GET(request: NextRequest) {
+  try {
+    const supabase = await createServerSupabaseClient();
+    const {
+      data: { user: authUser },
+    } = await supabase.auth.getUser();
+
+    if (!authUser) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    let doctorId = "";
+    let role: string | null = null;
+
+    if (authUser.id) {
+      const [{ data: userData }, { data: doctorData }] = await Promise.all([
+        supabase
+          .from("users")
+          .select("role")
+          .eq("user_id", authUser.id)
+          .maybeSingle(),
+        supabase
+          .from("doctors")
+          .select("doctor_id")
+          .eq("user_id", authUser.id)
+          .maybeSingle(),
+      ]);
+
+      role = userData?.role ?? null;
+      doctorId = doctorData?.doctor_id ?? "";
+    }
+
+    const canViewAllDoctors = role === "doctor" || role === "receptionist";
+    const scope = request.nextUrl.searchParams.get("scope") === "all" ? "all" : "mine";
+
+    const clinicToday = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Manila",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+
+    const appointmentsQuery = supabase
+      .from("appointments")
+      .select(
+        "appointment_id, patient_id, display_id, appointment_date, appointment_time, duration_minutes, type, status, patients(first_name, last_name, date_of_birth, display_id), doctors(first_name, last_name)",
+      )
+      .eq("appointment_date", clinicToday)
+      .order("appointment_time", { ascending: true });
+
+    if (!canViewAllDoctors || scope === "mine") {
+      appointmentsQuery.eq("doctor_id", doctorId);
+    }
+
+    const pendingNotesQuery = supabase
+      .from("appointments")
+      .select(
+        "appointment_id, type, appointment_time, patients(first_name), doctor_notes(note_text)",
+      )
+      .eq("status", "completed")
+      .eq("appointment_date", clinicToday)
+      .limit(50);
+
+    const outstandingBillsQuery = supabase
+      .from("bills")
+      .select(
+        "bill_id, display_id, total_amount, amount_paid, payment_status, issued_at, patients(first_name, last_name), appointments(type, patients(first_name, last_name))",
+      )
+      .in("payment_status", ["unpaid", "partial"])
+      .order("issued_at", { ascending: false })
+      .limit(5);
+
+    const [
+      { data: appointments = [] },
+      { data: pendingNotesList = [] },
+      { data: outstandingBillsList = [] },
+    ] = await Promise.all([
+      appointmentsQuery,
+      pendingNotesQuery,
+      outstandingBillsQuery,
+    ]);
+
+    const pendingNotes = (pendingNotesList || [])
+      .filter(
+        (apt: any) =>
+          !apt.doctor_notes ||
+          apt.doctor_notes.length === 0 ||
+          apt.doctor_notes.some((note: any) => !note.note_text),
+      )
+      .map((apt: any) => ({
+        appointment_id: apt.appointment_id,
+        patient_name: apt.patients?.first_name || "Unknown Patient",
+        appointment_type: apt.type,
+        appointment_time: apt.appointment_time,
+      })) as PendingNoteRow[];
+
+    const outstandingBills = (outstandingBillsList || []).map((bill: any) => ({
+      bill_id: bill.bill_id,
+      display_id: bill.display_id,
+      patient_name:
+        [
+          capitalizeFirstLetter(bill.patients?.first_name),
+          capitalizeFirstLetter(bill.patients?.last_name),
+        ]
+          .filter(Boolean)
+          .join(" ") || "Unknown Patient",
+      appointment_type: bill.appointments?.type || "Appointment",
+      amount_due: bill.total_amount - (bill.amount_paid || 0),
+      total_amount: bill.total_amount,
+      amount_paid: bill.amount_paid || 0,
+      payment_status: bill.payment_status,
+      days_old: Math.floor(
+        (new Date().getTime() - new Date(bill.issued_at).getTime()) /
+          (1000 * 60 * 60 * 24),
+      ),
+    })) as OutstandingBillRow[];
+
+    return NextResponse.json({
+      appointments: appointments as HomeAppointmentRow[],
+      pendingNotes,
+      outstandingBills,
+    });
+  } catch (error) {
+    console.error("Error fetching home dashboard:", error);
+    return NextResponse.json(
+      { error: "Failed to fetch home dashboard" },
+      { status: 500 },
+    );
+  }
+}

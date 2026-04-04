@@ -10,8 +10,8 @@ import {
 import Link from "next/link";
 import AppointmentsTable from "./AppointmentsTable";
 import NextAppointmentCard from "./NextAppointmentCard";
-import PendingNotesSectionClient from "./PendingNotesSectionClient";
-import OutstandingBillsSectionClient from "./OutstandingBillsSectionClient";
+import PendingNotes from "./PendingNotes";
+import OutstandingBills from "./OutstandingBills";
 
 const HOME_APPOINTMENTS_CACHE_TTL_MS = 60_000;
 
@@ -50,22 +50,53 @@ type HomeAppointmentRow = {
     | null;
 };
 
-let appointmentsCache = new Map<
+type PendingNoteRow = {
+  appointment_id: string;
+  patient_name: string;
+  appointment_type: string;
+  appointment_time: string;
+};
+
+type OutstandingBillRow = {
+  bill_id: string;
+  display_id?: string;
+  patient_name: string;
+  appointment_type: string;
+  amount_due: number;
+  total_amount: number;
+  amount_paid: number;
+  payment_status: string;
+  days_old: number;
+};
+
+type HomeDashboardData = {
+  appointments: HomeAppointmentRow[];
+  pendingNotes: PendingNoteRow[];
+  outstandingBills: OutstandingBillRow[];
+};
+
+const EMPTY_HOME_DASHBOARD: HomeDashboardData = {
+  appointments: [],
+  pendingNotes: [],
+  outstandingBills: [],
+};
+
+let homeDashboardCache = new Map<
   string,
   {
-    data: HomeAppointmentRow[];
+    data: HomeDashboardData;
     fetchedAt: number;
   }
 >();
-let appointmentsRequestInFlight = new Map<
+let homeDashboardRequestInFlight = new Map<
   string,
-  Promise<HomeAppointmentRow[]>
+  Promise<HomeDashboardData>
 >();
 
 // Expose cache reset function globally for other components
 export function invalidateHomeCache() {
-  appointmentsCache.clear();
-  appointmentsRequestInFlight.clear();
+  homeDashboardCache.clear();
+  homeDashboardRequestInFlight.clear();
   // Emit storage event to trigger refresh
   if (typeof window !== "undefined") {
     // Set a timestamp to ensure every call triggers an event
@@ -78,19 +109,19 @@ if (typeof window !== "undefined") {
   (window as any).__invalidateHomeCache = invalidateHomeCache;
 }
 
-const fetchAppointmentsFromAPI = async (
+const fetchHomeDashboardFromAPI = async (
   scope: string,
-): Promise<HomeAppointmentRow[]> => {
-  const response = await fetch(`/api/appointments?scope=${scope}`, {
+): Promise<HomeDashboardData> => {
+  const response = await fetch(`/api/home/dashboard?scope=${scope}`, {
     method: "GET",
     cache: "no-store",
   });
 
   if (!response.ok) {
-    throw new Error("Failed to fetch appointments");
+    throw new Error("Failed to fetch home dashboard");
   }
 
-  const data = (await response.json()) as HomeAppointmentRow[];
+  const data = (await response.json()) as HomeDashboardData;
   return data;
 };
 
@@ -101,7 +132,7 @@ type Props = {
   doctorId: string;
   role: string | null;
   clinicToday: string;
-  initialAppointments?: HomeAppointmentRow[];
+  initialDashboardData?: HomeDashboardData;
 };
 
 export default function HomeClient({
@@ -111,13 +142,13 @@ export default function HomeClient({
   doctorId,
   role,
   clinicToday,
-  initialAppointments,
+  initialDashboardData,
 }: Props) {
   const [scope, setScope] = useState<string>(initialScope);
-  const [appointmentsData, setAppointmentsData] = useState<
-    HomeAppointmentRow[]
-  >(initialAppointments || []);
-  const [loading, setLoading] = useState(initialAppointments === undefined);
+  const [dashboardData, setDashboardData] = useState<HomeDashboardData>(
+    initialDashboardData || EMPTY_HOME_DASHBOARD,
+  );
+  const [loading, setLoading] = useState(initialDashboardData === undefined);
   const [error, setError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -135,8 +166,8 @@ export default function HomeClient({
 
   // Load appointments with simple TTL + in-flight dedup
   useEffect(() => {
-    const loadAppointments = async () => {
-      const hasLoadedData = appointmentsData.length > 0;
+    const loadDashboardData = async () => {
+      const hasLoadedData = dashboardData.appointments.length > 0;
       const shouldShowLoading = !hasLoadedData;
 
       setError(null);
@@ -151,7 +182,7 @@ export default function HomeClient({
           scope,
           canViewAllDoctors ? "all" : "restricted",
         ].join("|");
-        const cachedEntry = appointmentsCache.get(cacheKey);
+        const cachedEntry = homeDashboardCache.get(cacheKey);
         const hasFreshCache =
           !!cachedEntry &&
           cachedEntry.fetchedAt + HOME_APPOINTMENTS_CACHE_TTL_MS > Date.now();
@@ -160,42 +191,42 @@ export default function HomeClient({
         if (
           refreshKey === 0 &&
           scope === initialScope &&
-          initialAppointments !== undefined
+          initialDashboardData !== undefined
         ) {
-          appointmentsCache.set(cacheKey, {
-            data: initialAppointments,
+          homeDashboardCache.set(cacheKey, {
+            data: initialDashboardData,
             fetchedAt: Date.now(),
           });
-          setAppointmentsData(initialAppointments);
+          setDashboardData(initialDashboardData);
           setLoading(false);
           return;
         }
 
         if (hasFreshCache && cachedEntry) {
-          setAppointmentsData(cachedEntry.data);
+          setDashboardData(cachedEntry.data);
           setLoading(false);
           return;
         }
 
-        if (!appointmentsRequestInFlight.has(cacheKey)) {
-          const request = fetchAppointmentsFromAPI(scope);
-          appointmentsRequestInFlight.set(cacheKey, request);
+        if (!homeDashboardRequestInFlight.has(cacheKey)) {
+          const request = fetchHomeDashboardFromAPI(scope);
+          homeDashboardRequestInFlight.set(cacheKey, request);
           request.finally(() => {
-            appointmentsRequestInFlight.delete(cacheKey);
+            homeDashboardRequestInFlight.delete(cacheKey);
           });
         }
 
-        const data = await appointmentsRequestInFlight.get(cacheKey)!;
-        appointmentsCache.set(cacheKey, {
+        const data = await homeDashboardRequestInFlight.get(cacheKey)!;
+        homeDashboardCache.set(cacheKey, {
           data,
           fetchedAt: Date.now(),
         });
 
-        setAppointmentsData(data);
+        setDashboardData(data);
       } catch (err) {
         setError(err instanceof Error ? err.message : "Unknown error");
         if (shouldShowLoading) {
-          setAppointmentsData([]);
+          setDashboardData(EMPTY_HOME_DASHBOARD);
         }
       } finally {
         if (shouldShowLoading) {
@@ -204,15 +235,18 @@ export default function HomeClient({
       }
     };
 
-    void loadAppointments();
+    void loadDashboardData();
   }, [
+    dashboardData.appointments.length,
     scope,
     authUserId,
     canViewAllDoctors,
     refreshKey,
     initialScope,
-    initialAppointments,
+    initialDashboardData,
   ]);
+
+  const appointmentsData = dashboardData.appointments;
 
   const stats = useMemo(() => {
     const totalAppointments = appointmentsData?.length || 0;
@@ -319,10 +353,9 @@ export default function HomeClient({
 
   return (
     <div className="space-y-4">
-      <PendingNotesSectionClient
-        clinicToday={clinicToday}
-        canViewAllDoctors={canViewAllDoctors}
-        doctorId={doctorId}
+      <PendingNotes
+        appointments={dashboardData.pendingNotes}
+        loading={loading}
       />
 
       <div>
@@ -404,7 +437,10 @@ export default function HomeClient({
         />
       </div>
 
-      <OutstandingBillsSectionClient />
+      <OutstandingBills
+        bills={dashboardData.outstandingBills}
+        loading={loading}
+      />
     </div>
   );
 }

@@ -36,6 +36,38 @@ type HomeAppointmentRow = {
     | null;
 };
 
+type PendingNoteRow = {
+  appointment_id: string;
+  patient_name: string;
+  appointment_type: string;
+  appointment_time: string;
+};
+
+type OutstandingBillRow = {
+  bill_id: string;
+  display_id?: string;
+  patient_name: string;
+  appointment_type: string;
+  amount_due: number;
+  total_amount: number;
+  amount_paid: number;
+  payment_status: string;
+  days_old: number;
+};
+
+type HomeDashboardData = {
+  appointments: HomeAppointmentRow[];
+  pendingNotes: PendingNoteRow[];
+  outstandingBills: OutstandingBillRow[];
+};
+
+const capitalizeFirstLetter = (value?: string | null) => {
+  if (!value) return "";
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+  return trimmed.charAt(0).toUpperCase() + trimmed.slice(1).toLowerCase();
+};
+
 export default async function HomePage({
   searchParams,
 }: {
@@ -81,7 +113,11 @@ export default async function HomePage({
     day: "2-digit",
   }).format(new Date());
 
-  let initialAppointments: HomeAppointmentRow[] = [];
+  let initialDashboardData: HomeDashboardData = {
+    appointments: [],
+    pendingNotes: [],
+    outstandingBills: [],
+  };
 
   try {
     const appointmentsQuery = supabase
@@ -96,10 +132,80 @@ export default async function HomePage({
       appointmentsQuery.eq("doctor_id", doctorId);
     }
 
-    const { data: appointments = [] } = await appointmentsQuery;
-    initialAppointments = (appointments as HomeAppointmentRow[]) || [];
+    const pendingNotesQuery = supabase
+      .from("appointments")
+      .select(
+        "appointment_id, type, appointment_time, patients(first_name), doctor_notes(note_text)",
+      )
+      .eq("status", "completed")
+      .eq("appointment_date", clinicToday)
+      .limit(50);
+
+    const outstandingBillsQuery = supabase
+      .from("bills")
+      .select(
+        "bill_id, display_id, total_amount, amount_paid, payment_status, issued_at, patients(first_name, last_name), appointments(type, patients(first_name, last_name))",
+      )
+      .in("payment_status", ["unpaid", "partial"])
+      .order("issued_at", { ascending: false })
+      .limit(5);
+
+    const [
+      { data: appointments = [] },
+      { data: pendingNotesList = [] },
+      { data: outstandingBillsList = [] },
+    ] = await Promise.all([
+      appointmentsQuery,
+      pendingNotesQuery,
+      outstandingBillsQuery,
+    ]);
+
+    const pendingNotes = (pendingNotesList || [])
+      .filter(
+        (apt: any) =>
+          !apt.doctor_notes ||
+          apt.doctor_notes.length === 0 ||
+          apt.doctor_notes.some((note: any) => !note.note_text),
+      )
+      .map((apt: any) => ({
+        appointment_id: apt.appointment_id,
+        patient_name: apt.patients?.first_name || "Unknown Patient",
+        appointment_type: apt.type,
+        appointment_time: apt.appointment_time,
+      })) as PendingNoteRow[];
+
+    const outstandingBills = (outstandingBillsList || []).map((bill: any) => ({
+      bill_id: bill.bill_id,
+      display_id: bill.display_id,
+      patient_name:
+        [
+          capitalizeFirstLetter(bill.patients?.first_name),
+          capitalizeFirstLetter(bill.patients?.last_name),
+        ]
+          .filter(Boolean)
+          .join(" ") || "Unknown Patient",
+      appointment_type: bill.appointments?.type || "Appointment",
+      amount_due: bill.total_amount - (bill.amount_paid || 0),
+      total_amount: bill.total_amount,
+      amount_paid: bill.amount_paid || 0,
+      payment_status: bill.payment_status,
+      days_old: Math.floor(
+        (new Date().getTime() - new Date(bill.issued_at).getTime()) /
+          (1000 * 60 * 60 * 24),
+      ),
+    })) as OutstandingBillRow[];
+
+    initialDashboardData = {
+      appointments: (appointments as HomeAppointmentRow[]) || [],
+      pendingNotes,
+      outstandingBills,
+    };
   } catch {
-    initialAppointments = [];
+    initialDashboardData = {
+      appointments: [],
+      pendingNotes: [],
+      outstandingBills: [],
+    };
   }
 
   return (
@@ -110,7 +216,7 @@ export default async function HomePage({
       doctorId={doctorId}
       role={role}
       clinicToday={clinicToday}
-      initialAppointments={initialAppointments}
+      initialDashboardData={initialDashboardData}
     />
   );
 }
