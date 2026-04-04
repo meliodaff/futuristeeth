@@ -40,6 +40,14 @@ function getPatientName(patient: PatientRow) {
   return parts || "Unknown Patient";
 }
 
+function capitalizeName(value: string) {
+  return value
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+    .join(" ");
+}
+
 function formatDate(value?: string | null) {
   if (!value) return "-";
 
@@ -112,7 +120,7 @@ async function fetchPatients(): Promise<PatientView[]> {
     ...patient,
     _id: patient.patient_id || patient.id || "",
     _displayId: patient.display_id || "",
-    _name: getPatientName(patient),
+    _name: capitalizeName(getPatientName(patient)),
     _contact: patient.phone || "-",
   }));
 }
