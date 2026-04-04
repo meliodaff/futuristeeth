@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { FaSort, FaSortDown, FaSortUp } from "react-icons/fa";
 
 type PatientRow = {
   patient_id?: string;
@@ -21,6 +22,9 @@ type PatientView = PatientRow & {
   _name: string;
   _contact: string;
 };
+
+type SortKey = "patient_id" | "patient_name" | "contact" | "email" | "date";
+type SortDirection = "asc" | "desc";
 
 const PATIENTS_CACHE_TTL_MS = 60_000;
 const patientsCache = new Map<
@@ -61,17 +65,48 @@ function formatDate(value?: string | null) {
   });
 }
 
+function getSortableValue(patient: PatientView, sortKey: SortKey) {
+  switch (sortKey) {
+    case "patient_id":
+      return patient._displayId || "";
+    case "patient_name":
+      return patient._name || "";
+    case "contact":
+      return patient._contact || "";
+    case "email":
+      return patient.email || "";
+    case "date":
+      return patient.created_at || "";
+  }
+}
+
+function getSortIndicator(
+  activeKey: SortKey,
+  activeSortKey: SortKey,
+  sortDirection: SortDirection,
+) {
+  if (activeKey !== activeSortKey) {
+    return <FaSort className="text-[11px] text-slate-400" aria-hidden="true" />;
+  }
+
+  return sortDirection === "asc" ? (
+    <FaSortUp className="text-[11px] text-slate-500" aria-hidden="true" />
+  ) : (
+    <FaSortDown className="text-[11px] text-slate-500" aria-hidden="true" />
+  );
+}
+
 function PatientsTableSkeleton() {
   return (
-    <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+    <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
       <div className="overflow-x-auto">
         <table className="w-full min-w-180">
-          <thead className="bg-slate-50 border-b border-slate-200">
+          <thead className="border-b border-slate-200 bg-slate-50">
             <tr>
               {Array.from({ length: 5 }).map((_, index) => (
                 <th
                   key={index}
-                  className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide"
+                  className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600"
                 >
                   <div className="h-4 w-24 animate-pulse rounded bg-slate-200" />
                 </th>
@@ -145,6 +180,11 @@ export default function PatientsPageClient({
   );
   const [loading, setLoading] = useState(!cachedPatients);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [searchText, setSearchText] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [sortKey, setSortKey] = useState<SortKey>("patient_id");
+  const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
+  const pageSize = 10;
 
   useEffect(() => {
     let isActive = true;
@@ -215,145 +255,338 @@ export default function PatientsPageClient({
     };
   }, [cacheKey]);
 
+  const filteredPatients = useMemo(() => {
+    const keyword = searchText.trim().toLowerCase();
+
+    return patients.filter((patient) => {
+      const patientId = (patient._displayId || "").toLowerCase();
+      const patientName = (patient._name || "").toLowerCase();
+      const contact = (patient._contact || "").toLowerCase();
+      const email = (patient.email || "").toLowerCase();
+      const registeredDate = formatDate(patient.created_at).toLowerCase();
+
+      return (
+        keyword.length === 0 ||
+        patientId.includes(keyword) ||
+        patientName.includes(keyword) ||
+        contact.includes(keyword) ||
+        email.includes(keyword) ||
+        registeredDate.includes(keyword)
+      );
+    });
+  }, [patients, searchText]);
+
+  const sortedPatients = useMemo(() => {
+    const sorted = [...filteredPatients].sort((left, right) => {
+      if (sortKey === "date") {
+        const leftTime = left.created_at
+          ? new Date(left.created_at).getTime()
+          : 0;
+        const rightTime = right.created_at
+          ? new Date(right.created_at).getTime()
+          : 0;
+
+        return sortDirection === "asc"
+          ? leftTime - rightTime
+          : rightTime - leftTime;
+      }
+
+      const leftValue = getSortableValue(left, sortKey).toLowerCase();
+      const rightValue = getSortableValue(right, sortKey).toLowerCase();
+      const comparison = leftValue.localeCompare(rightValue, undefined, {
+        numeric: true,
+        sensitivity: "base",
+      });
+
+      return sortDirection === "asc" ? comparison : -comparison;
+    });
+
+    return sorted;
+  }, [filteredPatients, sortDirection, sortKey]);
+
+  const totalPages = Math.max(1, Math.ceil(sortedPatients.length / pageSize));
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+  const paginatedPatients = sortedPatients.slice(
+    (safeCurrentPage - 1) * pageSize,
+    safeCurrentPage * pageSize,
+  );
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchText, sortDirection, sortKey]);
+
+  useEffect(() => {
+    setCurrentPage((prev) => Math.min(prev, totalPages));
+  }, [totalPages]);
+
+  const clearSearch = () => {
+    setSearchText("");
+  };
+
+  const toggleSort = (nextSortKey: SortKey) => {
+    setCurrentPage(1);
+
+    if (nextSortKey === sortKey) {
+      setSortDirection((currentDirection) =>
+        currentDirection === "asc" ? "desc" : "asc",
+      );
+      return;
+    }
+
+    setSortKey(nextSortKey);
+    setSortDirection(nextSortKey === "date" ? "desc" : "asc");
+  };
+
   return (
     <div className="space-y-4 sm:space-y-6">
       <div>
-        <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-slate-900">
+        <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl md:text-4xl">
           {title}
         </h1>
-        <p className="text-sm sm:text-base text-slate-600 mt-1">
+        <p className="mt-1 text-sm text-slate-600 sm:text-base">
           {description}
         </p>
       </div>
 
       {errorMessage && (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-sm text-red-700">
+        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           {`Failed to load patients: ${errorMessage}`}
         </div>
       )}
 
-      <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
-        {loading && patients.length === 0 ? (
-          <PatientsTableSkeleton />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-180">
-              <thead className="bg-slate-50 border-b border-slate-200">
-                <tr>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">
-                    Patient ID
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">
-                    Patient Name
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">
-                    Contact Number
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">
-                    Email Address
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">
-                    Registered Date
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {patients.length === 0 ? (
-                  <tr>
-                    <td
-                      className="px-4 py-8 text-center text-sm text-slate-600"
-                      colSpan={5}
-                    >
-                      No patients found.
-                    </td>
-                  </tr>
-                ) : (
-                  patients.map((patient) => {
-                    const profileHref = patient._id
-                      ? `${profileBasePath}/${patient._id}`
-                      : "";
+      <div className="space-y-3">
+        <div className="rounded-lg border border-slate-200 bg-white p-3">
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-start">
+            <div className="w-full sm:w-96">
+              <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                Search Patients
+              </label>
+              <input
+                type="text"
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                placeholder="Search by patient ID, name, contact, email, or date"
+                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
+              />
+            </div>
+          </div>
+        </div>
 
-                    return (
-                      <tr
-                        key={patient._id || `${patient._name}-${patient.email}`}
-                        className="border-b border-slate-100 last:border-b-0 hover:bg-slate-50"
+        <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+          {loading && patients.length === 0 ? (
+            <PatientsTableSkeleton />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-180">
+                <thead className="border-b border-slate-200 bg-slate-50">
+                  <tr>
+                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                      <button
+                        type="button"
+                        onClick={() => toggleSort("patient_id")}
+                        className="flex items-center gap-2"
                       >
-                        <td className="p-0 text-sm text-slate-700">
-                          {patient._id ? (
-                            <Link
-                              href={profileHref}
-                              className="block px-4 py-3 text-slate-700"
-                            >
-                              {patient._displayId || "-"}
-                            </Link>
-                          ) : (
-                            <span className="block px-4 py-3 text-slate-700">
-                              {patient._displayId || "-"}
-                            </span>
-                          )}
-                        </td>
-                        <td className="p-0 text-sm text-slate-900 font-medium">
-                          {patient._id ? (
-                            <Link
-                              href={profileHref}
-                              className="block px-4 py-3 text-slate-900"
-                            >
-                              {patient._name}
-                            </Link>
-                          ) : (
-                            <span className="block px-4 py-3 text-slate-900">
-                              {patient._name}
-                            </span>
-                          )}
-                        </td>
-                        <td className="p-0 text-sm text-slate-700">
-                          {patient._id ? (
-                            <Link
-                              href={profileHref}
-                              className="block px-4 py-3 text-slate-700"
-                            >
-                              {patient._contact}
-                            </Link>
-                          ) : (
-                            <span className="block px-4 py-3 text-slate-700">
-                              {patient._contact}
-                            </span>
-                          )}
-                        </td>
-                        <td className="p-0 text-sm text-slate-700">
-                          {patient._id ? (
-                            <Link
-                              href={profileHref}
-                              className="block px-4 py-3 text-slate-700"
-                            >
-                              {patient.email || "-"}
-                            </Link>
-                          ) : (
-                            <span className="block px-4 py-3 text-slate-700">
-                              {patient.email || "-"}
-                            </span>
-                          )}
-                        </td>
-                        <td className="p-0 text-sm text-slate-700">
-                          {patient._id ? (
-                            <Link
-                              href={profileHref}
-                              className="block px-4 py-3 text-slate-700"
-                            >
-                              {formatDate(patient.created_at)}
-                            </Link>
-                          ) : (
-                            <span className="block px-4 py-3 text-slate-700">
-                              {formatDate(patient.created_at)}
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
+                        Patient ID
+                        {getSortIndicator("patient_id", sortKey, sortDirection)}
+                      </button>
+                    </th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                      <button
+                        type="button"
+                        onClick={() => toggleSort("patient_name")}
+                        className="flex items-center gap-2"
+                      >
+                        Patient Name
+                        {getSortIndicator(
+                          "patient_name",
+                          sortKey,
+                          sortDirection,
+                        )}
+                      </button>
+                    </th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                      <button
+                        type="button"
+                        onClick={() => toggleSort("contact")}
+                        className="flex items-center gap-2"
+                      >
+                        Contact Number
+                        {getSortIndicator("contact", sortKey, sortDirection)}
+                      </button>
+                    </th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                      <button
+                        type="button"
+                        onClick={() => toggleSort("email")}
+                        className="flex items-center gap-2"
+                      >
+                        Email Address
+                        {getSortIndicator("email", sortKey, sortDirection)}
+                      </button>
+                    </th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                      <button
+                        type="button"
+                        onClick={() => toggleSort("date")}
+                        className="flex items-center gap-2"
+                      >
+                        Registered Date
+                        {getSortIndicator("date", sortKey, sortDirection)}
+                      </button>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredPatients.length === 0 ? (
+                    <tr>
+                      <td
+                        className="px-4 py-8 text-center text-sm text-slate-600"
+                        colSpan={5}
+                      >
+                        No patients match the current search.
+                      </td>
+                    </tr>
+                  ) : (
+                    paginatedPatients.map((patient) => {
+                      const profileHref = patient._id
+                        ? `${profileBasePath}/${patient._id}`
+                        : "";
+
+                      return (
+                        <tr
+                          key={
+                            patient._id || `${patient._name}-${patient.email}`
+                          }
+                          className="border-b border-slate-100 last:border-b-0 hover:bg-slate-50"
+                        >
+                          <td className="p-0 text-sm text-slate-700">
+                            {patient._id ? (
+                              <Link
+                                href={profileHref}
+                                className="block px-4 py-3 text-slate-700"
+                              >
+                                {patient._displayId || "-"}
+                              </Link>
+                            ) : (
+                              <span className="block px-4 py-3 text-slate-700">
+                                {patient._displayId || "-"}
+                              </span>
+                            )}
+                          </td>
+                          <td className="p-0 text-sm font-medium text-slate-900">
+                            {patient._id ? (
+                              <Link
+                                href={profileHref}
+                                className="block px-4 py-3 text-slate-900"
+                              >
+                                {patient._name}
+                              </Link>
+                            ) : (
+                              <span className="block px-4 py-3 text-slate-900">
+                                {patient._name}
+                              </span>
+                            )}
+                          </td>
+                          <td className="p-0 text-sm text-slate-700">
+                            {patient._id ? (
+                              <Link
+                                href={profileHref}
+                                className="block px-4 py-3 text-slate-700"
+                              >
+                                {patient._contact}
+                              </Link>
+                            ) : (
+                              <span className="block px-4 py-3 text-slate-700">
+                                {patient._contact}
+                              </span>
+                            )}
+                          </td>
+                          <td className="p-0 text-sm text-slate-700">
+                            {patient._id ? (
+                              <Link
+                                href={profileHref}
+                                className="block px-4 py-3 text-slate-700"
+                              >
+                                {patient.email || "-"}
+                              </Link>
+                            ) : (
+                              <span className="block px-4 py-3 text-slate-700">
+                                {patient.email || "-"}
+                              </span>
+                            )}
+                          </td>
+                          <td className="p-0 text-sm text-slate-700">
+                            {patient._id ? (
+                              <Link
+                                href={profileHref}
+                                className="block px-4 py-3 text-slate-700"
+                              >
+                                {formatDate(patient.created_at)}
+                              </Link>
+                            ) : (
+                              <span className="block px-4 py-3 text-slate-700">
+                                {formatDate(patient.created_at)}
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
+        {filteredPatients.length > 0 && (
+          <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-slate-600">
+              Page {safeCurrentPage} of {totalPages}
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
+                disabled={safeCurrentPage === 1}
+                className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Previous
+              </button>
+
+              <div className="flex items-center gap-1">
+                {Array.from({ length: totalPages }).map((_, index) => {
+                  const pageNumber = index + 1;
+                  const isActive = pageNumber === safeCurrentPage;
+
+                  return (
+                    <button
+                      key={pageNumber}
+                      type="button"
+                      onClick={() => setCurrentPage(pageNumber)}
+                      className={`min-w-9 rounded-md px-3 py-2 text-sm font-medium transition-colors ${
+                        isActive
+                          ? "bg-blue-600 text-white"
+                          : "border border-slate-300 text-slate-700 hover:bg-slate-50"
+                      }`}
+                    >
+                      {pageNumber}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setCurrentPage((prev) => Math.min(totalPages, prev + 1))
+                }
+                disabled={safeCurrentPage === totalPages}
+                className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Next
+              </button>
+            </div>
           </div>
         )}
       </div>
