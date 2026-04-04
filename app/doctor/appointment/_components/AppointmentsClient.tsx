@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import toast from "react-hot-toast";
 import { supabase } from "../../../../lib/supabase/client";
 import { createAppointment } from "@/app/actions/appointments";
 
@@ -657,31 +658,42 @@ export default function AppointmentsClient({
     setSaving(true);
     setSaveError(null);
 
-    // Call Server Action to create appointment
-    const result = await createAppointment({
-      patient_id: form.patient_id,
-      doctor_id: form.doctor_id,
-      appointment_date: form.appointment_date,
-      appointment_time: form.appointment_time,
-      duration_minutes: Number(form.duration_minutes),
-      type: form.type,
-      reason: form.reason.trim() || null,
-      receptionist_notes: form.receptionist_notes.trim() || null,
-    });
+    try {
+      // Call Server Action to create appointment
+      const result = await createAppointment({
+        patient_id: form.patient_id,
+        doctor_id: form.doctor_id,
+        appointment_date: form.appointment_date,
+        appointment_time: form.appointment_time,
+        duration_minutes: Number(form.duration_minutes),
+        type: form.type,
+        reason: form.reason.trim() || null,
+        receptionist_notes: form.receptionist_notes.trim() || null,
+      });
 
-    if (result.error) {
-      setSaveError(result.error);
+      if (result.error) {
+        setSaveError(result.error);
+        toast.error(result.error);
+        return;
+      }
+
+      setSaveSuccess(true);
+      toast.success("Appointment added successfully.");
+      await loadAppointments({ forceRefresh: true });
+      setTimeout(() => {
+        setShowAddModal(false);
+        setSaveSuccess(false);
+      }, 1200);
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Failed to add appointment. Please try again.";
+      setSaveError(message);
+      toast.error(message);
+    } finally {
       setSaving(false);
-      return;
     }
-
-    setSaveSuccess(true);
-    setSaving(false);
-    await loadAppointments({ forceRefresh: true });
-    setTimeout(() => {
-      setShowAddModal(false);
-      setSaveSuccess(false);
-    }, 1200);
   };
 
   const sharedSidebarProps = {
