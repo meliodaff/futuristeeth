@@ -24,6 +24,24 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
+function HomeAppointmentsTableSkeleton() {
+  return (
+    <div className="animate-pulse rounded-xl border border-slate-200 bg-white p-4">
+      <div className="h-5 w-40 rounded bg-slate-200" />
+      <div className="mt-4 space-y-3">
+        {Array.from({ length: 6 }).map((_, index) => (
+          <div key={index} className="grid grid-cols-12 gap-2">
+            <div className="col-span-3 h-4 rounded bg-slate-200" />
+            <div className="col-span-4 h-4 rounded bg-slate-200" />
+            <div className="col-span-3 h-4 rounded bg-slate-200" />
+            <div className="col-span-2 h-4 rounded bg-slate-200" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 // Appointments Table Component
 export default function AppointmentsTable({
   appointments,
@@ -164,64 +182,68 @@ export default function AppointmentsTable({
     );
   };
 
+  if (loading && sortedAppointments.length === 0) {
+    return <HomeAppointmentsTableSkeleton />;
+  }
+
   return (
     <div className="bg-white border border-slate-200 rounded-lg overflow-hidden shadow-sm">
       <div>
-        <table className="w-full table-fixed text-sm">
+        <table className="w-full table-auto text-sm">
           <thead>
             <tr className="bg-slate-50 border-b border-slate-200">
-              <th className="w-[88px] px-3 sm:px-4 py-3 text-left font-semibold text-black whitespace-nowrap">
+              <th className="px-3 sm:px-4 py-3 text-center font-semibold text-black whitespace-nowrap">
                 <button
                   onClick={() => handleSort("display_id")}
-                  className="flex items-center gap-2 hover:text-black font-semibold text-black"
+                  className="mx-auto flex items-center justify-center gap-2 hover:text-black font-semibold text-black"
                 >
                   Apt ID <SortIcon column="display_id" />
                 </button>
               </th>
-              <th className="w-[86px] px-3 sm:px-4 py-3 text-left whitespace-nowrap">
+              <th className="px-3 sm:px-4 py-3 text-center whitespace-nowrap">
                 <button
                   onClick={() => handleSort("time")}
-                  className="flex items-center gap-2 hover:text-black font-semibold text-black"
+                  className="mx-auto flex items-center justify-center gap-2 hover:text-black font-semibold text-black"
                 >
                   Time <SortIcon column="time" />
                 </button>
               </th>
-              <th className="px-3 sm:px-4 py-3 text-left whitespace-nowrap">
+              <th className="px-1 sm:px-4 py-3 text-center whitespace-nowrap">
                 <button
                   onClick={() => handleSort("patient_name")}
-                  className="flex items-center gap-2 hover:text-black font-semibold text-black"
+                  className="mx-auto flex items-center justify-center gap-2 hover:text-black font-semibold text-black"
                 >
                   Patient Name <SortIcon column="patient_name" />
                 </button>
               </th>
-              <th className="hidden md:table-cell px-3 sm:px-4 py-3 text-left whitespace-nowrap">
+              <th className="hidden md:table-cell px-3 sm:px-4 py-3 text-center whitespace-nowrap">
                 <button
                   onClick={() => handleSort("doctor_name")}
-                  className="flex items-center gap-2 hover:text-black font-semibold text-black"
+                  className="mx-auto flex items-center justify-center gap-2 hover:text-black font-semibold text-black"
                 >
                   Doctor <SortIcon column="doctor_name" />
                 </button>
               </th>
-              <th className="hidden xl:table-cell px-3 sm:px-4 py-3 text-left whitespace-nowrap">
+              <th className="hidden xl:table-cell px-3 sm:px-4 py-3 text-center whitespace-nowrap">
                 <button
                   onClick={() => handleSort("patient_age")}
-                  className="flex items-center gap-2 hover:text-black font-semibold text-black"
+                  className="mx-auto flex items-center justify-center gap-2 hover:text-black font-semibold text-black"
                 >
                   Age <SortIcon column="patient_age" />
                 </button>
               </th>
-              <th className="hidden lg:table-cell px-3 sm:px-4 py-3 text-left whitespace-nowrap">
+              <th className="hidden lg:table-cell px-3 sm:px-4 py-3 text-center whitespace-nowrap">
                 <button
                   onClick={() => handleSort("appointment_type")}
-                  className="flex items-center gap-2 hover:text-black font-semibold text-black"
+                  className="mx-auto flex items-center justify-center gap-2 hover:text-black font-semibold text-black"
                 >
                   Type <SortIcon column="appointment_type" />
                 </button>
               </th>
-              <th className="w-[120px] px-3 sm:px-4 py-3 text-left whitespace-nowrap">
+              <th className="px-3 sm:px-4 py-3 text-center whitespace-nowrap">
                 <button
                   onClick={() => handleSort("status")}
-                  className="flex items-center gap-2 hover:text-black font-semibold text-black"
+                  className="mx-auto flex items-center justify-center gap-2 hover:text-black font-semibold text-black"
                 >
                   Status <SortIcon column="status" />
                 </button>
@@ -229,101 +251,69 @@ export default function AppointmentsTable({
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {loading && sortedAppointments.length === 0 ? (
-              // Skeleton loading rows
-              Array.from({ length: 5 }).map((_, idx) => (
-                <tr key={`skeleton-${idx}`} className="hover:bg-slate-50">
-                  <td className="px-3 sm:px-4 py-3 font-semibold whitespace-nowrap align-top">
-                    <div className="h-5 bg-slate-200 rounded w-16 animate-pulse"></div>
-                  </td>
-                  <td className="px-3 sm:px-4 py-3 text-black font-medium whitespace-nowrap align-top">
-                    <div className="h-5 bg-slate-200 rounded w-12 animate-pulse"></div>
-                  </td>
-                  <td className="px-3 sm:px-4 py-3 text-black align-top">
-                    <div className="space-y-1.5">
-                      <div className="h-5 bg-slate-200 rounded w-32 animate-pulse"></div>
-                      <div className="h-4 bg-slate-100 rounded w-24 animate-pulse md:hidden"></div>
-                    </div>
-                  </td>
-                  <td className="hidden md:table-cell px-3 sm:px-4 py-3 text-black font-medium max-w-[160px] align-top">
-                    <div className="h-5 bg-slate-200 rounded w-28 animate-pulse"></div>
-                  </td>
-                  <td className="hidden xl:table-cell px-3 sm:px-4 py-3 text-black whitespace-nowrap align-top">
-                    <div className="h-5 bg-slate-200 rounded w-8 animate-pulse"></div>
-                  </td>
-                  <td className="hidden lg:table-cell px-3 sm:px-4 py-3 text-black whitespace-nowrap align-top">
-                    <div className="h-5 bg-slate-200 rounded w-20 animate-pulse"></div>
-                  </td>
-                  <td className="px-3 sm:px-4 py-3 whitespace-nowrap align-top">
-                    <div className="h-6 bg-slate-200 rounded w-20 animate-pulse"></div>
-                  </td>
-                </tr>
-              ))
-            ) : (
-              sortedAppointments.map((appointment) => (
-                <tr
-                  key={appointment.id}
-                  className="hover:bg-slate-50 transition-colors"
-                >
-                  <td className="px-3 sm:px-4 py-3 font-semibold whitespace-nowrap align-top">
-                    <button
-                      onClick={() =>
-                        router.push(
-                          `/doctor/appointment?appointmentId=${appointment.id}`,
-                        )
-                      }
-                      className="text-blue-700 hover:text-blue-900 hover:underline font-semibold cursor-pointer"
+            {sortedAppointments.map((appointment) => (
+              <tr
+                key={appointment.id}
+                className="hover:bg-slate-50 transition-colors"
+              >
+                <td className="px-3 sm:px-4 py-3 font-semibold whitespace-nowrap align-top text-center">
+                  <button
+                    onClick={() =>
+                      router.push(
+                        `/doctor/appointment?appointmentId=${appointment.id}`,
+                      )
+                    }
+                    className="text-blue-700 hover:text-blue-900 hover:underline font-semibold cursor-pointer"
+                  >
+                    {appointment.display_id || "—"}
+                  </button>
+                </td>
+                <td className="px-3 sm:px-4 py-3 text-black font-medium whitespace-nowrap align-top text-center">
+                  {appointment.time}
+                </td>
+                <td className="px-3 sm:px-4 py-3 text-black align-top overflow-hidden max-w-[190px] lg:max-w-[230px] text-center">
+                  {appointment.patient_id ? (
+                    <Link
+                      href={`/doctor/patients/${appointment.patient_id}`}
+                      className="block min-w-0 w-full truncate font-medium text-blue-700 hover:text-blue-800 underline text-center"
+                      title={appointment.patient_name}
                     >
-                      {appointment.display_id || "—"}
-                    </button>
-                  </td>
-                  <td className="px-3 sm:px-4 py-3 text-black font-medium whitespace-nowrap align-top">
-                    {appointment.time}
-                  </td>
-                  <td className="px-3 sm:px-4 py-3 text-black align-top">
-                    {appointment.patient_id ? (
-                      <Link
-                        href={`/doctor/patients/${appointment.patient_id}`}
-                        className="block truncate font-medium text-blue-700 hover:text-blue-800 underline"
-                        title={appointment.patient_name}
-                      >
-                        {appointment.patient_name}
-                      </Link>
-                    ) : (
-                      <span
-                        className="block truncate"
-                        title={appointment.patient_name}
-                      >
-                        {appointment.patient_name}
-                      </span>
-                    )}
-                    <p
-                      className="mt-0.5 text-xs text-slate-500 md:hidden truncate"
-                      title={appointment.doctor_name}
-                    >
-                      Dr: {appointment.doctor_name}
-                    </p>
-                  </td>
-                  <td className="hidden md:table-cell px-3 sm:px-4 py-3 text-black font-medium max-w-[160px] align-top">
+                      {appointment.patient_name}
+                    </Link>
+                  ) : (
                     <span
-                      className="block truncate"
-                      title={appointment.doctor_name}
+                      className="block min-w-0 w-full truncate text-center"
+                      title={appointment.patient_name}
                     >
-                      {appointment.doctor_name}
+                      {appointment.patient_name}
                     </span>
-                  </td>
-                  <td className="hidden xl:table-cell px-3 sm:px-4 py-3 text-black whitespace-nowrap align-top">
-                    {appointment.patient_age}
-                  </td>
-                  <td className="hidden lg:table-cell px-3 sm:px-4 py-3 text-black whitespace-nowrap align-top">
-                    {formatAppointmentType(appointment.appointment_type)}
-                  </td>
-                  <td className="px-3 sm:px-4 py-3 whitespace-nowrap align-top">
-                    <StatusBadge status={appointment.status} />
-                  </td>
-                </tr>
-              ))
-            )}
+                  )}
+                  <p
+                    className="mt-0.5 text-xs text-slate-500 md:hidden truncate text-center"
+                    title={appointment.doctor_name}
+                  >
+                    Dr: {appointment.doctor_name}
+                  </p>
+                </td>
+                <td className="hidden md:table-cell px-3 sm:px-4 py-3 text-black font-medium align-top overflow-hidden max-w-[170px] lg:max-w-[210px] text-center">
+                  <span
+                    className="block min-w-0 w-full truncate text-center"
+                    title={appointment.doctor_name}
+                  >
+                    {appointment.doctor_name}
+                  </span>
+                </td>
+                <td className="hidden xl:table-cell px-3 sm:px-4 py-3 text-black whitespace-nowrap align-top text-center">
+                  {appointment.patient_age}
+                </td>
+                <td className="hidden lg:table-cell px-3 sm:px-4 py-3 text-black whitespace-nowrap align-top text-center">
+                  {formatAppointmentType(appointment.appointment_type)}
+                </td>
+                <td className="px-3 sm:px-4 py-3 whitespace-nowrap align-top text-center">
+                  <StatusBadge status={appointment.status} />
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>

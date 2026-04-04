@@ -351,7 +351,10 @@ export default function HomeClient({
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 items-stretch">
         <div className="lg:col-span-2">
-          <AppointmentsTable appointments={appointmentsData} loading={loading} />
+          <AppointmentsTable
+            appointments={appointmentsData}
+            loading={loading}
+          />
         </div>
 
         <NextAppointmentCard appointment={nextAppointment || undefined} />
