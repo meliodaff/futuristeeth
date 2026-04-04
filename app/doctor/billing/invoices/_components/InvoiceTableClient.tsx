@@ -4,7 +4,7 @@ import React, { useState, useMemo, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { BillRecord } from "../../_components/billingUtils";
 import { FaSort, FaSortDown, FaSortUp } from "react-icons/fa";
-import { IoSearch } from "react-icons/io5";
+import { IoCashOutline, IoPrintOutline, IoSearch } from "react-icons/io5";
 import {
   statusBadgeClass,
   prettifyEnumLabel,
@@ -83,6 +83,14 @@ const formatAmount = (amount: number | null | undefined) => {
     currency: "PHP",
   }).format(validAmount);
 };
+
+const escapeHtml = (value: unknown) =>
+  String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/\"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 
 const getStatusColor = (status: string | null | undefined) => {
   if (!status) {
@@ -333,6 +341,7 @@ export default function InvoiceTableClient({
   const [breakdownData, setBreakdownData] =
     useState<InvoiceBreakdownData | null>(null);
   const [hasAutoOpenedFromQuery, setHasAutoOpenedFromQuery] = useState(false);
+  const [printingBillId, setPrintingBillId] = useState<string | null>(null);
   const [breakdownCache, setBreakdownCache] = useState<
     Record<string, InvoiceBreakdownData>
   >(() => {
@@ -576,6 +585,200 @@ export default function InvoiceTableClient({
     }
 
     await loadInvoiceBreakdown(billId);
+  };
+
+  const fetchInvoiceBreakdownForPrint = async (billId: string) => {
+    const cachedData = breakdownCache[billId];
+    if (cachedData) return cachedData;
+
+    const response = await fetch(`/api/billing/invoices/${billId}`, {
+      cache: "no-store",
+    });
+    const payload = await response.json();
+
+    if (!response.ok || !payload?.success) {
+      throw new Error(payload?.error || "Failed to load invoice breakdown.");
+    }
+
+    const loadedData = payload.data as InvoiceBreakdownData;
+    setBreakdownCache((prev) => ({
+      ...prev,
+      [billId]: loadedData,
+    }));
+
+    return loadedData;
+  };
+
+  const handlePrintInvoice = async (
+    invoice: BillRecord & {
+      patients?: { first_name: string; last_name: string } | null;
+      appointments?: { type: string } | null;
+    },
+  ) => {
+    const billId = String(invoice.bill_id || "").trim();
+    if (!billId) {
+      window.alert("Missing bill reference.");
+      return;
+    }
+
+    try {
+      setPrintingBillId(billId);
+      const breakdown = await fetchInvoiceBreakdownForPrint(billId);
+
+      const printWindow = window.open(
+        "",
+        "_blank",
+        "width=1024,height=768",
+      );
+
+      if (!printWindow) {
+        window.alert("Please allow pop-ups to print the invoice.");
+        return;
+      }
+
+      const invoiceId = String(invoice.display_id || billId);
+      const patientName = resolveInvoicePatientName(invoice);
+      const appointmentType = resolveInvoiceApptType(invoice);
+      const issuedDate = formatDate(invoice.issued_at);
+      const dueDate = formatDate(invoice.due_date);
+
+      const lineItemsHtml =
+        breakdown.items.length === 0
+          ? '<tr><td colspan="6" style="padding:10px;text-align:center;color:#666;">No line items found.</td></tr>'
+          : breakdown.items
+              .map((item) => {
+                const lineItemType = getLineItemType(item);
+                const itemId = String(item.item_id || "").trim();
+                const displayItemId = String(item.display_id || "").trim();
+                return `<tr>
+                  <td style="padding:8px;border-bottom:1px solid #e5e7eb;">${escapeHtml(displayItemId || itemId.slice(0, 8) || "-")}</td>
+                  <td style="padding:8px;border-bottom:1px solid #e5e7eb;">${escapeHtml(formatDescription(item.description, item.treatments?.treatment_name))}</td>
+                  <td style="padding:8px;border-bottom:1px solid #e5e7eb;">${escapeHtml(lineItemType)}</td>
+                  <td style="padding:8px;border-bottom:1px solid #e5e7eb;text-align:right;">${escapeHtml(item.quantity)}</td>
+                  <td style="padding:8px;border-bottom:1px solid #e5e7eb;text-align:right;">${escapeHtml(formatAmount(item.unit_price))}</td>
+                  <td style="padding:8px;border-bottom:1px solid #e5e7eb;text-align:right;">${escapeHtml(formatAmount(item.line_total))}</td>
+                </tr>`;
+              })
+              .join("");
+
+      const paymentsHtml =
+        breakdown.payments.length === 0
+          ? '<tr><td colspan="5" style="padding:10px;text-align:center;color:#666;">No payments yet.</td></tr>'
+          : breakdown.payments
+              .map((payment) => {
+                const paymentId = String(payment.payment_id || "").trim();
+                const displayPaymentId = String(payment.display_id || "").trim();
+                return `<tr>
+                  <td style="padding:8px;border-bottom:1px solid #e5e7eb;">${escapeHtml(displayPaymentId || paymentId.slice(0, 8) || "-")}</td>
+                  <td style="padding:8px;border-bottom:1px solid #e5e7eb;">${escapeHtml(formatDate(payment.paid_at))}</td>
+                  <td style="padding:8px;border-bottom:1px solid #e5e7eb;">${escapeHtml(prettifyEnumLabel(String(payment.payment_method || "-")))}</td>
+                  <td style="padding:8px;border-bottom:1px solid #e5e7eb;">${escapeHtml(payment.reference_no || "-")}</td>
+                  <td style="padding:8px;border-bottom:1px solid #e5e7eb;text-align:right;">${escapeHtml(formatAmount(payment.amount))}</td>
+                </tr>`;
+              })
+              .join("");
+
+      const html = `<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Invoice ${escapeHtml(invoiceId)}</title>
+    <style>
+      body { font-family: Arial, sans-serif; color: #111827; margin: 24px; }
+      h1, h2, h3 { margin: 0; }
+      .header { margin-bottom: 16px; }
+      .muted { color: #6b7280; font-size: 12px; }
+      .meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 20px; margin: 14px 0 18px; font-size: 14px; }
+      .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
+      .card { border: 1px solid #d1d5db; border-radius: 8px; padding: 10px; }
+      .card p { margin: 0; }
+      .label { font-size: 11px; color: #6b7280; text-transform: uppercase; letter-spacing: .04em; }
+      .value { font-weight: 700; font-size: 14px; margin-top: 4px; }
+      .section { margin-top: 16px; }
+      table { width: 100%; border-collapse: collapse; font-size: 12px; }
+      th { text-align: left; background: #f9fafb; border-bottom: 1px solid #d1d5db; padding: 8px; }
+      @media print { body { margin: 12mm; } }
+    </style>
+  </head>
+  <body>
+    <div class="header">
+      <h1>Invoice ${escapeHtml(invoiceId)}</h1>
+      <p class="muted">FuturisTeeth Billing</p>
+    </div>
+
+    <div class="meta">
+      <div><strong>Patient:</strong> ${escapeHtml(patientName)}</div>
+      <div><strong>Appointment Type:</strong> ${escapeHtml(appointmentType)}</div>
+      <div><strong>Issued Date:</strong> ${escapeHtml(issuedDate)}</div>
+      <div><strong>Due Date:</strong> ${escapeHtml(dueDate)}</div>
+    </div>
+
+    <div class="cards">
+      <div class="card">
+        <p class="label">Subtotal</p>
+        <p class="value">${escapeHtml(formatAmount(breakdown.summary.subtotal))}</p>
+      </div>
+      <div class="card">
+        <p class="label">Paid</p>
+        <p class="value">${escapeHtml(formatAmount(breakdown.summary.amount_paid))}</p>
+      </div>
+      <div class="card">
+        <p class="label">Balance</p>
+        <p class="value">${escapeHtml(formatAmount(breakdown.summary.balance))}</p>
+      </div>
+    </div>
+
+    <div class="section">
+      <h3>Line Items</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Item ID</th>
+            <th>Description</th>
+            <th>Type</th>
+            <th style="text-align:right;">Qty</th>
+            <th style="text-align:right;">Unit Price</th>
+            <th style="text-align:right;">Line Total</th>
+          </tr>
+        </thead>
+        <tbody>${lineItemsHtml}</tbody>
+      </table>
+    </div>
+
+    <div class="section">
+      <h3>Payments</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Payment ID</th>
+            <th>Date</th>
+            <th>Method</th>
+            <th>Reference</th>
+            <th style="text-align:right;">Amount</th>
+          </tr>
+        </thead>
+        <tbody>${paymentsHtml}</tbody>
+      </table>
+    </div>
+  </body>
+</html>`;
+
+      printWindow.document.open();
+      printWindow.document.write(html);
+      printWindow.document.close();
+      printWindow.focus();
+      window.setTimeout(() => {
+        printWindow.print();
+      }, 150);
+    } catch (error) {
+      window.alert(
+        error instanceof Error
+          ? error.message
+          : "Failed to print invoice.",
+      );
+    } finally {
+      setPrintingBillId(null);
+    }
   };
 
   useEffect(() => {
@@ -883,17 +1086,38 @@ export default function InvoiceTableClient({
                           {formatDate(invoice.due_date)}
                         </td>
                         <td className="px-3 py-3 text-center whitespace-nowrap">
-                          <button
-                            type="button"
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              openPayModal(invoice);
-                            }}
-                            disabled={!canCollectPayment}
-                            className="cursor-pointer rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-gray-300"
-                          >
-                            Pay
-                          </button>
+                          <div className="flex items-center justify-center gap-2">
+                            <button
+                              type="button"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                void handlePrintInvoice(invoice);
+                              }}
+                              disabled={printingBillId === invoice.bill_id}
+                              aria-label="Print invoice"
+                              title="Print invoice"
+                              className="inline-flex h-8 w-8 items-center justify-center cursor-pointer rounded-lg border border-slate-300 bg-white text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                              {printingBillId === invoice.bill_id ? (
+                                <span className="text-[10px] font-semibold">...</span>
+                              ) : (
+                                <IoPrintOutline className="h-4 w-4" aria-hidden="true" />
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                openPayModal(invoice);
+                              }}
+                              disabled={!canCollectPayment}
+                              aria-label="Record payment"
+                              title="Record payment"
+                              className="inline-flex h-8 w-8 items-center justify-center cursor-pointer rounded-lg bg-emerald-600 text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-gray-300"
+                            >
+                              <IoCashOutline className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                       {isExpanded && (
