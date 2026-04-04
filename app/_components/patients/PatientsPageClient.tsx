@@ -22,23 +22,6 @@ type PatientView = PatientRow & {
   _contact: string;
 };
 
-type Theme = {
-  pageClassName: string;
-  titleClassName: string;
-  descriptionClassName: string;
-  containerClassName: string;
-  tableClassName: string;
-  headClassName: string;
-  headCellClassName: string;
-  rowClassName: string;
-  cellClassName: string;
-  nameCellClassName: string;
-  linkClassName: string;
-  nameLinkClassName: string;
-  emptyClassName: string;
-  errorClassName: string;
-};
-
 const PATIENTS_CACHE_TTL_MS = 60_000;
 const patientsCache = new Map<
   string,
@@ -70,15 +53,18 @@ function formatDate(value?: string | null) {
   });
 }
 
-function PatientsTableSkeleton({ theme }: { theme: Theme }) {
+function PatientsTableSkeleton() {
   return (
-    <div className={theme.containerClassName}>
+    <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
       <div className="overflow-x-auto">
-        <table className={theme.tableClassName}>
-          <thead className={theme.headClassName}>
+        <table className="w-full min-w-180">
+          <thead className="bg-slate-50 border-b border-slate-200">
             <tr>
               {Array.from({ length: 5 }).map((_, index) => (
-                <th key={index} className={theme.headCellClassName}>
+                <th
+                  key={index}
+                  className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide"
+                >
                   <div className="h-4 w-24 animate-pulse rounded bg-slate-200" />
                 </th>
               ))}
@@ -86,10 +72,13 @@ function PatientsTableSkeleton({ theme }: { theme: Theme }) {
           </thead>
           <tbody>
             {Array.from({ length: 6 }).map((_, rowIndex) => (
-              <tr key={rowIndex} className={theme.rowClassName}>
+              <tr
+                key={rowIndex}
+                className="border-b border-slate-100 last:border-b-0 hover:bg-slate-50"
+              >
                 {Array.from({ length: 5 }).map((_, cellIndex) => (
                   <td key={cellIndex} className="p-0">
-                    <div className={`px-4 py-3 ${theme.cellClassName}`}>
+                    <div className="px-4 py-3 text-slate-700">
                       <div className="h-4 w-full animate-pulse rounded bg-slate-200" />
                     </div>
                   </td>
@@ -133,7 +122,6 @@ type PatientsPageClientProps = {
   profileBasePath: string;
   title: string;
   description: string;
-  theme: Theme;
 };
 
 export default function PatientsPageClient({
@@ -141,7 +129,6 @@ export default function PatientsPageClient({
   profileBasePath,
   title,
   description,
-  theme,
 }: PatientsPageClientProps) {
   const cachedPatients = patientsCache.get(cacheKey);
 
@@ -221,37 +208,54 @@ export default function PatientsPageClient({
   }, [cacheKey]);
 
   return (
-    <div className={theme.pageClassName}>
+    <div className="space-y-4 sm:space-y-6">
       <div>
-        <h1 className={theme.titleClassName}>{title}</h1>
-        <p className={theme.descriptionClassName}>{description}</p>
+        <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-slate-900">
+          {title}
+        </h1>
+        <p className="text-sm sm:text-base text-slate-600 mt-1">
+          {description}
+        </p>
       </div>
 
       {errorMessage && (
-        <div
-          className={theme.errorClassName}
-        >{`Failed to load patients: ${errorMessage}`}</div>
+        <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-sm text-red-700">
+          {`Failed to load patients: ${errorMessage}`}
+        </div>
       )}
 
-      <div className={theme.containerClassName}>
+      <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
         {loading && patients.length === 0 ? (
-          <PatientsTableSkeleton theme={theme} />
+          <PatientsTableSkeleton />
         ) : (
           <div className="overflow-x-auto">
-            <table className={theme.tableClassName}>
-              <thead className={theme.headClassName}>
+            <table className="w-full min-w-180">
+              <thead className="bg-slate-50 border-b border-slate-200">
                 <tr>
-                  <th className={theme.headCellClassName}>Patient ID</th>
-                  <th className={theme.headCellClassName}>Patient Name</th>
-                  <th className={theme.headCellClassName}>Contact Number</th>
-                  <th className={theme.headCellClassName}>Email Address</th>
-                  <th className={theme.headCellClassName}>Registered Date</th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">
+                    Patient ID
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">
+                    Patient Name
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">
+                    Contact Number
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">
+                    Email Address
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">
+                    Registered Date
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {patients.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className={theme.emptyClassName}>
+                    <td
+                      className="px-4 py-8 text-center text-sm text-slate-600"
+                      colSpan={5}
+                    >
                       No patients found.
                     </td>
                   </tr>
@@ -264,76 +268,74 @@ export default function PatientsPageClient({
                     return (
                       <tr
                         key={patient._id || `${patient._name}-${patient.email}`}
-                        className={theme.rowClassName}
+                        className="border-b border-slate-100 last:border-b-0 hover:bg-slate-50"
                       >
-                        <td className={`p-0 text-sm ${theme.cellClassName}`}>
+                        <td className="p-0 text-sm text-slate-700">
                           {patient._id ? (
                             <Link
                               href={profileHref}
-                              className={theme.linkClassName}
+                              className="block px-4 py-3 text-slate-700"
                             >
                               {patient._displayId || "-"}
                             </Link>
                           ) : (
-                            <span className={theme.linkClassName}>
+                            <span className="block px-4 py-3 text-slate-700">
                               {patient._displayId || "-"}
                             </span>
                           )}
                         </td>
-                        <td
-                          className={`p-0 text-sm ${theme.nameCellClassName}`}
-                        >
+                        <td className="p-0 text-sm text-slate-900 font-medium">
                           {patient._id ? (
                             <Link
                               href={profileHref}
-                              className={theme.nameLinkClassName}
+                              className="block px-4 py-3 text-slate-900"
                             >
                               {patient._name}
                             </Link>
                           ) : (
-                            <span className={theme.nameLinkClassName}>
+                            <span className="block px-4 py-3 text-slate-900">
                               {patient._name}
                             </span>
                           )}
                         </td>
-                        <td className={`p-0 text-sm ${theme.cellClassName}`}>
+                        <td className="p-0 text-sm text-slate-700">
                           {patient._id ? (
                             <Link
                               href={profileHref}
-                              className={theme.linkClassName}
+                              className="block px-4 py-3 text-slate-700"
                             >
                               {patient._contact}
                             </Link>
                           ) : (
-                            <span className={theme.linkClassName}>
+                            <span className="block px-4 py-3 text-slate-700">
                               {patient._contact}
                             </span>
                           )}
                         </td>
-                        <td className={`p-0 text-sm ${theme.cellClassName}`}>
+                        <td className="p-0 text-sm text-slate-700">
                           {patient._id ? (
                             <Link
                               href={profileHref}
-                              className={theme.linkClassName}
+                              className="block px-4 py-3 text-slate-700"
                             >
                               {patient.email || "-"}
                             </Link>
                           ) : (
-                            <span className={theme.linkClassName}>
+                            <span className="block px-4 py-3 text-slate-700">
                               {patient.email || "-"}
                             </span>
                           )}
                         </td>
-                        <td className={`p-0 text-sm ${theme.cellClassName}`}>
+                        <td className="p-0 text-sm text-slate-700">
                           {patient._id ? (
                             <Link
                               href={profileHref}
-                              className={theme.linkClassName}
+                              className="block px-4 py-3 text-slate-700"
                             >
                               {formatDate(patient.created_at)}
                             </Link>
                           ) : (
-                            <span className={theme.linkClassName}>
+                            <span className="block px-4 py-3 text-slate-700">
                               {formatDate(patient.created_at)}
                             </span>
                           )}
