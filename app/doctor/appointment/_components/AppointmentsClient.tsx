@@ -921,10 +921,11 @@ export default function AppointmentsClient({
             toast.success(`Appointment status changed to ${statusLabel}.`);
           }}
           onRescheduled={(updated) => {
+            const targetId = selectedAppointment.appointment_id;
             // Reload appointments to get enriched rescheduledBy data
             setAppointments((prev) =>
               prev.map((item) =>
-                item.appointment_id === selectedAppointment.appointment_id
+                item.appointment_id === targetId
                   ? {
                       ...item,
                       ...updated,
@@ -932,6 +933,26 @@ export default function AppointmentsClient({
                   : item,
               ),
             );
+            // Keep pending table and badge in sync after reschedule.
+            setPendingAppointments((prev) => {
+              if (updated.status !== "pending") {
+                return prev.filter((item) => item.appointment_id !== targetId);
+              }
+
+              const exists = prev.some((item) => item.appointment_id === targetId);
+              if (exists) {
+                return prev.map((item) =>
+                  item.appointment_id === targetId
+                    ? {
+                        ...item,
+                        ...updated,
+                      }
+                    : item,
+                );
+              }
+
+              return prev;
+            });
             setSelectedAppointment((prev) =>
               prev
                 ? {
@@ -940,8 +961,10 @@ export default function AppointmentsClient({
                   }
                 : prev,
             );
-            // Reload all appointments to enrich rescheduledBy with name
+            // Reload both sources to enrich rescheduledBy with name and avoid stale pending cache.
             loadAppointments({ forceRefresh: true });
+            loadPendingAppointments({ forceRefresh: true });
+            toast.success("Appointment rescheduled successfully.");
             // Auto-close modal after successful reschedule
             setTimeout(() => {
               setSelectedAppointment(null);
