@@ -165,6 +165,7 @@ type PatientsPageClientProps = {
   profileBasePath: string;
   title: string;
   description: string;
+  initialSearchText?: string;
 };
 
 export default function PatientsPageClient({
@@ -172,6 +173,7 @@ export default function PatientsPageClient({
   profileBasePath,
   title,
   description,
+  initialSearchText = "",
 }: PatientsPageClientProps) {
   const cachedPatients = patientsCache.get(cacheKey);
 
@@ -180,7 +182,7 @@ export default function PatientsPageClient({
   );
   const [loading, setLoading] = useState(!cachedPatients);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [searchText, setSearchText] = useState("");
+  const [searchText, setSearchText] = useState(initialSearchText);
   const [currentPage, setCurrentPage] = useState(1);
   const [sortKey, setSortKey] = useState<SortKey>("patient_id");
   const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
@@ -314,6 +316,10 @@ export default function PatientsPageClient({
   useEffect(() => {
     setCurrentPage(1);
   }, [searchText, sortDirection, sortKey]);
+
+  useEffect(() => {
+    setSearchText(initialSearchText);
+  }, [initialSearchText]);
 
   useEffect(() => {
     setCurrentPage((prev) => Math.min(prev, totalPages));

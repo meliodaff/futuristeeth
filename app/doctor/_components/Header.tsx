@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { IoSettings, IoLogOut, IoNotifications, IoMoon } from "react-icons/io5";
-import { FaSun } from "react-icons/fa";
+import { FaSearch, FaSun } from "react-icons/fa";
 import { MdWarningAmber } from "react-icons/md";
 import { logoutUser } from "@/app/actions/auth";
 
@@ -31,12 +32,39 @@ export default function Header({
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [searchSuggestions, setSearchSuggestions] = useState<
+    Array<{
+      patient_id?: string;
+      id?: string;
+      display_id?: string | null;
+      first_name?: string | null;
+      last_name?: string | null;
+      email?: string | null;
+      phone?: string | null;
+    }>
+  >([]);
+  const [isSearchingPatients, setIsSearchingPatients] = useState(false);
+  const [isSearchDropdownOpen, setIsSearchDropdownOpen] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [currentTime, setCurrentTime] = useState("");
   const [inventoryAlerts, setInventoryAlerts] = useState<InventoryAlert[]>([]);
   const [isLoadingAlerts, setIsLoadingAlerts] = useState(true);
+  const router = useRouter();
   const dropdownRef = useRef<HTMLDivElement>(null);
   const notificationRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLDivElement>(null);
+
+  const formatSuggestionName = (patient: {
+    first_name?: string | null;
+    last_name?: string | null;
+  }) => {
+    const parts = [patient.first_name, patient.last_name]
+      .filter(Boolean)
+      .join(" ")
+      .trim();
+
+    return parts || "Unknown Patient";
+  };
 
   // Mock notifications data
   const mockNotifications = [
@@ -142,6 +170,12 @@ export default function Header({
       ) {
         setIsNotificationOpen(false);
       }
+      if (
+        searchRef.current &&
+        !searchRef.current.contains(event.target as Node)
+      ) {
+        setIsSearchDropdownOpen(false);
+      }
     }
 
     document.addEventListener("mousedown", handleClickOutside);
@@ -152,20 +186,154 @@ export default function Header({
     await logoutUser();
   };
 
+  const handlePatientSearch = () => {
+    const query = searchQuery.trim();
+    if (!query) return;
+
+    router.push(`/doctor/patients?search=${encodeURIComponent(query)}`);
+    setIsSearchDropdownOpen(false);
+  };
+
+  const handleSuggestionClick = (patient: {
+    patient_id?: string;
+    id?: string;
+  }) => {
+    const patientId = String(patient.patient_id || patient.id || "").trim();
+    if (!patientId) return;
+
+    setSearchQuery("");
+    setSearchSuggestions([]);
+    setIsSearchDropdownOpen(false);
+    router.push(`/doctor/patients/${encodeURIComponent(patientId)}`);
+  };
+
+  useEffect(() => {
+    const query = searchQuery.trim();
+
+    if (!query) {
+      setSearchSuggestions([]);
+      setIsSearchDropdownOpen(false);
+      return;
+    }
+
+    const debounce = window.setTimeout(async () => {
+      setIsSearchingPatients(true);
+
+      try {
+        const response = await fetch(
+          `/api/patients?search=${encodeURIComponent(query)}&limit=6`,
+          {
+            method: "GET",
+            cache: "no-store",
+          },
+        );
+
+        const payload = (await response.json()) as {
+          success?: boolean;
+          data?: Array<{
+            patient_id?: string;
+            id?: string;
+            display_id?: string | null;
+            first_name?: string | null;
+            last_name?: string | null;
+            email?: string | null;
+            phone?: string | null;
+          }>;
+          error?: string;
+        };
+
+        if (!response.ok || !payload.success) {
+          setSearchSuggestions([]);
+          return;
+        }
+
+        setSearchSuggestions(payload.data ?? []);
+        setIsSearchDropdownOpen(true);
+      } catch (error) {
+        console.error("Error fetching patient suggestions:", error);
+        setSearchSuggestions([]);
+      } finally {
+        setIsSearchingPatients(false);
+      }
+    }, 250);
+
+    return () => window.clearTimeout(debounce);
+  }, [searchQuery]);
+
   return (
     <header className="bg-white border-b border-gray-300 shadow-sm sticky top-0 z-30">
       <div className="px-4 sm:px-6 md:px-8 py-3">
         {/* Single Row Layout */}
         <div className="flex items-center justify-between gap-4">
           {/* LEFT: Search Patient */}
-          <div className="flex-1 max-w-3xs">
-            <input
-              type="text"
-              placeholder="Search patient..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-gray-300 text-xs text-black placeholder:text-gray-600 focus:outline-none focus:ring-2 focus:ring-gray-400 bg-white"
-            />
+          <div className="relative flex-1 max-w-3xs" ref={searchRef}>
+            <div className="flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2 focus-within:ring-2 focus-within:ring-blue-400">
+              <FaSearch className="h-3.5 w-3.5 text-gray-500" />
+              <input
+                type="text"
+                placeholder="Search patient..."
+                value={searchQuery}
+                onFocus={() => {
+                  if (searchQuery.trim()) {
+                    setIsSearchDropdownOpen(true);
+                  }
+                }}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setIsSearchDropdownOpen(true);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    handlePatientSearch();
+                  }
+                }}
+                className="w-full border-0 bg-transparent p-0 text-xs text-black placeholder:text-gray-600 focus:outline-none focus:ring-0"
+              />
+            </div>
+
+            {isSearchDropdownOpen && searchQuery.trim() && (
+              <div className="absolute left-0 right-0 top-full mt-2 z-50 overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg">
+                <div className="border-b border-gray-100 px-3 py-2 text-[10px] font-semibold uppercase tracking-wide text-gray-500">
+                  {isSearchingPatients ? "Searching..." : "Patient Suggestions"}
+                </div>
+                <div className="max-h-64 overflow-y-auto">
+                  {searchSuggestions.length === 0 ? (
+                    <div className="px-3 py-3 text-xs text-gray-500">
+                      No matching patients found.
+                    </div>
+                  ) : (
+                    searchSuggestions.map((patient) => {
+                      const patientId = String(
+                        patient.patient_id || patient.id || "",
+                      ).trim();
+
+                      return (
+                        <button
+                          key={
+                            patientId ||
+                            `${patient.display_id}-${patient.email}`
+                          }
+                          type="button"
+                          onClick={() => handleSuggestionClick(patient)}
+                          className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left transition-colors hover:bg-gray-50"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-medium text-black">
+                              {formatSuggestionName(patient)}
+                            </p>
+                            <p className="truncate text-[10px] text-gray-600">
+                              {patient.display_id || patientId || "-"}
+                              {patient.email ? ` • ${patient.email}` : ""}
+                            </p>
+                          </div>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* MIDDLE: Inventory Alerts - Centered */}

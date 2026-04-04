@@ -1,7 +1,7 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
     const supabase = await createServerSupabaseClient();
     const {
@@ -15,12 +15,24 @@ export async function GET() {
       );
     }
 
+    const searchTerm = String(request.nextUrl.searchParams.get("search") || "")
+      .trim()
+      .replace(/\s+/g, " ");
+    const limit = Math.min(
+      Math.max(
+        Number(request.nextUrl.searchParams.get("limit") || "20") || 20,
+        1,
+      ),
+      20,
+    );
+
     const { data, error } = await supabase
       .from("patients")
       .select(
         "patient_id, display_id, first_name, last_name, email, phone, created_at",
       )
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .limit(100);
 
     if (error) {
       return NextResponse.json(
@@ -29,7 +41,32 @@ export async function GET() {
       );
     }
 
-    return NextResponse.json({ success: true, data: data || [] });
+    const normalizedSearchTerm = searchTerm.toLowerCase();
+    const filteredData = (data || [])
+      .filter((patient) => {
+        if (!normalizedSearchTerm) return true;
+
+        const patientId = String(patient.patient_id || "").toLowerCase();
+        const displayId = String(patient.display_id || "").toLowerCase();
+        const firstName = String(patient.first_name || "").toLowerCase();
+        const lastName = String(patient.last_name || "").toLowerCase();
+        const fullName = `${firstName} ${lastName}`.trim();
+        const email = String(patient.email || "").toLowerCase();
+        const phone = String(patient.phone || "").toLowerCase();
+
+        return [
+          patientId,
+          displayId,
+          firstName,
+          lastName,
+          fullName,
+          email,
+          phone,
+        ].some((value) => value.includes(normalizedSearchTerm));
+      })
+      .slice(0, limit);
+
+    return NextResponse.json({ success: true, data: filteredData });
   } catch (error) {
     return NextResponse.json(
       {
