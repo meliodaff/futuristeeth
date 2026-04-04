@@ -16,6 +16,7 @@ type Props = {
   loading?: boolean;
   required?: boolean;
   disabled?: boolean;
+  error?: string;
   onSelect: (id: string) => void;
 };
 
@@ -42,7 +43,7 @@ function Avatar({ name }: { name: string }) {
 
   return (
     <span
-      className={`flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full text-xs font-semibold ${color}`}
+      className={`flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full text-[10px] font-semibold ${color}`}
     >
       {initials}
     </span>
@@ -57,6 +58,7 @@ export function SearchDropdown({
   loading = false,
   required = false,
   disabled = false,
+  error,
   onSelect,
 }: Props) {
   const [query, setQuery] = useState("");
@@ -154,6 +156,13 @@ export function SearchDropdown({
           </span>
         )}
       </label>
+      <p
+        className={`mb-1.5 min-h-4 text-xs font-medium leading-4 text-red-500 ${
+          error ? "opacity-100" : "opacity-0"
+        }`}
+      >
+        {error || "This is required"}
+      </p>
 
       <div
         role="combobox"
@@ -170,9 +179,13 @@ export function SearchDropdown({
           disabled
             ? "cursor-not-allowed bg-slate-50 opacity-50"
             : "cursor-pointer",
-          open
-            ? "border-slate-500 ring-1 ring-slate-500"
-            : "border-slate-300 hover:border-slate-400",
+          error
+            ? open
+              ? "border-red-500 ring-1 ring-red-500"
+              : "border-red-400 hover:border-red-500"
+            : open
+              ? "border-slate-500 ring-1 ring-slate-500"
+              : "border-slate-300 hover:border-slate-400",
           value ? "text-slate-900" : "text-slate-400",
         ].join(" ")}
       >

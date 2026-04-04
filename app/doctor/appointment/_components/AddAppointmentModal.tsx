@@ -56,6 +56,14 @@ type BookedAppointment = {
   status: string;
 };
 
+type RequiredFieldKey =
+  | "patient_id"
+  | "doctor_id"
+  | "appointment_date"
+  | "appointment_time";
+
+type FieldErrors = Partial<Record<RequiredFieldKey, string>>;
+
 const normalizeDay = (value: string) => value.trim().toLowerCase();
 
 const dayAliases: Record<string, string[]> = {
@@ -108,6 +116,35 @@ export default function AddAppointmentModal({
   const [bookedAppointments, setBookedAppointments] = useState<
     BookedAppointment[]
   >([]);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+
+  const clearFieldError = (field: RequiredFieldKey) => {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
+
+  const handleSaveClick = () => {
+    const nextErrors: FieldErrors = {};
+
+    if (!form.patient_id) nextErrors.patient_id = "This is required";
+    if (!form.doctor_id) nextErrors.doctor_id = "This is required";
+    if (!form.appointment_date)
+      nextErrors.appointment_date = "This is required";
+    if (!form.appointment_time)
+      nextErrors.appointment_time = "This is required";
+
+    setFieldErrors(nextErrors);
+
+    if (Object.keys(nextErrors).length > 0) {
+      return;
+    }
+
+    onSave();
+  };
 
   useEffect(() => {
     supabase
@@ -330,7 +367,11 @@ export default function AddAppointmentModal({
                 options={patientOptions}
                 loading={loadingPatients}
                 required
-                onSelect={(id) => onChange("patient_id", id)}
+                error={fieldErrors.patient_id}
+                onSelect={(id) => {
+                  onChange("patient_id", id);
+                  clearFieldError("patient_id");
+                }}
               />
               <SearchDropdown
                 label="Doctor"
@@ -339,7 +380,11 @@ export default function AddAppointmentModal({
                 options={doctorOptions}
                 loading={loadingDoctors}
                 required
-                onSelect={(id) => onChange("doctor_id", id)}
+                error={fieldErrors.doctor_id}
+                onSelect={(id) => {
+                  onChange("doctor_id", id);
+                  clearFieldError("doctor_id");
+                }}
               />
             </div>
 
@@ -351,19 +396,31 @@ export default function AddAppointmentModal({
                     *
                   </span>
                 </label>
+                <p
+                  className={`mb-1.5 min-h-4 text-xs font-medium leading-4 text-red-500 ${
+                    fieldErrors.appointment_date ? "opacity-100" : "opacity-0"
+                  }`}
+                >
+                  {fieldErrors.appointment_date || "This is required"}
+                </p>
                 <input
                   type="date"
                   value={form.appointment_date}
                   min={todayDate}
-                  onChange={(event) =>
+                  onChange={(event) => {
                     onChange(
                       "appointment_date",
                       event.target.value < todayDate
                         ? todayDate
                         : event.target.value,
-                    )
-                  }
-                  className={inputCls}
+                    );
+                    clearFieldError("appointment_date");
+                  }}
+                  className={`${inputCls} ${
+                    fieldErrors.appointment_date
+                      ? "border-red-400 focus:border-red-500"
+                      : ""
+                  }`}
                 />
               </div>
               <div>
@@ -397,7 +454,20 @@ export default function AddAppointmentModal({
                   *
                 </span>
               </label>
-              <div className="rounded-xl border border-gray-200 bg-gray-50/70 p-4">
+              <p
+                className={`mb-1.5 min-h-4 text-xs font-medium leading-4 text-red-500 ${
+                  fieldErrors.appointment_time ? "opacity-100" : "opacity-0"
+                }`}
+              >
+                {fieldErrors.appointment_time || "This is required"}
+              </p>
+              <div
+                className={`rounded-xl border bg-gray-50/70 p-4 ${
+                  fieldErrors.appointment_time
+                    ? "border-red-400"
+                    : "border-gray-200"
+                }`}
+              >
                 {!form.appointment_date ? (
                   <p className="text-sm text-gray-500">
                     Select a date first to view available time slots.
@@ -432,9 +502,10 @@ export default function AddAppointmentModal({
                               <button
                                 key={option.value}
                                 type="button"
-                                onClick={() =>
-                                  onChange("appointment_time", option.value)
-                                }
+                                onClick={() => {
+                                  onChange("appointment_time", option.value);
+                                  clearFieldError("appointment_time");
+                                }}
                                 className={`rounded-lg border-2 px-3 py-2 text-xs font-semibold transition-all ${
                                   active
                                     ? "border-blue-500 bg-blue-50 text-blue-700 shadow-md"
@@ -547,7 +618,7 @@ export default function AddAppointmentModal({
             Cancel
           </button>
           <button
-            onClick={onSave}
+            onClick={handleSaveClick}
             disabled={saving || saveSuccess}
             className="flex-1 rounded-xl bg-blue-600 py-2.5 text-sm font-semibold text-white transition-all hover:bg-blue-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
           >
