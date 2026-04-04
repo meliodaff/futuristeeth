@@ -134,9 +134,7 @@ export default async function HomePage({
 
     const pendingNotesQuery = supabase
       .from("appointments")
-      .select(
-        "appointment_id, type, appointment_time, patients(first_name), doctor_notes(note_text)",
-      )
+      .select("appointment_id, type, appointment_time, patients(first_name)")
       .eq("status", "completed")
       .eq("appointment_date", clinicToday)
       .limit(50);
@@ -144,7 +142,7 @@ export default async function HomePage({
     const outstandingBillsQuery = supabase
       .from("bills")
       .select(
-        "bill_id, display_id, total_amount, amount_paid, payment_status, issued_at, patients(first_name, last_name), appointments(type, patients(first_name, last_name))",
+        "bill_id, display_id, total_amount, amount_paid, payment_status, issued_at, patients(first_name, last_name), appointments(type)",
       )
       .in("payment_status", ["unpaid", "partial"])
       .order("issued_at", { ascending: false })
@@ -152,7 +150,7 @@ export default async function HomePage({
 
     const [
       { data: appointments = [] },
-      { data: pendingNotesList = [] },
+      { data: pendingAppointmentsList = [] },
       { data: outstandingBillsList = [] },
     ] = await Promise.all([
       appointmentsQuery,
@@ -160,12 +158,29 @@ export default async function HomePage({
       outstandingBillsQuery,
     ]);
 
-    const pendingNotes = (pendingNotesList || [])
+    const pendingAppointmentIds = (pendingAppointmentsList || [])
+      .map((apt: any) => apt.appointment_id)
+      .filter(Boolean);
+
+    let completedNoteAppointmentIds = new Set<string>();
+    if (pendingAppointmentIds.length > 0) {
+      const { data: noteRows = [] } = await supabase
+        .from("doctor_notes")
+        .select("appointment_id, note_text")
+        .in("appointment_id", pendingAppointmentIds)
+        .not("note_text", "is", null)
+        .neq("note_text", "");
+
+      completedNoteAppointmentIds = new Set(
+        (noteRows || [])
+          .map((note: any) => note.appointment_id)
+          .filter(Boolean),
+      );
+    }
+
+    const pendingNotes = (pendingAppointmentsList || [])
       .filter(
-        (apt: any) =>
-          !apt.doctor_notes ||
-          apt.doctor_notes.length === 0 ||
-          apt.doctor_notes.some((note: any) => !note.note_text),
+        (apt: any) => !completedNoteAppointmentIds.has(apt.appointment_id),
       )
       .map((apt: any) => ({
         appointment_id: apt.appointment_id,
