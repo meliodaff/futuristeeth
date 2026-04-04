@@ -3,6 +3,7 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { BillRecord } from "../../_components/billingUtils";
+import { FaSort, FaSortDown, FaSortUp } from "react-icons/fa";
 import { IoSearch } from "react-icons/io5";
 import {
   statusBadgeClass,
@@ -98,7 +99,9 @@ const formatDate = (dateString: string | null | undefined) => {
   try {
     // Keep DATE values (YYYY-MM-DD) timezone-neutral to avoid off-by-one display.
     if (/^\d{4}-\d{2}-\d{2}$/.test(dateString)) {
-      const [year, month, day] = dateString.split("-").map((part) => Number(part));
+      const [year, month, day] = dateString
+        .split("-")
+        .map((part) => Number(part));
       const date = new Date(Date.UTC(year, month - 1, day));
 
       return new Intl.DateTimeFormat("en-US", {
@@ -232,6 +235,74 @@ const resolveInvoicePatientName = (
   return "N/A";
 };
 
+type SortKey =
+  | "invoiceId"
+  | "patient"
+  | "apptType"
+  | "amount"
+  | "paid"
+  | "balance"
+  | "status"
+  | "issued"
+  | "dueDate";
+
+type SortDirection = "asc" | "desc";
+
+const getSortValue = (invoice: BillRecord, sortKey: SortKey) => {
+  switch (sortKey) {
+    case "invoiceId":
+      return String(invoice.display_id || invoice.bill_id || "").toLowerCase();
+    case "patient":
+      return resolveInvoicePatientName(invoice).toLowerCase();
+    case "apptType":
+      return resolveInvoiceApptType(invoice).toLowerCase();
+    case "amount":
+      return typeof invoice.total_amount === "number" &&
+        !isNaN(invoice.total_amount)
+        ? invoice.total_amount
+        : 0;
+    case "paid":
+      return typeof invoice.amount_paid === "number" &&
+        !isNaN(invoice.amount_paid)
+        ? invoice.amount_paid
+        : 0;
+    case "balance":
+      return Math.max(
+        (typeof invoice.total_amount === "number" &&
+        !isNaN(invoice.total_amount)
+          ? invoice.total_amount
+          : 0) -
+          (typeof invoice.amount_paid === "number" &&
+          !isNaN(invoice.amount_paid)
+            ? invoice.amount_paid
+            : 0),
+        0,
+      );
+    case "status":
+      return String(invoice.payment_status || "").toLowerCase();
+    case "issued":
+      return invoice.issued_at ? new Date(invoice.issued_at).getTime() : 0;
+    case "dueDate":
+      return invoice.due_date ? new Date(invoice.due_date).getTime() : 0;
+  }
+};
+
+const getSortIcon = (
+  column: SortKey,
+  sortKey: SortKey,
+  sortDirection: SortDirection,
+) => {
+  if (sortKey !== column) {
+    return <FaSort className="text-[10px] text-slate-400" aria-hidden="true" />;
+  }
+
+  return sortDirection === "asc" ? (
+    <FaSortUp className="text-[10px] text-slate-600" aria-hidden="true" />
+  ) : (
+    <FaSortDown className="text-[10px] text-slate-600" aria-hidden="true" />
+  );
+};
+
 export default function InvoiceTableClient({
   invoices,
   initialBreakdowns = {},
@@ -240,7 +311,8 @@ export default function InvoiceTableClient({
   const [invoiceRows, setInvoiceRows] = useState(invoices);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [sortBy, setSortBy] = useState("date");
+  const [sortKey, setSortKey] = useState<SortKey>("issued");
+  const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
   const [isPayModalOpen, setIsPayModalOpen] = useState(false);
   const [selectedInvoice, setSelectedInvoice] = useState<
     | (BillRecord & {
@@ -570,36 +642,40 @@ export default function InvoiceTableClient({
       });
     }
 
-    // Sorting
     filtered.sort((a, b) => {
-      if (sortBy === "date") {
-        const dateA = a?.issued_at
-          ? new Date(a.issued_at).getTime()
-          : Number.MAX_SAFE_INTEGER;
-        const dateB = b?.issued_at
-          ? new Date(b.issued_at).getTime()
-          : Number.MAX_SAFE_INTEGER;
-        return dateB - dateA;
-      } else if (sortBy === "amount") {
-        const amountA =
-          typeof a?.total_amount === "number" && !isNaN(a.total_amount)
-            ? a.total_amount
-            : 0;
-        const amountB =
-          typeof b?.total_amount === "number" && !isNaN(b.total_amount)
-            ? b.total_amount
-            : 0;
-        return amountB - amountA;
-      } else if (sortBy === "patient") {
-        const nameA = (a?.patient_name || "").toString().toLowerCase();
-        const nameB = (b?.patient_name || "").toString().toLowerCase();
-        return nameA.localeCompare(nameB);
+      const valueA = getSortValue(a, sortKey);
+      const valueB = getSortValue(b, sortKey);
+
+      if (typeof valueA === "number" && typeof valueB === "number") {
+        return sortDirection === "asc" ? valueA - valueB : valueB - valueA;
       }
-      return 0;
+
+      const comparison = String(valueA).localeCompare(
+        String(valueB),
+        undefined,
+        {
+          numeric: true,
+          sensitivity: "base",
+        },
+      );
+
+      return sortDirection === "asc" ? comparison : -comparison;
     });
 
     return filtered;
-  }, [invoiceRows, searchTerm, statusFilter, sortBy]);
+  }, [invoiceRows, searchTerm, statusFilter, sortKey, sortDirection]);
+
+  const toggleSort = (column: SortKey) => {
+    if (sortKey === column) {
+      setSortDirection((currentDirection) =>
+        currentDirection === "asc" ? "desc" : "asc",
+      );
+      return;
+    }
+
+    setSortKey(column);
+    setSortDirection(column === "issued" ? "desc" : "asc");
+  };
 
   return (
     <div className="space-y-4">
@@ -630,53 +706,105 @@ export default function InvoiceTableClient({
           <option value="waived">Waived</option>
           <option value="refunded">Refunded</option>
         </select>
-
-        {/* Sort */}
-        <select
-          value={sortBy}
-          onChange={(e) => setSortBy(e.target.value)}
-          className="px-4 py-2 border border-gray-300 rounded-lg bg-white text-black focus:outline-none focus:ring-2 focus:ring-gray-400 min-w-max"
-        >
-          <option value="date">Sort by Date</option>
-          <option value="amount">Sort by Amount</option>
-          <option value="patient">Sort by Patient</option>
-        </select>
       </div>
 
       {/* Table */}
       <div className="rounded-lg border border-gray-300 bg-white overflow-hidden shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="w-full">
+        <div>
+          <table className="w-full table-fixed">
             <thead>
               <tr className="bg-gray-50 border-b border-gray-300">
-                <th className="px-6 py-3 text-left text-sm font-semibold text-black">
-                  Invoice ID
+                <th className="w-[12%] px-3 py-3 text-center text-sm font-semibold text-black whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("invoiceId")}
+                    className="mx-auto inline-flex items-center gap-1"
+                  >
+                    Invoice ID
+                    {getSortIcon("invoiceId", sortKey, sortDirection)}
+                  </button>
                 </th>
-                <th className="px-6 py-3 text-left text-sm font-semibold text-black">
-                  Patient
+                <th className="w-[18%] px-3 py-3 text-center text-sm font-semibold text-black whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("patient")}
+                    className="mx-auto inline-flex items-center gap-1"
+                  >
+                    Patient
+                    {getSortIcon("patient", sortKey, sortDirection)}
+                  </button>
                 </th>
-                <th className="px-6 py-3 text-left text-sm font-semibold text-black">
-                  Appt. Type
+                <th className="w-[14%] px-3 py-3 text-center text-sm font-semibold text-black whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("apptType")}
+                    className="mx-auto inline-flex items-center gap-1"
+                  >
+                    Appt. Type
+                    {getSortIcon("apptType", sortKey, sortDirection)}
+                  </button>
                 </th>
-                <th className="px-6 py-3 text-right text-sm font-semibold text-black">
-                  Amount
+                <th className="w-[10%] px-3 py-3 text-center text-sm font-semibold text-black whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("amount")}
+                    className="mx-auto inline-flex items-center gap-1"
+                  >
+                    Amount
+                    {getSortIcon("amount", sortKey, sortDirection)}
+                  </button>
                 </th>
-                <th className="px-6 py-3 text-right text-sm font-semibold text-black">
-                  Paid
+                <th className="w-[10%] px-3 py-3 text-center text-sm font-semibold text-black whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("paid")}
+                    className="mx-auto inline-flex items-center gap-1"
+                  >
+                    Paid
+                    {getSortIcon("paid", sortKey, sortDirection)}
+                  </button>
                 </th>
-                <th className="px-6 py-3 text-right text-sm font-semibold text-black">
-                  Balance
+                <th className="w-[10%] px-3 py-3 text-center text-sm font-semibold text-black whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("balance")}
+                    className="mx-auto inline-flex items-center gap-1"
+                  >
+                    Balance
+                    {getSortIcon("balance", sortKey, sortDirection)}
+                  </button>
                 </th>
-                <th className="px-6 py-3 text-center text-sm font-semibold text-black">
-                  Status
+                <th className="w-[10%] px-3 py-3 text-center text-sm font-semibold text-black whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("status")}
+                    className="mx-auto inline-flex items-center gap-1"
+                  >
+                    Status
+                    {getSortIcon("status", sortKey, sortDirection)}
+                  </button>
                 </th>
-                <th className="px-6 py-3 text-left text-sm font-semibold text-black">
-                  Issued
+                <th className="w-[9%] px-3 py-3 text-center text-sm font-semibold text-black whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("issued")}
+                    className="mx-auto inline-flex items-center gap-1"
+                  >
+                    Issued
+                    {getSortIcon("issued", sortKey, sortDirection)}
+                  </button>
                 </th>
-                <th className="px-6 py-3 text-left text-sm font-semibold text-black">
-                  Due Date
+                <th className="w-[9%] px-3 py-3 text-center text-sm font-semibold text-black whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("dueDate")}
+                    className="mx-auto inline-flex items-center gap-1"
+                  >
+                    Due Date
+                    {getSortIcon("dueDate", sortKey, sortDirection)}
+                  </button>
                 </th>
-                <th className="px-6 py-3 text-center text-sm font-semibold text-black">
+                <th className="w-[8%] px-3 py-3 text-center text-sm font-semibold text-black whitespace-nowrap">
                   Actions
                 </th>
               </tr>
@@ -717,8 +845,8 @@ export default function InvoiceTableClient({
                         }
                         className="cursor-pointer border-b border-gray-300 hover:bg-gray-50 transition-colors"
                       >
-                        <td className="px-6 py-4 text-sm font-semibold text-black">
-                          <span className="rounded px-1 py-0.5 text-left font-semibold text-blue-700 underline underline-offset-2">
+                        <td className="px-3 py-3 text-sm font-semibold text-black text-center whitespace-nowrap">
+                          <span className="rounded px-1 py-0.5 font-semibold text-blue-700 underline underline-offset-2">
                             {invoice.display_id
                               ? invoice.display_id
                               : invoice.bill_id
@@ -726,35 +854,35 @@ export default function InvoiceTableClient({
                                 : "N/A"}
                           </span>
                         </td>
-                        <td className="px-6 py-4 text-sm text-gray-700">
+                        <td className="px-3 py-3 text-sm text-gray-700 text-center whitespace-nowrap truncate">
                           {resolveInvoicePatientName(invoice)}
                         </td>
-                        <td className="px-6 py-4 text-sm text-gray-700">
+                        <td className="px-3 py-3 text-sm text-gray-700 text-center whitespace-nowrap truncate">
                           {resolveInvoiceApptType(invoice)}
                         </td>
-                        <td className="px-6 py-4 text-sm text-right text-black font-medium">
+                        <td className="px-3 py-3 text-sm text-center text-black font-medium whitespace-nowrap">
                           {formatAmount(totalAmount)}
                         </td>
-                        <td className="px-6 py-4 text-sm text-right text-green-600 font-medium">
+                        <td className="px-3 py-3 text-sm text-center text-green-600 font-medium whitespace-nowrap">
                           {formatAmount(amountPaid)}
                         </td>
-                        <td className="px-6 py-4 text-sm text-right text-red-600 font-medium">
+                        <td className="px-3 py-3 text-sm text-center text-red-600 font-medium whitespace-nowrap">
                           {formatAmount(balance)}
                         </td>
-                        <td className="px-6 py-4 text-center">
+                        <td className="px-3 py-3 text-center whitespace-nowrap">
                           <span
                             className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${getStatusColor(invoice.payment_status)}`}
                           >
                             {invoice.payment_status || "Unknown"}
                           </span>
                         </td>
-                        <td className="px-6 py-4 text-sm text-gray-700">
+                        <td className="px-3 py-3 text-sm text-gray-700 whitespace-nowrap">
                           {formatDate(invoice.issued_at)}
                         </td>
-                        <td className="px-6 py-4 text-sm text-gray-700">
+                        <td className="px-3 py-3 text-sm text-gray-700 whitespace-nowrap">
                           {formatDate(invoice.due_date)}
                         </td>
-                        <td className="px-6 py-4 text-center">
+                        <td className="px-3 py-3 text-center whitespace-nowrap">
                           <button
                             type="button"
                             onClick={(event) => {
@@ -762,7 +890,7 @@ export default function InvoiceTableClient({
                               openPayModal(invoice);
                             }}
                             disabled={!canCollectPayment}
-                            className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-gray-300"
+                            className="cursor-pointer rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-gray-300"
                           >
                             Pay
                           </button>
