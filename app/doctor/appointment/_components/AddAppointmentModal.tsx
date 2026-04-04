@@ -23,12 +23,14 @@ type Props = {
 
 type PatientOption = {
   patient_id: string;
+  display_id?: string | null;
   first_name: string;
   last_name: string;
 };
 
 type DoctorOption = {
   doctor_id: string;
+  display_id?: string | null;
   first_name: string;
   last_name: string;
   schedule_start?: string | null;
@@ -110,7 +112,7 @@ export default function AddAppointmentModal({
   useEffect(() => {
     supabase
       .from("patients")
-      .select("patient_id, first_name, last_name")
+      .select("patient_id, display_id, first_name, last_name")
       .order("first_name")
       .then(({ data, error }) => {
         if (error) {
@@ -126,7 +128,7 @@ export default function AddAppointmentModal({
     supabase
       .from("doctors")
       .select(
-        "doctor_id, first_name, last_name, schedule_start, schedule_end, available_days, slot_duration",
+        "doctor_id, display_id, first_name, last_name, schedule_start, schedule_end, available_days, slot_duration",
       )
       .order("first_name")
       .then(({ data, error }) => {
@@ -138,6 +140,7 @@ export default function AddAppointmentModal({
           setDoctors(
             (data ?? []).map((doctor: Record<string, string>) => ({
               doctor_id: doctor.doctor_id,
+              display_id: doctor.display_id ?? null,
               first_name: doctor.first_name ?? "",
               last_name: doctor.last_name ?? "",
               schedule_start: doctor.schedule_start ?? null,
@@ -193,13 +196,13 @@ export default function AddAppointmentModal({
   const patientOptions = patients.map((patient) => ({
     id: patient.patient_id,
     primary: `${patient.first_name} ${patient.last_name}`,
-    secondary: `${patient.patient_id.slice(0, 8)}...`,
+    secondary: patient.display_id || patient.patient_id.slice(0, 8),
   }));
 
   const doctorOptions = doctors.map((doctor) => ({
     id: doctor.doctor_id,
     primary: `${doctor.first_name} ${doctor.last_name}`.trim(),
-    secondary: `${doctor.doctor_id.slice(0, 8)}...`,
+    secondary: doctor.display_id || doctor.doctor_id.slice(0, 8),
   }));
 
   const todayDate = useMemo(() => {
