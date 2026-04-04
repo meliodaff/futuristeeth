@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { FaBox, FaHistory, FaTruck, FaWarehouse } from "react-icons/fa";
 import toast from "react-hot-toast";
+import InventoryDashboardSkeleton from "./InventoryDashboardSkeleton";
 import InventoryItemsView from "./InventoryItemsView";
 import PurchaseOrdersView from "./PurchaseOrdersView";
 import StockLevelsView from "./StockLevelsView";
@@ -38,12 +39,12 @@ const EMPTY_DASHBOARD_DATA: InventoryDashboardData = {
   locations: [],
 };
 
-let inventoryDashboardCache:
-  | { data: InventoryDashboardData; fetchedAt: number }
-  | null = null;
-let inventoryDashboardRequestInFlight:
-  | Promise<InventoryDashboardData>
-  | null = null;
+let inventoryDashboardCache: {
+  data: InventoryDashboardData;
+  fetchedAt: number;
+} | null = null;
+let inventoryDashboardRequestInFlight: Promise<InventoryDashboardData> | null =
+  null;
 
 async function fetchInventoryDashboardData(): Promise<InventoryDashboardData> {
   const response = await fetch("/api/inventory/dashboard", {
@@ -87,14 +88,13 @@ type Props = {
   initialTab: Tab;
 };
 
-export default function InventoryDashboardClient({
-  initialTab,
-}: Props) {
+export default function InventoryDashboardClient({ initialTab }: Props) {
   const [activeTab, setActiveTab] = useState<Tab>(initialTab);
   const [itemsState, setItemsState] = useState<InventoryItem[]>([]);
   const [stockState, setStockState] = useState<StockItem[]>([]);
-  const [purchaseOrdersState, setPurchaseOrdersState] =
-    useState<PurchaseOrder[]>([]);
+  const [purchaseOrdersState, setPurchaseOrdersState] = useState<
+    PurchaseOrder[]
+  >([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [categories, setCategories] = useState<InventoryCategory[]>([]);
   const [locations, setLocations] = useState<InventoryLocation[]>([]);
@@ -234,7 +234,7 @@ export default function InventoryDashboardClient({
     locations.length > 0;
 
   if (loading && !hasLoadedData) {
-    return <InventoryDashboardLoading />;
+    return <InventoryDashboardSkeleton />;
   }
 
   if (error && !hasLoadedData) {
@@ -1235,48 +1235,6 @@ export default function InventoryDashboardClient({
           </div>
         </div>
       )}
-    </div>
-  );
-}
-
-function InventoryDashboardLoading() {
-  return (
-    <div className="space-y-4 sm:space-y-6">
-      <div>
-        <div className="h-10 w-72 animate-pulse rounded bg-slate-200" />
-        <div className="mt-2 h-5 w-[32rem] max-w-full animate-pulse rounded bg-slate-200" />
-      </div>
-
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, index) => (
-          <div
-            key={index}
-            className="rounded-lg border border-slate-200 bg-white p-4 animate-pulse"
-          >
-            <div className="h-3 w-20 rounded bg-slate-200" />
-            <div className="mt-2 h-6 w-12 rounded bg-slate-200" />
-          </div>
-        ))}
-      </div>
-
-      <div className="rounded-lg border border-slate-200 bg-white p-3">
-        <div className="flex flex-wrap items-center gap-2">
-          {Array.from({ length: 4 }).map((_, index) => (
-            <div
-              key={index}
-              className="h-9 w-32 animate-pulse rounded-md bg-slate-200"
-            />
-          ))}
-        </div>
-      </div>
-
-      <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-        <div className="space-y-3 p-3">
-          <div className="h-10 w-full animate-pulse rounded-md bg-slate-200" />
-          <div className="h-10 w-full animate-pulse rounded-md bg-slate-200" />
-          <div className="h-[420px] w-full animate-pulse rounded-md bg-slate-200" />
-        </div>
-      </div>
     </div>
   );
 }
