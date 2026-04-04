@@ -658,7 +658,13 @@ export default function InvoiceTableClient({
       appointments?: { type: string } | null;
     },
     breakdown: InvoiceBreakdownData,
+    options?: {
+      keepTogether?: boolean;
+      showDivider?: boolean;
+    },
   ) => {
+    const keepTogether = options?.keepTogether ?? true;
+    const showDivider = options?.showDivider ?? true;
     const invoiceId = String(invoice.display_id || invoice.bill_id || "-");
     const patientName = resolveInvoicePatientName(invoice);
     const appointmentType = resolveInvoiceApptType(invoice);
@@ -703,7 +709,7 @@ export default function InvoiceTableClient({
             })
             .join("");
 
-    return `<section style="margin-bottom:16px;padding-bottom:12px;border-bottom:1px dashed #d1d5db;page-break-inside:avoid;">
+    return `<section style="margin-bottom:16px;padding-bottom:12px;${showDivider ? "border-bottom:1px dashed #d1d5db;" : ""}${keepTogether ? "page-break-inside:avoid;" : ""}">
       <h2 style="margin:0 0 8px 0;font-size:16px;line-height:1.2;">Invoice ${escapeHtml(invoiceId)}</h2>
       <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 16px;margin-bottom:8px;font-size:12px;">
         <div><strong>Patient:</strong> ${escapeHtml(patientName)}</div>
@@ -795,7 +801,12 @@ export default function InvoiceTableClient({
         if (!billId) continue;
 
         const breakdown = await fetchInvoiceBreakdownForPrint(billId);
-        sections.push(buildInvoiceSectionHtml(invoice, breakdown));
+        sections.push(
+          buildInvoiceSectionHtml(invoice, breakdown, {
+            keepTogether: false,
+            showDivider: true,
+          }),
+        );
       }
 
       if (sections.length === 0) {
@@ -808,6 +819,13 @@ export default function InvoiceTableClient({
         scope === "month"
           ? `Invoices - ${monthFilter}`
           : `Invoices - Page ${safeCurrentPage}`;
+      const generatedAt = new Date().toLocaleString("en-US", {
+        year: "numeric",
+        month: "short",
+        day: "2-digit",
+        hour: "numeric",
+        minute: "2-digit",
+      });
 
       const html = `<!doctype html>
 <html>
@@ -824,7 +842,7 @@ export default function InvoiceTableClient({
   <body>
     ${companyHeader}
     <h1>${escapeHtml(titleLabel)}</h1>
-    <p class="muted">Generated from FuturisTeeth Billing Invoices</p>
+    <p class="muted">Generated from FuturisTeeth Billing Invoices on ${escapeHtml(generatedAt)}</p>
     ${sections.join("")}
   </body>
 </html>`;
@@ -876,7 +894,17 @@ export default function InvoiceTableClient({
       const invoiceId = String(invoice.display_id || billId);
       const logoUrl = getFuturisTeethLogoUrl(window.location.origin);
       const companyHeader = buildFuturisTeethPrintHeaderHtml(logoUrl);
-      const sectionHtml = buildInvoiceSectionHtml(invoice, breakdown);
+      const generatedAt = new Date().toLocaleString("en-US", {
+        year: "numeric",
+        month: "short",
+        day: "2-digit",
+        hour: "numeric",
+        minute: "2-digit",
+      });
+      const sectionHtml = buildInvoiceSectionHtml(invoice, breakdown, {
+        keepTogether: false,
+        showDivider: false,
+      });
 
       const html = `<!doctype html>
 <html>
@@ -892,8 +920,7 @@ export default function InvoiceTableClient({
   </head>
   <body>
     ${companyHeader}
-    <h1>Invoice ${escapeHtml(invoiceId)}</h1>
-    <p class="muted">Generated from FuturisTeeth Billing Invoices</p>
+    <p class="muted">Generated from FuturisTeeth Billing Invoices on ${escapeHtml(generatedAt)}</p>
     ${sectionHtml}
   </body>
 </html>`;
