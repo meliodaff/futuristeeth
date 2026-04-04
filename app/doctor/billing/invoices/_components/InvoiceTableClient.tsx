@@ -773,7 +773,24 @@ export default function InvoiceTableClient({
     const sourceInvoices =
       scope === "page" ? paginatedInvoices : filteredAndSortedInvoices;
 
-    if (sourceInvoices.length === 0) {
+    const sortedForPrint = [...sourceInvoices].sort((left, right) => {
+      const leftTime = left.issued_at ? new Date(left.issued_at).getTime() : 0;
+      const rightTime = right.issued_at
+        ? new Date(right.issued_at).getTime()
+        : 0;
+
+      if (leftTime !== rightTime) {
+        return leftTime - rightTime;
+      }
+
+      return String(left.display_id || left.bill_id || "").localeCompare(
+        String(right.display_id || right.bill_id || ""),
+        undefined,
+        { numeric: true, sensitivity: "base" },
+      );
+    });
+
+    if (sortedForPrint.length === 0) {
       toast.error("No invoices available for the selected print scope.");
       return;
     }
@@ -796,7 +813,7 @@ export default function InvoiceTableClient({
       const logoUrl = getFuturisTeethLogoUrl(window.location.origin);
       const companyHeader = buildFuturisTeethPrintHeaderHtml(logoUrl);
 
-      for (const invoice of sourceInvoices) {
+      for (const invoice of sortedForPrint) {
         const billId = String(invoice.bill_id || "").trim();
         if (!billId) continue;
 
