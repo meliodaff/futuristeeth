@@ -44,6 +44,14 @@ type POSPatient = {
   last_name?: string | null;
 };
 
+const toTitleCase = (value?: string | null) =>
+  String(value || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+    .join(" ");
+
 export default function POSClient({
   role,
   items,
@@ -226,9 +234,10 @@ export default function POSClient({
         if (!value) return null;
 
         const fullName = patient.patient_name
-          ? patient.patient_name.trim()
+          ? toTitleCase(patient.patient_name)
           : [patient.first_name, patient.middle_name, patient.last_name]
               .filter(Boolean)
+              .map((part) => toTitleCase(part))
               .join(" ")
               .trim();
 
@@ -438,8 +447,10 @@ export default function POSClient({
           })),
           customer_type: customerMode,
           patient_id: customerMode === "registered" ? selectedPatientId : null,
-          walkin_name: customerMode === "walkin" ? walkinName.trim() || null : null,
-          walkin_phone: customerMode === "walkin" ? walkinPhone.trim() || null : null,
+          walkin_name:
+            customerMode === "walkin" ? walkinName.trim() || null : null,
+          walkin_phone:
+            customerMode === "walkin" ? walkinPhone.trim() || null : null,
           appointment_id: linkedAppointmentId || null,
           subtotal,
           discount_percent: discountPercent,

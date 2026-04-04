@@ -79,7 +79,11 @@ type InventoryItemOption = {
   quantity_available: number;
 };
 
-const USAGE_ALLOWED_CATEGORY_NAMES = new Set(["materials", "consumables", "ppe"]);
+const USAGE_ALLOWED_CATEGORY_NAMES = new Set([
+  "materials",
+  "consumables",
+  "ppe",
+]);
 
 type ProcedureCard = {
   id: string;
@@ -283,7 +287,9 @@ export default function TreatmentRecordModal({
 
         setStockRows(rows);
 
-        const firstLocationId = rows.find((row) => row.location_id)?.location_id;
+        const firstLocationId = rows.find(
+          (row) => row.location_id,
+        )?.location_id;
         if (firstLocationId) {
           setInventoryLocationId((prev) => prev || firstLocationId);
         }
@@ -355,7 +361,8 @@ export default function TreatmentRecordModal({
         continue;
       }
 
-      const itemName = String(row.item?.item_name || "").trim() || "Unknown item";
+      const itemName =
+        String(row.item?.item_name || "").trim() || "Unknown item";
       const displayId = String(row.item?.display_id || "").trim();
       const available =
         Number(row.quantity_available ?? row.quantity_on_hand ?? 0) || 0;
@@ -517,7 +524,11 @@ export default function TreatmentRecordModal({
         }
       }
 
-      for (let usageIndex = 0; usageIndex < card.inventoryUsage.length; usageIndex += 1) {
+      for (
+        let usageIndex = 0;
+        usageIndex < card.inventoryUsage.length;
+        usageIndex += 1
+      ) {
         const usage = card.inventoryUsage[usageIndex];
 
         if (!usage.item_id) {
@@ -761,10 +772,7 @@ export default function TreatmentRecordModal({
             >
               <option value="">Select inventory location...</option>
               {inventoryLocations.map((location) => (
-                <option
-                  key={location.location_id}
-                  value={location.location_id}
-                >
+                <option key={location.location_id} value={location.location_id}>
                   {location.location_name}
                 </option>
               ))}
@@ -804,7 +812,9 @@ export default function TreatmentRecordModal({
                   </div>
 
                   {card.inventoryUsage.length === 0 ? (
-                    <p className="text-xs text-gray-500">No inventory usage added.</p>
+                    <p className="text-xs text-gray-500">
+                      No inventory usage added.
+                    </p>
                   ) : (
                     <div className="space-y-3">
                       {card.inventoryUsage.map((usage, usageIndex) => (
@@ -871,7 +881,10 @@ export default function TreatmentRecordModal({
 
                           <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                             <p className="text-xs text-gray-500">
-                              Available: {usage.item_id ? getAvailableQty(usage.item_id) : 0}
+                              Available:{" "}
+                              {usage.item_id
+                                ? getAvailableQty(usage.item_id)
+                                : 0}
                             </p>
                             <input
                               type="text"

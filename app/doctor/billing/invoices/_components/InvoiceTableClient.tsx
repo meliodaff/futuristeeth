@@ -635,11 +635,7 @@ export default function InvoiceTableClient({
       setPrintingBillId(billId);
       const breakdown = await fetchInvoiceBreakdownForPrint(billId);
 
-      const printWindow = window.open(
-        "",
-        "_blank",
-        "width=1024,height=768",
-      );
+      const printWindow = window.open("", "_blank", "width=1024,height=768");
 
       if (!printWindow) {
         window.alert("Please allow pop-ups to print the invoice.");
@@ -677,7 +673,9 @@ export default function InvoiceTableClient({
           : breakdown.payments
               .map((payment) => {
                 const paymentId = String(payment.payment_id || "").trim();
-                const displayPaymentId = String(payment.display_id || "").trim();
+                const displayPaymentId = String(
+                  payment.display_id || "",
+                ).trim();
                 return `<tr>
                   <td style="padding:8px;border-bottom:1px solid #e5e7eb;">${escapeHtml(displayPaymentId || paymentId.slice(0, 8) || "-")}</td>
                   <td style="padding:8px;border-bottom:1px solid #e5e7eb;">${escapeHtml(formatDate(payment.paid_at))}</td>
@@ -782,9 +780,7 @@ export default function InvoiceTableClient({
       }, 150);
     } catch (error) {
       window.alert(
-        error instanceof Error
-          ? error.message
-          : "Failed to print invoice.",
+        error instanceof Error ? error.message : "Failed to print invoice.",
       );
     } finally {
       setPrintingBillId(null);
@@ -1109,9 +1105,14 @@ export default function InvoiceTableClient({
                               className="inline-flex h-8 w-8 items-center justify-center cursor-pointer rounded-lg border border-slate-300 bg-white text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
                             >
                               {printingBillId === invoice.bill_id ? (
-                                <span className="text-[10px] font-semibold">...</span>
+                                <span className="text-[10px] font-semibold">
+                                  ...
+                                </span>
                               ) : (
-                                <IoPrintOutline className="h-4 w-4" aria-hidden="true" />
+                                <IoPrintOutline
+                                  className="h-4 w-4"
+                                  aria-hidden="true"
+                                />
                               )}
                             </button>
                             <button
@@ -1125,7 +1126,10 @@ export default function InvoiceTableClient({
                               title="Record payment"
                               className="inline-flex h-8 w-8 items-center justify-center cursor-pointer rounded-lg bg-emerald-600 text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-gray-300"
                             >
-                              <IoCashOutline className="h-4 w-4" aria-hidden="true" />
+                              <IoCashOutline
+                                className="h-4 w-4"
+                                aria-hidden="true"
+                              />
                             </button>
                           </div>
                         </td>
