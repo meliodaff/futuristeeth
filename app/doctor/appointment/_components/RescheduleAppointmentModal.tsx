@@ -7,11 +7,13 @@ import {
   DURATION_OPTIONS,
   formatLabel,
 } from "@/app/doctor/appointment/types";
+import { SearchDropdown } from "./SearchDropdown";
 
 type RescheduleAppointmentModalProps = {
   appointment: {
     appointment_id: string;
     doctor_id: string;
+    doctor: string;
     patient: string;
     facebookLink?: string;
     date: string;
@@ -29,6 +31,17 @@ type RescheduleAppointmentModalProps = {
     rescheduledBy?: string;
     rescheduledAt?: string;
   }) => void;
+};
+
+type DoctorOption = {
+  doctor_id: string;
+  display_id?: string | null;
+  first_name: string;
+  last_name: string;
+  schedule_start?: string | null;
+  schedule_end?: string | null;
+  available_days?: string[] | null;
+  slot_duration?: number | null;
 };
 
 const inputCls =
@@ -102,6 +115,7 @@ export default function RescheduleAppointmentModal({
   ).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
 
   const [form, setForm] = useState({
+    doctor_id: appointment.doctor_id,
     appointment_date: appointment.date,
     appointment_time: appointment.time,
     duration_minutes: appointment.durationMinutes,
@@ -119,9 +133,21 @@ export default function RescheduleAppointmentModal({
     null,
   );
   const [loadingAvailability, setLoadingAvailability] = useState(false);
+  const [loadingDoctors, setLoadingDoctors] = useState(true);
   const [bookedAppointments, setBookedAppointments] = useState<
     BookedAppointment[]
   >([]);
+  const [doctors, setDoctors] = useState<DoctorOption[]>([]);
+
+  const doctorDropdownOptions = useMemo(
+    () =>
+      doctors.map((doctor) => ({
+        id: doctor.doctor_id,
+        primary: `${doctor.first_name} ${doctor.last_name}`.trim(),
+        secondary: doctor.display_id || doctor.doctor_id.slice(0, 8),
+      })),
+    [doctors],
+  );
 
   const facebookUrl = (() => {
     const trimmed = String(appointment.facebookLink || "").trim();
@@ -135,6 +161,7 @@ export default function RescheduleAppointmentModal({
       ? new Date(`${form.appointment_date}T${form.appointment_time}`).getTime()
       : Number.NaN;
   const isNoRescheduleChange =
+    form.doctor_id === appointment.doctor_id &&
     form.appointment_date === appointment.date &&
     form.appointment_time === appointment.time &&
     Number(form.duration_minutes) === Number(appointment.durationMinutes) &&
@@ -148,22 +175,41 @@ export default function RescheduleAppointmentModal({
     supabase
       .from("doctors")
       .select(
-        "doctor_id,schedule_start,schedule_end,available_days,slot_duration",
+        "doctor_id,display_id,first_name,last_name,schedule_start,schedule_end,available_days,slot_duration",
       )
-      .eq("doctor_id", appointment.doctor_id)
-      .maybeSingle()
+      .order("first_name")
       .then(({ data }) => {
         if (isCancelled) return;
-        setDoctorSchedule((data as DoctorSchedule | null) ?? null);
+        setDoctors((data as DoctorOption[]) ?? []);
+        setLoadingDoctors(false);
       });
 
     return () => {
       isCancelled = true;
     };
-  }, [appointment.doctor_id]);
+  }, []);
 
   useEffect(() => {
-    if (!appointment.doctor_id || !form.appointment_date) {
+    const selectedDoctor = doctors.find(
+      (doctor) => doctor.doctor_id === form.doctor_id,
+    );
+
+    if (!selectedDoctor) {
+      setDoctorSchedule(null);
+      return;
+    }
+
+    setDoctorSchedule({
+      doctor_id: selectedDoctor.doctor_id,
+      schedule_start: selectedDoctor.schedule_start ?? null,
+      schedule_end: selectedDoctor.schedule_end ?? null,
+      available_days: selectedDoctor.available_days ?? null,
+      slot_duration: selectedDoctor.slot_duration ?? null,
+    });
+  }, [doctors, form.doctor_id]);
+
+  useEffect(() => {
+    if (!form.doctor_id || !form.appointment_date) {
       setBookedAppointments([]);
       return;
     }
@@ -172,7 +218,7 @@ export default function RescheduleAppointmentModal({
     supabase
       .from("appointments")
       .select("appointment_id,appointment_time,duration_minutes,status")
-      .eq("doctor_id", appointment.doctor_id)
+      .eq("doctor_id", form.doctor_id)
       .eq("appointment_date", form.appointment_date)
       .then(({ data, error }) => {
         if (error) {
@@ -192,7 +238,7 @@ export default function RescheduleAppointmentModal({
       });
   }, [
     appointment.appointment_id,
-    appointment.doctor_id,
+    form.doctor_id,
     form.appointment_date,
   ]);
 
@@ -304,6 +350,7 @@ export default function RescheduleAppointmentModal({
 
     const payload = {
       appointment_id: appointment.appointment_id,
+      doctor_id: form.doctor_id,
       appointment_date: form.appointment_date,
       appointment_time: form.appointment_time,
       duration_minutes: form.duration_minutes,
@@ -405,6 +452,7 @@ export default function RescheduleAppointmentModal({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         appointment_id: appointment.appointment_id,
+        doctor_id: form.doctor_id,
         appointment_date: form.appointment_date,
         appointment_time: form.appointment_time,
         duration_minutes: form.duration_minutes,
@@ -459,6 +507,18 @@ export default function RescheduleAppointmentModal({
         </div>
 
         <div className="flex-1 overflow-y-auto space-y-4 px-6 py-5">
+          <div>
+            <SearchDropdown
+              label="Assigned Doctor"
+              placeholder="Search doctor..."
+              value={form.doctor_id}
+              options={doctorDropdownOptions}
+              loading={loadingDoctors}
+              disabled={saving || loadingDoctors}
+              onSelect={(id) => handleChange("doctor_id", id)}
+            />
+          </div>
+
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className={labelCls}>Date</label>

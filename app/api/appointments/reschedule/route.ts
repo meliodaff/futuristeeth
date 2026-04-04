@@ -14,6 +14,7 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
     const appointmentId = String(body.appointment_id || "").trim();
+    const requestedDoctorId = String(body.doctor_id || "").trim();
     const appointmentDate = String(body.appointment_date || "").trim();
     const appointmentTime = String(body.appointment_time || "").trim();
     const type = String(body.type || "").trim();
@@ -66,6 +67,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const effectiveDoctorId = requestedDoctorId || existingAppointment.doctor_id;
+
+    if (!effectiveDoctorId) {
+      return NextResponse.json(
+        { error: "Doctor is required for rescheduling." },
+        { status: 400 },
+      );
+    }
+
     if (
       String(existingAppointment.status || "").toLowerCase() === "completed"
     ) {
@@ -105,7 +115,7 @@ export async function POST(request: NextRequest) {
       await supabase
         .from("appointments")
         .select("appointment_id,appointment_time,duration_minutes,status")
-        .eq("doctor_id", existingAppointment.doctor_id)
+        .eq("doctor_id", effectiveDoctorId)
         .eq("appointment_date", appointmentDate)
         .neq("appointment_id", appointmentId)
         .in("status", ["pending", "confirmed", "in_progress", "re_scheduled"]);
@@ -170,6 +180,7 @@ export async function POST(request: NextRequest) {
     const { error: updateError } = await supabase
       .from("appointments")
       .update({
+        doctor_id: effectiveDoctorId,
         appointment_date: appointmentDate,
         appointment_time: normalizedTime,
         duration_minutes: durationMinutes,
@@ -190,6 +201,7 @@ export async function POST(request: NextRequest) {
       pending_conflict_count: pendingConflictCount,
       appointment: {
         appointment_id: appointmentId,
+        doctor_id: effectiveDoctorId,
         appointment_date: appointmentDate,
         appointment_time: normalizedTime,
         duration_minutes: durationMinutes,

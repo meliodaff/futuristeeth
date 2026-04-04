@@ -506,6 +506,7 @@ export default function AppointmentDetailModal({
           appointment={{
             appointment_id: appointment.appointment_id,
             doctor_id: appointment.doctor_id,
+            doctor: appointment.doctor,
             patient: appointment.patient,
             facebookLink: appointment.facebookLink,
             date: appointmentDateInput,

@@ -798,6 +798,19 @@ export default function AppointmentsClient({
           {viewMode === "table" && (
             <AllAppointmentsTable
               appointments={pendingAppointments}
+              onEditAppointment={(appointmentId: string) => {
+                const target = pendingAppointments.find(
+                  (apt) => apt.appointment_id === appointmentId,
+                );
+
+                if (!target) {
+                  return;
+                }
+
+                setViewMode("calendar");
+                setSelectedAppointment(target);
+                setShouldAutoOpenTreatment(false);
+              }}
               onAppointmentUpdated={(appointmentId: string, newStatus: string) => {
                 const statusLabel = getStatusStyle(newStatus).label;
                 setPendingAppointments((prev) =>

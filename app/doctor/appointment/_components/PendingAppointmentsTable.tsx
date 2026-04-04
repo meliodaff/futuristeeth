@@ -48,9 +48,11 @@ type AppointmentRow = {
 export default function AllAppointmentsTable({
   appointments,
   onAppointmentUpdated,
+  onEditAppointment,
 }: {
   appointments: any[];
   onAppointmentUpdated?: (appointmentId: string, newStatus: string) => void;
+  onEditAppointment?: (appointmentId: string) => void;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -476,7 +478,13 @@ export default function AllAppointmentsTable({
                 <td className="px-4 py-3 text-center whitespace-nowrap">
                   <div className="inline-flex items-center gap-2">
                     <button
-                      onClick={() => openAppointment(appointment.id)}
+                      onClick={() => {
+                        if (onEditAppointment) {
+                          onEditAppointment(appointment.id);
+                          return;
+                        }
+                        openAppointment(appointment.id);
+                      }}
                       className="px-3 py-1.5 bg-slate-600 text-white text-xs font-medium rounded-md hover:bg-slate-700 transition-colors"
                     >
                       Edit
