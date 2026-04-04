@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { signInAfterSignupAction } from "@/app/actions/signup";
 import SignupForm from "./_components/signup/SignupForm";
+import LeftPartBranding from "../_components/LeftPartBranding";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -47,19 +48,7 @@ export default function SignupPage() {
       {" "}
       {/* ✅ h-screen + overflow-hidden */}
       {/* Left: Branding — fixed, never scrolls */}
-      <div className="hidden lg:flex lg:w-1/2 bg-linear-to-br from-emerald-50 to-green-50 flex-col justify-center items-center p-12 text-center">
-        <div className="w-24 h-24 bg-linear-to-br from-emerald-400 to-green-500 rounded-full flex items-center justify-center shadow-lg mb-6">
-          <span className="text-5xl">🦷</span>
-        </div>
-        <h1 className="text-5xl font-bold text-gray-900 mb-3">Futuristeeth</h1>
-        <p className="text-emerald-700 font-medium text-lg mb-3">
-          Your Smile, Our Priority
-        </p>
-        <p className="text-gray-600 text-sm leading-relaxed max-w-xs">
-          Join us to schedule appointments, access your dental records, and
-          manage your oral health journey with ease.
-        </p>
-      </div>
+      <LeftPartBranding />
       {/* Right: Signup Form — only this scrolls */}
       <div className="w-full lg:w-1/2 overflow-y-auto flex justify-center px-6 py-12">
         {" "}
