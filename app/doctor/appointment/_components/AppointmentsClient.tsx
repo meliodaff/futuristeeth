@@ -799,17 +799,25 @@ export default function AppointmentsClient({
             <AllAppointmentsTable
               appointments={pendingAppointments}
               onAppointmentUpdated={(appointmentId: string, newStatus: string) => {
+                const statusLabel = getStatusStyle(newStatus).label;
                 setPendingAppointments((prev) =>
-                  prev.map((apt) =>
-                    apt.appointment_id === appointmentId
-                      ? {
-                          ...apt,
-                          status: newStatus,
-                          statusLabel: getStatusStyle(newStatus).label,
-                        }
-                      : apt,
-                  ),
+                  newStatus === "pending"
+                    ? prev.map((apt) =>
+                        apt.appointment_id === appointmentId
+                          ? {
+                              ...apt,
+                              status: newStatus,
+                              statusLabel,
+                            }
+                          : apt,
+                      )
+                    : prev.filter((apt) => apt.appointment_id !== appointmentId),
                 );
+                toast.success(`Appointment status changed to ${statusLabel}.`);
+                // Keep calendar list in sync when a pending item moves to a non-pending status.
+                if (newStatus !== "pending") {
+                  loadAppointments({ forceRefresh: true });
+                }
                 loadPendingAppointments({ forceRefresh: true });
               }}
             />
@@ -823,26 +831,81 @@ export default function AppointmentsClient({
           appointment={selectedAppointment}
           autoOpenTreatment={shouldAutoOpenTreatment}
           onStatusUpdated={(status) => {
-            setAppointments((prev) =>
-              prev.map((item) =>
-                item.appointment_id === selectedAppointment.appointment_id
-                  ? {
-                      ...item,
-                      status,
-                      statusLabel: getStatusStyle(status).label,
-                    }
-                  : item,
-              ),
-            );
+            const targetId = selectedAppointment.appointment_id;
+            const statusLabel = getStatusStyle(status).label;
+
+            // Calendar view should only contain non-pending appointments.
+            setAppointments((prev) => {
+              if (status === "pending") {
+                return prev.filter((item) => item.appointment_id !== targetId);
+              }
+
+              const exists = prev.some((item) => item.appointment_id === targetId);
+              if (exists) {
+                return prev.map((item) =>
+                  item.appointment_id === targetId
+                    ? {
+                        ...item,
+                        status,
+                        statusLabel,
+                      }
+                    : item,
+                );
+              }
+
+              return [
+                ...prev,
+                {
+                  ...selectedAppointment,
+                  status,
+                  statusLabel,
+                },
+              ];
+            });
+
+            // Pending tab + badge should track pending status immediately.
+            setPendingAppointments((prev) => {
+              if (status !== "pending") {
+                return prev.filter((item) => item.appointment_id !== targetId);
+              }
+
+              const exists = prev.some((item) => item.appointment_id === targetId);
+              if (exists) {
+                return prev.map((item) =>
+                  item.appointment_id === targetId
+                    ? {
+                        ...item,
+                        status,
+                        statusLabel,
+                      }
+                    : item,
+                );
+              }
+
+              return [
+                ...prev,
+                {
+                  ...selectedAppointment,
+                  status,
+                  statusLabel,
+                },
+              ];
+            });
+
             setSelectedAppointment((prev) =>
               prev
                 ? {
                     ...prev,
                     status,
-                    statusLabel: getStatusStyle(status).label,
+                    statusLabel,
                   }
                 : prev,
             );
+
+            // Refresh both sources to avoid stale cache edge cases.
+            loadAppointments({ forceRefresh: true });
+            loadPendingAppointments({ forceRefresh: true });
+            toast.success(`Appointment status changed to ${statusLabel}.`);
           }}
           onRescheduled={(updated) => {
             // Reload appointments to get enriched rescheduledBy data
