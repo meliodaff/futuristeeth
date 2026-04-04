@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useState } from "react";
+import { FaSort, FaSortDown, FaSortUp } from "react-icons/fa";
 import { formatLabel, getStatusStyle } from "@/app/doctor/appointment/types";
 
 // Status Badge Component
@@ -152,12 +153,12 @@ export default function AppointmentsTable({
 
   const SortIcon = ({ column }: { column: string }) => {
     if (sortConfig.key !== column) {
-      return <span className="text-gray-300">↕</span>;
+      return <FaSort className="h-3 w-3 text-slate-400" />;
     }
     return sortConfig.direction === "asc" ? (
-      <span className="text-black">↑</span>
+      <FaSortUp className="h-3 w-3 text-blue-700" />
     ) : (
-      <span className="text-black">↓</span>
+      <FaSortDown className="h-3 w-3 text-blue-700" />
     );
   };
 
@@ -168,7 +169,12 @@ export default function AppointmentsTable({
           <thead>
             <tr className="bg-slate-50 border-b border-slate-200">
               <th className="w-[88px] px-3 sm:px-4 py-3 text-left font-semibold text-black whitespace-nowrap">
-                Apt ID
+                <button
+                  onClick={() => handleSort("display_id")}
+                  className="flex items-center gap-2 hover:text-black font-semibold text-black"
+                >
+                  Apt ID <SortIcon column="display_id" />
+                </button>
               </th>
               <th className="w-[86px] px-3 sm:px-4 py-3 text-left whitespace-nowrap">
                 <button
