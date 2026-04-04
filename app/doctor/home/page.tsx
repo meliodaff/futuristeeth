@@ -87,21 +87,26 @@ export default async function HomePage({
   let role: string | null = null;
 
   if (authUser?.id) {
-    const [{ data: userData }, { data: doctorData }] = await Promise.all([
-      supabase
-        .from("users")
-        .select("role")
-        .eq("user_id", authUser.id)
-        .maybeSingle(),
-      supabase
+    const { data: userData } = await supabase
+      .from("users")
+      .select("role")
+      .eq("user_id", authUser.id)
+      .maybeSingle();
+
+    role = userData?.role ?? null;
+
+    const canViewAllDoctors = role === "doctor" || role === "receptionist";
+    const needsDoctorId = !canViewAllDoctors || scope === "mine";
+
+    if (needsDoctorId) {
+      const { data: doctorData } = await supabase
         .from("doctors")
         .select("doctor_id")
         .eq("user_id", authUser.id)
-        .maybeSingle(),
-    ]);
+        .maybeSingle();
 
-    role = userData?.role ?? null;
-    doctorId = doctorData?.doctor_id ?? "";
+      doctorId = doctorData?.doctor_id ?? "";
+    }
   }
 
   const canViewAllDoctors = role === "doctor" || role === "receptionist";
@@ -166,7 +171,7 @@ export default async function HomePage({
     if (pendingAppointmentIds.length > 0) {
       const { data: noteRows = [] } = await supabase
         .from("doctor_notes")
-        .select("appointment_id, note_text")
+        .select("appointment_id")
         .in("appointment_id", pendingAppointmentIds)
         .not("note_text", "is", null)
         .neq("note_text", "");
