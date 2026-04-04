@@ -7,6 +7,10 @@ import toast from "react-hot-toast";
 import { FaSort, FaSortDown, FaSortUp } from "react-icons/fa";
 import { IoCashOutline, IoPrintOutline, IoSearch } from "react-icons/io5";
 import {
+  buildFuturisTeethPrintHeaderHtml,
+  getFuturisTeethLogoUrl,
+} from "@/lib/printing/companyHeader";
+import {
   statusBadgeClass,
   prettifyEnumLabel,
 } from "../../_components/billingUtils";
@@ -699,32 +703,32 @@ export default function InvoiceTableClient({
             })
             .join("");
 
-    return `<section style="margin-bottom:22px;padding-bottom:18px;border-bottom:2px dashed #d1d5db;page-break-inside:avoid;">
-      <h2 style="margin:0 0 10px 0;font-size:18px;">Invoice ${escapeHtml(invoiceId)}</h2>
-      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 20px;margin-bottom:10px;font-size:13px;">
+    return `<section style="margin-bottom:16px;padding-bottom:12px;border-bottom:1px dashed #d1d5db;page-break-inside:avoid;">
+      <h2 style="margin:0 0 8px 0;font-size:16px;line-height:1.2;">Invoice ${escapeHtml(invoiceId)}</h2>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 16px;margin-bottom:8px;font-size:12px;">
         <div><strong>Patient:</strong> ${escapeHtml(patientName)}</div>
         <div><strong>Appointment Type:</strong> ${escapeHtml(appointmentType)}</div>
         <div><strong>Issued Date:</strong> ${escapeHtml(issuedDate)}</div>
         <div><strong>Due Date:</strong> ${escapeHtml(dueDate)}</div>
       </div>
 
-      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px;">
-        <div style="border:1px solid #d1d5db;border-radius:8px;padding:10px;">
-          <p style="margin:0;font-size:11px;color:#6b7280;text-transform:uppercase;">Subtotal</p>
-          <p style="margin:4px 0 0;font-weight:700;font-size:14px;">${escapeHtml(formatAmount(breakdown.summary.subtotal))}</p>
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px;">
+        <div style="border:1px solid #d1d5db;border-radius:7px;padding:8px;">
+          <p style="margin:0;font-size:10px;color:#6b7280;text-transform:uppercase;">Subtotal</p>
+          <p style="margin:3px 0 0;font-weight:700;font-size:13px;">${escapeHtml(formatAmount(breakdown.summary.subtotal))}</p>
         </div>
-        <div style="border:1px solid #d1d5db;border-radius:8px;padding:10px;">
-          <p style="margin:0;font-size:11px;color:#6b7280;text-transform:uppercase;">Paid</p>
-          <p style="margin:4px 0 0;font-weight:700;font-size:14px;">${escapeHtml(formatAmount(breakdown.summary.amount_paid))}</p>
+        <div style="border:1px solid #d1d5db;border-radius:7px;padding:8px;">
+          <p style="margin:0;font-size:10px;color:#6b7280;text-transform:uppercase;">Paid</p>
+          <p style="margin:3px 0 0;font-weight:700;font-size:13px;">${escapeHtml(formatAmount(breakdown.summary.amount_paid))}</p>
         </div>
-        <div style="border:1px solid #d1d5db;border-radius:8px;padding:10px;">
-          <p style="margin:0;font-size:11px;color:#6b7280;text-transform:uppercase;">Balance</p>
-          <p style="margin:4px 0 0;font-weight:700;font-size:14px;">${escapeHtml(formatAmount(breakdown.summary.balance))}</p>
+        <div style="border:1px solid #d1d5db;border-radius:7px;padding:8px;">
+          <p style="margin:0;font-size:10px;color:#6b7280;text-transform:uppercase;">Balance</p>
+          <p style="margin:3px 0 0;font-weight:700;font-size:13px;">${escapeHtml(formatAmount(breakdown.summary.balance))}</p>
         </div>
       </div>
 
-      <h3 style="margin:12px 0 8px;font-size:14px;">Line Items</h3>
-      <table style="width:100%;border-collapse:collapse;font-size:12px;">
+      <h3 style="margin:10px 0 6px;font-size:13px;">Line Items</h3>
+      <table style="width:100%;border-collapse:collapse;font-size:11px;">
         <thead>
           <tr>
             <th style="text-align:left;background:#f9fafb;border-bottom:1px solid #d1d5db;padding:8px;">Item ID</th>
@@ -738,8 +742,8 @@ export default function InvoiceTableClient({
         <tbody>${lineItemsHtml}</tbody>
       </table>
 
-      <h3 style="margin:12px 0 8px;font-size:14px;">Payments</h3>
-      <table style="width:100%;border-collapse:collapse;font-size:12px;">
+      <h3 style="margin:10px 0 6px;font-size:13px;">Payments</h3>
+      <table style="width:100%;border-collapse:collapse;font-size:11px;">
         <thead>
           <tr>
             <th style="text-align:left;background:#f9fafb;border-bottom:1px solid #d1d5db;padding:8px;">Payment ID</th>
@@ -783,6 +787,8 @@ export default function InvoiceTableClient({
 
     try {
       const sections: string[] = [];
+      const logoUrl = getFuturisTeethLogoUrl(window.location.origin);
+      const companyHeader = buildFuturisTeethPrintHeaderHtml(logoUrl);
 
       for (const invoice of sourceInvoices) {
         const billId = String(invoice.bill_id || "").trim();
@@ -810,12 +816,13 @@ export default function InvoiceTableClient({
     <title>${escapeHtml(titleLabel)}</title>
     <style>
       body { font-family: Arial, sans-serif; color: #111827; margin: 24px; }
-      h1 { margin: 0 0 6px; }
-      .muted { color: #6b7280; font-size: 12px; margin-bottom: 14px; }
+      h1 { margin: 0 0 4px; font-size: 24px; }
+      .muted { color: #6b7280; font-size: 12px; margin-bottom: 12px; }
       @media print { body { margin: 10mm; } }
     </style>
   </head>
   <body>
+    ${companyHeader}
     <h1>${escapeHtml(titleLabel)}</h1>
     <p class="muted">Generated from FuturisTeeth Billing Invoices</p>
     ${sections.join("")}
@@ -867,48 +874,9 @@ export default function InvoiceTableClient({
       }
 
       const invoiceId = String(invoice.display_id || billId);
-      const patientName = resolveInvoicePatientName(invoice);
-      const appointmentType = resolveInvoiceApptType(invoice);
-      const issuedDate = formatDate(invoice.issued_at);
-      const dueDate = formatDate(invoice.due_date);
-
-      const lineItemsHtml =
-        breakdown.items.length === 0
-          ? '<tr><td colspan="6" style="padding:10px;text-align:center;color:#666;">No line items found.</td></tr>'
-          : breakdown.items
-              .map((item) => {
-                const lineItemType = getLineItemType(item);
-                const itemId = String(item.item_id || "").trim();
-                const displayItemId = String(item.display_id || "").trim();
-                return `<tr>
-                  <td style="padding:8px;border-bottom:1px solid #e5e7eb;">${escapeHtml(displayItemId || itemId.slice(0, 8) || "-")}</td>
-                  <td style="padding:8px;border-bottom:1px solid #e5e7eb;">${escapeHtml(formatDescription(item.description, item.treatments?.treatment_name))}</td>
-                  <td style="padding:8px;border-bottom:1px solid #e5e7eb;">${escapeHtml(lineItemType)}</td>
-                  <td style="padding:8px;border-bottom:1px solid #e5e7eb;text-align:right;">${escapeHtml(item.quantity)}</td>
-                  <td style="padding:8px;border-bottom:1px solid #e5e7eb;text-align:right;">${escapeHtml(formatAmount(item.unit_price))}</td>
-                  <td style="padding:8px;border-bottom:1px solid #e5e7eb;text-align:right;">${escapeHtml(formatAmount(item.line_total))}</td>
-                </tr>`;
-              })
-              .join("");
-
-      const paymentsHtml =
-        breakdown.payments.length === 0
-          ? '<tr><td colspan="5" style="padding:10px;text-align:center;color:#666;">No payments yet.</td></tr>'
-          : breakdown.payments
-              .map((payment) => {
-                const paymentId = String(payment.payment_id || "").trim();
-                const displayPaymentId = String(
-                  payment.display_id || "",
-                ).trim();
-                return `<tr>
-                  <td style="padding:8px;border-bottom:1px solid #e5e7eb;">${escapeHtml(displayPaymentId || paymentId.slice(0, 8) || "-")}</td>
-                  <td style="padding:8px;border-bottom:1px solid #e5e7eb;">${escapeHtml(formatDate(payment.paid_at))}</td>
-                  <td style="padding:8px;border-bottom:1px solid #e5e7eb;">${escapeHtml(prettifyEnumLabel(String(payment.payment_method || "-")))}</td>
-                  <td style="padding:8px;border-bottom:1px solid #e5e7eb;">${escapeHtml(payment.reference_no || "-")}</td>
-                  <td style="padding:8px;border-bottom:1px solid #e5e7eb;text-align:right;">${escapeHtml(formatAmount(payment.amount))}</td>
-                </tr>`;
-              })
-              .join("");
+      const logoUrl = getFuturisTeethLogoUrl(window.location.origin);
+      const companyHeader = buildFuturisTeethPrintHeaderHtml(logoUrl);
+      const sectionHtml = buildInvoiceSectionHtml(invoice, breakdown);
 
       const html = `<!doctype html>
 <html>
@@ -917,81 +885,16 @@ export default function InvoiceTableClient({
     <title>Invoice ${escapeHtml(invoiceId)}</title>
     <style>
       body { font-family: Arial, sans-serif; color: #111827; margin: 24px; }
-      h1, h2, h3 { margin: 0; }
-      .header { margin-bottom: 16px; }
-      .muted { color: #6b7280; font-size: 12px; }
-      .meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 20px; margin: 14px 0 18px; font-size: 14px; }
-      .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
-      .card { border: 1px solid #d1d5db; border-radius: 8px; padding: 10px; }
-      .card p { margin: 0; }
-      .label { font-size: 11px; color: #6b7280; text-transform: uppercase; letter-spacing: .04em; }
-      .value { font-weight: 700; font-size: 14px; margin-top: 4px; }
-      .section { margin-top: 16px; }
-      table { width: 100%; border-collapse: collapse; font-size: 12px; }
-      th { text-align: left; background: #f9fafb; border-bottom: 1px solid #d1d5db; padding: 8px; }
+      h1 { margin: 0 0 4px; font-size: 24px; }
+      .muted { color: #6b7280; font-size: 12px; margin-bottom: 12px; }
       @media print { body { margin: 12mm; } }
     </style>
   </head>
   <body>
-    <div class="header">
-      <h1>Invoice ${escapeHtml(invoiceId)}</h1>
-      <p class="muted">FuturisTeeth Billing</p>
-    </div>
-
-    <div class="meta">
-      <div><strong>Patient:</strong> ${escapeHtml(patientName)}</div>
-      <div><strong>Appointment Type:</strong> ${escapeHtml(appointmentType)}</div>
-      <div><strong>Issued Date:</strong> ${escapeHtml(issuedDate)}</div>
-      <div><strong>Due Date:</strong> ${escapeHtml(dueDate)}</div>
-    </div>
-
-    <div class="cards">
-      <div class="card">
-        <p class="label">Subtotal</p>
-        <p class="value">${escapeHtml(formatAmount(breakdown.summary.subtotal))}</p>
-      </div>
-      <div class="card">
-        <p class="label">Paid</p>
-        <p class="value">${escapeHtml(formatAmount(breakdown.summary.amount_paid))}</p>
-      </div>
-      <div class="card">
-        <p class="label">Balance</p>
-        <p class="value">${escapeHtml(formatAmount(breakdown.summary.balance))}</p>
-      </div>
-    </div>
-
-    <div class="section">
-      <h3>Line Items</h3>
-      <table>
-        <thead>
-          <tr>
-            <th>Item ID</th>
-            <th>Description</th>
-            <th>Type</th>
-            <th style="text-align:right;">Qty</th>
-            <th style="text-align:right;">Unit Price</th>
-            <th style="text-align:right;">Line Total</th>
-          </tr>
-        </thead>
-        <tbody>${lineItemsHtml}</tbody>
-      </table>
-    </div>
-
-    <div class="section">
-      <h3>Payments</h3>
-      <table>
-        <thead>
-          <tr>
-            <th>Payment ID</th>
-            <th>Date</th>
-            <th>Method</th>
-            <th>Reference</th>
-            <th style="text-align:right;">Amount</th>
-          </tr>
-        </thead>
-        <tbody>${paymentsHtml}</tbody>
-      </table>
-    </div>
+    ${companyHeader}
+    <h1>Invoice ${escapeHtml(invoiceId)}</h1>
+    <p class="muted">Generated from FuturisTeeth Billing Invoices</p>
+    ${sectionHtml}
   </body>
 </html>`;
 
