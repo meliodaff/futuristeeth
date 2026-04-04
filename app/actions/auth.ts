@@ -177,7 +177,11 @@ export async function sendPasswordResetEmail(email: string) {
     }
 
     // Send email with reset link
-    const resetUrl = `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/login/reset-password?token=${token}&email=${encodeURIComponent(email)}`;
+    const appBaseUrl =
+      process.env.NODE_ENV === "production"
+        ? "https://futuristeeth.vercel.app"
+        : "http://localhost:3000";
+    const resetUrl = `${appBaseUrl}/login/reset-password?token=${token}&email=${encodeURIComponent(email)}`;
 
     try {
       await sendPasswordResetEmailFromMailer(email, resetUrl);
