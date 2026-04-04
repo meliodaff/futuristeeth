@@ -56,6 +56,21 @@ let appointmentsCache: {
 } | null = null;
 let appointmentsRequestInFlight: Promise<HomeAppointmentRow[]> | null = null;
 
+// Expose cache reset function globally for other components
+export function invalidateHomeCache() {
+  appointmentsCache = null;
+  // Emit storage event to trigger refresh
+  if (typeof window !== "undefined") {
+    // Set a timestamp to ensure every call triggers an event
+    localStorage.setItem("home-cache-invalidated", Date.now().toString());
+  }
+}
+
+// Register global function for cache invalidation from other pages
+if (typeof window !== "undefined") {
+  (window as any).__invalidateHomeCache = invalidateHomeCache;
+}
+
 const fetchAppointmentsFromAPI = async (
   scope: string,
 ): Promise<HomeAppointmentRow[]> => {
@@ -95,6 +110,19 @@ export default function HomeClient({
   >([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  // Listen for cache invalidation events from other pages
+  useEffect(() => {
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key === "home-cache-invalidated") {
+        setRefreshKey((prev) => prev + 1);
+      }
+    };
+
+    window.addEventListener("storage", handleStorageChange);
+    return () => window.removeEventListener("storage", handleStorageChange);
+  }, []);
 
   // Load appointments with simple TTL + in-flight dedup
   useEffect(() => {
@@ -143,7 +171,7 @@ export default function HomeClient({
     };
 
     loadAppointments();
-  }, [scope, authUserId, canViewAllDoctors]);
+  }, [scope, authUserId, canViewAllDoctors, refreshKey]);
 
   const stats = useMemo(() => {
     const totalAppointments = appointmentsData?.length || 0;

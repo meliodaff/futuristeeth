@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { FaSort, FaSortDown, FaSortUp } from "react-icons/fa";
 import { formatLabel, getStatusStyle } from "@/app/doctor/appointment/types";
+import { invalidateHomeCache } from "@/app/doctor/home/_components/HomeClient";
 
 const normalizeFacebookUrl = (value?: string) => {
   const trimmed = String(value || "").trim();
@@ -269,6 +270,9 @@ export default function AllAppointmentsTable({
         setAcceptingId(null);
         return;
       }
+
+      // Invalidate home page cache since appointment status changed
+      invalidateHomeCache();
 
       onAppointmentUpdated?.(appointmentId, "confirmed");
       setConfirmAcceptTarget(null);
