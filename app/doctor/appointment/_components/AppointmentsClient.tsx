@@ -378,6 +378,12 @@ export default function AppointmentsClient({
       .slice(0, 8);
   }, [appointments, selectedDate]);
 
+  const pendingAppointmentsCount = useMemo(() => {
+    return appointments.filter(
+      (a) => a.status?.toLowerCase() === "pending",
+    ).length;
+  }, [appointments]);
+
   // ── Modal helpers ────────────────────────────────────────────────────────
   const openAddModal = (dateStr?: string) => {
     setSaveError(null);
@@ -496,13 +502,18 @@ export default function AppointmentsClient({
         </button>
         <button
           onClick={() => setViewMode("table")}
-          className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
+          className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 ${
             viewMode === "table"
               ? "border-blue-600 text-blue-600"
               : "border-transparent text-slate-600 hover:text-slate-900"
           }`}
         >
           Pending Appointments
+          {pendingAppointmentsCount > 0 && (
+            <span className="bg-red-500 text-white text-xs font-bold rounded-full w-6 h-6 flex items-center justify-center">
+              {pendingAppointmentsCount}
+            </span>
+          )}
         </button>
       </div>
 
