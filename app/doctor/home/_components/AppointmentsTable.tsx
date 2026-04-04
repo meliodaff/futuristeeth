@@ -27,8 +27,10 @@ function StatusBadge({ status }: { status: string }) {
 // Appointments Table Component
 export default function AppointmentsTable({
   appointments,
+  loading = false,
 }: {
   appointments: any[];
+  loading?: boolean;
 }) {
   const router = useRouter();
 
@@ -227,74 +229,106 @@ export default function AppointmentsTable({
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {sortedAppointments.map((appointment) => (
-              <tr
-                key={appointment.id}
-                className="hover:bg-slate-50 transition-colors"
-              >
-                <td className="px-3 sm:px-4 py-3 font-semibold whitespace-nowrap align-top">
-                  <button
-                    onClick={() =>
-                      router.push(
-                        `/doctor/appointment?appointmentId=${appointment.id}`,
-                      )
-                    }
-                    className="text-blue-700 hover:text-blue-900 hover:underline font-semibold cursor-pointer"
-                  >
-                    {appointment.display_id || "—"}
-                  </button>
-                </td>
-                <td className="px-3 sm:px-4 py-3 text-black font-medium whitespace-nowrap align-top">
-                  {appointment.time}
-                </td>
-                <td className="px-3 sm:px-4 py-3 text-black align-top">
-                  {appointment.patient_id ? (
-                    <Link
-                      href={`/doctor/patients/${appointment.patient_id}`}
-                      className="block truncate font-medium text-blue-700 hover:text-blue-800 underline"
-                      title={appointment.patient_name}
+            {loading && sortedAppointments.length === 0 ? (
+              // Skeleton loading rows
+              Array.from({ length: 5 }).map((_, idx) => (
+                <tr key={`skeleton-${idx}`} className="hover:bg-slate-50">
+                  <td className="px-3 sm:px-4 py-3 font-semibold whitespace-nowrap align-top">
+                    <div className="h-5 bg-slate-200 rounded w-16 animate-pulse"></div>
+                  </td>
+                  <td className="px-3 sm:px-4 py-3 text-black font-medium whitespace-nowrap align-top">
+                    <div className="h-5 bg-slate-200 rounded w-12 animate-pulse"></div>
+                  </td>
+                  <td className="px-3 sm:px-4 py-3 text-black align-top">
+                    <div className="space-y-1.5">
+                      <div className="h-5 bg-slate-200 rounded w-32 animate-pulse"></div>
+                      <div className="h-4 bg-slate-100 rounded w-24 animate-pulse md:hidden"></div>
+                    </div>
+                  </td>
+                  <td className="hidden md:table-cell px-3 sm:px-4 py-3 text-black font-medium max-w-[160px] align-top">
+                    <div className="h-5 bg-slate-200 rounded w-28 animate-pulse"></div>
+                  </td>
+                  <td className="hidden xl:table-cell px-3 sm:px-4 py-3 text-black whitespace-nowrap align-top">
+                    <div className="h-5 bg-slate-200 rounded w-8 animate-pulse"></div>
+                  </td>
+                  <td className="hidden lg:table-cell px-3 sm:px-4 py-3 text-black whitespace-nowrap align-top">
+                    <div className="h-5 bg-slate-200 rounded w-20 animate-pulse"></div>
+                  </td>
+                  <td className="px-3 sm:px-4 py-3 whitespace-nowrap align-top">
+                    <div className="h-6 bg-slate-200 rounded w-20 animate-pulse"></div>
+                  </td>
+                </tr>
+              ))
+            ) : (
+              sortedAppointments.map((appointment) => (
+                <tr
+                  key={appointment.id}
+                  className="hover:bg-slate-50 transition-colors"
+                >
+                  <td className="px-3 sm:px-4 py-3 font-semibold whitespace-nowrap align-top">
+                    <button
+                      onClick={() =>
+                        router.push(
+                          `/doctor/appointment?appointmentId=${appointment.id}`,
+                        )
+                      }
+                      className="text-blue-700 hover:text-blue-900 hover:underline font-semibold cursor-pointer"
                     >
-                      {appointment.patient_name}
-                    </Link>
-                  ) : (
+                      {appointment.display_id || "—"}
+                    </button>
+                  </td>
+                  <td className="px-3 sm:px-4 py-3 text-black font-medium whitespace-nowrap align-top">
+                    {appointment.time}
+                  </td>
+                  <td className="px-3 sm:px-4 py-3 text-black align-top">
+                    {appointment.patient_id ? (
+                      <Link
+                        href={`/doctor/patients/${appointment.patient_id}`}
+                        className="block truncate font-medium text-blue-700 hover:text-blue-800 underline"
+                        title={appointment.patient_name}
+                      >
+                        {appointment.patient_name}
+                      </Link>
+                    ) : (
+                      <span
+                        className="block truncate"
+                        title={appointment.patient_name}
+                      >
+                        {appointment.patient_name}
+                      </span>
+                    )}
+                    <p
+                      className="mt-0.5 text-xs text-slate-500 md:hidden truncate"
+                      title={appointment.doctor_name}
+                    >
+                      Dr: {appointment.doctor_name}
+                    </p>
+                  </td>
+                  <td className="hidden md:table-cell px-3 sm:px-4 py-3 text-black font-medium max-w-[160px] align-top">
                     <span
                       className="block truncate"
-                      title={appointment.patient_name}
+                      title={appointment.doctor_name}
                     >
-                      {appointment.patient_name}
+                      {appointment.doctor_name}
                     </span>
-                  )}
-                  <p
-                    className="mt-0.5 text-xs text-slate-500 md:hidden truncate"
-                    title={appointment.doctor_name}
-                  >
-                    Dr: {appointment.doctor_name}
-                  </p>
-                </td>
-                <td className="hidden md:table-cell px-3 sm:px-4 py-3 text-black font-medium max-w-[160px] align-top">
-                  <span
-                    className="block truncate"
-                    title={appointment.doctor_name}
-                  >
-                    {appointment.doctor_name}
-                  </span>
-                </td>
-                <td className="hidden xl:table-cell px-3 sm:px-4 py-3 text-black whitespace-nowrap align-top">
-                  {appointment.patient_age}
-                </td>
-                <td className="hidden lg:table-cell px-3 sm:px-4 py-3 text-black whitespace-nowrap align-top">
-                  {formatAppointmentType(appointment.appointment_type)}
-                </td>
-                <td className="px-3 sm:px-4 py-3 whitespace-nowrap align-top">
-                  <StatusBadge status={appointment.status} />
-                </td>
-              </tr>
-            ))}
+                  </td>
+                  <td className="hidden xl:table-cell px-3 sm:px-4 py-3 text-black whitespace-nowrap align-top">
+                    {appointment.patient_age}
+                  </td>
+                  <td className="hidden lg:table-cell px-3 sm:px-4 py-3 text-black whitespace-nowrap align-top">
+                    {formatAppointmentType(appointment.appointment_type)}
+                  </td>
+                  <td className="px-3 sm:px-4 py-3 whitespace-nowrap align-top">
+                    <StatusBadge status={appointment.status} />
+                  </td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>
 
-      {sortedAppointments.length === 0 && (
+      {!loading && sortedAppointments.length === 0 && (
         <div className="px-4 sm:px-6 py-8 text-center text-black">
           No appointments scheduled for today
         </div>
