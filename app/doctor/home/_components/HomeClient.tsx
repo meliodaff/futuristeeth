@@ -50,16 +50,22 @@ type HomeAppointmentRow = {
     | null;
 };
 
-let appointmentsCache: {
-  data: HomeAppointmentRow[];
-  fetchedAt: number;
-} | null = null;
-let appointmentsRequestInFlight: Promise<HomeAppointmentRow[]> | null = null;
+let appointmentsCache = new Map<
+  string,
+  {
+    data: HomeAppointmentRow[];
+    fetchedAt: number;
+  }
+>();
+let appointmentsRequestInFlight = new Map<
+  string,
+  Promise<HomeAppointmentRow[]>
+>();
 
 // Expose cache reset function globally for other components
 export function invalidateHomeCache() {
-  appointmentsCache = null;
-  appointmentsRequestInFlight = null;
+  appointmentsCache.clear();
+  appointmentsRequestInFlight.clear();
   // Emit storage event to trigger refresh
   if (typeof window !== "undefined") {
     // Set a timestamp to ensure every call triggers an event
@@ -130,8 +136,14 @@ export default function HomeClient({
   // Load appointments with simple TTL + in-flight dedup
   useEffect(() => {
     const loadAppointments = async () => {
-      setLoading(true);
+      const hasLoadedData = appointmentsData.length > 0;
+      const shouldShowLoading = !hasLoadedData;
+
       setError(null);
+
+      if (shouldShowLoading) {
+        setLoading(true);
+      }
 
       try {
         const cacheKey = [
@@ -139,6 +151,10 @@ export default function HomeClient({
           scope,
           canViewAllDoctors ? "all" : "restricted",
         ].join("|");
+        const cachedEntry = appointmentsCache.get(cacheKey);
+        const hasFreshCache =
+          !!cachedEntry &&
+          cachedEntry.fetchedAt + HOME_APPOINTMENTS_CACHE_TTL_MS > Date.now();
 
         // First mount: hydrate from server data and seed cache.
         if (
@@ -146,46 +162,49 @@ export default function HomeClient({
           scope === initialScope &&
           initialAppointments !== undefined
         ) {
-          appointmentsCache = {
+          appointmentsCache.set(cacheKey, {
             data: initialAppointments,
             fetchedAt: Date.now(),
-          };
+          });
           setAppointmentsData(initialAppointments);
           setLoading(false);
           return;
         }
 
-        if (
-          appointmentsCache &&
-          appointmentsCache.fetchedAt + HOME_APPOINTMENTS_CACHE_TTL_MS >
-            Date.now()
-        ) {
-          setAppointmentsData(appointmentsCache.data);
+        if (hasFreshCache && cachedEntry) {
+          setAppointmentsData(cachedEntry.data);
           setLoading(false);
           return;
         }
 
-        if (!appointmentsRequestInFlight) {
-          appointmentsRequestInFlight = fetchAppointmentsFromAPI(scope);
+        if (!appointmentsRequestInFlight.has(cacheKey)) {
+          const request = fetchAppointmentsFromAPI(scope);
+          appointmentsRequestInFlight.set(cacheKey, request);
+          request.finally(() => {
+            appointmentsRequestInFlight.delete(cacheKey);
+          });
         }
 
-        const data = await appointmentsRequestInFlight;
-        appointmentsCache = {
+        const data = await appointmentsRequestInFlight.get(cacheKey)!;
+        appointmentsCache.set(cacheKey, {
           data,
           fetchedAt: Date.now(),
-        };
-        appointmentsRequestInFlight = null;
+        });
 
         setAppointmentsData(data);
       } catch (err) {
         setError(err instanceof Error ? err.message : "Unknown error");
-        setAppointmentsData([]);
+        if (shouldShowLoading) {
+          setAppointmentsData([]);
+        }
       } finally {
-        setLoading(false);
+        if (shouldShowLoading) {
+          setLoading(false);
+        }
       }
     };
 
-    loadAppointments();
+    void loadAppointments();
   }, [
     scope,
     authUserId,

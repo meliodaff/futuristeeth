@@ -12,9 +12,36 @@ interface PendingNote {
 
 interface PendingNotesProps {
   appointments?: PendingNote[];
+  loading?: boolean;
 }
 
-export default function PendingNotes({ appointments = [] }: PendingNotesProps) {
+function PendingNotesSkeleton() {
+  return (
+    <div className="animate-pulse rounded-lg border-2 border-amber-200 bg-amber-50 p-4 sm:p-5">
+      <div className="h-6 w-64 rounded bg-amber-200" />
+      <div className="mt-4 space-y-2">
+        {Array.from({ length: 3 }).map((_, index) => (
+          <div
+            key={index}
+            className="rounded-lg border border-amber-100 bg-white p-3"
+          >
+            <div className="h-4 w-40 rounded bg-slate-200" />
+            <div className="mt-2 h-3 w-52 rounded bg-slate-200" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default function PendingNotes({
+  appointments = [],
+  loading = false,
+}: PendingNotesProps) {
+  if (loading && appointments.length === 0) {
+    return <PendingNotesSkeleton />;
+  }
+
   if (!appointments || appointments.length === 0) return null;
 
   return (

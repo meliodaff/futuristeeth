@@ -17,12 +17,17 @@ type OutstandingBillRow = {
 
 const OUTSTANDING_BILLS_TTL_MS = 60_000;
 
-let outstandingBillsCache: {
-  data: OutstandingBillRow[];
-  fetchedAt: number;
-} | null = null;
-let outstandingBillsRequestInFlight: Promise<OutstandingBillRow[]> | null =
-  null;
+let outstandingBillsCache = new Map<
+  string,
+  {
+    data: OutstandingBillRow[];
+    fetchedAt: number;
+  }
+>();
+let outstandingBillsRequestInFlight = new Map<
+  string,
+  Promise<OutstandingBillRow[]>
+>();
 
 export default function OutstandingBillsSectionClient() {
   const [data, setData] = useState<OutstandingBillRow[]>([]);
@@ -30,48 +35,63 @@ export default function OutstandingBillsSectionClient() {
 
   useEffect(() => {
     const loadOutstandingBills = async () => {
-      setLoading(true);
+      const cacheKey = "home|outstanding-bills";
+      const cachedEntry = outstandingBillsCache.get(cacheKey);
+      const hasFreshCache =
+        !!cachedEntry &&
+        cachedEntry.fetchedAt + OUTSTANDING_BILLS_TTL_MS > Date.now();
+      const hasLoadedData = data.length > 0;
+      const shouldShowLoading = !hasLoadedData;
+
+      if (shouldShowLoading) {
+        setLoading(true);
+      }
 
       try {
-        // Check cache first
-        if (
-          outstandingBillsCache &&
-          outstandingBillsCache.fetchedAt + OUTSTANDING_BILLS_TTL_MS >
-            Date.now()
-        ) {
-          setData(outstandingBillsCache.data);
+        if (hasFreshCache && cachedEntry) {
+          setData(cachedEntry.data);
           setLoading(false);
           return;
         }
 
-        // Dedup in-flight requests
-        if (!outstandingBillsRequestInFlight) {
-          outstandingBillsRequestInFlight = fetch(
+        if (!outstandingBillsRequestInFlight.has(cacheKey)) {
+          const request = fetch(
             "/api/billing/outstanding-bills",
             {
               method: "GET",
               cache: "no-store",
             },
-          ).then(async (res) => {
+          ).then(async (res): Promise<OutstandingBillRow[]> => {
             if (!res.ok) throw new Error("Failed to fetch outstanding bills");
             return res.json();
           });
+
+          outstandingBillsRequestInFlight.set(cacheKey, request);
+          request.finally(() => {
+            outstandingBillsRequestInFlight.delete(cacheKey);
+          });
         }
 
-        const bills = await outstandingBillsRequestInFlight;
-        outstandingBillsCache = { data: bills, fetchedAt: Date.now() };
-        outstandingBillsRequestInFlight = null;
+        const bills = await outstandingBillsRequestInFlight.get(cacheKey)!;
+        outstandingBillsCache.set(cacheKey, {
+          data: bills,
+          fetchedAt: Date.now(),
+        });
 
         setData(bills);
       } catch (err) {
         console.error("Failed to load outstanding bills:", err);
-        setData([]);
+        if (shouldShowLoading) {
+          setData([]);
+        }
       } finally {
-        setLoading(false);
+        if (shouldShowLoading) {
+          setLoading(false);
+        }
       }
     };
 
-    loadOutstandingBills();
+    void loadOutstandingBills();
   }, []);
 
   return <OutstandingBills bills={data} loading={loading} />;

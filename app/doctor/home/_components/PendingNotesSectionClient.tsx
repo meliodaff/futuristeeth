@@ -12,9 +12,8 @@ type PendingNoteRow = {
 
 const PENDING_NOTES_TTL_MS = 60_000;
 
-let pendingNotesCache: { data: PendingNoteRow[]; fetchedAt: number } | null =
-  null;
-let pendingNotesRequestInFlight: Promise<PendingNoteRow[]> | null = null;
+let pendingNotesCache = new Map<string, { data: PendingNoteRow[]; fetchedAt: number }>();
+let pendingNotesRequestInFlight = new Map<string, Promise<PendingNoteRow[]>>();
 
 type Props = {
   clinicToday: string;
@@ -32,48 +31,66 @@ export default function PendingNotesSectionClient({
 
   useEffect(() => {
     const loadPendingNotes = async () => {
-      setLoading(true);
+      const cacheKey = [
+        clinicToday,
+        canViewAllDoctors ? "all" : "restricted",
+        doctorId || "none",
+      ].join("|");
+
+      const cachedEntry = pendingNotesCache.get(cacheKey);
+      const hasFreshCache =
+        !!cachedEntry &&
+        cachedEntry.fetchedAt + PENDING_NOTES_TTL_MS > Date.now();
+      const hasLoadedData = data.length > 0;
+      const shouldShowLoading = !hasLoadedData;
+
+      if (shouldShowLoading) {
+        setLoading(true);
+      }
 
       try {
-        // Check cache first
-        if (
-          pendingNotesCache &&
-          pendingNotesCache.fetchedAt + PENDING_NOTES_TTL_MS > Date.now()
-        ) {
-          setData(pendingNotesCache.data);
+        if (hasFreshCache && cachedEntry) {
+          setData(cachedEntry.data);
           setLoading(false);
           return;
         }
 
-        // Dedup in-flight requests
-        if (!pendingNotesRequestInFlight) {
-          pendingNotesRequestInFlight = fetch(
+        if (!pendingNotesRequestInFlight.has(cacheKey)) {
+          const request = fetch(
             "/api/appointments/pending-notes",
             {
               method: "GET",
               cache: "no-store",
             },
-          ).then(async (res) => {
+          ).then(async (res): Promise<PendingNoteRow[]> => {
             if (!res.ok) throw new Error("Failed to fetch pending notes");
             return res.json();
           });
+
+          pendingNotesRequestInFlight.set(cacheKey, request);
+          request.finally(() => {
+            pendingNotesRequestInFlight.delete(cacheKey);
+          });
         }
 
-        const notes = await pendingNotesRequestInFlight;
-        pendingNotesCache = { data: notes, fetchedAt: Date.now() };
-        pendingNotesRequestInFlight = null;
+        const notes = await pendingNotesRequestInFlight.get(cacheKey)!;
+        pendingNotesCache.set(cacheKey, { data: notes, fetchedAt: Date.now() });
 
         setData(notes);
       } catch (err) {
         console.error("Failed to load pending notes:", err);
-        setData([]);
+        if (shouldShowLoading) {
+          setData([]);
+        }
       } finally {
-        setLoading(false);
+        if (shouldShowLoading) {
+          setLoading(false);
+        }
       }
     };
 
-    loadPendingNotes();
-  }, []);
+    void loadPendingNotes();
+  }, [clinicToday, canViewAllDoctors, doctorId]);
 
-  return <PendingNotes appointments={data} />;
+  return <PendingNotes appointments={data} loading={loading} />;
 }
