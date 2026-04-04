@@ -357,7 +357,10 @@ export default function HomeClient({
           />
         </div>
 
-        <NextAppointmentCard appointment={nextAppointment || undefined} />
+        <NextAppointmentCard
+          appointment={nextAppointment || undefined}
+          loading={loading}
+        />
       </div>
 
       <OutstandingBillsSectionClient />

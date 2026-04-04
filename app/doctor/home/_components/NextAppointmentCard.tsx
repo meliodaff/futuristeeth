@@ -19,10 +19,25 @@ interface NextAppointmentProps {
     appointment_time?: string;
     duration_minutes?: number;
   };
+  loading?: boolean;
+}
+
+function NextAppointmentSkeleton() {
+  return (
+    <div className="animate-pulse rounded-xl border border-slate-200 bg-white p-4">
+      <div className="h-5 w-32 rounded bg-slate-200" />
+      <div className="mt-4 space-y-3">
+        <div className="h-4 w-40 rounded bg-slate-200" />
+        <div className="h-4 w-32 rounded bg-slate-200" />
+        <div className="h-4 w-24 rounded bg-slate-200" />
+      </div>
+    </div>
+  );
 }
 
 export default function NextAppointmentCard({
   appointment,
+  loading = false,
 }: NextAppointmentProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -264,6 +279,10 @@ export default function NextAppointmentCard({
     if (!appointment?.id) return;
     router.push(`/doctor/appointment?appointmentId=${appointment.id}`);
   };
+
+  if (loading) {
+    return <NextAppointmentSkeleton />;
+  }
 
   if (!appointment) {
     return (
