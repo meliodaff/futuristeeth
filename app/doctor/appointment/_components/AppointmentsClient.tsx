@@ -811,7 +811,10 @@ export default function AppointmentsClient({
                 setSelectedAppointment(target);
                 setShouldAutoOpenTreatment(false);
               }}
-              onAppointmentUpdated={(appointmentId: string, newStatus: string) => {
+              onAppointmentUpdated={(
+                appointmentId: string,
+                newStatus: string,
+              ) => {
                 const statusLabel = getStatusStyle(newStatus).label;
                 setPendingAppointments((prev) =>
                   newStatus === "pending"
@@ -824,7 +827,9 @@ export default function AppointmentsClient({
                             }
                           : apt,
                       )
-                    : prev.filter((apt) => apt.appointment_id !== appointmentId),
+                    : prev.filter(
+                        (apt) => apt.appointment_id !== appointmentId,
+                      ),
                 );
                 toast.success(`Appointment status changed to ${statusLabel}.`);
                 // Keep calendar list in sync when a pending item moves to a non-pending status.
@@ -853,7 +858,9 @@ export default function AppointmentsClient({
                 return prev.filter((item) => item.appointment_id !== targetId);
               }
 
-              const exists = prev.some((item) => item.appointment_id === targetId);
+              const exists = prev.some(
+                (item) => item.appointment_id === targetId,
+              );
               if (exists) {
                 return prev.map((item) =>
                   item.appointment_id === targetId
@@ -882,7 +889,9 @@ export default function AppointmentsClient({
                 return prev.filter((item) => item.appointment_id !== targetId);
               }
 
-              const exists = prev.some((item) => item.appointment_id === targetId);
+              const exists = prev.some(
+                (item) => item.appointment_id === targetId,
+              );
               if (exists) {
                 return prev.map((item) =>
                   item.appointment_id === targetId
@@ -939,7 +948,9 @@ export default function AppointmentsClient({
                 return prev.filter((item) => item.appointment_id !== targetId);
               }
 
-              const exists = prev.some((item) => item.appointment_id === targetId);
+              const exists = prev.some(
+                (item) => item.appointment_id === targetId,
+              );
               if (exists) {
                 return prev.map((item) =>
                   item.appointment_id === targetId

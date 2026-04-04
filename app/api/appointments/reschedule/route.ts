@@ -67,7 +67,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const effectiveDoctorId = requestedDoctorId || existingAppointment.doctor_id;
+    const effectiveDoctorId =
+      requestedDoctorId || existingAppointment.doctor_id;
 
     if (!effectiveDoctorId) {
       return NextResponse.json(

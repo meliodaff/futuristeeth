@@ -236,11 +236,7 @@ export default function RescheduleAppointmentModal({
         }
         setLoadingAvailability(false);
       });
-  }, [
-    appointment.appointment_id,
-    form.doctor_id,
-    form.appointment_date,
-  ]);
+  }, [appointment.appointment_id, form.doctor_id, form.appointment_date]);
 
   const appointmentDayName = form.appointment_date
     ? normalizeDay(
