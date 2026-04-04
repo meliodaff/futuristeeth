@@ -58,8 +58,19 @@ export default function Header({
     first_name?: string | null;
     last_name?: string | null;
   }) => {
+    const toTitleCase = (value?: string | null) =>
+      String(value || "")
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)
+        .map(
+          (word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase(),
+        )
+        .join(" ");
+
     const parts = [patient.first_name, patient.last_name]
       .filter(Boolean)
+      .map((part) => toTitleCase(part))
       .join(" ")
       .trim();
 

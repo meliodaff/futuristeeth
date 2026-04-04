@@ -218,12 +218,26 @@ const formatName = (entity: {
   full_name?: string | null;
   receptionist_name?: string | null;
 }) => {
-  if (entity.patient_name) return entity.patient_name;
-  if (entity.full_name) return entity.full_name;
-  if (entity.receptionist_name) return entity.receptionist_name;
+  const toTitleCase = (value?: string | null) =>
+    String(value || "")
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+      .join(" ");
+
+  const patientName = toTitleCase(entity.patient_name);
+  if (patientName) return patientName;
+
+  const fullName = toTitleCase(entity.full_name);
+  if (fullName) return fullName;
+
+  const receptionistName = toTitleCase(entity.receptionist_name);
+  if (receptionistName) return receptionistName;
 
   const combined = [entity.first_name, entity.middle_name, entity.last_name]
     .filter(Boolean)
+    .map((part) => toTitleCase(part))
     .join(" ")
     .trim();
 
