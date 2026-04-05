@@ -68,7 +68,7 @@ export async function sendOtpEmail(
                 box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
               }
               .header {
-                background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+                background: linear-gradient(135deg, #0d6b6b 0%, #14b8a6 100%);
                 color: white;
                 padding: 30px;
                 text-align: center;
@@ -92,16 +92,13 @@ export async function sendOtpEmail(
                 margin-bottom: 20px;
               }
               .otp-section {
-                background-color: #f0fdf4;
-                border: 2px solid #10b981;
-                border-radius: 8px;
                 padding: 25px;
                 text-align: center;
                 margin: 30px 0;
               }
               .otp-label {
                 font-size: 12px;
-                color: #059669;
+                color: black;
                 font-weight: 600;
                 text-transform: uppercase;
                 letter-spacing: 1px;
@@ -110,14 +107,16 @@ export async function sendOtpEmail(
               .otp-code {
                 font-size: 48px;
                 font-weight: bold;
-                color: #10b981;
+                color: black;
                 font-family: 'Courier New', monospace;
                 letter-spacing: 8px;
                 margin: 0;
+                padding: 15px;
+                display: inline-block;
               }
               .expiry {
                 font-size: 14px;
-                color: #666;
+                color: #333;
                 margin-top: 15px;
               }
               .instructions {
@@ -369,7 +368,7 @@ export async function sendPasswordResetEmail(
                 box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
               }
               .header {
-                background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+                background: linear-gradient(135deg, #0d6b6b 0%, #14b8a6 100%);
                 color: white;
                 padding: 30px;
                 text-align: center;
@@ -394,17 +393,18 @@ export async function sendPasswordResetEmail(
               }
               .reset-button {
                 display: inline-block;
-                background-color: #10b981;
-                color: white;
+                background-color: #14b8a6;
+                color: white !important;
                 padding: 14px 32px;
                 border-radius: 8px;
-                text-decoration: none;
+                text-decoration: none !important;
                 font-weight: 600;
                 margin: 30px 0;
                 text-align: center;
               }
               .reset-button:hover {
-                background-color: #059669;
+                background-color: #0d6b6b;
+                color: white !important;
               }
               .instructions {
                 background-color: #fef3c7;
@@ -443,7 +443,7 @@ export async function sendPasswordResetEmail(
               }
               .alt-link {
                 word-break: break-all;
-                color: #10b981;
+                color: #14b8a6;
                 font-size: 12px;
                 margin-top: 15px;
               }

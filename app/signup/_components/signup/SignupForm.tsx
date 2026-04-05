@@ -5,6 +5,7 @@ import {
   sendOtpEmailAction,
   verifyOtpAction,
   createPatientAccountAction,
+  signInAfterSignupAction,
 } from "@/app/actions/signup";
 import { getZipCodeByCity, getProvinceByCity } from "@/lib/data/philippines";
 
@@ -270,6 +271,13 @@ export default function SignupForm({ onSuccess, onStepChange }: SignupFormProps)
             ? "An account with this email already exists. Please log in instead."
             : `Failed to create account: ${createResult.error}`
         );
+        return;
+      }
+
+      // ✅ Sign in the user after account creation
+      const signInResult = await signInAfterSignupAction(formData.email, formData.password);
+      if (signInResult.error) {
+        setAccountError(`Account created but sign-in failed: ${signInResult.error}`);
         return;
       }
 

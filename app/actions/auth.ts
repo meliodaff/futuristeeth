@@ -201,6 +201,45 @@ export async function sendPasswordResetEmail(email: string) {
 }
 
 /**
+ * Check if a reset token is valid and unused
+ */
+export async function checkResetTokenValidity(
+  email: string,
+  token: string,
+) {
+  const supabase = await createServerSupabaseClient();
+
+  try {
+    // Check if token exists and is valid
+    const { data: tokenData, error: tokenError } = await supabase
+      .from("password_reset_tokens")
+      .select("*")
+      .eq("token", token)
+      .eq("email", email)
+      .single();
+
+    if (tokenError || !tokenData) {
+      return { valid: false, reason: "invalid" };
+    }
+
+    // Check if token has already been used
+    if (tokenData.used) {
+      return { valid: false, reason: "already_used" };
+    }
+
+    // Check if token has expired
+    if (new Date(tokenData.expires_at) < new Date()) {
+      return { valid: false, reason: "expired" };
+    }
+
+    return { valid: true };
+  } catch (error) {
+    console.error("Token validity check error:", error);
+    return { valid: false, reason: "error" };
+  }
+}
+
+/**
  * Reset password using admin client to directly update Supabase Auth
  */
 export async function resetPasswordWithToken(

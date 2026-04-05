@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import toast from "react-hot-toast";
 import { supabase } from "@/lib/supabase/client";
 import { createAppointment } from "@/app/actions/appointments";
 
@@ -17,10 +18,18 @@ import AppointmentSidebar from "./AppointmentSidebar";
 import AppointmentDetailModal from "./AppointmentDetailModal";
 import AddAppointmentModal from "./AddAppointmentModal";
 import AppointmentsSkeleton from "./AppointmentsSkeleton";
-import AllAppointmentsTable from "./AppointmentsTable";
+import AllAppointmentsTable from "./PendingAppointmentsTable";
 
 type CalendarView = "dayGridMonth" | "timeGridWeek" | "timeGridDay";
 type Breakpoint = "mobile" | "tablet" | "desktop";
+
+const APPOINTMENTS_CACHE_TTL_MS = 60_000;
+
+let appointmentsCache: { data: AppointmentView[]; fetchedAt: number } | null = null;
+let appointmentsRequestInFlight: Promise<AppointmentView[]> | null = null;
+
+let pendingAppointmentsCache: { data: AppointmentView[]; fetchedAt: number } | null = null;
+let pendingAppointmentsRequestInFlight: Promise<AppointmentView[]> | null = null;
 
 interface EnrichedAppointment {
   display_id: string;
@@ -42,6 +51,57 @@ interface EnrichedAppointment {
   doctors?: { user_id?: string; doctor_id?: string; first_name: string; last_name: string } | null;
   rescheduledBy?: string;
 }
+
+const fetchPendingAppointmentsFromSupabase = async (): Promise<AppointmentView[]> => {
+  const { data: rawData, error: err } = await supabase
+    .from("appointments")
+    .select(`
+      display_id, appointment_id, patient_id, doctor_id,
+      booked_by, rescheduled_by, rescheduled_at,
+      appointment_date, appointment_time, duration_minutes,
+      type, status, reason, receptionist_notes,
+      patients ( first_name, last_name, facebook_link )
+    `)
+    .eq("status", "pending")
+    .order("appointment_date", { ascending: true })
+    .order("appointment_time", { ascending: true });
+
+  const data = rawData as EnrichedAppointment[] | null;
+  if (err) throw err;
+  if (!data) return [];
+
+  const bookedByIds = [...new Set(data.filter(a => a.booked_by && !a.receptionists && !a.doctors).map(a => a.booked_by))];
+  const doctorIds = [...new Set(data.filter(a => a.doctor_id && !a.doctors).map(a => a.doctor_id))];
+  const rescheduledByIds = [...new Set(data.filter(a => a.rescheduled_by && !a.rescheduledBy).map(a => a.rescheduled_by))];
+  const receptionistIds = [...new Set(data.filter(a => a.booked_by && !a.receptionists).map(a => a.booked_by))];
+
+  const [bookedByReceptionists, bookedByDoctors, doctors, rescheduledDoctors, rescheduledReceptionists, legacyReceptionists] = await Promise.all([
+    bookedByIds.length > 0 ? supabase.from("receptionists").select("receptionist_id, first_name, last_name").in("receptionist_id", bookedByIds).then(r => r.data) : Promise.resolve([]),
+    bookedByIds.length > 0 ? supabase.from("doctors").select("user_id, first_name, last_name").in("user_id", bookedByIds).then(r => r.data) : Promise.resolve([]),
+    doctorIds.length > 0 ? supabase.from("doctors").select("doctor_id, first_name, last_name").in("doctor_id", doctorIds).then(r => r.data) : Promise.resolve([]),
+    rescheduledByIds.length > 0 ? supabase.from("doctors").select("user_id, first_name, last_name").in("user_id", rescheduledByIds).then(r => r.data) : Promise.resolve([]),
+    rescheduledByIds.length > 0 ? supabase.from("receptionists").select("user_id, first_name, last_name").in("user_id", rescheduledByIds).then(r => r.data) : Promise.resolve([]),
+    receptionistIds.length > 0 ? supabase.from("receptionists").select("receptionist_id, first_name, last_name").in("receptionist_id", receptionistIds).then(r => r.data) : Promise.resolve([]),
+  ]);
+
+  data.forEach((apt) => {
+    if (apt.booked_by && !apt.receptionists && !apt.doctors) {
+      const r = (bookedByReceptionists || []).find((r: any) => r.receptionist_id === apt.booked_by);
+      if (r) apt.receptionists = r;
+      else { const d = (bookedByDoctors || []).find((d: any) => d.user_id === apt.booked_by); if (d) apt.doctors = d; }
+    }
+  });
+
+  const doctorMap = new Map((doctors || []).map((d: any) => [d.doctor_id, d]));
+  data.forEach((apt) => { if (apt.doctor_id && !apt.doctors && doctorMap.has(apt.doctor_id)) apt.doctors = doctorMap.get(apt.doctor_id); });
+
+  const reschedulerMap = new Map();
+  (rescheduledDoctors || []).forEach((d: any) => reschedulerMap.set(d.user_id, d));
+  (rescheduledReceptionists || []).forEach((r: any) => reschedulerMap.set(r.user_id, r));
+  data.forEach((apt) => { if (apt.rescheduled_by && reschedulerMap.has(apt.rescheduled_by)) { const p = reschedulerMap.get(apt.rescheduled_by); apt.rescheduledBy = `${p.first_name} ${p.last_name}`.trim(); } });
+
+  return data.map(toViewAppointment);
+};
 
 function useBreakpoint(): Breakpoint | null {
   const [bp, setBp] = useState<Breakpoint | null>(null);
@@ -68,7 +128,9 @@ export default function AppointmentsClient({
   const breakpoint = useBreakpoint();
 
   const [appointments, setAppointments] = useState<AppointmentView[]>([]);
+  const [pendingAppointments, setPendingAppointments] = useState<AppointmentView[]>([]);
   const [loading, setLoading] = useState(true);
+  const [pendingLoading, setPendingLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [currentView, setCurrentView] = useState<CalendarView>("dayGridMonth");
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
@@ -81,7 +143,23 @@ export default function AppointmentsClient({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState(false);
 
-  const loadAppointments = async () => {
+  const loadAppointments = async ({
+    forceRefresh = false,
+  }: {
+    forceRefresh?: boolean;
+  } = {}) => {
+    const now = Date.now();
+    const hasFreshCache =
+      !forceRefresh &&
+      appointmentsCache &&
+      now - appointmentsCache.fetchedAt < APPOINTMENTS_CACHE_TTL_MS;
+
+    if (hasFreshCache && appointmentsCache) {
+      setAppointments(appointmentsCache.data);
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     setError(null);
     const { data: rawData, error: err } = await supabase
@@ -153,12 +231,37 @@ export default function AppointmentsClient({
         }
       });
 
-      setAppointments(data.map(toViewAppointment));
+      const viewAppointments = data.map(toViewAppointment);
+      appointmentsCache = {
+        data: viewAppointments,
+        fetchedAt: Date.now(),
+      };
+      setAppointments(viewAppointments);
     }
     setLoading(false);
   };
 
-  useEffect(() => { loadAppointments(); }, []);
+  const loadPendingAppointments = async ({ forceRefresh = false }: { forceRefresh?: boolean } = {}) => {
+    const now = Date.now();
+    const hasFreshCache = !forceRefresh && pendingAppointmentsCache && now - pendingAppointmentsCache.fetchedAt < APPOINTMENTS_CACHE_TTL_MS;
+    if (hasFreshCache && pendingAppointmentsCache) { setPendingAppointments(pendingAppointmentsCache.data); setPendingLoading(false); return; }
+
+    setPendingLoading(true);
+    try {
+      if (!pendingAppointmentsRequestInFlight) pendingAppointmentsRequestInFlight = fetchPendingAppointmentsFromSupabase();
+      const freshPendingAppointments = await pendingAppointmentsRequestInFlight;
+      pendingAppointmentsCache = { data: freshPendingAppointments, fetchedAt: Date.now() };
+      setPendingAppointments(freshPendingAppointments);
+    } catch (err) {
+      console.error("Pending appointments query error:", err);
+      setPendingAppointments([]);
+    } finally {
+      pendingAppointmentsRequestInFlight = null;
+      setPendingLoading(false);
+    }
+  };
+
+  useEffect(() => { loadAppointments(); loadPendingAppointments(); }, []);
 
   useEffect(() => {
     if (!initialAppointmentId || loading || appointments.length === 0) return;
@@ -171,6 +274,8 @@ export default function AppointmentsClient({
     const now = new Date();
     return appointments.filter(a => new Date(a.time) >= now && a.status?.toLowerCase() !== "cancelled").slice(0, 8);
   }, [appointments, selectedDate]);
+
+  const pendingAppointmentsCount = useMemo(() => pendingAppointments.length, [pendingAppointments]);
 
   const openAddModal = (dateStr?: string) => {
     setSaveError(null);
@@ -202,11 +307,12 @@ export default function AppointmentsClient({
       receptionist_notes: form.receptionist_notes.trim() || null,
     });
 
-    if (result.error) { setSaveError(result.error); setSaving(false); return; }
+    if (result.error) { setSaveError(result.error); toast.error(result.error); setSaving(false); return; }
 
     setSaveSuccess(true);
+    toast.success("Appointment added successfully.");
     setSaving(false);
-    await loadAppointments();
+    await loadAppointments({ forceRefresh: true });
     setTimeout(() => { setShowAddModal(false); setSaveSuccess(false); }, 1200);
   };
 
@@ -232,8 +338,12 @@ export default function AppointmentsClient({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl sm:text-2xl md:text-3xl font-bold">Appointments</h1>
-        <p className="text-xs sm:text-sm mt-0.5">Manage patient appointments</p>
+        <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-slate-900">
+          Appointments
+        </h1>
+        <p className="text-xs sm:text-sm  mt-0.5 text-slate-600">
+          Manage your patient appointments
+        </p>
       </div>
 
       {error && (
@@ -249,9 +359,14 @@ export default function AppointmentsClient({
         </button>
         <button
           onClick={() => setViewMode("table")}
-          className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${viewMode === "table" ? "border-blue-600 text-blue-600" : "border-transparent text-slate-600 hover:text-slate-900"}`}
+          className={`relative px-4 py-2 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 ${viewMode === "table" ? "border-blue-600 text-blue-600" : "border-transparent text-slate-600 hover:text-slate-900"}`}
         >
           Pending Appointments
+          {pendingAppointmentsCount > 0 && (
+            <span className="bg-red-500 text-white text-xs font-bold rounded-full w-6 h-6 flex items-center justify-center absolute -top-2 -right-2">
+              {pendingAppointmentsCount}
+            </span>
+          )}
         </button>
       </div>
 
@@ -283,16 +398,23 @@ export default function AppointmentsClient({
 
           {viewMode === "table" && (
             <AllAppointmentsTable
-              appointments={appointments}
-              onAppointmentUpdated={(appointmentId, newStatus) => {
-                setAppointments(prev =>
-                  prev.map(apt =>
-                    apt.appointment_id === appointmentId
-                      ? { ...apt, status: newStatus, statusLabel: getStatusStyle(newStatus).label }
-                      : apt
-                  )
+              appointments={pendingAppointments}
+              onEditAppointment={(appointmentId: string) => {
+                const target = pendingAppointments.find(apt => apt.appointment_id === appointmentId);
+                if (!target) return;
+                setViewMode("calendar");
+                setSelectedAppointment(target);
+              }}
+              onAppointmentUpdated={(appointmentId: string, newStatus: string) => {
+                const statusLabel = getStatusStyle(newStatus).label;
+                setPendingAppointments((prev) =>
+                  newStatus === "pending"
+                    ? prev.map((apt) => apt.appointment_id === appointmentId ? { ...apt, status: newStatus, statusLabel } : apt)
+                    : prev.filter((apt) => apt.appointment_id !== appointmentId)
                 );
-                loadAppointments();
+                toast.success(`Appointment status changed to ${statusLabel}.`);
+                if (newStatus !== "pending") loadAppointments({ forceRefresh: true });
+                loadPendingAppointments({ forceRefresh: true });
               }}
             />
           )}
@@ -303,27 +425,27 @@ export default function AppointmentsClient({
         <AppointmentDetailModal
           appointment={selectedAppointment}
           onStatusUpdated={(status) => {
-            setAppointments(prev =>
-              prev.map(item =>
-                item.appointment_id === selectedAppointment.appointment_id
-                  ? { ...item, status, statusLabel: getStatusStyle(status).label }
-                  : item
-              )
-            );
-            setSelectedAppointment(prev =>
-              prev ? { ...prev, status, statusLabel: getStatusStyle(status).label } : prev
-            );
+            const targetId = selectedAppointment.appointment_id;
+            const statusLabel = getStatusStyle(status).label;
+            setAppointments((prev) => {
+              if (status === "pending") return prev.filter((item) => item.appointment_id !== targetId);
+              const exists = prev.some((item) => item.appointment_id === targetId);
+              if (exists) return prev.map((item) => item.appointment_id === targetId ? { ...item, status, statusLabel } : item);
+              return [...prev, { ...selectedAppointment, status, statusLabel }];
+            });
+            setPendingAppointments((prev) => {
+              if (status !== "pending") return prev.filter((item) => item.appointment_id !== targetId);
+              const exists = prev.some((item) => item.appointment_id === targetId);
+              if (exists) return prev.map((item) => item.appointment_id === targetId ? { ...item, status, statusLabel } : item);
+              return [...prev, { ...selectedAppointment, status, statusLabel }];
+            });
+            toast.success(`Status changed to ${statusLabel}.`);
           }}
           onRescheduled={(updated) => {
-            setAppointments(prev =>
-              prev.map(item =>
-                item.appointment_id === selectedAppointment.appointment_id
-                  ? { ...item, ...updated }
-                  : item
-              )
-            );
+            setAppointments(prev => prev.map(item => item.appointment_id === selectedAppointment.appointment_id ? { ...item, ...updated } : item));
             setSelectedAppointment(prev => prev ? { ...prev, ...updated } : prev);
-            loadAppointments();
+            loadAppointments({ forceRefresh: true });
+            loadPendingAppointments({ forceRefresh: true });
             setTimeout(() => setSelectedAppointment(null), 1500);
           }}
           onClose={() => setSelectedAppointment(null)}
