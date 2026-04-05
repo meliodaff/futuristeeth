@@ -40,7 +40,7 @@ export default function AppointmentCalendar({ appointments, currentView, loading
   const calendarEvents = useMemo(() =>
     appointments.map((apt) => {
       const style = STATUS_STYLES[apt.status?.toLowerCase()] ?? STATUS_STYLES["pending"];
-      return { id: apt.id, title: apt.patient, start: apt.time, backgroundColor: style.event + "22", borderColor: style.event, textColor: style.event };
+      return { id: apt.id, title: apt.patient, start: apt.time, backgroundColor: style.event + "22", borderColor: style.event, textColor: "#0f172a" };
     }), [appointments]);
 
   return (
@@ -80,9 +80,9 @@ export default function AppointmentCalendar({ appointments, currentView, loading
           ${selectedDate?`.fc-day[data-date="${selectedDate}"]{background-color:#dbeafe!important}.fc-day[data-date="${selectedDate}"] .fc-daygrid-day-frame{background-color:#dbeafe!important}`:""}
           .fc .fc-daygrid-day-frame{min-height:100px}
           .fc .fc-daygrid-event{border-radius:5px!important;padding:0!important;margin:0 4px 3px 4px!important;cursor:pointer}
-          .fc .fc-event-main{display:flex!important;align-items:center!important;gap:5px!important;padding:3px 7px!important;overflow:hidden!important}
-          .fc .fc-event-time{font-size:11px!important;font-weight:700!important;white-space:nowrap!important;flex-shrink:0!important;color:inherit!important}
-          .fc .fc-event-title{font-size:11px!important;font-weight:600!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;flex:1!important;min-width:0!important;color:inherit!important}
+          .fc .fc-event-main{display:flex!important;align-items:center!important;gap:5px!important;padding:3px 7px!important;overflow:hidden!important;color:#000!important}
+          .fc .fc-event-time{font-size:11px!important;font-weight:700!important;white-space:nowrap!important;flex-shrink:0!important;color:#000!important}
+          .fc .fc-event-title{font-size:11px!important;font-weight:600!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;flex:1!important;min-width:0!important;color:#000!important}
           .fc .fc-timegrid-event{border-radius:5px!important;cursor:pointer}
           .fc .fc-timegrid-slot-label-cushion{font-size:11px;color:#9ca3af}
         `}</style>
