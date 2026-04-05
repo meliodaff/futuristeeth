@@ -1098,7 +1098,7 @@ export default function InvoiceTableClient({
   return (
     <div className="space-y-4">
       {/* Filters */}
-      <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
         {/* Search */}
         <div className="relative w-full sm:w-80">
           <IoSearch className="absolute left-3 top-3 text-gray-400 text-lg" />
@@ -1132,23 +1132,25 @@ export default function InvoiceTableClient({
           className="px-4 py-2 border border-gray-300 rounded-lg bg-white text-black focus:outline-none focus:ring-2 focus:ring-gray-400"
         />
 
-        <button
-          type="button"
-          onClick={() => void handlePrintBulkInvoices("page")}
-          disabled={isBulkPrinting || paginatedInvoices.length === 0}
-          className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {isBulkPrinting ? "Preparing..." : "Print Page"}
-        </button>
+        <div className="ml-auto flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => void handlePrintBulkInvoices("page")}
+            disabled={isBulkPrinting || paginatedInvoices.length === 0}
+            className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {isBulkPrinting ? "Preparing..." : "Print Page"}
+          </button>
 
-        <button
-          type="button"
-          onClick={() => void handlePrintBulkInvoices("month")}
-          disabled={isBulkPrinting || !monthFilter || !hasDataForSelectedMonth}
-          className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {isBulkPrinting ? "Preparing..." : "Print Month"}
-        </button>
+          <button
+            type="button"
+            onClick={() => void handlePrintBulkInvoices("month")}
+            disabled={isBulkPrinting || !monthFilter || !hasDataForSelectedMonth}
+            className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {isBulkPrinting ? "Preparing..." : "Print Month"}
+          </button>
+        </div>
       </div>
 
       {/* Table */}
