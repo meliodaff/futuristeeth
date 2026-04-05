@@ -1,4 +1,20 @@
+"use client";
+
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+
 export default function SuccessStep() {
+  const router = useRouter();
+
+  useEffect(() => {
+    // Redirect to patient dashboard after 2 seconds
+    const redirectTimer = setTimeout(() => {
+      router.push("/patient/home");
+    }, 2000);
+
+    return () => clearTimeout(redirectTimer);
+  }, [router]);
+
   return (
     <div className="text-center space-y-4">
       <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mx-auto">
