@@ -2,7 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { resetPasswordWithToken, checkResetTokenValidity } from "@/app/actions/auth";
+import {
+  resetPasswordWithToken,
+  checkResetTokenValidity,
+} from "@/app/actions/auth";
 import { IoEye, IoEyeOff } from "react-icons/io5";
 import LeftPartBranding from "@/app/_components/LeftPartBranding";
 import PasswordValidation from "@/app/signup/_components/signup/PasswordValidation";
@@ -26,7 +29,7 @@ export default function ResetPasswordForm() {
     const checkToken = async () => {
       setIsCheckingToken(true);
 
-      if (!token || !email) {
+      if (!token) {
         setError("Invalid or expired reset link");
         setErrorDetails(
           "The reset link may have expired or is invalid. Please request a new password reset.",
@@ -36,7 +39,7 @@ export default function ResetPasswordForm() {
       }
 
       // Check if token is valid and unused
-      const validity = await checkResetTokenValidity(email, token);
+      const validity = await checkResetTokenValidity(email || "", token);
 
       if (!validity.valid) {
         if (validity.reason === "already_used") {
@@ -107,7 +110,7 @@ export default function ResetPasswordForm() {
         return;
       }
 
-      if (!token || !email) {
+      if (!token) {
         setError("Invalid reset link");
         setErrorDetails(
           "The reset link may have expired. Please request a new password reset.",
@@ -117,7 +120,7 @@ export default function ResetPasswordForm() {
 
       setIsLoading(true);
 
-      const result = await resetPasswordWithToken(email, token, password);
+      const result = await resetPasswordWithToken(email || "", token, password);
 
       if (result.error) {
         setError("Unable to reset password");
@@ -141,7 +144,7 @@ export default function ResetPasswordForm() {
     }
   };
 
-  if (error && (!token || !email)) {
+  if (error && !token) {
     return (
       <div className="min-h-screen bg-white flex">
         <div className="hidden lg:flex lg:w-1/2 bg-linear-to-br from-emerald-50 to-green-50 flex-col justify-center items-center p-12 text-center">
@@ -258,9 +261,13 @@ export default function ResetPasswordForm() {
                     />
                   </svg>
                   <div className="flex-1">
-                    <p className="text-red-800 font-semibold text-sm">{error}</p>
+                    <p className="text-red-800 font-semibold text-sm">
+                      {error}
+                    </p>
                     {errorDetails && (
-                      <p className="text-red-700 text-sm mt-1">{errorDetails}</p>
+                      <p className="text-red-700 text-sm mt-1">
+                        {errorDetails}
+                      </p>
                     )}
                   </div>
                 </div>

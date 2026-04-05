@@ -160,7 +160,6 @@ export async function sendPasswordResetEmail(email: string) {
     // Generate reset token
     const token = randomBytes(32).toString("hex");
     const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
-
     // Store token in password_reset_tokens table
     const { error: tokenError } = await supabase
       .from("password_reset_tokens")
@@ -203,19 +202,17 @@ export async function sendPasswordResetEmail(email: string) {
 /**
  * Check if a reset token is valid and unused
  */
-export async function checkResetTokenValidity(
-  email: string,
-  token: string,
-) {
+export async function checkResetTokenValidity(email: string, token: string) {
   const supabase = await createServerSupabaseClient();
 
   try {
+    const normalizedToken = token.trim();
+
     // Check if token exists and is valid
     const { data: tokenData, error: tokenError } = await supabase
       .from("password_reset_tokens")
       .select("*")
-      .eq("token", token)
-      .eq("email", email)
+      .eq("token", normalizedToken)
       .single();
 
     if (tokenError || !tokenData) {
@@ -251,17 +248,21 @@ export async function resetPasswordWithToken(
   const adminSupabase = createAdminSupabaseClient();
 
   try {
+    const normalizedToken = token.trim();
+
     // 1. Verify reset token validity
     const { data: tokenData, error: tokenError } = await supabase
       .from("password_reset_tokens")
       .select("*")
-      .eq("token", token)
-      .eq("email", email)
+      .eq("token", normalizedToken)
       .eq("used", false)
-      .gt("expires_at", new Date().toISOString())
       .single();
 
     if (tokenError || !tokenData) {
+      return { error: "Invalid or expired reset token" };
+    }
+
+    if (new Date(tokenData.expires_at) < new Date()) {
       return { error: "Invalid or expired reset token" };
     }
 
@@ -274,7 +275,12 @@ export async function resetPasswordWithToken(
       return { error: "Failed to find user account" };
     }
 
-    const authUser = listData.users.find((u) => u.email === email);
+    const tokenEmail = String(tokenData.email || "")
+      .trim()
+      .toLowerCase();
+    const authUser = listData.users.find(
+      (u) => (u.email || "").trim().toLowerCase() === tokenEmail,
+    );
     if (!authUser) {
       return { error: "User not found" };
     }
