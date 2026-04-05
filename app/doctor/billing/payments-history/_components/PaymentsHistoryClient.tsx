@@ -1,7 +1,11 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
-import { IoSearch } from "react-icons/io5";
+import React, { useEffect, useMemo, useState } from "react";
+import { IoPrintOutline, IoSearch } from "react-icons/io5";
+import {
+  buildFuturisTeethPrintHeaderHtml,
+  getFuturisTeethLogoUrl,
+} from "@/lib/printing/companyHeader";
 
 interface PaymentRecord {
   payment_id: string;
@@ -24,6 +28,8 @@ interface PaymentRecord {
 interface PaymentsHistoryClientProps {
   payments: PaymentRecord[];
 }
+
+const PAGE_SIZE = 10;
 
 const formatAmount = (amount: number | null | undefined) => {
   const validAmount = typeof amount === "number" && !isNaN(amount) ? amount : 0;
@@ -55,6 +61,38 @@ const formatDate = (dateString: string | null | undefined) => {
   }
 };
 
+const getYearMonthValue = (dateString?: string | null) => {
+  if (!dateString) return "";
+
+  if (/^\d{4}-\d{2}-\d{2}/.test(dateString)) {
+    return dateString.slice(0, 7);
+  }
+
+  const parsed = new Date(dateString);
+  if (Number.isNaN(parsed.getTime())) return "";
+
+  return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, "0")}`;
+};
+
+const escapeHtml = (value: unknown) =>
+  String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/\"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+
+const formatPersonName = (value?: string | null) => {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+
+  return raw
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+    .join(" ");
+};
+
 const PAYMENT_METHODS = [
   "cash",
   "credit_card",
@@ -80,7 +118,14 @@ export default function PaymentsHistoryClient({
 }: PaymentsHistoryClientProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [methodFilter, setMethodFilter] = useState("all");
+  const [monthFilter, setMonthFilter] = useState("");
   const [sortBy, setSortBy] = useState("date");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [isBulkPrinting, setIsBulkPrinting] = useState(false);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, methodFilter, monthFilter, sortBy, payments.length]);
 
   const filteredAndSortedPayments = useMemo(() => {
     if (!Array.isArray(payments) || payments.length === 0) {
@@ -127,6 +172,13 @@ export default function PaymentsHistoryClient({
       });
     }
 
+    if (monthFilter) {
+      filtered = filtered.filter((payment) => {
+        const paymentMonth = getYearMonthValue(payment.paid_at);
+        return paymentMonth === monthFilter;
+      });
+    }
+
     // Sorting
     filtered.sort((a, b) => {
       if (sortBy === "date") {
@@ -156,12 +208,181 @@ export default function PaymentsHistoryClient({
     });
 
     return filtered;
-  }, [payments, searchTerm, methodFilter, sortBy]);
+  }, [payments, searchTerm, methodFilter, monthFilter, sortBy]);
+
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredAndSortedPayments.length / PAGE_SIZE),
+  );
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+  const safeStartIndex = (safeCurrentPage - 1) * PAGE_SIZE;
+  const safeEndIndex = safeStartIndex + PAGE_SIZE;
+
+  const paginatedPayments = useMemo(() => {
+    const start = (safeCurrentPage - 1) * PAGE_SIZE;
+    return filteredAndSortedPayments.slice(start, start + PAGE_SIZE);
+  }, [filteredAndSortedPayments, safeCurrentPage]);
+
+  const hasDataForSelectedMonth = monthFilter
+    ? payments.some((payment) => getYearMonthValue(payment.paid_at) === monthFilter)
+    : false;
+
+  const buildPaymentSectionHtml = (
+    payment: PaymentRecord,
+    options?: {
+      keepTogether?: boolean;
+      showDivider?: boolean;
+    },
+  ) => {
+    const keepTogether = options?.keepTogether ?? true;
+    const showDivider = options?.showDivider ?? true;
+    const paymentId = String(payment.display_id || payment.payment_id || "-");
+    const patientName =
+      payment.patients
+        ? [
+            formatPersonName(payment.patients.first_name),
+            formatPersonName(payment.patients.last_name),
+          ]
+            .filter(Boolean)
+            .join(" ")
+        : "N/A";
+    const billId = String(payment.bills?.display_id || "N/A");
+    const dueDate = formatDate(payment.bills?.due_date);
+    const paidDate = formatDate(payment.paid_at);
+
+    return `<section style="margin-bottom:16px;padding-bottom:12px;${showDivider ? "border-bottom:1px dashed #d1d5db;" : ""}${keepTogether ? "page-break-inside:avoid;" : ""}">
+      <h2 style="margin:0 0 8px 0;font-size:16px;line-height:1.2;">Payment ${escapeHtml(paymentId)}</h2>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 16px;margin-bottom:8px;font-size:12px;">
+        <div><strong>Patient:</strong> ${escapeHtml(patientName)}</div>
+        <div><strong>Bill:</strong> ${escapeHtml(billId)}</div>
+        <div><strong>Paid Date:</strong> ${escapeHtml(paidDate)}</div>
+        <div><strong>Due Date:</strong> ${escapeHtml(dueDate)}</div>
+        <div><strong>Method:</strong> ${escapeHtml(prettifyPaymentMethod(payment.payment_method))}</div>
+        <div><strong>Reference:</strong> ${escapeHtml(payment.reference_no || "-")}</div>
+      </div>
+      <div style="border:1px solid #d1d5db;border-radius:7px;padding:8px;max-width:220px;">
+        <p style="margin:0;font-size:10px;color:#6b7280;text-transform:uppercase;">Amount</p>
+        <p style="margin:3px 0 0;font-weight:700;font-size:13px;">${escapeHtml(formatAmount(payment.amount))}</p>
+      </div>
+      ${payment.notes ? `<div style="margin-top:8px;font-size:11px;color:#374151;"><strong>Notes:</strong> ${escapeHtml(payment.notes)}</div>` : ""}
+    </section>`;
+  };
+
+  const fetchPaymentsForPrint = async (scope: "page" | "month") => {
+    if (scope === "month" && !monthFilter) {
+      throw new Error("Select a month first.");
+    }
+
+    if (scope === "page") {
+      return paginatedPayments;
+    }
+
+    return filteredAndSortedPayments.filter(
+      (payment) => getYearMonthValue(payment.paid_at) === monthFilter,
+    );
+  };
+
+  const handlePrintPayments = async (scope: "page" | "month") => {
+    try {
+      const sourcePayments = await fetchPaymentsForPrint(scope);
+
+      if (sourcePayments.length === 0) {
+        throw new Error("No payments available for the selected print scope.");
+      }
+
+      const printWindow = window.open("", "_blank", "width=1100,height=820");
+      if (!printWindow) {
+        throw new Error("Please allow pop-ups to print payments.");
+      }
+
+      setIsBulkPrinting(true);
+
+      printWindow.document.open();
+      printWindow.document.write(
+        '<html><body style="font-family:Arial,sans-serif;padding:24px;">Preparing payments for print...</body></html>',
+      );
+      printWindow.document.close();
+
+      const logoUrl = getFuturisTeethLogoUrl(window.location.origin);
+      const companyHeader = buildFuturisTeethPrintHeaderHtml(
+        logoUrl,
+        "Billing and Payments",
+      );
+
+      const sortedForPrint = [...sourcePayments].sort((left, right) => {
+        const leftTime = left.paid_at ? new Date(left.paid_at).getTime() : 0;
+        const rightTime = right.paid_at ? new Date(right.paid_at).getTime() : 0;
+
+        if (leftTime !== rightTime) {
+          return leftTime - rightTime;
+        }
+
+        return String(left.display_id || left.payment_id || "").localeCompare(
+          String(right.display_id || right.payment_id || ""),
+          undefined,
+          { numeric: true, sensitivity: "base" },
+        );
+      });
+
+      const sections = sortedForPrint
+        .map((payment) => buildPaymentSectionHtml(payment, { keepTogether: false }))
+        .join("");
+
+      const titleLabel =
+        scope === "month" ? `Payments - ${monthFilter}` : `Payments - Page ${safeCurrentPage}`;
+      const generatedAt = new Date().toLocaleString("en-US", {
+        year: "numeric",
+        month: "short",
+        day: "2-digit",
+        hour: "numeric",
+        minute: "2-digit",
+      });
+
+      const html = `<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>${escapeHtml(titleLabel)}</title>
+    <style>
+      body { font-family: Arial, sans-serif; color: #111827; margin: 24px; }
+      h1 { margin: 0 0 4px; font-size: 24px; }
+      .muted { color: #6b7280; font-size: 12px; margin-bottom: 12px; }
+      @media print { body { margin: 10mm; } }
+    </style>
+  </head>
+  <body>
+    ${companyHeader}
+    <h1>${escapeHtml(titleLabel)}</h1>
+    <p class="muted">Generated from FuturisTeeth Payments History on ${escapeHtml(generatedAt)}</p>
+    ${sections}
+  </body>
+</html>`;
+
+      printWindow.document.open();
+      printWindow.document.write(html);
+      printWindow.document.close();
+      printWindow.focus();
+
+      window.setTimeout(() => {
+        printWindow.print();
+      }, 180);
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : "Failed to print payments.");
+    } finally {
+      setIsBulkPrinting(false);
+    }
+  };
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
 
   return (
     <div className="space-y-4">
       {/* Filters */}
-      <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center">
+      <div className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center">
         {/* Search */}
         <div className="relative w-full sm:w-80">
           <IoSearch className="absolute left-3 top-3 text-gray-400 text-lg" />
@@ -188,6 +409,13 @@ export default function PaymentsHistoryClient({
           ))}
         </select>
 
+        <input
+          type="month"
+          value={monthFilter}
+          onChange={(e) => setMonthFilter(e.target.value)}
+          className="px-4 py-2 border border-gray-300 rounded-lg bg-white text-black focus:outline-none focus:ring-2 focus:ring-gray-400"
+        />
+
         {/* Sort */}
         <select
           value={sortBy}
@@ -198,6 +426,26 @@ export default function PaymentsHistoryClient({
           <option value="amount">Sort by Amount</option>
           <option value="patient">Sort by Patient</option>
         </select>
+
+        <div className="ml-auto flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => void handlePrintPayments("page")}
+            disabled={isBulkPrinting || paginatedPayments.length === 0}
+            className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {isBulkPrinting ? "Preparing..." : "Print Page"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handlePrintPayments("month")}
+            disabled={isBulkPrinting || !monthFilter || !hasDataForSelectedMonth}
+            className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {isBulkPrinting ? "Preparing..." : "Print Month"}
+          </button>
+        </div>
       </div>
 
       {/* Table */}
@@ -233,8 +481,8 @@ export default function PaymentsHistoryClient({
               </tr>
             </thead>
             <tbody>
-              {filteredAndSortedPayments.length > 0 ? (
-                filteredAndSortedPayments.map((payment) => {
+              {paginatedPayments.length > 0 ? (
+                paginatedPayments.map((payment) => {
                   if (!payment || !payment.payment_id) {
                     return null;
                   }
@@ -289,16 +537,52 @@ export default function PaymentsHistoryClient({
         </div>
       </div>
 
-      {/* Results Count */}
-      <div className="text-sm text-gray-600">
-        {payments.length === 0 ? (
-          <span>No payments in the system</span>
-        ) : (
-          <span>
-            Showing {filteredAndSortedPayments.length} of {payments.length}{" "}
-            {payments.length === 1 ? "payment" : "payments"}
-          </span>
-        )}
+      <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
+        <div className="text-xs text-slate-600">
+          {filteredAndSortedPayments.length === 0
+            ? "Showing 0 of 0"
+            : `Showing ${safeStartIndex + 1}-${Math.min(safeEndIndex, filteredAndSortedPayments.length)} of ${filteredAndSortedPayments.length}`}
+        </div>
+
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setCurrentPage(1)}
+            disabled={safeCurrentPage === 1}
+            className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            First
+          </button>
+          <button
+            type="button"
+            onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
+            disabled={safeCurrentPage === 1}
+            className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Previous
+          </button>
+          <div className="flex items-center gap-1">
+            <span className="text-xs text-slate-600">
+              Page {safeCurrentPage} of {totalPages}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))}
+            disabled={safeCurrentPage === totalPages}
+            className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Next
+          </button>
+          <button
+            type="button"
+            onClick={() => setCurrentPage(totalPages)}
+            disabled={safeCurrentPage === totalPages}
+            className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Last
+          </button>
+        </div>
       </div>
     </div>
   );
