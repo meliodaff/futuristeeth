@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { resetPasswordWithToken } from "@/app/actions/auth";
 import { IoEye, IoEyeOff } from "react-icons/io5";
 import LeftPartBranding from "@/app/_components/LeftPartBranding";
+import PasswordValidation from "@/app/signup/_components/signup/PasswordValidation";
 
 export default function ResetPasswordForm() {
   const [password, setPassword] = useState("");
@@ -254,33 +255,7 @@ export default function ResetPasswordForm() {
                 </div>
               </div>
 
-              <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
-                <p className="text-xs font-medium text-blue-900 mb-2">
-                  Password requirements:
-                </p>
-                <ul className="text-xs text-blue-800 space-y-1">
-                  <li
-                    className={password.length >= 8 ? "text-emerald-700" : ""}
-                  >
-                    ✓ At least 8 characters
-                  </li>
-                  <li
-                    className={/[A-Z]/.test(password) ? "text-emerald-700" : ""}
-                  >
-                    ✓ One uppercase letter (A-Z)
-                  </li>
-                  <li
-                    className={/[a-z]/.test(password) ? "text-emerald-700" : ""}
-                  >
-                    ✓ One lowercase letter (a-z)
-                  </li>
-                  <li
-                    className={/[0-9]/.test(password) ? "text-emerald-700" : ""}
-                  >
-                    ✓ One number (0-9)
-                  </li>
-                </ul>
-              </div>
+              <PasswordValidation password={password} />
 
               {error && (
                 <div className="space-y-3">

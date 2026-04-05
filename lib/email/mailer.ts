@@ -395,16 +395,17 @@ export async function sendPasswordResetEmail(
               .reset-button {
                 display: inline-block;
                 background-color: #10b981;
-                color: white;
+                color: white !important;
                 padding: 14px 32px;
                 border-radius: 8px;
-                text-decoration: none;
+                text-decoration: none !important;
                 font-weight: 600;
                 margin: 30px 0;
                 text-align: center;
               }
               .reset-button:hover {
                 background-color: #059669;
+                color: white !important;
               }
               .instructions {
                 background-color: #fef3c7;

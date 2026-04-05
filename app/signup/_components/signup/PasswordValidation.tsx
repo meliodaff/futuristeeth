@@ -51,26 +51,29 @@ export default function PasswordValidation({ password }: PasswordValidationProps
         </span>
       </div>
 
-          <div className="flex items-center gap-2">
-            <Checkmark checked={hasUppercase} />
-            <span className={`text-sm ${hasUppercase ? "text-emerald-600" : "text-gray-600"}`}>
-              Upper case letters (A–Z)
-            </span>
-          </div>
+      {/* Uppercase letters */}
+      <div className="flex items-center gap-2 mb-2">
+        <Checkmark checked={hasUppercase} />
+        <span className={`text-sm ${hasUppercase ? "text-emerald-600" : "text-gray-600"}`}>
+          Upper case letters (A–Z)
+        </span>
+      </div>
 
-          <div className="flex items-center gap-2">
-            <Checkmark checked={hasNumbers} />
-            <span className={`text-sm ${hasNumbers ? "text-emerald-600" : "text-gray-600"}`}>
-              Numbers (0–9)
-            </span>
-          </div>
+      {/* Numbers */}
+      <div className="flex items-center gap-2 mb-2">
+        <Checkmark checked={hasNumbers} />
+        <span className={`text-sm ${hasNumbers ? "text-emerald-600" : "text-gray-600"}`}>
+          Numbers (0–9)
+        </span>
+      </div>
 
-          <div className="flex items-center gap-2">
-            <Checkmark checked={hasSpecialChars} />
-            <span className={`text-sm ${hasSpecialChars ? "text-emerald-600" : "text-gray-600"}`}>
-              Special characters (e.g. !@#$%^&*)
-            </span>
-          </div>
+      {/* Special characters */}
+      <div className="flex items-center gap-2">
+        <Checkmark checked={hasSpecialChars} />
+        <span className={`text-sm ${hasSpecialChars ? "text-emerald-600" : "text-gray-600"}`}>
+          Special characters (e.g. !@#$%^&*)
+        </span>
+      </div>
         </div>
   );
 }
