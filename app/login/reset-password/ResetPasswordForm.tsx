@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { resetPasswordWithToken } from "@/app/actions/auth";
+import { resetPasswordWithToken, checkResetTokenValidity } from "@/app/actions/auth";
 import { IoEye, IoEyeOff } from "react-icons/io5";
 import LeftPartBranding from "@/app/_components/LeftPartBranding";
 import PasswordValidation from "@/app/signup/_components/signup/PasswordValidation";
@@ -16,18 +16,51 @@ export default function ResetPasswordForm() {
   const [error, setError] = useState("");
   const [errorDetails, setErrorDetails] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const [isCheckingToken, setIsCheckingToken] = useState(true);
   const router = useRouter();
   const searchParams = useSearchParams();
   const token = searchParams.get("token");
   const email = searchParams.get("email");
 
   useEffect(() => {
-    if (!token || !email) {
-      setError("Invalid or expired reset link");
-      setErrorDetails(
-        "The reset link may have expired or is invalid. Please request a new password reset.",
-      );
-    }
+    const checkToken = async () => {
+      setIsCheckingToken(true);
+
+      if (!token || !email) {
+        setError("Invalid or expired reset link");
+        setErrorDetails(
+          "The reset link may have expired or is invalid. Please request a new password reset.",
+        );
+        setIsCheckingToken(false);
+        return;
+      }
+
+      // Check if token is valid and unused
+      const validity = await checkResetTokenValidity(email, token);
+
+      if (!validity.valid) {
+        if (validity.reason === "already_used") {
+          setError("Link has expired");
+          setErrorDetails(
+            "This password reset link has already been used. Please request a new password reset.",
+          );
+        } else if (validity.reason === "expired") {
+          setError("Link has expired");
+          setErrorDetails(
+            "This password reset link has expired. Please request a new password reset.",
+          );
+        } else {
+          setError("Invalid or expired reset link");
+          setErrorDetails(
+            "The reset link may have expired or is invalid. Please request a new password reset.",
+          );
+        }
+      }
+
+      setIsCheckingToken(false);
+    };
+
+    checkToken();
   }, [token, email]);
 
   const validatePassword = (pwd: string) => {
@@ -154,6 +187,20 @@ export default function ResetPasswordForm() {
     );
   }
 
+  if (isCheckingToken) {
+    return (
+      <div className="min-h-screen bg-white flex">
+        <LeftPartBranding />
+        <div className="w-full lg:w-1/2 flex items-center justify-center px-6 py-12">
+          <div className="w-full max-w-md text-center">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-600 mx-auto mb-4"></div>
+            <p className="text-gray-600">Verifying reset link...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-white flex">
       <LeftPartBranding />
@@ -194,6 +241,36 @@ export default function ResetPasswordForm() {
                   </div>
                 </div>
               </div>
+            </div>
+          ) : error ? (
+            <div className="space-y-4">
+              <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
+                <div className="flex gap-3">
+                  <svg
+                    className="h-5 w-5 text-red-600 shrink-0 mt-0.5"
+                    fill="currentColor"
+                    viewBox="0 0 20 20"
+                  >
+                    <path
+                      fillRule="evenodd"
+                      d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z"
+                      clipRule="evenodd"
+                    />
+                  </svg>
+                  <div className="flex-1">
+                    <p className="text-red-800 font-semibold text-sm">{error}</p>
+                    {errorDetails && (
+                      <p className="text-red-700 text-sm mt-1">{errorDetails}</p>
+                    )}
+                  </div>
+                </div>
+              </div>
+              <button
+                onClick={() => router.push("/login/forgot-password")}
+                className="w-full bg-emerald-600 text-white font-medium py-2.5 rounded-lg hover:bg-emerald-700 transition-colors"
+              >
+                Request New Reset Link
+              </button>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
