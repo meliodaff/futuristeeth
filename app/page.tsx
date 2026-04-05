@@ -20,6 +20,7 @@ const bodyFont = Montserrat({
 type IconItem = {
   title: string;
   description?: string;
+  mediaSrc?: string;
   icon: ReactNode;
 };
 
@@ -117,6 +118,7 @@ const values: IconItem[] = [
 const services: IconItem[] = [
   {
     title: "Braces",
+    mediaSrc: "/braces1.mp4",
     icon: (
       <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2">
         <circle cx="12" cy="12" r="8" />
@@ -128,6 +130,7 @@ const services: IconItem[] = [
   },
   {
     title: "Dentures",
+    mediaSrc: "/dentures.mp4",
     icon: (
       <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2">
         <path d="M6 12a6 6 0 0 1 12 0" />
@@ -140,6 +143,7 @@ const services: IconItem[] = [
   },
   {
     title: "Root Canal Treatment",
+    mediaSrc: "/root-canal.mp4",
     icon: (
       <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2">
         <path d="M9 4h6" />
@@ -150,6 +154,7 @@ const services: IconItem[] = [
   },
   {
     title: "Composite Direct Veneers",
+    mediaSrc: "/veeners.mp4",
     icon: (
       <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2">
         <path d="M4 14c3-2 5-2 8 0 3 2 5 2 8 0" />
@@ -160,6 +165,7 @@ const services: IconItem[] = [
   },
   {
     title: "Jacket Crowns",
+    mediaSrc: "/jacket-crowns.mp4",
     icon: (
       <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2">
         <path d="m4 8 3 2 5-5 5 5 3-2v8a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V8Z" />
@@ -168,6 +174,7 @@ const services: IconItem[] = [
   },
   {
     title: "Tooth-Colored Dental Filling",
+    mediaSrc: "/tooth-colored-2.mp4",
     icon: (
       <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2">
         <path d="m6 6 12 12" />
@@ -178,6 +185,7 @@ const services: IconItem[] = [
   },
   {
     title: "Gingival Tooth Cleaning",
+    mediaSrc: "/gingival.mp4",
     icon: (
       <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2">
         <path d="M3 12h12" />
@@ -188,6 +196,7 @@ const services: IconItem[] = [
   },
   {
     title: "Surgical Tooth Removal",
+    mediaSrc: "/surgical-remove.mp4",
     icon: (
       <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2">
         <path d="M13 3 6 13h5l-1 8 7-10h-5l1-8Z" />
@@ -254,9 +263,23 @@ function ServiceCard({ item, index }: { item: IconItem; index: number }) {
             : "bg-[linear-gradient(145deg,#7ba56f_0%,#4f7f46_100%)]"
         }`}
       >
+        {item.mediaSrc ? (
+          <video
+            className="h-full w-full object-cover object-center"
+            autoPlay
+            loop
+            muted
+            playsInline
+            preload="metadata"
+          >
+            <source src={item.mediaSrc} type="video/mp4" />
+          </video>
+        ) : null}
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,#ffffff2a_0%,transparent_58%)]" />
         <div className="pointer-events-none absolute -inset-y-full left-0 w-full rotate-12 bg-[linear-gradient(90deg,transparent_0%,#ffffff26_50%,transparent_100%)] transition-all duration-700 group-hover:translate-y-[180%]" />
-        <p className="w-full bg-[#032f3340] p-3 text-center text-2xl font-black text-white">Service Image</p>
+        {!item.mediaSrc ? (
+          <p className="w-full bg-[#032f3340] p-3 text-center text-2xl font-black text-white">Service Image</p>
+        ) : null}
       </div>
       <div className="p-6">
         <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#ffcd08] text-[#0b5658] shadow-[0_0_0_5px_#ffcd081f] transition-transform duration-500 group-hover:scale-110 group-hover:-rotate-6">
@@ -365,7 +388,7 @@ function HeroSection() {
               playsInline
               preload="metadata"
             >
-              <source src="/landingone.mp4" type="video/mp4" />
+              <source src="/true-landing.mp4" type="video/mp4" />
             </video>
           </div>
         </div>
