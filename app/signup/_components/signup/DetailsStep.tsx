@@ -54,6 +54,7 @@ export default function DetailsStep({
   const [cities, setCities] = useState<string[]>([]);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [isPasswordFocused, setIsPasswordFocused] = useState(false);
 
   useEffect(() => {
     setProvinces(getProvinces());
@@ -187,6 +188,8 @@ export default function DetailsStep({
             name="password"
             value={formData.password}
             onChange={onInputChange}
+            onFocus={() => setIsPasswordFocused(true)}
+            onBlur={() => setIsPasswordFocused(false)}
             placeholder="Password"
             autoComplete="new-password"
             className={inputClass("password")}
@@ -203,9 +206,11 @@ export default function DetailsStep({
         </div>
         {fieldErrors.password ? (
           <FieldError message={fieldErrors.password} />
-        ) : (
-          <PasswordValidation password={formData.password} />
-        )}
+        ) : isPasswordFocused ? (
+          <div className="password-validation-enter">
+            <PasswordValidation password={formData.password} />
+          </div>
+        ) : null}
       </div>
 
       {/* ── Confirm Password ──────────────────────────────────────────────── */}
