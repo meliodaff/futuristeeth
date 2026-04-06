@@ -185,7 +185,7 @@ const services: IconItem[] = [
   },
   {
     title: "Gingival Tooth Cleaning",
-    mediaSrc: "/gingival.mp4",
+    mediaSrc: "/gingival33.mp4",
     icon: (
       <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2">
         <path d="M3 12h12" />
@@ -196,7 +196,7 @@ const services: IconItem[] = [
   },
   {
     title: "Surgical Tooth Removal",
-    mediaSrc: "/surgical-remove.mp4",
+    mediaSrc: "/surgicqal.mp4",
     icon: (
       <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2">
         <path d="M13 3 6 13h5l-1 8 7-10h-5l1-8Z" />
@@ -388,7 +388,7 @@ function HeroSection() {
               playsInline
               preload="metadata"
             >
-              <source src="/true-landing.mp4" type="video/mp4" />
+              <source src="/landing-final.mp4" type="video/mp4" />
             </video>
           </div>
         </div>
