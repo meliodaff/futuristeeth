@@ -8,6 +8,7 @@ import { sendPasswordResetEmail as sendPasswordResetEmailFromMailer } from "@/li
 import { randomBytes } from "crypto";
 
 const PASSWORD_RESET_EMAIL_COOLDOWN_MS = 60 * 1000;
+const PASSWORD_RESET_EMAIL_SEND_TIMEOUT_MS = 10 * 1000;
 
 export async function loginWithEmail(email: string, password: string) {
   const supabase = await createServerSupabaseClient();
@@ -158,7 +159,7 @@ export async function sendPasswordResetEmail(email: string) {
     }
 
     // Generate reset token
-    const token = randomBytes(32).toString("hex");
+    const token = randomBytes(16).toString("base64url");
     const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
     // Store token in password_reset_tokens table
     const { error: tokenError } = await supabase
@@ -180,13 +181,31 @@ export async function sendPasswordResetEmail(email: string) {
       process.env.NODE_ENV === "production"
         ? "https://futuristeeth.vercel.app"
         : "http://localhost:3000";
-    const resetUrl = `${appBaseUrl}/login/reset-password?token=${token}&email=${encodeURIComponent(email)}`;
+    const resetUrl = `${appBaseUrl}/login/reset-password?token=${token}`;
 
-    try {
-      await sendPasswordResetEmailFromMailer(email, resetUrl);
-    } catch (emailError) {
-      console.error("Email sending error:", emailError);
+    const emailSendPromise = sendPasswordResetEmailFromMailer(email, resetUrl)
+      .then(() => ({ status: "sent" as const }))
+      .catch((emailError) => ({ status: "failed" as const, emailError }));
+
+    const emailSendOutcome = await Promise.race([
+      emailSendPromise,
+      new Promise<{ status: "timeout" }>((resolve) =>
+        setTimeout(
+          () => resolve({ status: "timeout" }),
+          PASSWORD_RESET_EMAIL_SEND_TIMEOUT_MS,
+        ),
+      ),
+    ]);
+
+    if (emailSendOutcome.status === "failed") {
+      console.error("Email sending error:", emailSendOutcome.emailError);
       return { error: "Failed to send reset email. Please try again." };
+    }
+
+    if (emailSendOutcome.status === "timeout") {
+      console.warn(
+        "Password reset email send is taking longer than expected; returning success to keep UI responsive.",
+      );
     }
 
     return {
@@ -202,7 +221,7 @@ export async function sendPasswordResetEmail(email: string) {
 /**
  * Check if a reset token is valid and unused
  */
-export async function checkResetTokenValidity(email: string, token: string) {
+export async function checkResetTokenValidity(token: string) {
   const supabase = await createServerSupabaseClient();
 
   try {
@@ -240,7 +259,6 @@ export async function checkResetTokenValidity(email: string, token: string) {
  * Reset password using admin client to directly update Supabase Auth
  */
 export async function resetPasswordWithToken(
-  email: string,
   token: string,
   newPassword: string,
 ) {
