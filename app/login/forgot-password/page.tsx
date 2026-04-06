@@ -210,6 +210,11 @@ export default function ForgotPasswordPage() {
                   {isLoading ? "Resending..." : "Try again"}
                 </button>
               </div>
+              {isLoading && (
+                <p className="text-center text-xs text-slate-500">
+                  Sending can take up to 30 seconds.
+                </p>
+              )}
               {showResendCooldown && resendCooldownSeconds > 0 && (
                 <p className="text-center text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-3 py-1 w-fit mx-auto">
                   Please wait {resendCooldownSeconds}s before trying again.
@@ -312,6 +317,11 @@ export default function ForgotPasswordPage() {
                   "Send Reset Link"
                 )}
               </button>
+              {isLoading && (
+                <p className="text-center text-xs text-slate-500 mt-2">
+                  Sending can take up to 30 seconds.
+                </p>
+              )}
 
               <div className="text-center pt-4">
                 <p className="text-sm text-gray-600">

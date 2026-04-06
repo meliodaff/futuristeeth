@@ -23,7 +23,6 @@ export default function ResetPasswordForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const token = searchParams.get("token");
-  const email = searchParams.get("email");
 
   useEffect(() => {
     const checkToken = async () => {
@@ -39,7 +38,7 @@ export default function ResetPasswordForm() {
       }
 
       // Check if token is valid and unused
-      const validity = await checkResetTokenValidity(email || "", token);
+      const validity = await checkResetTokenValidity(token);
 
       if (!validity.valid) {
         if (validity.reason === "already_used") {
@@ -64,7 +63,7 @@ export default function ResetPasswordForm() {
     };
 
     checkToken();
-  }, [token, email]);
+  }, [token]);
 
   const validatePassword = (pwd: string) => {
     if (pwd.length < 8) {
@@ -120,7 +119,7 @@ export default function ResetPasswordForm() {
 
       setIsLoading(true);
 
-      const result = await resetPasswordWithToken(email || "", token, password);
+      const result = await resetPasswordWithToken(token, password);
 
       if (result.error) {
         setError("Unable to reset password");
