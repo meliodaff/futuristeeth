@@ -13,17 +13,12 @@ export default function DashboardSkeleton() {
 
       {/* 4 stat card skeletons */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {[
-          "bg-gradient-to-br from-blue-200 to-blue-300",
-          "bg-gradient-to-br from-amber-200 to-amber-300",
-          "bg-gradient-to-br from-green-200 to-green-300",
-          "bg-gradient-to-br from-orange-200 to-orange-300",
-        ].map((gradient, i) => (
-          <div key={i} className={`rounded-xl p-5 ${gradient} flex items-center gap-4 shadow-sm`}>
-            <div className="w-8 h-8 rounded-full bg-white/40 shrink-0" />
+        {[...Array(4)].map((_, i) => (
+          <div key={i} className="bg-white rounded-xl border border-gray-200 shadow-sm p-4 flex items-center gap-4">
+            <div className="w-10 h-10 rounded-lg bg-gray-200 shrink-0" />
             <div className="space-y-2 flex-1">
-              <div className="h-3 w-20 rounded bg-white/40" />
-              <div className="h-7 w-10 rounded bg-white/50" />
+              <div className="h-3 w-20 rounded bg-gray-200" />
+              <div className="h-7 w-10 rounded bg-gray-200" />
             </div>
           </div>
         ))}

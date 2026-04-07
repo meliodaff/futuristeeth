@@ -31,28 +31,27 @@ export default function DashboardClient({ data, receptionistName }: Props) {
         {/* Page Header */}
         <div className="flex items-end justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900 tracking-tight">
-              {greeting}
-            </h1>
-            <p className="text-sm text-gray-500 mt-0.5">
-              Here&apos;s your overview for today.
-            </p>
+            <h1 className="text-2xl font-bold text-gray-900 tracking-tight">{greeting}</h1>
+            <p className="text-sm text-gray-500 mt-0.5">Here&apos;s your overview for today.</p>
           </div>
+        
         </div>
 
         {/* Stats Bar */}
         <TodayStatsBar stats={data.todayStats} />
 
-        {/* Today's Schedule */}
-        <TodayScheduleTable appointments={data.todayAppointments} />
-
-        {/* Two-column row: Pending Appointments + Patient Search */}
-        <div className="grid gap-5 lg:grid-cols-2">
-          <PendingAppointmentsSection
-            appointments={data.pendingAppointments}
-            totalCount={data.pendingAppointments.length}
-          />
-          <PatientSearch />
+        {/* Main content: Table (left) + Side panel (right) */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+          <div className="lg:col-span-2">
+            <TodayScheduleTable appointments={data.todayAppointments} />
+          </div>
+          <div className="flex flex-col gap-4">
+            <PendingAppointmentsSection
+              appointments={data.pendingAppointments}
+              totalCount={data.pendingAppointments.length}
+            />
+            {/* <PatientSearch /> */}
+          </div>
         </div>
 
         {/* Outstanding Bills */}

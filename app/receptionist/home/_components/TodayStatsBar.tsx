@@ -10,19 +10,19 @@ type StatCardProps = {
   label: string;
   value: number;
   icon: React.ReactNode;
-  accent: string;
+  borderAccent: string;
   iconBg: string;
   valueColor: string;
 };
 
-function StatCard({ label, value, icon, accent, iconBg, valueColor }: StatCardProps) {
+function StatCard({ label, value, icon, borderAccent, iconBg, valueColor }: StatCardProps) {
   return (
-    <div className={`bg-white rounded-xl border ${accent} shadow-sm p-5 flex items-center gap-4`}>
-      <div className={`w-11 h-11 rounded-xl ${iconBg} flex items-center justify-center shrink-0 text-lg`}>
+    <div className={`bg-white rounded-xl border border-gray-100 border-l-4 ${borderAccent} shadow-sm p-4 flex items-center gap-4`}>
+      <div className={`w-10 h-10 rounded-lg ${iconBg} flex items-center justify-center shrink-0 text-base`}>
         {icon}
       </div>
       <div className="min-w-0">
-        <p className="text-xs font-medium text-gray-500 uppercase tracking-wide truncate">{label}</p>
+        <p className="text-xs font-medium text-gray-400 uppercase tracking-wide truncate">{label}</p>
         <p className={`text-3xl font-bold mt-0.5 ${valueColor} leading-none`}>{value}</p>
       </div>
     </div>
@@ -35,36 +35,36 @@ type Props = {
 
 export default function TodayStatsBar({ stats }: Props) {
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
       <StatCard
         label="Today's Appointments"
         value={stats.totalToday}
-        icon={<FaCalendarAlt className="text-blue-600" />}
-        accent="border-blue-100"
-        iconBg="bg-blue-50"
-        valueColor="text-blue-700"
+        icon={<FaCalendarAlt className="text-[#045458]" />}
+        borderAccent="border-l-[#045458]"
+        iconBg="bg-teal-50"
+        valueColor="text-[#045458]"
       />
       <StatCard
         label="Remaining"
         value={stats.remaining}
         icon={<FaClock className="text-amber-600" />}
-        accent="border-amber-100"
+        borderAccent="border-l-amber-400"
         iconBg="bg-amber-50"
         valueColor="text-amber-700"
       />
       <StatCard
         label="Completed"
         value={stats.completed}
-        icon={<FaCheckCircle className="text-emerald-600" />}
-        accent="border-emerald-100"
-        iconBg="bg-emerald-50"
-        valueColor="text-emerald-700"
+        icon={<FaCheckCircle className="text-slate-600" />}
+        borderAccent="border-l-slate-400"
+        iconBg="bg-slate-50"
+        valueColor="text-slate-700"
       />
       <StatCard
         label="Pending Follow-up"
         value={stats.pendingFollowUp}
         icon={<FaExclamationCircle className="text-orange-500" />}
-        accent="border-orange-100"
+        borderAccent="border-l-orange-400"
         iconBg="bg-orange-50"
         valueColor="text-orange-600"
       />

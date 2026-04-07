@@ -1,5 +1,8 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
-import { FaCalendarAlt } from "react-icons/fa";
+import { FaCalendarAlt, FaChevronDown, FaChevronUp } from "react-icons/fa";
 import type { PendingAppointmentRow } from "./types";
 
 function formatTime(time: string): string {
@@ -29,17 +32,21 @@ type Props = {
 };
 
 export default function PendingAppointmentsSection({ appointments, totalCount }: Props) {
-  const displayed = appointments.slice(0, 10);
+  const [isExpanded, setIsExpanded] = useState(false);
+  const displayed = isExpanded ? appointments : appointments.slice(0, 3);
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden flex flex-col">
-      {/* Header */}
-      <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+    <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+      {/* Header — clickable to toggle */}
+      <button
+        onClick={() => setIsExpanded((prev) => !prev)}
+        className="cursor-pointer w-full px-5 py-4 flex items-center justify-between hover:bg-gray-50/60 transition-colors"
+      >
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-orange-50 flex items-center justify-center">
+          <div className="w-8 h-8 rounded-lg bg-orange-50 flex items-center justify-center shrink-0">
             <FaCalendarAlt className="text-orange-500 text-sm" />
           </div>
-          <div>
+          <div className="text-left">
             <h2 className="text-sm font-semibold text-gray-900 leading-none">Pending Follow-up</h2>
             <p className="text-xs text-gray-400 mt-0.5">Needs confirmation</p>
           </div>
@@ -49,20 +56,27 @@ export default function PendingAppointmentsSection({ appointments, totalCount }:
             </span>
           )}
         </div>
-        {totalCount > 10 && (
-          <Link
-            href="/receptionist/appointment"
-            className="text-xs font-medium text-[#045458] hover:text-[#0a6b70] transition-colors"
-          >
-            View all →
-          </Link>
-        )}
-      </div>
+        <div className="flex items-center gap-3 shrink-0">
+          {isExpanded && totalCount > 10 && (
+            <Link
+              href="/receptionist/appointment"
+              onClick={(e) => e.stopPropagation()}
+              className="text-xs font-medium text-[#045458] hover:text-[#0a6b70] transition-colors"
+            >
+              View all →
+            </Link>
+          )}
+          {isExpanded
+            ? <FaChevronUp className="text-gray-400 text-xs" />
+            : <FaChevronDown className="text-gray-400 text-xs" />
+          }
+        </div>
+      </button>
 
-      {/* List */}
-      <div className="flex-1 divide-y divide-gray-50">
+      {/* List — always visible, capped at 3 when collapsed, full when expanded */}
+      <div className="border-t border-gray-100 divide-y divide-gray-50">
         {displayed.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-10 text-center">
+          <div className="flex flex-col items-center justify-center py-8 text-center">
             <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center mb-3">
               <FaCalendarAlt className="text-gray-300 text-base" />
             </div>
@@ -74,7 +88,6 @@ export default function PendingAppointmentsSection({ appointments, totalCount }:
               key={appt.appointment_id}
               className="px-5 py-3 flex items-center gap-4 hover:bg-gray-50/70 transition-colors"
             >
-              {/* Date pill */}
               <div className="shrink-0 text-center bg-orange-50 border border-orange-100 rounded-lg px-2.5 py-1.5 min-w-[48px]">
                 <p className="text-xs font-bold text-orange-700 leading-none">
                   {formatDate(appt.appointment_date).split(" ")[0]}
@@ -83,16 +96,12 @@ export default function PendingAppointmentsSection({ appointments, totalCount }:
                   {formatDate(appt.appointment_date).split(" ")[1]}
                 </p>
               </div>
-
-              {/* Details */}
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-gray-800 truncate">{appt.patient_name}</p>
                 <p className="text-xs text-gray-400 mt-0.5 truncate">
                   {formatType(appt.type)} · {formatTime(appt.appointment_time)}
                 </p>
               </div>
-
-              {/* Pending badge */}
               <span className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-600">
                 <span className="w-1.5 h-1.5 rounded-full bg-blue-400" />
                 Pending
