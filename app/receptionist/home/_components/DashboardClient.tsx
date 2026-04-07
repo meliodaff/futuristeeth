@@ -10,11 +10,13 @@ import type { ReceptionistDashboardData } from "./types";
 
 type Props = {
   data: ReceptionistDashboardData;
+  receptionistName?: string;
 };
 
-export default function DashboardClient({ data }: Props) {
+export default function DashboardClient({ data, receptionistName }: Props) {
   const now = new Date();
-  const greeting = getGreeting(now.getHours());
+  const greetingWord = getGreeting(now.getHours());
+  const greeting = receptionistName ? `${greetingWord}, ${receptionistName}` : greetingWord;
   const dateStr = now.toLocaleDateString("en-PH", {
     weekday: "long",
     year: "numeric",
@@ -23,25 +25,18 @@ export default function DashboardClient({ data }: Props) {
   });
 
   return (
-    <div className="min-h-screen bg-gray-50/60">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <div className="min-h-screen">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-6">
 
         {/* Page Header */}
         <div className="flex items-end justify-between">
           <div>
-            <p className="text-xs text-gray-400 font-medium uppercase tracking-widest mb-1">
-              {dateStr}
-            </p>
             <h1 className="text-2xl font-bold text-gray-900 tracking-tight">
-              {greeting} 👋
+              {greeting}
             </h1>
             <p className="text-sm text-gray-500 mt-0.5">
               Here&apos;s your overview for today.
             </p>
-          </div>
-          <div className="hidden sm:flex items-center gap-1.5 text-xs font-semibold text-[#045458] bg-teal-50 border border-teal-200 px-3 py-1.5 rounded-full">
-            <span className="w-1.5 h-1.5 rounded-full bg-teal-500 animate-pulse" />
-            {data.todayAppointments.length} appointments today
           </div>
         </div>
 

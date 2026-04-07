@@ -19,6 +19,23 @@ export default async function DashboardPageServer() {
 
   const supabase = await createServerSupabaseClient();
 
+  // Use the raw auth UUID to look up the receptionist profile
+  const { data: { user: authUser } } = await supabase.auth.getUser();
+  const authUserId = authUser?.id ?? "";
+
+  let receptionistName = "";
+  if (authUserId) {
+    const { data: recData } = await supabase
+      .from("receptionists")
+      .select("first_name, last_name")
+      .eq("user_id", authUserId)
+      .maybeSingle();
+
+    if (recData) {
+      receptionistName = [recData.first_name, recData.last_name].filter(Boolean).join(" ");
+    }
+  }
+
   const [todayResult, pendingResult] = await Promise.allSettled([
     getTodayAppointments(supabase),
     getPendingAppointments(supabase),
@@ -43,5 +60,5 @@ export default async function DashboardPageServer() {
     todayStats,
   };
 
-  return <DashboardClient data={data} />;
+  return <DashboardClient data={data} receptionistName={receptionistName} />;
 }

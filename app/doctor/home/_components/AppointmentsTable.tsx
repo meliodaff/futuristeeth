@@ -235,7 +235,7 @@ export default function AppointmentsTable({
                 <td className="px-4 py-3 whitespace-nowrap text-center">
                   <button
                     onClick={() => router.push(`/doctor/appointment?appointmentId=${appointment.id}`)}
-                    className="text-xs font-mono font-semibold text-emerald-700 hover:text-emerald-800 hover:underline underline-offset-2 transition-colors"
+                    className="cursor-pointer text-xs font-mono font-semibold text-blue-700 hover:text-blue-900 hover:underline underline-offset-2 transition-colors"
                   >
                     {appointment.display_id || "—"}
                   </button>
@@ -247,7 +247,7 @@ export default function AppointmentsTable({
                   {appointment.patient_id ? (
                     <Link
                       href={`/doctor/patients/${appointment.patient_id}`}
-                      className="block truncate text-sm font-medium text-emerald-700 hover:text-emerald-800 hover:underline underline-offset-2 transition-colors"
+                      className="block truncate text-sm font-medium text-blue-700 hover:text-blue-900 hover:underline underline-offset-2 transition-colors"
                       title={appointment.patient_name}
                     >
                       {appointment.patient_name}
