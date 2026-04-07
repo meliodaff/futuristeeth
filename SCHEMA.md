@@ -41,8 +41,25 @@
 - **medical_history** — Patient allergies, medications, conditions, smoking/alcohol status
   - PK: `history_id` (uuid)
   - Display ID: `MED-001`, `MED-002`, etc.
-  - FK: patient_id (UNIQUE), updated_by (doctor)
-  - Fields: blood_type, allergies[], allergy_notes, current_medications, past_illnesses, previous_surgeries, smoking_status, alcohol_use, is_pregnant, has_diabetes, has_hypertension, has_heart_disease, has_bleeding_disorder, other_conditions, general_notes
+  - FK: `patient_id` (UNIQUE → patients, ON DELETE CASCADE), `updated_by` (→ doctors, ON DELETE SET NULL)
+  - Constraint: UNIQUE(`patient_id`) — one record per patient
+  - Fields:
+    - `blood_type` (enum `blood_type`, default `unknown`) — A+, A-, B+, B-, AB+, AB-, O+, O-, unknown
+    - `allergies` (text[]) — array of allergy entries
+    - `allergy_notes` (text) — free-text allergy details
+    - `current_medications` (text) — current medications narrative
+    - `past_illnesses` (text) — history of past illnesses
+    - `previous_surgeries` (text) — history of previous surgeries
+    - `smoking_status` (enum `smoking_status`, default `non_smoker`) — non_smoker, former_smoker, occasional, regular, heavy
+    - `alcohol_use` (enum `alcohol_use`, default `none`) — none, occasional, moderate, heavy
+    - `is_pregnant` (boolean, default false)
+    - `has_diabetes` (boolean, default false)
+    - `has_hypertension` (boolean, default false)
+    - `has_heart_disease` (boolean, default false)
+    - `has_bleeding_disorder` (boolean, default false)
+    - `other_conditions` (text) — any other conditions not covered by boolean flags
+    - `general_notes` (text) — general clinical notes
+    - `updated_at` (timestamptz, default now())
 
 - **appointments** — Scheduled appointments with status tracking
   - PK: `appointment_id` (uuid)
@@ -334,7 +351,8 @@ Each table uses a descriptive PK name:
 
 ---
 
-**Last Updated:** March 31, 2026
+**Last Updated:** April 7, 2026
 **Changes from v1.2:** Added `oral_chart_findings` and `oral_chart_history` tables for enhanced clinical tracking
 **Changes from v2.0:** Added `display_id` column to all tables with sequential auto-increment via sequences
 **Changes from v2.1:** Added 8 inventory management tables (categories, items, locations, stock, suppliers, transactions, purchase orders, purchase order items)
+**Changes from v2.2:** Expanded `medical_history` documentation to reflect full column set including boolean condition flags, enum defaults, and FK constraints

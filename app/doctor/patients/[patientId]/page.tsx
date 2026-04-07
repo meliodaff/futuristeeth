@@ -41,16 +41,20 @@ type ReceptionistRecord = {
 type MedicalHistoryRecord = {
   patient_id?: string | null;
   blood_type?: string | null;
-  allergies?: string | null;
+  allergies?: string | string[] | null;
   allergy_notes?: string | null;
-  medications?: string | null;
   current_medications?: string | null;
-  conditions?: string | null;
-  medical_conditions?: string | null;
+  past_illnesses?: string | null;
+  previous_surgeries?: string | null;
+  other_conditions?: string | null;
   smoking_status?: string | null;
   alcohol_use?: string | null;
-  notes?: string | null;
-  remarks?: string | null;
+  general_notes?: string | null;
+  is_pregnant?: boolean | null;
+  has_diabetes?: boolean | null;
+  has_hypertension?: boolean | null;
+  has_heart_disease?: boolean | null;
+  has_bleeding_disorder?: boolean | null;
   updated_at?: string | null;
   created_at?: string | null;
 };
@@ -1028,23 +1032,27 @@ export default async function PatientProfileDetailsPage({
           registeredBy={registeredBy}
           bloodType={normalizeMedicalValue(medicalHistory?.blood_type)}
           allergies={
-            normalizeMedicalValue(medicalHistory?.allergies) ||
-            normalizeMedicalValue(medicalHistory?.allergy_notes)
+            normalizeMedicalValue(medicalHistory?.allergy_notes) ||
+            normalizeMedicalValue(medicalHistory?.allergies)
           }
           medications={
-            normalizeMedicalValue(medicalHistory?.medications) ||
             normalizeMedicalValue(medicalHistory?.current_medications)
           }
           medicalConditions={
-            normalizeMedicalValue(medicalHistory?.conditions) ||
-            normalizeMedicalValue(medicalHistory?.medical_conditions)
+            normalizeMedicalValue(medicalHistory?.other_conditions)
           }
           smokingStatus={normalizeMedicalValue(medicalHistory?.smoking_status)}
           alcoholUse={normalizeMedicalValue(medicalHistory?.alcohol_use)}
           medicalNotes={
-            normalizeMedicalValue(medicalHistory?.notes) ||
-            normalizeMedicalValue(medicalHistory?.remarks)
+            normalizeMedicalValue(medicalHistory?.general_notes)
           }
+          pastIllnesses={normalizeMedicalValue(medicalHistory?.past_illnesses)}
+          previousSurgeries={normalizeMedicalValue(medicalHistory?.previous_surgeries)}
+          isPregnant={Boolean(medicalHistory?.is_pregnant)}
+          hasDiabetes={Boolean(medicalHistory?.has_diabetes)}
+          hasHypertension={Boolean(medicalHistory?.has_hypertension)}
+          hasHeartDisease={Boolean(medicalHistory?.has_heart_disease)}
+          hasBleedingDisorder={Boolean(medicalHistory?.has_bleeding_disorder)}
           medicalHistoryUpdatedAt={formatDate(
             medicalHistory?.updated_at || medicalHistory?.created_at,
           )}

@@ -86,9 +86,10 @@ const tabs: Array<{ id: Tab; label: string; icon: React.ReactNode }> = [
 
 type Props = {
   initialTab: Tab;
+  readOnly?: boolean;
 };
 
-export default function InventoryDashboardClient({ initialTab }: Props) {
+export default function InventoryDashboardClient({ initialTab, readOnly = false }: Props) {
   const [activeTab, setActiveTab] = useState<Tab>(initialTab);
   const [itemsState, setItemsState] = useState<InventoryItem[]>([]);
   const [stockState, setStockState] = useState<StockItem[]>([]);
@@ -326,7 +327,7 @@ export default function InventoryDashboardClient({ initialTab }: Props) {
           </div>
 
           <div className="shrink-0">
-            {activeTab === "items" && (
+            {!readOnly && activeTab === "items" && (
               <button
                 type="button"
                 onClick={() => {
@@ -339,7 +340,7 @@ export default function InventoryDashboardClient({ initialTab }: Props) {
               </button>
             )}
 
-            {activeTab === "orders" && (
+            {!readOnly && activeTab === "orders" && (
               <button
                 type="button"
                 onClick={() => {
