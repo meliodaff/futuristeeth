@@ -24,7 +24,6 @@ type IconItem = {
   icon: ReactNode;
 };
 
-// Simple anchor-link model for desktop navigation.
 type NavItem = {
   label: string;
   href: string;
@@ -196,7 +195,7 @@ const services: IconItem[] = [
   },
   {
     title: "Surgical Tooth Removal",
-    mediaSrc: "/surgicqal.mp4",
+    mediaSrc: "/final-surgical.mp4",
     icon: (
       <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2">
         <path d="M13 3 6 13h5l-1 8 7-10h-5l1-8Z" />
