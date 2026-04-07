@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { IoPrintOutline, IoSearch } from "react-icons/io5";
+import toast from "react-hot-toast";
+import { FaSort, FaSortDown, FaSortUp } from "react-icons/fa";
+import { IoSearch } from "react-icons/io5";
 import {
   buildFuturisTeethPrintHeaderHtml,
   getFuturisTeethLogoUrl,
@@ -113,19 +115,39 @@ const prettifyPaymentMethod = (method: string | null | undefined) => {
     .join(" ");
 };
 
+type SortKey = "paymentId" | "patient" | "amount" | "method" | "bill" | "dueDate" | "paidDate";
+type SortDirection = "asc" | "desc";
+
+const getSortIcon = (column: SortKey, sortKey: SortKey, sortDirection: SortDirection) => {
+  if (sortKey !== column) return <FaSort className="text-[10px] text-slate-400" aria-hidden="true" />;
+  return sortDirection === "asc"
+    ? <FaSortUp className="text-[10px] text-slate-600" aria-hidden="true" />
+    : <FaSortDown className="text-[10px] text-slate-600" aria-hidden="true" />;
+};
+
 export default function PaymentsHistoryClient({
   payments,
 }: PaymentsHistoryClientProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [methodFilter, setMethodFilter] = useState("all");
   const [monthFilter, setMonthFilter] = useState("");
-  const [sortBy, setSortBy] = useState("date");
+  const [sortKey, setSortKey] = useState<SortKey>("paidDate");
+  const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
   const [currentPage, setCurrentPage] = useState(1);
   const [isBulkPrinting, setIsBulkPrinting] = useState(false);
 
+  const toggleSort = (key: SortKey) => {
+    if (sortKey === key) {
+      setSortDirection(d => d === "asc" ? "desc" : "asc");
+    } else {
+      setSortKey(key);
+      setSortDirection("asc");
+    }
+  };
+
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchTerm, methodFilter, monthFilter, sortBy, payments.length]);
+  }, [searchTerm, methodFilter, monthFilter, sortKey, sortDirection, payments.length]);
 
   const filteredAndSortedPayments = useMemo(() => {
     if (!Array.isArray(payments) || payments.length === 0) {
@@ -181,34 +203,47 @@ export default function PaymentsHistoryClient({
 
     // Sorting
     filtered.sort((a, b) => {
-      if (sortBy === "date") {
-        const dateA = a?.paid_at
-          ? new Date(a.paid_at).getTime()
-          : Number.MAX_SAFE_INTEGER;
-        const dateB = b?.paid_at
-          ? new Date(b.paid_at).getTime()
-          : Number.MAX_SAFE_INTEGER;
-        return dateB - dateA;
-      } else if (sortBy === "amount") {
-        const amountA =
-          typeof a?.amount === "number" && !isNaN(a.amount) ? a.amount : 0;
-        const amountB =
-          typeof b?.amount === "number" && !isNaN(b.amount) ? b.amount : 0;
-        return amountB - amountA;
-      } else if (sortBy === "patient") {
-        const nameA = a.patients
-          ? `${a.patients.first_name} ${a.patients.last_name}`.toLowerCase()
-          : "";
-        const nameB = b.patients
-          ? `${b.patients.first_name} ${b.patients.last_name}`.toLowerCase()
-          : "";
-        return nameA.localeCompare(nameB);
+      let aVal: string | number = 0;
+      let bVal: string | number = 0;
+
+      switch (sortKey) {
+        case "paymentId":
+          aVal = String(a.display_id || a.payment_id || "").toLowerCase();
+          bVal = String(b.display_id || b.payment_id || "").toLowerCase();
+          break;
+        case "patient":
+          aVal = a.patients ? `${a.patients.first_name} ${a.patients.last_name}`.toLowerCase() : "";
+          bVal = b.patients ? `${b.patients.first_name} ${b.patients.last_name}`.toLowerCase() : "";
+          break;
+        case "amount":
+          aVal = typeof a.amount === "number" && !isNaN(a.amount) ? a.amount : 0;
+          bVal = typeof b.amount === "number" && !isNaN(b.amount) ? b.amount : 0;
+          break;
+        case "method":
+          aVal = String(a.payment_method || "").toLowerCase();
+          bVal = String(b.payment_method || "").toLowerCase();
+          break;
+        case "bill":
+          aVal = String(a.bills?.display_id || "").toLowerCase();
+          bVal = String(b.bills?.display_id || "").toLowerCase();
+          break;
+        case "dueDate":
+          aVal = a.bills?.due_date ? new Date(a.bills.due_date).getTime() : 0;
+          bVal = b.bills?.due_date ? new Date(b.bills.due_date).getTime() : 0;
+          break;
+        case "paidDate":
+          aVal = a.paid_at ? new Date(a.paid_at).getTime() : 0;
+          bVal = b.paid_at ? new Date(b.paid_at).getTime() : 0;
+          break;
       }
+
+      if (aVal < bVal) return sortDirection === "asc" ? -1 : 1;
+      if (aVal > bVal) return sortDirection === "asc" ? 1 : -1;
       return 0;
     });
 
     return filtered;
-  }, [payments, searchTerm, methodFilter, monthFilter, sortBy]);
+  }, [payments, searchTerm, methodFilter, monthFilter, sortKey, sortDirection]);
 
   const totalPages = Math.max(
     1,
@@ -287,12 +322,14 @@ export default function PaymentsHistoryClient({
       const sourcePayments = await fetchPaymentsForPrint(scope);
 
       if (sourcePayments.length === 0) {
-        throw new Error("No payments available for the selected print scope.");
+        toast.error("No payments available for the selected print scope.");
+        return;
       }
 
       const printWindow = window.open("", "_blank", "width=1100,height=820");
       if (!printWindow) {
-        throw new Error("Please allow pop-ups to print payments.");
+        toast.error("Please allow pop-ups to print payments.");
+        return;
       }
 
       setIsBulkPrinting(true);
@@ -366,8 +403,10 @@ export default function PaymentsHistoryClient({
       window.setTimeout(() => {
         printWindow.print();
       }, 180);
+
+      toast.success(`Preparing ${sourcePayments.length} payment(s) for printing.`);
     } catch (error) {
-      window.alert(error instanceof Error ? error.message : "Failed to print payments.");
+      toast.error(error instanceof Error ? error.message : "Failed to print payments.");
     } finally {
       setIsBulkPrinting(false);
     }
@@ -417,23 +456,17 @@ export default function PaymentsHistoryClient({
         />
 
         {/* Sort */}
-        <select
-          value={sortBy}
-          onChange={(e) => setSortBy(e.target.value)}
-          className="px-4 py-2 border border-gray-300 rounded-lg bg-white text-black focus:outline-none focus:ring-2 focus:ring-gray-400 min-w-max"
-        >
-          <option value="date">Sort by Date</option>
-          <option value="amount">Sort by Amount</option>
-          <option value="patient">Sort by Patient</option>
-        </select>
 
         <div className="ml-auto flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => void handlePrintPayments("page")}
             disabled={isBulkPrinting || paginatedPayments.length === 0}
-            className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-md border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 transition-colors"
           >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+            </svg>
             {isBulkPrinting ? "Preparing..." : "Print Page"}
           </button>
 
@@ -441,8 +474,11 @@ export default function PaymentsHistoryClient({
             type="button"
             onClick={() => void handlePrintPayments("month")}
             disabled={isBulkPrinting || !monthFilter || !hasDataForSelectedMonth}
-            className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-md border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 transition-colors"
           >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+            </svg>
             {isBulkPrinting ? "Preparing..." : "Print Month"}
           </button>
         </div>
@@ -454,29 +490,43 @@ export default function PaymentsHistoryClient({
           <table className="w-full">
             <thead>
               <tr className="bg-gray-50 border-b border-gray-300">
-                <th className="px-6 py-3 text-left text-sm font-semibold text-black">
-                  Payment ID
+                <th className="px-6 py-3 text-left text-sm font-semibold text-black whitespace-nowrap">
+                  <button type="button" onClick={() => toggleSort("paymentId")} className="inline-flex items-center gap-1">
+                    Payment ID {getSortIcon("paymentId", sortKey, sortDirection)}
+                  </button>
                 </th>
-                <th className="px-6 py-3 text-left text-sm font-semibold text-black">
-                  Patient
+                <th className="px-6 py-3 text-left text-sm font-semibold text-black whitespace-nowrap">
+                  <button type="button" onClick={() => toggleSort("patient")} className="inline-flex items-center gap-1">
+                    Patient {getSortIcon("patient", sortKey, sortDirection)}
+                  </button>
                 </th>
-                <th className="px-6 py-3 text-right text-sm font-semibold text-black">
-                  Amount
+                <th className="px-6 py-3 text-right text-sm font-semibold text-black whitespace-nowrap">
+                  <button type="button" onClick={() => toggleSort("amount")} className="inline-flex items-center gap-1 ml-auto">
+                    Amount {getSortIcon("amount", sortKey, sortDirection)}
+                  </button>
                 </th>
-                <th className="px-6 py-3 text-left text-sm font-semibold text-black">
-                  Payment Method
+                <th className="px-6 py-3 text-left text-sm font-semibold text-black whitespace-nowrap">
+                  <button type="button" onClick={() => toggleSort("method")} className="inline-flex items-center gap-1">
+                    Payment Method {getSortIcon("method", sortKey, sortDirection)}
+                  </button>
                 </th>
-                <th className="px-6 py-3 text-left text-sm font-semibold text-black">
+                <th className="px-6 py-3 text-left text-sm font-semibold text-black whitespace-nowrap">
                   Reference No
                 </th>
-                <th className="px-6 py-3 text-left text-sm font-semibold text-black">
-                  Bill
+                <th className="px-6 py-3 text-left text-sm font-semibold text-black whitespace-nowrap">
+                  <button type="button" onClick={() => toggleSort("bill")} className="inline-flex items-center gap-1">
+                    Bill {getSortIcon("bill", sortKey, sortDirection)}
+                  </button>
                 </th>
-                <th className="px-6 py-3 text-left text-sm font-semibold text-black">
-                  Due Date
+                <th className="px-6 py-3 text-left text-sm font-semibold text-black whitespace-nowrap">
+                  <button type="button" onClick={() => toggleSort("dueDate")} className="inline-flex items-center gap-1">
+                    Due Date {getSortIcon("dueDate", sortKey, sortDirection)}
+                  </button>
                 </th>
-                <th className="px-6 py-3 text-left text-sm font-semibold text-black">
-                  Paid Date
+                <th className="px-6 py-3 text-left text-sm font-semibold text-black whitespace-nowrap">
+                  <button type="button" onClick={() => toggleSort("paidDate")} className="inline-flex items-center gap-1">
+                    Paid Date {getSortIcon("paidDate", sortKey, sortDirection)}
+                  </button>
                 </th>
               </tr>
             </thead>

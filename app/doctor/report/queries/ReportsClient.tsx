@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import toast from 'react-hot-toast';
 import { supabase } from '@/lib/supabase/client';
 import { DateRange, ReportTab } from '../_components/types';
 import { DateRangeFilter, TabNav } from '../_components/Controls';
@@ -30,6 +31,11 @@ function downloadCSV(csv: string, filename: string) {
   a.download = filename;
   a.click();
 }
+
+import {
+  buildFuturisTeethPrintHeaderHtml,
+  getFuturisTeethLogoUrl,
+} from '@/lib/printing/companyHeader';
 
 // Financial
 import {
@@ -279,10 +285,10 @@ export default function ReportsClient({ doctorId }: { doctorId: string }) {
 
   // ── Determine if active tab has exportable data ───────────────────────────
   const hasData = (() => {
-    if (tab === 'financial')      return deposits.length > 0;
+    if (tab === 'financial')      return deposits.length > 0 || collections.length > 0 || arAging.length > 0 || prodVsColl.length > 0;
     if (tab === 'scheduling')     return aptStatus.total > 0 || noShows.length > 0;
     if (tab === 'patients')       return newPatients.length > 0 || demographics != null;
-    if (tab === 'administrative') return procedures.length > 0;
+    if (tab === 'administrative') return procedures.length > 0 || inventory.length > 0 || auditLog.length > 0;
     return false;
   })();
 
@@ -341,15 +347,254 @@ export default function ReportsClient({ doctorId }: { doctorId: string }) {
 
   function handleExportCSV() {
     const rows = buildCSVRows();
-    if (rows.length === 0) return;
+    if (rows.length === 0) {
+      toast.error('No data to export.');
+      return;
+    }
     const csv = toCSV(rows);
     downloadCSV(csv, `${tab}-report-${exportFrom}-${exportTo}.csv`);
+    toast.success('CSV exported successfully.');
+  }
+
+  function formatProcedureType(type: string) {
+    return type.replace(/[_-]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+  }
+
+  function buildPDFHtml(): string {
+    const { from, to } = getRange(range);
+    const generatedAt = new Date().toLocaleString('en-US', {
+      year: 'numeric', month: 'short', day: '2-digit',
+      hour: 'numeric', minute: '2-digit',
+    });
+    const logoUrl = getFuturisTeethLogoUrl(window.location.origin);
+    const companyHeader = buildFuturisTeethPrintHeaderHtml(logoUrl, 'Reports & Analytics');
+
+    const esc = (v: unknown) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+    const tableStyle = 'width:100%;border-collapse:collapse;font-size:12px;margin-bottom:16px;';
+    const thStyle    = 'text-align:left;background:#f9fafb;border-bottom:1px solid #d1d5db;padding:8px;font-size:11px;color:#6b7280;text-transform:uppercase;';
+    const tdStyle    = 'padding:8px;border-bottom:1px solid #f3f4f6;';
+    const tdRStyle   = 'padding:8px;border-bottom:1px solid #f3f4f6;text-align:right;';
+
+    let body = '';
+
+    if (tab === 'financial') {
+      body += `<h2 style="font-size:16px;margin:0 0 8px;">Deposit Reconciliation</h2>
+        <table style="${tableStyle}"><thead><tr>
+          <th style="${thStyle}">Date</th><th style="${thStyle}">Expected</th>
+          <th style="${thStyle}">Collected</th><th style="${thStyle}">Discrepancy</th>
+        </tr></thead><tbody>
+        ${deposits.length === 0 ? `<tr><td colspan="4" style="${tdStyle}color:#9ca3af;">No data</td></tr>` :
+          deposits.map((d: any) => `<tr>
+            <td style="${tdStyle}">${esc(d.date)}</td>
+            <td style="${tdRStyle}">${esc(d.expected)}</td>
+            <td style="${tdRStyle}">${esc(d.collected)}</td>
+            <td style="${tdRStyle}">${esc(d.discrepancy)}</td>
+          </tr>`).join('')}
+        </tbody></table>`;
+
+      body += `<h2 style="font-size:16px;margin:0 0 8px;">Collections</h2>
+        <table style="${tableStyle}"><thead><tr>
+          <th style="${thStyle}">Label</th><th style="${thStyle}">Amount</th>
+        </tr></thead><tbody>
+        ${collections.length === 0 ? `<tr><td colspan="2" style="${tdStyle}color:#9ca3af;">No data</td></tr>` :
+          collections.map((c: any) => `<tr>
+            <td style="${tdStyle}">${esc(c.label ?? c.month ?? c.date)}</td>
+            <td style="${tdRStyle}">${esc(c.amount ?? c.collected)}</td>
+          </tr>`).join('')}
+        </tbody></table>`;
+
+      body += `<h2 style="font-size:16px;margin:0 0 8px;">AR Aging</h2>
+        <table style="${tableStyle}"><thead><tr>
+          <th style="${thStyle}">Patient</th><th style="${thStyle}">Balance</th><th style="${thStyle}">Age Bucket</th>
+        </tr></thead><tbody>
+        ${arAging.length === 0 ? `<tr><td colspan="3" style="${tdStyle}color:#9ca3af;">No outstanding balances</td></tr>` :
+          arAging.map((a: any) => `<tr>
+            <td style="${tdStyle}">${esc(a.patient_name)}</td>
+            <td style="${tdRStyle}">${esc(a.balance)}</td>
+            <td style="${tdStyle}">${esc(a.bucket)}</td>
+          </tr>`).join('')}
+        </tbody></table>`;
+
+      body += `<h2 style="font-size:16px;margin:0 0 8px;">Production vs Collection</h2>
+        <table style="${tableStyle}"><thead><tr>
+          <th style="${thStyle}">Month</th><th style="${thStyle}">Production</th>
+          <th style="${thStyle}">Collection</th><th style="${thStyle}">Write-Off</th>
+        </tr></thead><tbody>
+        ${prodVsColl.length === 0 ? `<tr><td colspan="4" style="${tdStyle}color:#9ca3af;">No data</td></tr>` :
+          prodVsColl.map((p: any) => `<tr>
+            <td style="${tdStyle}">${esc(p.label)}</td>
+            <td style="${tdRStyle}">${esc(p.production)}</td>
+            <td style="${tdRStyle}">${esc(p.collection)}</td>
+            <td style="${tdRStyle}">${esc(p.writeOff)}</td>
+          </tr>`).join('')}
+        </tbody></table>`;
+
+      body += `<h2 style="font-size:16px;margin:0 0 8px;">Expenses</h2>
+        <table style="${tableStyle}"><thead><tr>
+          <th style="${thStyle}">Category</th><th style="${thStyle}">Amount</th><th style="${thStyle}">Date</th>
+        </tr></thead><tbody>
+        ${expenses.length === 0 ? `<tr><td colspan="3" style="${tdStyle}color:#9ca3af;">No expense data for this period</td></tr>` :
+          expenses.map((e: any) => `<tr>
+            <td style="${tdStyle}">${esc(e.category ?? e.label)}</td>
+            <td style="${tdRStyle}">${esc(e.amount)}</td>
+            <td style="${tdStyle}">${esc(e.date ?? '')}</td>
+          </tr>`).join('')}
+        </tbody></table>`;
+    }
+
+    if (tab === 'scheduling') {
+      body += `<h2 style="font-size:16px;margin:0 0 8px;">Appointment Status Summary</h2>
+        <table style="${tableStyle}"><thead><tr>
+          <th style="${thStyle}">Scheduled</th><th style="${thStyle}">Completed</th>
+          <th style="${thStyle}">Cancelled</th><th style="${thStyle}">No-Show</th><th style="${thStyle}">Total</th>
+        </tr></thead><tbody><tr>
+          <td style="${tdStyle}">${esc(aptStatus.scheduled)}</td>
+          <td style="${tdStyle}">${esc(aptStatus.completed)}</td>
+          <td style="${tdStyle}">${esc(aptStatus.cancelled)}</td>
+          <td style="${tdStyle}">${esc(aptStatus.noShow)}</td>
+          <td style="${tdStyle}font-weight:600;">${esc(aptStatus.total)}</td>
+        </tr></tbody></table>`;
+
+      body += `<h2 style="font-size:16px;margin:0 0 8px;">No-Show Patients</h2>
+        <table style="${tableStyle}"><thead><tr>
+          <th style="${thStyle}">Patient</th><th style="${thStyle}">No-Show Count</th><th style="${thStyle}">Last Missed</th>
+        </tr></thead><tbody>
+        ${noShows.length === 0 ? `<tr><td colspan="3" style="${tdStyle}color:#9ca3af;">No data</td></tr>` :
+          noShows.map((n: any) => `<tr>
+            <td style="${tdStyle}">${esc(n.patient_name)}</td>
+            <td style="${tdRStyle}">${esc(n.noShowCount)}</td>
+            <td style="${tdStyle}">${esc(n.lastMissed)}</td>
+          </tr>`).join('')}
+        </tbody></table>`;
+    }
+
+    if (tab === 'patients') {
+      body += `<h2 style="font-size:16px;margin:0 0 8px;">New Patients</h2>
+        <table style="${tableStyle}"><thead><tr>
+          <th style="${thStyle}">Month</th><th style="${thStyle}">Count</th>
+        </tr></thead><tbody>
+        ${newPatients.length === 0 ? `<tr><td colspan="2" style="${tdStyle}color:#9ca3af;">No data</td></tr>` :
+          newPatients.map((p: any) => `<tr>
+            <td style="${tdStyle}">${esc(p.label)}</td>
+            <td style="${tdRStyle}">${esc(p.count)}</td>
+          </tr>`).join('')}
+        </tbody></table>`;
+
+      if (demographics) {
+        body += `<h2 style="font-size:16px;margin:0 0 8px;">Demographics — Age Groups</h2>
+          <table style="${tableStyle}"><thead><tr>
+            <th style="${thStyle}">Age Group</th><th style="${thStyle}">Count</th>
+          </tr></thead><tbody>
+          ${demographics.ageGroups.map((g: any) => `<tr>
+            <td style="${tdStyle}">${esc(g.label)}</td>
+            <td style="${tdRStyle}">${esc(g.count)}</td>
+          </tr>`).join('')}
+          </tbody></table>`;
+
+        body += `<h2 style="font-size:16px;margin:0 0 8px;">Demographics — Gender</h2>
+          <table style="${tableStyle}"><thead><tr>
+            <th style="${thStyle}">Gender</th><th style="${thStyle}">Count</th>
+          </tr></thead><tbody>
+            <tr><td style="${tdStyle}">Male</td><td style="${tdRStyle}">${esc(demographics.gender.male)}</td></tr>
+            <tr><td style="${tdStyle}">Female</td><td style="${tdRStyle}">${esc(demographics.gender.female)}</td></tr>
+            <tr><td style="${tdStyle}">Other</td><td style="${tdRStyle}">${esc(demographics.gender.other)}</td></tr>
+          </tbody></table>`;
+      }
+
+      body += `<h2 style="font-size:16px;margin:0 0 8px;">Retention</h2>
+        <table style="${tableStyle}"><thead><tr>
+          <th style="${thStyle}">Type</th><th style="${thStyle}">Count</th>
+        </tr></thead><tbody>
+          <tr><td style="${tdStyle}">Retained (2+ visits)</td><td style="${tdRStyle}">${esc(retained)}</td></tr>
+          <tr><td style="${tdStyle}">Churned (1 visit)</td><td style="${tdRStyle}">${esc(churned)}</td></tr>
+        </tbody></table>`;
+    }
+
+    if (tab === 'administrative') {
+      body += `<h2 style="font-size:16px;margin:0 0 8px;">Procedure / Treatment Production</h2>
+        <table style="${tableStyle}"><thead><tr>
+          <th style="${thStyle}">#</th><th style="${thStyle}">Procedure</th>
+          <th style="${thStyle}">Count</th><th style="${thStyle}">Share</th>
+        </tr></thead><tbody>
+        ${procedures.length === 0 ? `<tr><td colspan="4" style="${tdStyle}color:#9ca3af;">No data</td></tr>` :
+          procedures.map((p: any, i: number) => `<tr>
+            <td style="${tdStyle}color:#9ca3af;">${i + 1}</td>
+            <td style="${tdStyle}">${esc(formatProcedureType(p.type))}</td>
+            <td style="${tdRStyle}">${esc(p.count)}</td>
+            <td style="${tdRStyle}">${esc(p.percentage)}%</td>
+          </tr>`).join('')}
+        </tbody></table>`;
+
+      body += `<h2 style="font-size:16px;margin:0 0 8px;">Inventory Usage</h2>
+        <table style="${tableStyle}"><thead><tr>
+          <th style="${thStyle}">Item</th><th style="${thStyle}">Used</th>
+          <th style="${thStyle}">Remaining</th><th style="${thStyle}">Status</th>
+        </tr></thead><tbody>
+        ${inventory.length === 0 ? `<tr><td colspan="4" style="${tdStyle}color:#9ca3af;">No data</td></tr>` :
+          inventory.map((item: any) => {
+            const total = item.used + item.remaining;
+            const pct   = total === 0 ? 0 : (item.remaining / total) * 100;
+            const status = pct < 15 ? 'Low' : pct < 35 ? 'Medium' : 'OK';
+            return `<tr>
+              <td style="${tdStyle}">${esc(item.name)}</td>
+              <td style="${tdRStyle}">${esc(item.used)} ${esc(item.unit)}</td>
+              <td style="${tdRStyle}">${esc(item.remaining)} ${esc(item.unit)}</td>
+              <td style="${tdStyle}">${esc(status)}</td>
+            </tr>`;
+          }).join('')}
+        </tbody></table>`;
+
+      body += `<h2 style="font-size:16px;margin:0 0 8px;">Audit Log</h2>
+        <table style="${tableStyle}"><thead><tr>
+          <th style="${thStyle}">User</th><th style="${thStyle}">Action</th>
+          <th style="${thStyle}">Detail</th><th style="${thStyle}">Timestamp</th>
+        </tr></thead><tbody>
+        ${auditLog.length === 0 ? `<tr><td colspan="4" style="${tdStyle}color:#9ca3af;">No audit logs for this period</td></tr>` :
+          auditLog.map((entry: any) => `<tr>
+            <td style="${tdStyle}font-weight:600;">${esc(entry.user)}</td>
+            <td style="${tdStyle}">${esc(entry.action)}</td>
+            <td style="${tdStyle}color:#6b7280;">${esc(entry.detail)}</td>
+            <td style="${tdStyle}color:#6b7280;white-space:nowrap;">${esc(entry.timestamp)}</td>
+          </tr>`).join('')}
+        </tbody></table>`;
+    }
+
+    const tabLabel = tab.charAt(0).toUpperCase() + tab.slice(1);
+
+    return `<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>${esc(tabLabel)} Report — ${esc(from)} to ${esc(to)}</title>
+    <style>
+      body { font-family: Arial, sans-serif; color: #111827; margin: 24px; }
+      h2 { color: #111827; }
+      .muted { color: #6b7280; font-size: 12px; margin-bottom: 16px; }
+      @media print { body { margin: 12mm; } }
+    </style>
+  </head>
+  <body>
+    ${companyHeader}
+    <p class="muted">${esc(tabLabel)} Report &bull; ${esc(from)} to ${esc(to)} &bull; Generated on ${esc(generatedAt)}</p>
+    ${body}
+  </body>
+</html>`;
   }
 
   function handleExportPDF() {
-    document.body.classList.add('print-mode');
-    window.print();
-    document.body.classList.remove('print-mode');
+    const printWindow = window.open('', '_blank', 'width=1100,height=820');
+    if (!printWindow) {
+      toast.error('Please allow pop-ups to export the report.');
+      return;
+    }
+    const html = buildPDFHtml();
+    printWindow.document.open();
+    printWindow.document.write(html);
+    printWindow.document.close();
+    printWindow.focus();
+    window.setTimeout(() => { printWindow.print(); }, 180);
+    toast.success('Report ready for printing.');
   }
 
   return (
