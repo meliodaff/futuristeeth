@@ -58,44 +58,44 @@ export default function Header({
   };
   return (
     <header className="bg-white border-b border-gray-300 shadow-sm sticky top-0 z-30">
-      <div className="px-4 sm:px-6 md:px-8 py-3">
-        <div className="flex items-center justify-between gap-4">
+      <div className="px-3 sm:px-4 md:px-6 lg:px-8 py-2 sm:py-3">
+        <div className="flex items-center justify-between gap-2 sm:gap-4">
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-semibold text-black">
-              Welcome back, <span className="text-gray-600">{patientName}</span> 👋
+            <p className="text-xs sm:text-sm font-semibold text-black truncate">
+              Welcome back, <span className="text-gray-600 hidden xs:inline">{patientName}</span> 👋
             </p>
           </div>
 
-          <div className="flex items-center gap-2 flex-shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
             <div className="hidden sm:block text-right">
               <p className="text-xs font-semibold text-black">{dateFormatted}</p>
               <p className="text-xs text-gray-600 font-mono">{currentTime}</p>
             </div>
             <div className="hidden sm:block w-px h-6 bg-gray-300" />
 
-            <button onClick={() => setIsDarkMode(!isDarkMode)} className="p-2 rounded-lg hover:bg-gray-100 transition-colors inline-flex" aria-label="Toggle dark mode">
+            <button onClick={() => setIsDarkMode(!isDarkMode)} className="p-1.5 sm:p-2 rounded-lg hover:bg-gray-100 transition-colors inline-flex h-9 w-9 sm:h-10 sm:w-10 min-h-9 sm:min-h-10 min-w-9 sm:min-w-10 items-center justify-center" aria-label="Toggle dark mode">
               {isDarkMode ? <FaSun className="w-5 h-5 text-black" /> : <IoMoon className="w-5 h-5 text-black" />}
             </button>
 
             <div className="relative" ref={notificationRef}>
-              <button onClick={() => setIsNotificationOpen(!isNotificationOpen)} className="relative p-2 rounded-lg hover:bg-gray-100 transition-colors inline-flex" aria-label="Notifications">
+              <button onClick={() => setIsNotificationOpen(!isNotificationOpen)} className="relative p-1.5 sm:p-2 rounded-lg hover:bg-gray-100 transition-colors inline-flex h-9 w-9 sm:h-10 sm:w-10 min-h-9 sm:min-h-10 min-w-9 sm:min-w-10 items-center justify-center" aria-label="Notifications">
                 <IoNotifications className="w-5 h-5 text-black" />
                 {unreadCount > 0 && (
                   <span className="absolute -top-1 -right-1 flex items-center justify-center w-5 h-5 text-xs font-bold text-white bg-red-500 rounded-full">{unreadCount}</span>
                 )}
               </button>
               {isNotificationOpen && (
-                <div className="absolute right-0 mt-2 w-80 max-h-96 bg-white rounded-lg shadow-lg border border-gray-200 overflow-hidden z-50">
-                  <div className="px-4 py-3 border-b border-gray-200 bg-gray-50">
-                    <p className="text-sm font-semibold text-black">Notifications</p>
+                <div className="absolute right-0 mt-2 w-72 sm:w-80 max-h-96 bg-white rounded-lg shadow-lg border border-gray-200 overflow-hidden z-50">
+                  <div className="px-3 sm:px-4 py-2 sm:py-3 border-b border-gray-200 bg-gray-50">
+                    <p className="text-xs sm:text-sm font-semibold text-black">Notifications</p>
                   </div>
                   <div className="overflow-y-auto max-h-80">
                     {mockNotifications.map((n) => (
-                      <div key={n.id} className={`px-4 py-3 border-b border-gray-100 hover:bg-gray-50 cursor-pointer transition-colors ${!n.read ? "bg-gray-50" : ""}`}>
-                        <div className="flex items-start gap-3">
+                      <div key={n.id} className={`px-3 sm:px-4 py-2 sm:py-3 border-b border-gray-100 hover:bg-gray-50 cursor-pointer transition-colors ${!n.read ? "bg-gray-50" : ""}`}>
+                        <div className="flex items-start gap-2 sm:gap-3">
                           {!n.read && <div className="w-2 h-2 rounded-full bg-blue-500 mt-1.5 flex-shrink-0" />}
                           <div className="flex-1 min-w-0">
-                            <p className="text-sm text-black font-medium">{n.message}</p>
+                            <p className="text-xs sm:text-sm text-black font-medium">{n.message}</p>
                             <p className="text-xs text-gray-500 mt-1">{n.time}</p>
                           </div>
                         </div>
@@ -107,33 +107,33 @@ export default function Header({
             </div>
 
             <div className="relative" ref={dropdownRef}>
-              <button onClick={() => setIsDropdownOpen(!isDropdownOpen)} className="flex items-center p-1.5 rounded-lg hover:bg-gray-100 transition-colors" aria-label="Profile menu">
-                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center text-white font-bold shadow-sm overflow-hidden">
+              <button onClick={() => setIsDropdownOpen(!isDropdownOpen)} className="flex items-center p-1 sm:p-1.5 rounded-lg hover:bg-gray-100 transition-colors h-9 w-9 sm:h-10 sm:w-10 min-h-9 sm:min-h-10 min-w-9 sm:min-w-10 justify-center" aria-label="Profile menu">
+                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center text-white font-bold shadow-sm overflow-hidden">
                   {profileImage ? (
                     <img src={profileImage} alt={patientName} className="w-full h-full rounded-full object-cover" />
                   ) : (
-                    <span className="text-sm">{patientName.charAt(0).toUpperCase()}</span>
+                    <span className="text-xs sm:text-sm">{patientName.charAt(0).toUpperCase()}</span>
                   )}
                 </div>
               </button>
 
               {isDropdownOpen && (
                 <div className="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg border border-gray-200 overflow-hidden z-50">
-                  <div className="px-4 py-3 border-b border-gray-200 bg-gray-50">
-                    <p className="text-sm font-semibold text-black truncate">{patientName}</p>
+                  <div className="px-3 sm:px-4 py-2 sm:py-3 border-b border-gray-200 bg-gray-50">
+                    <p className="text-xs sm:text-sm font-semibold text-black truncate">{patientName}</p>
                     <p className="text-xs text-gray-500 mt-0.5">Patient</p>
                   </div>
-                  <div className="py-2">
-                    <Link href="/patient/profile" onClick={() => setIsDropdownOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-black hover:bg-gray-50 transition-colors">
-                      <IoSettings className="w-4 h-4" />
+                  <div className="py-1">
+                    <Link href="/patient/profile" onClick={() => setIsDropdownOpen(false)} className="flex items-center gap-3 px-3 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm text-black hover:bg-gray-50 transition-colors min-h-9 sm:min-h-10">
+                      <IoSettings className="w-4 h-4 flex-shrink-0" />
                       <span>Settings</span>
                     </Link>
                     <button
                       onClick={handleLogout}
                       disabled={isLoggingOut}
-                      className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 transition-colors border-t border-gray-200 disabled:opacity-50"
+                      className="w-full flex items-center gap-3 px-3 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm text-red-600 hover:bg-red-50 transition-colors border-t border-gray-200 disabled:opacity-50 min-h-9 sm:min-h-10"
                     >
-                      <IoLogOut className="w-4 h-4" />
+                      <IoLogOut className="w-4 h-4 flex-shrink-0" />
                       <span>{isLoggingOut ? "Logging out..." : "Logout"}</span>
                     </button>
                   </div>

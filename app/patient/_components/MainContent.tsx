@@ -14,12 +14,12 @@ export default function MainContent({
   return (
     <main
       className={`flex-1 overflow-auto flex flex-col transition-all duration-300 ${
-        isMinimized ? "md:ml-20 lg:ml-20" : "md:ml-56 lg:ml-64"
+        isMinimized ? "md:ml-20 lg:ml-20" : "md:ml-72 lg:ml-80"
       }`}
     >
       {header}
       <div className="flex-1 overflow-auto">
-        <div className="p-4 sm:p-6 md:p-8 lg:p-10 max-w-full">{children}</div>
+        <div className="p-3 sm:p-4 md:p-6 lg:p-8 max-w-full pb-20 sm:pb-6 md:pb-8 lg:pb-10">{children}</div>
       </div>
     </main>
   );

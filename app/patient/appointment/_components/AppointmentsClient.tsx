@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { supabase } from "../../../../lib/supabase/client";
-import { createPatientAppointment } from "@/app/actions/appointments";
+import { createPatientAppointment, deletePatientAppointment, checkPatientMedicalHistory } from "@/app/actions/appointments";
 import {
   PatientAppointmentView,
   BookAppointmentForm,
@@ -25,11 +25,19 @@ export default function AppointmentsClient({ patientId }: Props) {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [activeTab, setActiveTab] = useState<"all" | "upcoming" | "completed">("all");
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const [hasMedicalHistory, setHasMedicalHistory] = useState(true);
 
   // Load appointments
   useEffect(() => {
     loadAppointments();
+    checkMedicalHistory();
   }, [patientId]);
+
+  const checkMedicalHistory = async () => {
+    const result = await checkPatientMedicalHistory(patientId);
+    setHasMedicalHistory(result.hasHistory);
+  };
 
   const loadAppointments = async () => {
     setLoading(true);
@@ -83,6 +91,14 @@ export default function AppointmentsClient({ patientId }: Props) {
     setSaveError(null);
     setSaveSuccess(false);
 
+    // Check medical history before booking
+    if (!hasMedicalHistory) {
+      setSaveError("Please complete your medical history first before booking an appointment.");
+      toast.error("Medical history required to book an appointment");
+      setSaving(false);
+      return;
+    }
+
     try {
       const result = await createPatientAppointment({
         patient_id: patientId,
@@ -111,6 +127,29 @@ export default function AppointmentsClient({ patientId }: Props) {
       toast.error(message);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleDeleteAppointment = async (appointmentId: string) => {
+    if (!confirm("Are you sure you want to cancel this appointment?")) {
+      return;
+    }
+
+    setDeleting(appointmentId);
+    try {
+      const result = await deletePatientAppointment(appointmentId, patientId);
+
+      if (result.error) {
+        toast.error(result.error);
+      } else {
+        toast.success("Appointment cancelled successfully");
+        await loadAppointments();
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to cancel appointment";
+      toast.error(message);
+    } finally {
+      setDeleting(null);
     }
   };
 
@@ -144,21 +183,36 @@ export default function AppointmentsClient({ patientId }: Props) {
       : appointments;
 
   return (
-    <div className="space-y-5 p-6">
+    <div className="space-y-4 sm:space-y-5 p-3 sm:p-4 md:p-6">
       {/* Page Header */}
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-xs text-gray-400 font-medium uppercase tracking-widest mb-1">{dateStr}</p>
-          <h1 className="text-2xl font-bold text-gray-900">{greeting} 👋</h1>
-          <p className="text-sm text-gray-500 mt-0.5">Manage your dental appointments.</p>
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex-1 min-w-0">
+          <p className="text-xs text-gray-400 font-medium uppercase tracking-widest mb-1 line-clamp-1">{dateStr}</p>
+          <h1 className="text-xl sm:text-2xl font-bold text-gray-900">{greeting} 👋</h1>
+          <p className="text-xs sm:text-sm text-gray-500 mt-0.5">Manage your dental appointments.</p>
         </div>
         <button
           onClick={() => setIsModalOpen(true)}
-          className="hidden sm:flex items-center gap-2 bg-gray-900 text-white text-xs font-semibold px-3 py-2 rounded-xl hover:bg-gray-800 transition whitespace-nowrap"
+          disabled={!hasMedicalHistory}
+          className="hidden sm:flex items-center gap-2 bg-gray-900 text-white text-xs font-semibold px-3 py-2 rounded-xl hover:bg-gray-800 disabled:bg-gray-400 disabled:cursor-not-allowed transition whitespace-nowrap"
         >
           <span>+ Book</span>
         </button>
       </div>
+
+      {!hasMedicalHistory && (
+        <div className="rounded-lg border-l-4 border-yellow-500 bg-yellow-50 p-3 sm:p-4 md:p-6">
+          <div className="flex items-start gap-2 sm:gap-3">
+            <div className="text-lg sm:text-xl shrink-0">⚠️</div>
+            <div className="flex-1 min-w-0">
+              <h3 className="text-xs sm:text-sm font-semibold text-yellow-900">Medical History Required</h3>
+              <p className="text-xs text-yellow-700 mt-1">
+                Please complete your medical history before booking an appointment.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Stats */}
       <div className="grid grid-cols-3 gap-3 sm:gap-4 md:gap-6">
@@ -197,12 +251,12 @@ export default function AppointmentsClient({ patientId }: Props) {
       )}
 
       {/* Tab Panel */}
-      <div className="rounded-xl bg-white border border-gray-200 shadow-sm overflow-hidden">
+      <div className="rounded-lg sm:rounded-xl bg-white border border-gray-200 shadow-sm overflow-hidden">
         {/* Tab Navigation */}
         <div className="flex border-b border-gray-100">
           <button
             onClick={() => setActiveTab("all")}
-            className={`flex flex-1 items-center justify-center gap-2 px-4 py-3.5 text-sm font-medium transition-all ${
+            className={`flex flex-1 items-center justify-center gap-2 px-2 sm:px-4 py-3 sm:py-3.5 text-xs sm:text-sm font-medium transition-all ${
               activeTab === "all"
                 ? "border-b-2 border-gray-900 text-gray-900 bg-gray-50"
                 : "text-gray-400 hover:text-gray-700 hover:bg-gray-50"
@@ -212,7 +266,7 @@ export default function AppointmentsClient({ patientId }: Props) {
           </button>
           <button
             onClick={() => setActiveTab("upcoming")}
-            className={`flex flex-1 items-center justify-center gap-2 px-4 py-3.5 text-sm font-medium transition-all ${
+            className={`flex flex-1 items-center justify-center gap-2 px-2 sm:px-4 py-3 sm:py-3.5 text-xs sm:text-sm font-medium transition-all ${
               activeTab === "upcoming"
                 ? "border-b-2 border-gray-900 text-gray-900 bg-gray-50"
                 : "text-gray-400 hover:text-gray-700 hover:bg-gray-50"
@@ -223,7 +277,7 @@ export default function AppointmentsClient({ patientId }: Props) {
           </button>
           <button
             onClick={() => setActiveTab("completed")}
-            className={`flex flex-1 items-center justify-center gap-2 px-4 py-3.5 text-sm font-medium transition-all ${
+            className={`flex flex-1 items-center justify-center gap-2 px-2 sm:px-4 py-3 sm:py-3.5 text-xs sm:text-sm font-medium transition-all ${
               activeTab === "completed"
                 ? "border-b-2 border-gray-900 text-gray-900 bg-gray-50"
                 : "text-gray-400 hover:text-gray-700 hover:bg-gray-50"
@@ -235,15 +289,15 @@ export default function AppointmentsClient({ patientId }: Props) {
         </div>
 
         {/* Tab Content */}
-        <div className="p-4">
+        <div className="p-3 sm:p-4">
           {loading ? (
-            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-2 sm:gap-3 grid-cols-1 sm:grid-cols-2 md:grid-cols-3">
               {[1, 2, 3].map((i) => (
-                <div key={i} className="h-40 bg-gray-100 rounded-lg animate-pulse" />
+                <div key={i} className="h-36 sm:h-40 bg-gray-100 rounded-lg animate-pulse" />
               ))}
             </div>
           ) : filteredAppointments.length === 0 ? (
-            <div className="rounded-lg bg-gray-50 border border-gray-100 p-8 text-center text-gray-400 text-sm">
+            <div className="rounded-lg bg-gray-50 border border-gray-100 p-4 sm:p-8 text-center text-gray-400 text-xs sm:text-sm">
               <p>No {activeTab !== "all" ? activeTab : ""} appointments</p>
               {activeTab === "upcoming" && (
                 <button
@@ -255,7 +309,7 @@ export default function AppointmentsClient({ patientId }: Props) {
               )}
             </div>
           ) : (
-            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-2 sm:gap-3 grid-cols-1 sm:grid-cols-2 md:grid-cols-3">
               {filteredAppointments.map((apt) => {
                 const statusColor =
                   apt.status === "confirmed"
@@ -271,27 +325,38 @@ export default function AppointmentsClient({ patientId }: Props) {
                 const isTomorrow = new Date(new Date().getTime() + 86400000).toDateString() === aptDate.toDateString();
 
                 return (
-                  <div key={apt.appointment_id} className="rounded-lg border border-gray-200 p-4 hover:shadow-md transition-shadow">
-                    <div className="flex items-start justify-between mb-3">
-                      <h3 className="font-semibold text-gray-900 truncate flex-1">{apt.doctor}</h3>
-                      <span className={`text-xs font-semibold px-2.5 py-1 rounded-md ml-2 whitespace-nowrap ${statusColor}`}>
+                  <div key={apt.appointment_id} className="rounded-lg border border-gray-200 p-3 sm:p-4 hover:shadow-md transition-shadow">
+                    <div className="flex items-start justify-between mb-2 gap-2">
+                      <h3 className="font-semibold text-xs sm:text-sm text-gray-900 truncate flex-1 line-clamp-2">{apt.doctor}</h3>
+                      <span className={`text-xs font-semibold px-2 py-1 rounded-md whitespace-nowrap shrink-0 ${statusColor}`}>
                         {apt.statusLabel}
                       </span>
                     </div>
-                    <p className="text-xs text-gray-600 mb-2">
+                    <p className="text-xs text-gray-600 mb-1">
                       📅 {isToday ? "Today" : isTomorrow ? "Tomorrow" : aptDate.toLocaleDateString("en-US", { month: "short", day: "numeric" })}
                     </p>
-                    <p className="text-xs text-gray-600 mb-2">
+                    <p className="text-xs text-gray-600 mb-1">
                       🕐 {apt.appointment_time} ({apt.duration})
                     </p>
                     <p className="text-xs text-gray-500">
                       {apt.typeLabel}
                     </p>
                     {apt.reason && (
-                      <div className="mt-3 pt-3 border-t border-gray-100">
+                      <div className="mt-2 sm:mt-3 pt-2 sm:pt-3 border-t border-gray-100">
                         <p className="text-xs text-gray-500">
                           <span className="font-medium">Reason:</span> {apt.reason}
                         </p>
+                      </div>
+                    )}
+                    {["pending", "confirmed"].includes(apt.status) && (
+                      <div className="mt-2 sm:mt-3 pt-2 sm:pt-3 border-t border-gray-100">
+                        <button
+                          onClick={() => handleDeleteAppointment(apt.appointment_id)}
+                          disabled={deleting === apt.appointment_id}
+                          className="text-xs font-medium text-red-600 hover:text-red-700 disabled:text-gray-400 disabled:cursor-not-allowed transition"
+                        >
+                          {deleting === apt.appointment_id ? "Cancelling..." : "Cancel"}
+                        </button>
                       </div>
                     )}
                   </div>
@@ -306,10 +371,14 @@ export default function AppointmentsClient({ patientId }: Props) {
       <div className="sm:hidden">
         <button
           onClick={() => setIsModalOpen(true)}
-          className="w-full px-4 py-3 bg-gray-900 text-white text-sm font-semibold rounded-xl hover:bg-gray-800 transition"
+          disabled={!hasMedicalHistory}
+          className="w-full px-4 py-3 bg-gray-900 text-white text-sm font-semibold rounded-xl hover:bg-gray-800 disabled:bg-gray-400 disabled:cursor-not-allowed transition"
         >
           + Book Appointment
         </button>
+        {!hasMedicalHistory && (
+          <p className="text-xs text-red-600 mt-2 text-center">Complete your medical history first to book an appointment</p>
+        )}
       </div>
 
       {/* Modal */}

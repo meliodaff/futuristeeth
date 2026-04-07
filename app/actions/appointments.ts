@@ -271,3 +271,83 @@ export async function markAppointmentInProgress(appointmentId: string) {
 
   return { success: true };
 }
+
+// Check if patient has medical history records
+export async function checkPatientMedicalHistory(patientId: string) {
+  const supabase = await createServerSupabaseClient();
+
+  try {
+    const { data: medicalHistory, error } = await supabase
+      .from("medical_history")
+      .select("history_id")
+      .eq("patient_id", patientId)
+      .maybeSingle();
+
+    if (error) {
+      return { hasHistory: false, error: error.message };
+    }
+
+    return { hasHistory: !!medicalHistory };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Failed to check medical history";
+    return { hasHistory: false, error: message };
+  }
+}
+
+// Delete/Cancel appointment from patient side
+export async function deletePatientAppointment(appointmentId: string, patientId: string) {
+  const supabase = await createServerSupabaseClient();
+
+  // Get current user from server-side auth
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
+
+  if (userError || !user) {
+    return { error: "Authentication failed. Please log in again." };
+  }
+
+  // Verify appointment belongs to patient
+  const { data: appointment, error: fetchErr } = await supabase
+    .from("appointments")
+    .select("patient_id, status")
+    .eq("appointment_id", appointmentId)
+    .single();
+
+  if (fetchErr || !appointment) {
+    return { error: "Appointment not found." };
+  }
+
+  if (appointment.patient_id !== patientId) {
+    return { error: "You are not authorized to cancel this appointment." };
+  }
+
+  // Can only cancel pending or confirmed appointments
+  if (!["pending", "confirmed"].includes(appointment.status)) {
+    return {
+      error: `Cannot cancel appointment with status: ${appointment.status}`,
+    };
+  }
+
+  // Update appointment status to cancelled
+  const { error: updateErr } = await supabase
+    .from("appointments")
+    .update({
+      status: "cancelled",
+      cancelled_by: user.id,
+      cancelled_at: new Date().toISOString(),
+      cancellation_reason: "Cancelled by patient",
+    })
+    .eq("appointment_id", appointmentId);
+
+  if (updateErr) {
+    return { error: updateErr.message };
+  }
+
+  // Revalidate cache
+  revalidatePath("/patient/appointment");
+  revalidatePath("/patient/home");
+
+  return { success: true };
+}
