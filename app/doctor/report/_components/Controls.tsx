@@ -1,31 +1,103 @@
 'use client';
 
+import React, { useState } from 'react';
 import { DateRange, ReportTab } from './types';
 
 // ── Date range filter ─────────────────────────────────────────────────────────
-const DATE_OPTIONS: { label: string; value: DateRange }[] = [
+const DATE_OPTIONS: { label: string; value: string }[] = [
   { label: 'Week',    value: 'week'    },
   { label: 'Month',   value: 'month'   },
   { label: 'Quarter', value: 'quarter' },
   { label: 'Year',    value: 'year'    },
 ];
 
+const isCustomRange = (v: DateRange): v is { from: string; to: string } =>
+  typeof v === 'object' && v !== null;
+
 export function DateRangeFilter({ value, onChange }: { value: DateRange; onChange: (r: DateRange) => void }) {
+  const isCustomActive = isCustomRange(value);
+  const [from, setFrom] = useState(isCustomActive ? value.from : '');
+  const [to, setTo]     = useState(isCustomActive ? value.to   : '');
+  const [showCustom, setShowCustom] = useState(isCustomActive);
+
+  const handlePreset = (preset: DateRange) => {
+    setShowCustom(false);
+    onChange(preset);
+  };
+
+  const handleCustomClick = () => {
+    setShowCustom(true);
+  };
+
+  const handleFromChange = (newFrom: string) => {
+    setFrom(newFrom);
+    if (newFrom && to && newFrom <= to) {
+      onChange({ from: newFrom, to });
+    }
+  };
+
+  const handleToChange = (newTo: string) => {
+    setTo(newTo);
+    if (from && newTo && from <= newTo) {
+      onChange({ from, to: newTo });
+    }
+  };
+
+  const dateError = from && to && from > to ? 'End date must be after start date' : '';
+
   return (
-    <div className="flex items-center gap-1 bg-gray-100 rounded-lg p-1">
-      {DATE_OPTIONS.map(o => (
+    <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-center gap-1 bg-gray-100 rounded-lg p-1">
+        {DATE_OPTIONS.map(o => (
+          <button
+            key={o.value}
+            onClick={() => handlePreset(o.value as DateRange)}
+            className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
+              !isCustomActive && value === o.value
+                ? 'bg-white text-gray-800 shadow-sm'
+                : 'text-gray-500 hover:text-gray-700'
+            }`}
+          >
+            {o.label}
+          </button>
+        ))}
         <button
-          key={o.value}
-          onClick={() => onChange(o.value)}
+          onClick={handleCustomClick}
           className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
-            value === o.value
+            showCustom
               ? 'bg-white text-gray-800 shadow-sm'
               : 'text-gray-500 hover:text-gray-700'
           }`}
         >
-          {o.label}
+          Custom
         </button>
-      ))}
+      </div>
+
+      {showCustom && (
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="flex items-center gap-1 text-xs text-gray-600">
+            From
+            <input
+              type="date"
+              value={from}
+              onChange={e => handleFromChange(e.target.value)}
+              className="ml-1 px-2 py-1 text-xs border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-gray-400"
+            />
+          </label>
+          <label className="flex items-center gap-1 text-xs text-gray-600">
+            To
+            <input
+              type="date"
+              value={to}
+              onChange={e => handleToChange(e.target.value)}
+              className="ml-1 px-2 py-1 text-xs border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-gray-400"
+            />
+          </label>
+          {dateError && (
+            <span className="text-xs text-red-500">{dateError}</span>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -53,8 +125,6 @@ const TABS: { label: string; value: ReportTab; icon: React.ReactNode }[] = [
     icon: <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>,
   },
 ];
-
-import React from 'react';
 
 export function TabNav({ value, onChange }: { value: ReportTab; onChange: (t: ReportTab) => void }) {
   return (

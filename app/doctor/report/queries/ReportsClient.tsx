@@ -5,6 +5,32 @@ import { supabase } from '@/lib/supabase/client';
 import { DateRange, ReportTab } from '../_components/types';
 import { DateRangeFilter, TabNav } from '../_components/Controls';
 
+// ── CSV helpers ───────────────────────────────────────────────────────────────
+function escapeCSVField(value: unknown): string {
+  const str = value == null ? '' : String(value);
+  if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
+    return '"' + str.replace(/"/g, '""') + '"';
+  }
+  return str;
+}
+
+function toCSV(rows: Record<string, unknown>[]): string {
+  if (rows.length === 0) return '';
+  const headers = Object.keys(rows[0]);
+  const lines = [
+    headers.map(escapeCSVField).join(','),
+    ...rows.map(row => headers.map(h => escapeCSVField(row[h])).join(',')),
+  ];
+  return lines.join('\r\n');
+}
+
+function downloadCSV(csv: string, filename: string) {
+  const a = document.createElement('a');
+  a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+  a.download = filename;
+  a.click();
+}
+
 // Financial
 import {
   DepositReconciliation,
@@ -38,6 +64,7 @@ import {
 
 // ── Date helpers ──────────────────────────────────────────────────────────────
 function getRange(range: DateRange) {
+  if (typeof range === 'object') return range;
   const now = new Date();
   const fmt = (d: Date) => d.toISOString().split('T')[0];
   if (range === 'week')    { const f = new Date(now); f.setDate(now.getDate() - 7); return { from: fmt(f), to: fmt(now) }; }
@@ -81,17 +108,21 @@ export default function ReportsClient({ doctorId }: { doctorId: string }) {
     try {
       const { from, to } = getRange(range);
 
-      // ── Appointments (core data for many sections) ─────────────────────────
-      const { data: apts, error: aErr } = await supabase
-        .from('appointments')
-        .select('appointment_id, patient_id, appointment_date, appointment_time, type, status, reason')
-        .eq('doctor_id', doctorId)
-        .gte('appointment_date', from)
-        .lte('appointment_date', to)
-        .order('appointment_date', { ascending: true });
+      // ── Appointments + Financial + Inventory in parallel ──────────────────
+      const [aptsResult, financialRes, inventoryRes] = await Promise.all([
+        supabase
+          .from('appointments')
+          .select('appointment_id, patient_id, appointment_date, appointment_time, type, status, reason')
+          .eq('doctor_id', doctorId)
+          .gte('appointment_date', from)
+          .lte('appointment_date', to)
+          .order('appointment_date', { ascending: true }),
+        fetch(`/api/reports/financial?from=${from}&to=${to}`),
+        fetch(`/api/reports/inventory?from=${from}&to=${to}`),
+      ]);
 
-      if (aErr) throw new Error(aErr.message);
-      const appointments = apts ?? [];
+      if (aptsResult.error) throw new Error(aptsResult.error.message);
+      const appointments = aptsResult.data ?? [];
       const patientIds   = [...new Set(appointments.map((a: any) => a.patient_id))];
 
       // ── 1. Scheduling section ──────────────────────────────────────────────
@@ -121,26 +152,7 @@ export default function ReportsClient({ doctorId }: { doctorId: string }) {
           .map(([type, count]) => ({ type, count, percentage: Math.round(((count as number) / total) * 100) }))
       );
 
-      // Collections by date
-      const colMap: Record<string, number> = {};
-      appointments.filter((a: any) => a.status === 'completed').forEach((a: any) => {
-        const d = new Date(a.appointment_date + 'T00:00:00');
-        const label = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-        colMap[label] = (colMap[label] ?? 0) + 500; // placeholder ₱500/appointment
-      });
-      setCollections(Object.entries(colMap).map(([label, amount]) => ({ label, amount })));
 
-      // Production vs collection
-      const pvcMap: Record<string, { production: number; collection: number; writeOff: number }> = {};
-      appointments.forEach((a: any) => {
-        const d = new Date(a.appointment_date + 'T00:00:00');
-        const label = d.toLocaleDateString('en-US', { month: 'short' });
-        if (!pvcMap[label]) pvcMap[label] = { production: 0, collection: 0, writeOff: 0 };
-        pvcMap[label].production += 800;
-        if (a.status === 'completed') pvcMap[label].collection += 650;
-        if (a.status === 'cancelled') pvcMap[label].writeOff   += 150;
-      });
-      setProdVsColl(Object.entries(pvcMap).map(([label, v]) => ({ label, ...v })));
 
       // ── 2. Patients ────────────────────────────────────────────────────────
       if (patientIds.length > 0) {
@@ -230,11 +242,27 @@ export default function ReportsClient({ doctorId }: { doctorId: string }) {
         );
       }
 
-      // ── Placeholder data for financial/admin (replace with real tables) ────
-      setDeposits([]);     // wire up to payments/bills table
-      setArAging([]);      // wire up to bills table with overdue logic
+      // ── Financial & Inventory results ─────────────────────────────────────
+      if (!financialRes.ok) {
+        const { error: msg } = await financialRes.json().catch(() => ({ error: 'Failed to fetch financial data' }));
+        setError(msg ?? 'Failed to fetch financial data');
+      } else {
+        const { deposits, collections, arAging, prodVsColl } = await financialRes.json();
+        setDeposits(deposits);
+        setCollections(collections);
+        setArAging(arAging);
+        setProdVsColl(prodVsColl);
+      }
+
+      if (!inventoryRes.ok) {
+        const { error: msg } = await inventoryRes.json().catch(() => ({ error: 'Failed to fetch inventory data' }));
+        setError(msg ?? 'Failed to fetch inventory data');
+      } else {
+        const { inventory } = await inventoryRes.json();
+        setInventory(inventory);
+      }
+
       setExpenses([]);     // wire up to expenses table
-      setInventory([]);    // wire up to inventory table
       setAuditLog([]);     // wire up to audit_logs table
 
     } catch (err: any) {
@@ -247,6 +275,83 @@ export default function ReportsClient({ doctorId }: { doctorId: string }) {
 
   useEffect(() => { load(); }, [load]);
 
+  const { from: exportFrom, to: exportTo } = getRange(range);
+
+  // ── Determine if active tab has exportable data ───────────────────────────
+  const hasData = (() => {
+    if (tab === 'financial')      return deposits.length > 0;
+    if (tab === 'scheduling')     return aptStatus.total > 0 || noShows.length > 0;
+    if (tab === 'patients')       return newPatients.length > 0 || demographics != null;
+    if (tab === 'administrative') return procedures.length > 0;
+    return false;
+  })();
+
+  // ── Build CSV rows for active tab ─────────────────────────────────────────
+  function buildCSVRows(): Record<string, unknown>[] {
+    if (tab === 'financial') {
+      return deposits.map(d => ({
+        date: d.date,
+        expected: d.expected,
+        collected: d.collected,
+        discrepancy: d.discrepancy,
+      }));
+    }
+    if (tab === 'scheduling') {
+      const summaryRow = {
+        type: 'summary',
+        scheduled: aptStatus.scheduled,
+        completed: aptStatus.completed,
+        cancelled: aptStatus.cancelled,
+        noShow: aptStatus.noShow,
+        total: aptStatus.total,
+      };
+      const noShowRows = noShows.map(n => ({
+        type: 'no-show',
+        patient_name: n.patient_name,
+        noShowCount: n.noShowCount,
+        lastMissed: n.lastMissed,
+        scheduled: '',
+        completed: '',
+        cancelled: '',
+        total: '',
+      }));
+      return [summaryRow, ...noShowRows];
+    }
+    if (tab === 'patients') {
+      const npRows = newPatients.map(p => ({ section: 'new-patients', label: p.label, count: p.count }));
+      const demoRows = demographics
+        ? [
+            ...demographics.ageGroups.map((g: { label: string; count: number }) => ({
+              section: 'demographics-age',
+              label: g.label,
+              count: g.count,
+            })),
+            { section: 'demographics-gender', label: 'male',   count: demographics.gender.male },
+            { section: 'demographics-gender', label: 'female', count: demographics.gender.female },
+            { section: 'demographics-gender', label: 'other',  count: demographics.gender.other },
+          ]
+        : [];
+      return [...npRows, ...demoRows];
+    }
+    if (tab === 'administrative') {
+      return procedures.map(p => ({ type: p.type, count: p.count, percentage: p.percentage }));
+    }
+    return [];
+  }
+
+  function handleExportCSV() {
+    const rows = buildCSVRows();
+    if (rows.length === 0) return;
+    const csv = toCSV(rows);
+    downloadCSV(csv, `${tab}-report-${exportFrom}-${exportTo}.csv`);
+  }
+
+  function handleExportPDF() {
+    document.body.classList.add('print-mode');
+    window.print();
+    document.body.classList.remove('print-mode');
+  }
+
   return (
     <div className="space-y-5">
 
@@ -256,11 +361,35 @@ export default function ReportsClient({ doctorId }: { doctorId: string }) {
           <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Reports & Analytics</h1>
           <p className="text-sm text-gray-500 mt-0.5">Clinical, financial & operational insights</p>
         </div>
-        <DateRangeFilter value={range} onChange={setRange} />
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
+          <DateRangeFilter value={range} onChange={setRange} />
+          <button
+            onClick={handleExportCSV}
+            disabled={!hasData || loading}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-md border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            Export CSV
+          </button>
+          <button
+            onClick={handleExportPDF}
+            disabled={!hasData || loading}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-md border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+            </svg>
+            Export PDF
+          </button>
+        </div>
       </div>
 
       {/* ── Tab navigation ── */}
-      <TabNav value={tab} onChange={setTab} />
+      <div className="print:hidden">
+        <TabNav value={tab} onChange={setTab} />
+      </div>
 
       {error && (
         <div className="bg-white border border-red-200 rounded-lg px-4 py-3 text-sm text-red-500">

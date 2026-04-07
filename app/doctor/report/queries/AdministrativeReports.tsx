@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { Card, CardHeader, EmptyState, Shimmer, BarRow } from '../_components/ui';
 import { ProcedureProduction, InventoryItem, AuditLogEntry } from '../_components/types';
 
@@ -37,6 +38,15 @@ export function ProcedureProductionReport({ data, loading }: { data: ProcedurePr
 
 // ── 4b. Inventory Usage Report ────────────────────────────────────────────────
 export function InventoryUsageReport({ data, loading }: { data: InventoryItem[]; loading: boolean }) {
+  const ITEMS_PER_PAGE = 10;
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const totalPages = Math.max(1, Math.ceil(data.length / ITEMS_PER_PAGE));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIndex = (safePage - 1) * ITEMS_PER_PAGE;
+  const endIndex = startIndex + ITEMS_PER_PAGE;
+  const pageData = data.slice(startIndex, endIndex);
+
   return (
     <Card>
       <CardHeader
@@ -48,36 +58,70 @@ export function InventoryUsageReport({ data, loading }: { data: InventoryItem[];
         {loading ? (
           <div className="space-y-3">{[1,2,3,4].map(i => <Shimmer key={i} className="h-12 w-full" />)}</div>
         ) : data.length === 0 ? <EmptyState message="No inventory data" /> : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-gray-100">
-                  {['Item','Used','Remaining','Status'].map(h => (
-                    <th key={h} className={`text-xs font-semibold text-gray-400 pb-2 pr-4 ${h === 'Item' ? 'text-left' : 'text-right'}`}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-50">
-                {data.map((item, i) => {
-                  const total = item.used + item.remaining;
-                  const pct   = total === 0 ? 0 : (item.remaining / total) * 100;
-                  const status = pct < 15 ? { label: 'Low',    cls: 'bg-red-50 text-red-600' }
-                               : pct < 35 ? { label: 'Medium', cls: 'bg-amber-50 text-amber-700' }
-                               :            { label: 'OK',     cls: 'bg-green-50 text-green-700' };
-                  return (
-                    <tr key={i} className="hover:bg-gray-50">
-                      <td className="py-2.5 pr-4 text-gray-700 font-medium">{item.name}</td>
-                      <td className="py-2.5 pr-4 text-right text-gray-500">{item.used} {item.unit}</td>
-                      <td className="py-2.5 pr-4 text-right text-gray-700">{item.remaining} {item.unit}</td>
-                      <td className="py-2.5 text-right">
-                        <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${status.cls}`}>{status.label}</span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-gray-100">
+                    {['Item','Used','Remaining','Status'].map(h => (
+                      <th key={h} className={`text-xs font-semibold text-gray-400 pb-2 pr-4 ${h === 'Item' ? 'text-left' : 'text-right'}`}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-50">
+                  {pageData.map((item, i) => {
+                    const total = item.used + item.remaining;
+                    const pct   = total === 0 ? 0 : (item.remaining / total) * 100;
+                    const status = pct < 15 ? { label: 'Low',    cls: 'bg-red-50 text-red-600' }
+                                 : pct < 35 ? { label: 'Medium', cls: 'bg-amber-50 text-amber-700' }
+                                 :            { label: 'OK',     cls: 'bg-green-50 text-green-700' };
+                    return (
+                      <tr key={i} className="hover:bg-gray-50">
+                        <td className="py-2.5 pr-4 text-gray-700 font-medium">{item.name}</td>
+                        <td className="py-2.5 pr-4 text-right text-gray-500">{item.used} {item.unit}</td>
+                        <td className="py-2.5 pr-4 text-right text-gray-700">{item.remaining} {item.unit}</td>
+                        <td className="py-2.5 text-right">
+                          <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${status.cls}`}>{status.label}</span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Pagination */}
+            <div className="flex items-center justify-between border-t border-gray-100 pt-3 mt-3">
+              <span className="text-xs text-gray-500">
+                Showing {data.length === 0 ? 0 : startIndex + 1}–{Math.min(endIndex, data.length)} of {data.length}
+              </span>
+              <div className="flex gap-1.5">
+                <button
+                  onClick={() => setCurrentPage(1)}
+                  disabled={safePage === 1}
+                  className="px-2 py-1 text-xs border border-gray-200 rounded-md text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                >First</button>
+                <button
+                  onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                  disabled={safePage === 1}
+                  className="px-2 py-1 text-xs border border-gray-200 rounded-md text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                >Previous</button>
+                <span className="px-2 py-1 text-xs text-gray-500">
+                  Page {safePage} of {totalPages}
+                </span>
+                <button
+                  onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                  disabled={safePage === totalPages}
+                  className="px-2 py-1 text-xs border border-gray-200 rounded-md text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                >Next</button>
+                <button
+                  onClick={() => setCurrentPage(totalPages)}
+                  disabled={safePage === totalPages}
+                  className="px-2 py-1 text-xs border border-gray-200 rounded-md text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                >Last</button>
+              </div>
+            </div>
+          </>
         )}
       </div>
     </Card>

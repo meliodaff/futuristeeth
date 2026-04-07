@@ -1,4 +1,4 @@
-export type DateRange = 'week' | 'month' | 'quarter' | 'year';
+export type DateRange = 'week' | 'month' | 'quarter' | 'year' | { from: string; to: string };
 
 export type ReportTab =
   | 'financial'
