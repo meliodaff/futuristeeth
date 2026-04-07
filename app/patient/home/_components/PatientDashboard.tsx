@@ -8,7 +8,7 @@ import {
   IoCheckmarkCircleOutline,
   IoChevronForwardOutline,
 } from "react-icons/io5";
-import { FaFacebook } from "react-icons/fa";
+import { FaFacebook, FaCalendar, FaClock, FaFileInvoice } from "react-icons/fa";
 import { supabase } from "@/lib/supabase/client";
 
 export interface Patient {
@@ -46,6 +46,7 @@ interface Props {
 export default function PatientDashboard({ patient }: Props) {
   const [appointments, setAppointments] = useState<AppointmentData[]>([]);
   const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<"appointments" | "records">("appointments");
 
   const firstName = patient?.first_name || "Patient";
   const lastName = patient?.last_name || "";
@@ -62,6 +63,13 @@ export default function PatientDashboard({ patient }: Props) {
 
   const hour = new Date().getHours();
   const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+
+  const dateStr = new Date().toLocaleDateString("en-PH", {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
 
   // Fetch appointments
   useEffect(() => {
@@ -137,161 +145,218 @@ export default function PatientDashboard({ patient }: Props) {
   ];
 
   return (
-    <div className="w-full space-y-4 sm:space-y-6">
-      <div className="bg-gradient-to-br from-emerald-500 to-green-600 rounded-xl sm:rounded-2xl p-4 sm:p-6 text-white shadow-md">
-        <div className="flex items-center gap-3 sm:gap-4">
-          <div className="w-12 sm:w-14 h-12 sm:h-14 rounded-lg sm:rounded-2xl bg-white/20 flex items-center justify-center text-lg sm:text-xl font-bold shrink-0">
-            {patient.profile_photo_url ? (
-              <img src={patient.profile_photo_url} alt={fullName} className="w-full h-full object-cover rounded-lg sm:rounded-2xl" />
-            ) : (
-              <span>{initial}</span>
-            )}
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-emerald-100 text-xs sm:text-sm">{greeting} 👋</p>
-            <h1 className="text-lg sm:text-xl font-bold truncate">{fullName}</h1>
-            <p className="text-emerald-100 text-xs mt-0.5 truncate">
-              {[patient.city, patient.province].filter(Boolean).join(", ")}
-              {memberSince ? ` · Member since ${memberSince}` : ""}
-            </p>
-          </div>
+    <div className="space-y-5 p-6">
+      {/* Page Header */}
+      <div className="flex items-start justify-between">
+        <div>
+          <p className="text-xs text-gray-400 font-medium uppercase tracking-widest mb-1">{dateStr}</p>
+          <h1 className="text-2xl font-bold text-gray-900">{greeting} 👋</h1>
+          <p className="text-sm text-gray-500 mt-0.5">Here's your dental care summary.</p>
+        </div>
+        <div className="hidden sm:flex items-center gap-2 bg-gray-900 text-white text-xs font-semibold px-3 py-2 rounded-xl">
+          <FaCalendar className="text-gray-400" />
+          <span>{upcomingCount} upcoming</span>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 sm:gap-3 md:gap-4 lg:grid-cols-4">
+      {/* Stats */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 md:gap-6 lg:grid-cols-4">
         {stats.map((stat) => (
-          <div key={stat.label} className="bg-white rounded-lg sm:rounded-2xl p-3 sm:p-4 shadow-sm border border-gray-100">
-            <div className={`w-8 h-8 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl ${stat.color} flex items-center justify-center mb-2 sm:mb-3`}>
-              <stat.icon size={16} />
+          <div key={stat.label} className="bg-white rounded-lg md:rounded-2xl p-4 sm:p-5 md:p-6 shadow-sm border border-gray-100 hover:shadow-md transition-shadow">
+            <div className={`w-9 h-9 md:w-10 md:h-10 rounded-lg md:rounded-xl ${stat.color} flex items-center justify-center mb-3 md:mb-4`}>
+              <stat.icon size={18} />
             </div>
-            <p className="text-lg sm:text-2xl font-bold text-gray-800">{stat.value}</p>
-            <p className="text-xs sm:text-sm text-gray-500 mt-0.5">{stat.label}</p>
+            <p className="text-2xl md:text-3xl font-bold text-gray-800">{stat.value}</p>
+            <p className="text-xs sm:text-sm text-gray-500 mt-1">{stat.label}</p>
           </div>
         ))}
       </div>
 
-      <div className="grid gap-4 sm:gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2 bg-white rounded-lg sm:rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-          <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
-            <div className="flex items-center gap-2">
-              <IoCalendarOutline size={18} className="text-emerald-600" />
-              <h2 className="font-semibold text-gray-800 text-sm">Upcoming Appointments</h2>
-            </div>
-            {upcomingCount > 3 && (
-              <a href="/patient/appointment" className="text-xs text-emerald-600 hover:text-emerald-700 flex items-center gap-0.5 font-medium">
-                View all <IoChevronForwardOutline size={14} />
-              </a>
-            )}
-          </div>
-          {loading ? (
-            <div className="p-5 space-y-3">
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="h-16 bg-gray-100 rounded-lg animate-pulse" />
-              ))}
-            </div>
-          ) : upcomingAppointments.length > 0 ? (
-            <div className="p-5 space-y-3">
-              {upcomingAppointments.map((apt) => {
-                const doctors = Array.isArray(apt.doctors) ? apt.doctors[0] : apt.doctors;
-                const doctorName = doctors ? `${doctors.first_name} ${doctors.last_name}` : "Unassigned";
-                const aptDate = new Date(apt.appointment_date);
-                const isToday = new Date().toDateString() === aptDate.toDateString();
-                const isTomorrow = new Date(new Date().getTime() + 86400000).toDateString() === aptDate.toDateString();
-
-                return (
-                  <div key={apt.appointment_id} className="flex items-start gap-3 p-3 bg-emerald-50 rounded-lg border border-emerald-200">
-                    <div className="w-10 h-10 bg-emerald-100 rounded-lg flex items-center justify-center shrink-0">
-                      <IoCalendarOutline size={16} className="text-emerald-600" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-gray-800 truncate">{doctorName}</p>
-                      <p className="text-xs text-gray-600 mt-0.5">
-                        {isToday ? "Today" : isTomorrow ? "Tomorrow" : aptDate.toLocaleDateString("en-US", { month: "short", day: "numeric" })} at {apt.appointment_time}
-                      </p>
-                      <p className="text-xs text-gray-500 mt-1 capitalize">
-                        {apt.type.replace(/_/g, " ")} · {apt.status === "pending" ? "Pending Approval" : apt.status}
-                      </p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="p-5 flex flex-col items-center justify-center py-10 text-center">
-              <div className="w-16 h-16 bg-gray-50 rounded-2xl flex items-center justify-center mb-3">
-                <IoCalendarOutline size={28} className="text-gray-300" />
+      {/* Tab Panel */}
+      <div className="rounded-xl bg-white border border-gray-200 shadow-sm overflow-hidden">
+        {/* Appointment Status Breakdown */}
+        <div className="p-4 border-b border-gray-100">
+          <h3 className="text-sm font-bold text-gray-900 mb-3">Appointments This Month</h3>
+          <div className="grid grid-cols-4 gap-3">
+            {[
+              { label: "Confirmed", value: appointments.filter(a => a.status === "confirmed").length, color: "text-green-600", dot: "bg-green-600" },
+              { label: "Pending", value: appointments.filter(a => a.status === "pending").length, color: "text-blue-600", dot: "bg-blue-600" },
+              { label: "Completed", value: appointments.filter(a => a.status === "completed").length, color: "text-gray-600", dot: "bg-gray-600" },
+              { label: "Cancelled", value: appointments.filter(a => a.status === "cancelled").length, color: "text-red-600", dot: "bg-red-600" },
+            ].map((status) => (
+              <div key={status.label} className="flex items-center gap-2">
+                <div className="flex items-center gap-1 flex-1 min-w-0">
+                  <div className={`w-2 h-2 rounded-full ${status.dot} shrink-0`} />
+                  <span className="text-xs text-gray-600 truncate">{status.label}</span>
+                </div>
+                <span className={`text-lg font-bold ${status.color} shrink-0`}>{status.value}</span>
               </div>
-              <p className="text-sm font-medium text-gray-500">No upcoming appointments</p>
-              <p className="text-xs text-gray-400 mt-1">Book your next dental visit</p>
-              <a href="/patient/appointment" className="mt-4 px-4 py-2 bg-emerald-600 text-white text-xs font-semibold rounded-xl hover:bg-emerald-700 transition-colors inline-block">
-                Book Appointment
-              </a>
-            </div>
-          )}
+            ))}
+          </div>
         </div>
 
-        <div className="space-y-4">
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
-            <h2 className="font-semibold text-gray-800 text-sm mb-4">Your Information</h2>
+        {/* Tab Navigation */}
+        <div className="flex border-b border-gray-100">
+          <button
+            onClick={() => setActiveTab("appointments")}
+            className={`flex flex-1 items-center justify-center gap-2 px-4 py-3.5 text-sm font-medium transition-all ${
+              activeTab === "appointments"
+                ? "border-b-2 border-gray-900 text-gray-900 bg-gray-50"
+                : "text-gray-400 hover:text-gray-700 hover:bg-gray-50"
+            }`}
+          >
+            <FaClock className="text-base" />
+            <span className="hidden sm:inline">Appointments</span>
+          </button>
+          <button
+            onClick={() => setActiveTab("records")}
+            className={`flex flex-1 items-center justify-center gap-2 px-4 py-3.5 text-sm font-medium transition-all ${
+              activeTab === "records"
+                ? "border-b-2 border-gray-900 text-gray-900 bg-gray-50"
+                : "text-gray-400 hover:text-gray-700 hover:bg-gray-50"
+            }`}
+          >
+            <FaFileInvoice className="text-base" />
+            <span className="hidden sm:inline">Records</span>
+          </button>
+        </div>
+
+        {/* Tab Content */}
+        <div className="p-4">
+          {activeTab === "appointments" && (
             <div className="space-y-3">
-              {[
-                { label: "Email", value: patient.email },
-                { label: "Phone", value: patient.phone },
-                { label: "Location", value: [patient.city, patient.province].filter(Boolean).join(", ") },
-              ].map((info) => (
-                <div key={info.label}>
-                  <p className="text-xs text-gray-400">{info.label}</p>
-                  <p className="text-sm text-gray-700 font-medium truncate">{info.value || "—"}</p>
+              <h2 className="text-sm font-bold text-gray-900 uppercase tracking-wider">My Appointments</h2>
+              {loading ? (
+                <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+                  {[1, 2, 3].map((i) => (
+                    <div key={i} className="h-32 bg-gray-100 rounded-lg animate-pulse" />
+                  ))}
                 </div>
-              ))}
-              {patient.facebook_link && (
-                <div>
-                  <p className="text-xs text-gray-400">Facebook</p>
-                  <a href={patient.facebook_link} target="_blank" rel="noopener noreferrer"
-                    className="text-sm text-blue-600 hover:underline flex items-center gap-1 font-medium">
-                    <FaFacebook size={14} /> View Profile
+              ) : upcomingAppointments.length > 0 ? (
+                <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+                  {upcomingAppointments.map((apt) => {
+                    const doctors = Array.isArray(apt.doctors) ? apt.doctors[0] : apt.doctors;
+                    const doctorName = doctors ? `${doctors.first_name} ${doctors.last_name}` : "Unassigned";
+                    const aptDate = new Date(apt.appointment_date);
+                    const isToday = new Date().toDateString() === aptDate.toDateString();
+                    const isTomorrow = new Date(new Date().getTime() + 86400000).toDateString() === aptDate.toDateString();
+
+                    const statusColor =
+                      apt.status === "confirmed"
+                        ? "bg-green-50 text-green-700"
+                        : apt.status === "pending"
+                        ? "bg-blue-50 text-blue-700"
+                        : apt.status === "completed"
+                        ? "bg-gray-50 text-gray-700"
+                        : "bg-red-50 text-red-700";
+
+                    return (
+                      <div key={apt.appointment_id} className="rounded-lg border border-gray-200 p-4 hover:shadow-md transition-shadow">
+                        <div className="flex items-start justify-between mb-3">
+                          <span className={`text-xs font-semibold px-2.5 py-1 rounded-md ${statusColor}`}>
+                            {apt.status === "pending" ? "Pending Approval" : apt.status.charAt(0).toUpperCase() + apt.status.slice(1)}
+                          </span>
+                        </div>
+                        <h3 className="font-semibold text-gray-900 mb-2">{doctorName}</h3>
+                        <p className="text-xs text-gray-600 mb-1">
+                          📅 {isToday ? "Today" : isTomorrow ? "Tomorrow" : aptDate.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                        </p>
+                        <p className="text-xs text-gray-600 mb-1">
+                          🕐 {apt.appointment_time}
+                        </p>
+                        <p className="text-xs text-gray-500 capitalize">
+                          {apt.type.replace(/_/g, " ")}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="rounded-lg bg-gray-50 border border-gray-100 p-8 text-center text-gray-400 text-sm">
+                  <IoCalendarOutline size={32} className="mx-auto mb-3 text-gray-300" />
+                  <p>No upcoming appointments</p>
+                  <a href="/patient/appointment" className="text-emerald-600 hover:text-emerald-700 font-medium text-xs mt-2 inline-block">
+                    Book an appointment →
                   </a>
                 </div>
               )}
             </div>
-          </div>
+          )}
 
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
-              <div className="flex items-center gap-2">
-                <IoDocumentTextOutline size={18} className="text-violet-600" />
-                <h2 className="font-semibold text-gray-800 text-sm">Dental Records</h2>
-              </div>
-              {completedCount > 0 && (
-                <a href="/patient/records" className="text-xs text-emerald-600 hover:text-emerald-700 flex items-center gap-0.5 font-medium">
-                  View all <IoChevronForwardOutline size={14} />
-                </a>
+          {activeTab === "records" && (
+            <div className="space-y-3">
+              <h2 className="text-sm font-bold text-gray-900 uppercase tracking-wider">Dental Records</h2>
+              {loading ? (
+                <div className="space-y-3">
+                  {[1, 2, 3].map((i) => (
+                    <div key={i} className="h-20 bg-gray-100 rounded-lg animate-pulse" />
+                  ))}
+                </div>
+              ) : completedCount > 0 ? (
+                <div className="space-y-3">
+                  <div className="rounded-lg border border-gray-200 p-4">
+                    <div className="flex items-center gap-3">
+                      <div className="w-12 h-12 bg-violet-100 rounded-lg flex items-center justify-center shrink-0">
+                        <IoDocumentTextOutline size={22} className="text-violet-600" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <h3 className="font-semibold text-gray-900 text-sm">
+                          {completedCount} {completedCount === 1 ? "Record" : "Records"}
+                        </h3>
+                        <p className="text-xs text-gray-500 mt-0.5">From completed visits</p>
+                      </div>
+                      <a href="/patient/records" className="text-emerald-600 hover:text-emerald-700 text-xs font-medium">
+                        View all →
+                      </a>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-lg bg-gray-50 border border-gray-100 p-8 text-center text-gray-400 text-sm">
+                  <IoDocumentTextOutline size={32} className="mx-auto mb-3 text-gray-300" />
+                  <p>No records yet</p>
+                  <p className="text-xs mt-1">Records will appear after your first visit</p>
+                </div>
               )}
             </div>
-            {loading ? (
-              <div className="p-5 h-20 bg-gray-100 rounded-lg animate-pulse" />
-            ) : completedCount > 0 ? (
-              <div className="p-5">
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 bg-violet-100 rounded-xl flex items-center justify-center">
-                    <IoDocumentTextOutline size={22} className="text-violet-600" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold text-gray-800">{completedCount} {completedCount === 1 ? "Record" : "Records"}</p>
-                    <p className="text-xs text-gray-500 mt-0.5">From completed visits</p>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="p-5 flex flex-col items-center justify-center py-8 text-center">
-                <div className="w-12 h-12 bg-gray-50 rounded-xl flex items-center justify-center mb-2">
-                  <IoDocumentTextOutline size={22} className="text-gray-300" />
-                </div>
-                <p className="text-sm font-medium text-gray-500">No records yet</p>
-                <p className="text-xs text-gray-400 mt-1">Records appear after your visit</p>
-              </div>
-            )}
+          )}
+        </div>
+      </div>
+
+      {/* Profile Card */}
+      <div className="bg-white rounded-lg md:rounded-2xl shadow-sm border border-gray-100 p-5 sm:p-6 md:p-7 hover:shadow-md transition-shadow">
+        <h2 className="font-semibold text-gray-800 text-sm mb-4">Profile Information</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div>
+            <p className="text-xs text-gray-400 mb-1">Name</p>
+            <p className="text-sm font-semibold text-gray-800">{fullName}</p>
           </div>
+          <div>
+            <p className="text-xs text-gray-400 mb-1">Email</p>
+            <p className="text-sm font-semibold text-gray-800">{patient.email || "—"}</p>
+          </div>
+          <div>
+            <p className="text-xs text-gray-400 mb-1">Phone</p>
+            <p className="text-sm font-semibold text-gray-800">{patient.phone || "—"}</p>
+          </div>
+          <div>
+            <p className="text-xs text-gray-400 mb-1">Location</p>
+            <p className="text-sm font-semibold text-gray-800">{[patient.city, patient.province].filter(Boolean).join(", ") || "—"}</p>
+          </div>
+          {memberSince && (
+            <div>
+              <p className="text-xs text-gray-400 mb-1">Member Since</p>
+              <p className="text-sm font-semibold text-gray-800">{memberSince}</p>
+            </div>
+          )}
+          {patient.facebook_link && (
+            <div>
+              <p className="text-xs text-gray-400 mb-1">Facebook</p>
+              <a href={patient.facebook_link} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-blue-600 hover:underline flex items-center gap-1">
+                <FaFacebook size={14} /> View Profile
+              </a>
+            </div>
+          )}
         </div>
       </div>
     </div>

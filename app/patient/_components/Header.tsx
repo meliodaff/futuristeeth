@@ -51,56 +51,52 @@ export default function Header({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // ✅ Just navigate to /logout — the server page handles signOut + cookie clearing
   const handleLogout = () => {
-  setIsLoggingOut(true);
-  setIsDropdownOpen(false);
-  window.location.href = "/api/logout"; // ✅ changed
-};
+    setIsLoggingOut(true);
+    setIsDropdownOpen(false);
+    window.location.href = "/api/logout";
+  };
   return (
     <header className="bg-white border-b border-gray-300 shadow-sm sticky top-0 z-30">
-      <div className="px-3 sm:px-4 md:px-6 lg:px-8 py-2.5 sm:py-3">
-        <div className="flex items-center justify-between gap-2 sm:gap-4">
+      <div className="px-4 sm:px-6 md:px-8 py-3">
+        <div className="flex items-center justify-between gap-4">
           <div className="flex-1 min-w-0">
-            <p className="text-xs sm:text-sm font-semibold text-gray-800 hidden sm:block">
-              Welcome back, <span className="text-emerald-600">{patientName}</span> 👋
-            </p>
-            <p className="text-xs sm:hidden font-semibold text-gray-800">
-              Welcome, <span className="text-emerald-600">{patientName.split(" ")[0]}</span> 👋
+            <p className="text-sm font-semibold text-black">
+              Welcome back, <span className="text-gray-600">{patientName}</span> 👋
             </p>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+          <div className="flex items-center gap-2 flex-shrink-0">
             <div className="hidden sm:block text-right">
               <p className="text-xs font-semibold text-black">{dateFormatted}</p>
               <p className="text-xs text-gray-600 font-mono">{currentTime}</p>
             </div>
             <div className="hidden sm:block w-px h-6 bg-gray-300" />
 
-            <button onClick={() => setIsDarkMode(!isDarkMode)} className="p-1.5 sm:p-2 rounded-lg hover:bg-gray-100 transition-colors inline-flex" aria-label="Toggle dark mode">
-              {isDarkMode ? <FaSun className="w-4 h-4 sm:w-5 sm:h-5 text-black" /> : <IoMoon className="w-4 h-4 sm:w-5 sm:h-5 text-black" />}
+            <button onClick={() => setIsDarkMode(!isDarkMode)} className="p-2 rounded-lg hover:bg-gray-100 transition-colors inline-flex" aria-label="Toggle dark mode">
+              {isDarkMode ? <FaSun className="w-5 h-5 text-black" /> : <IoMoon className="w-5 h-5 text-black" />}
             </button>
 
             <div className="relative" ref={notificationRef}>
-              <button onClick={() => setIsNotificationOpen(!isNotificationOpen)} className="relative p-1.5 sm:p-2 rounded-lg hover:bg-gray-100 transition-colors inline-flex" aria-label="Notifications">
-                <IoNotifications className="w-4 h-4 sm:w-5 sm:h-5 text-black" />
+              <button onClick={() => setIsNotificationOpen(!isNotificationOpen)} className="relative p-2 rounded-lg hover:bg-gray-100 transition-colors inline-flex" aria-label="Notifications">
+                <IoNotifications className="w-5 h-5 text-black" />
                 {unreadCount > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 flex items-center justify-center w-4 h-4 text-xs font-bold text-white bg-red-500 rounded-full">{unreadCount}</span>
+                  <span className="absolute -top-1 -right-1 flex items-center justify-center w-5 h-5 text-xs font-bold text-white bg-red-500 rounded-full">{unreadCount}</span>
                 )}
               </button>
               {isNotificationOpen && (
-                <div className="absolute right-0 mt-1 w-72 sm:w-80 max-h-80 bg-white rounded-lg shadow-lg border border-gray-200 overflow-hidden z-50">
-                  <div className="px-3 py-2 border-b border-gray-200 bg-gray-50">
-                    <p className="text-xs font-semibold text-black">Notifications</p>
+                <div className="absolute right-0 mt-2 w-80 max-h-96 bg-white rounded-lg shadow-lg border border-gray-200 overflow-hidden z-50">
+                  <div className="px-4 py-3 border-b border-gray-200 bg-gray-50">
+                    <p className="text-sm font-semibold text-black">Notifications</p>
                   </div>
-                  <div className="overflow-y-auto max-h-72">
+                  <div className="overflow-y-auto max-h-80">
                     {mockNotifications.map((n) => (
-                      <div key={n.id} className={`px-3 py-2 border-b border-gray-100 hover:bg-gray-50 cursor-pointer ${!n.read ? "bg-gray-50" : ""}`}>
-                        <div className="flex items-start gap-2">
-                          {!n.read && <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 mt-1 flex-shrink-0" />}
+                      <div key={n.id} className={`px-4 py-3 border-b border-gray-100 hover:bg-gray-50 cursor-pointer transition-colors ${!n.read ? "bg-gray-50" : ""}`}>
+                        <div className="flex items-start gap-3">
+                          {!n.read && <div className="w-2 h-2 rounded-full bg-blue-500 mt-1.5 flex-shrink-0" />}
                           <div className="flex-1 min-w-0">
-                            <p className="text-xs text-black font-medium">{n.message}</p>
-                            <p className="text-xs text-gray-500 mt-0.5">{n.time}</p>
+                            <p className="text-sm text-black font-medium">{n.message}</p>
+                            <p className="text-xs text-gray-500 mt-1">{n.time}</p>
                           </div>
                         </div>
                       </div>
@@ -111,8 +107,8 @@ export default function Header({
             </div>
 
             <div className="relative" ref={dropdownRef}>
-              <button onClick={() => setIsDropdownOpen(!isDropdownOpen)} className="flex items-center p-1 rounded-lg hover:bg-gray-100 transition-colors" aria-label="Profile menu">
-                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-emerald-400 to-green-500 flex items-center justify-center text-white font-bold shadow-sm overflow-hidden">
+              <button onClick={() => setIsDropdownOpen(!isDropdownOpen)} className="flex items-center p-1.5 rounded-lg hover:bg-gray-100 transition-colors" aria-label="Profile menu">
+                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center text-white font-bold shadow-sm overflow-hidden">
                   {profileImage ? (
                     <img src={profileImage} alt={patientName} className="w-full h-full rounded-full object-cover" />
                   ) : (
@@ -122,20 +118,20 @@ export default function Header({
               </button>
 
               {isDropdownOpen && (
-                <div className="absolute right-0 mt-1 w-44 bg-white rounded-lg shadow-lg border border-gray-200 overflow-hidden z-50">
-                  <div className="px-3 py-2 border-b border-gray-200 bg-gray-50">
-                    <p className="text-xs font-semibold text-black truncate">{patientName}</p>
-                    <p className="text-xs text-emerald-600">Patient</p>
+                <div className="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg border border-gray-200 overflow-hidden z-50">
+                  <div className="px-4 py-3 border-b border-gray-200 bg-gray-50">
+                    <p className="text-sm font-semibold text-black truncate">{patientName}</p>
+                    <p className="text-xs text-gray-500 mt-0.5">Patient</p>
                   </div>
-                  <div className="py-1">
-                    <Link href="/patient/profile" onClick={() => setIsDropdownOpen(false)} className="flex items-center gap-2 px-3 py-1.5 text-xs text-black hover:bg-gray-100 transition-colors">
+                  <div className="py-2">
+                    <Link href="/patient/profile" onClick={() => setIsDropdownOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-black hover:bg-gray-50 transition-colors">
                       <IoSettings className="w-4 h-4" />
                       <span>Settings</span>
                     </Link>
                     <button
                       onClick={handleLogout}
                       disabled={isLoggingOut}
-                      className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-red-600 hover:bg-red-50 transition-colors border-t border-gray-200 disabled:opacity-50"
+                      className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 transition-colors border-t border-gray-200 disabled:opacity-50"
                     >
                       <IoLogOut className="w-4 h-4" />
                       <span>{isLoggingOut ? "Logging out..." : "Logout"}</span>
