@@ -1,5 +1,5 @@
 import { SupabaseClient } from "@supabase/supabase-js";
-import { BillingRecord } from "../_components/types";
+import { OutstandingBillRow } from "../_components/types";
 
 export async function getBillingRecords(supabase: SupabaseClient) {
   try {
@@ -30,31 +30,34 @@ export async function getBillingRecords(supabase: SupabaseClient) {
   }
 }
 
-export async function getOutstandingBills(supabase: SupabaseClient) {
+export async function getOutstandingBills(supabase: SupabaseClient, todayPatientIds: string[]): Promise<OutstandingBillRow[]> {
   try {
     const { data, error } = await supabase
       .from("bills")
       .select(
-        "bill_id: bill_id, display_id, patient_id, total_amount, amount_paid, balance_due: balance, status: payment_status, issued_at, due_date, patients(first_name, last_name, display_id)",
+        "bill_id, display_id, patient_id, total_amount, amount_paid, balance, payment_status, issued_at, patients(first_name, last_name)",
       )
       .gt("balance", 0)
       .order("issued_at", { ascending: true })
-      .limit(10);
+      .limit(11);
 
     if (error) throw error;
 
-    return (data as any[]).map(bill => ({
-      invoice_id: bill.bill_id,
-      display_id: bill.display_id,
-      patient_id: bill.patient_id,
-      total_amount: bill.total_amount || 0,
-      amount_paid: bill.amount_paid || 0,
-      balance_due: bill.balance_due || 0,
-      status: bill.status || "pending",
-      invoice_date: bill.issued_at,
-      due_date: bill.due_date || bill.issued_at,
-      patients: bill.patients,
-    })) || [];
+    return ((data || []) as any[]).map(bill => {
+      const patient = Array.isArray(bill.patients) ? bill.patients[0] : bill.patients;
+      return {
+        bill_id: bill.bill_id,
+        display_id: bill.display_id,
+        patient_id: bill.patient_id,
+        patient_name: patient ? `${patient.first_name} ${patient.last_name}` : "Unknown",
+        total_amount: bill.total_amount || 0,
+        amount_paid: bill.amount_paid || 0,
+        balance: bill.balance || 0,
+        payment_status: bill.payment_status || "unpaid",
+        issued_at: bill.issued_at,
+        is_today_patient: todayPatientIds.includes(bill.patient_id),
+      } satisfies OutstandingBillRow;
+    });
   } catch (error) {
     console.error("Error fetching outstanding bills:", error);
     return [];

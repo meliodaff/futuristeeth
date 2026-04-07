@@ -6,10 +6,9 @@ import { useEffect, useState } from "react";
 import {
   FaHome,
   FaCalendar,
-  FaMoneyBillWave,
-  FaCashRegister,
-  FaChartLine,
+  FaFileInvoiceDollar,
 } from "react-icons/fa";
+import { FaChartLine } from "react-icons/fa6";
 import { IoMdPeople } from "react-icons/io";
 import { IoCubeOutline, IoSettings, IoHelpCircleOutline } from "react-icons/io5";
 import { MdChevronLeft, MdChevronRight } from "react-icons/md";
@@ -32,14 +31,9 @@ const sidebarItems = [
     icon: <IoMdPeople />,
   },
   {
-    name: "Billing",
+    name: "Billing & Payments",
     href: "/receptionist/billing",
-    icon: <FaMoneyBillWave />,
-  },
-  {
-    name: "POS",
-    href: "/receptionist/pos",
-    icon: <FaCashRegister />,
+    icon: <FaFileInvoiceDollar />,
   },
   {
     name: "Inventory",

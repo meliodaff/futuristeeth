@@ -52,7 +52,7 @@ export function DateRangeFilter({ value, onChange }: { value: DateRange; onChang
           <button
             key={o.value}
             onClick={() => handlePreset(o.value as DateRange)}
-            className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
+            className={`cursor-pointer px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
               !isCustomActive && value === o.value
                 ? 'bg-white text-gray-800 shadow-sm'
                 : 'text-gray-500 hover:text-gray-700'
@@ -63,7 +63,7 @@ export function DateRangeFilter({ value, onChange }: { value: DateRange; onChang
         ))}
         <button
           onClick={handleCustomClick}
-          className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
+          className={`cursor-pointer px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
             showCustom
               ? 'bg-white text-gray-800 shadow-sm'
               : 'text-gray-500 hover:text-gray-700'
@@ -133,7 +133,7 @@ export function TabNav({ value, onChange }: { value: ReportTab; onChange: (t: Re
         <button
           key={t.value}
           onClick={() => onChange(t.value)}
-          className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-all ${
+          className={`cursor-pointer flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-all ${
             value === t.value
               ? 'bg-gray-800 text-white shadow-sm'
               : 'text-gray-500 hover:text-gray-700 hover:bg-gray-100'

@@ -38,6 +38,13 @@ type ProfileTabsProps = {
   smokingStatus: string;
   alcoholUse: string;
   medicalNotes: string;
+  pastIllnesses: string;
+  previousSurgeries: string;
+  isPregnant: boolean;
+  hasDiabetes: boolean;
+  hasHypertension: boolean;
+  hasHeartDisease: boolean;
+  hasBleedingDisorder: boolean;
   medicalHistoryUpdatedAt: string;
   appointments: Array<{
     appointmentId: string;
@@ -181,6 +188,13 @@ export default function ProfileTabs({
   smokingStatus,
   alcoholUse,
   medicalNotes,
+  pastIllnesses,
+  previousSurgeries,
+  isPregnant,
+  hasDiabetes,
+  hasHypertension,
+  hasHeartDisease,
+  hasBleedingDisorder,
   medicalHistoryUpdatedAt,
   appointments,
   prescriptions,
@@ -362,6 +376,13 @@ export default function ProfileTabs({
             smokingStatus={smokingStatus}
             alcoholUse={alcoholUse}
             medicalNotes={medicalNotes}
+            pastIllnesses={pastIllnesses}
+            previousSurgeries={previousSurgeries}
+            isPregnant={isPregnant}
+            hasDiabetes={hasDiabetes}
+            hasHypertension={hasHypertension}
+            hasHeartDisease={hasHeartDisease}
+            hasBleedingDisorder={hasBleedingDisorder}
             medicalHistoryUpdatedAt={medicalHistoryUpdatedAt}
             treatments={treatments}
           />

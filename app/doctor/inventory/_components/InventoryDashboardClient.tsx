@@ -86,9 +86,10 @@ const tabs: Array<{ id: Tab; label: string; icon: React.ReactNode }> = [
 
 type Props = {
   initialTab: Tab;
+  readOnly?: boolean;
 };
 
-export default function InventoryDashboardClient({ initialTab }: Props) {
+export default function InventoryDashboardClient({ initialTab, readOnly = false }: Props) {
   const [activeTab, setActiveTab] = useState<Tab>(initialTab);
   const [itemsState, setItemsState] = useState<InventoryItem[]>([]);
   const [stockState, setStockState] = useState<StockItem[]>([]);
@@ -313,7 +314,7 @@ export default function InventoryDashboardClient({ initialTab }: Props) {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-2 whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
+                className={`cursor-pointer flex items-center gap-2 whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
                   activeTab === tab.id
                     ? "border-blue-600 text-blue-700"
                     : "border-transparent text-slate-600 hover:text-slate-900"
@@ -326,7 +327,7 @@ export default function InventoryDashboardClient({ initialTab }: Props) {
           </div>
 
           <div className="shrink-0">
-            {activeTab === "items" && (
+            {!readOnly && activeTab === "items" && (
               <button
                 type="button"
                 onClick={() => {
@@ -339,7 +340,7 @@ export default function InventoryDashboardClient({ initialTab }: Props) {
               </button>
             )}
 
-            {activeTab === "orders" && (
+            {!readOnly && activeTab === "orders" && (
               <button
                 type="button"
                 onClick={() => {

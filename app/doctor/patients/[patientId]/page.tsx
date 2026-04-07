@@ -41,16 +41,20 @@ type ReceptionistRecord = {
 type MedicalHistoryRecord = {
   patient_id?: string | null;
   blood_type?: string | null;
-  allergies?: string | null;
+  allergies?: string | string[] | null;
   allergy_notes?: string | null;
-  medications?: string | null;
   current_medications?: string | null;
-  conditions?: string | null;
-  medical_conditions?: string | null;
+  past_illnesses?: string | null;
+  previous_surgeries?: string | null;
+  other_conditions?: string | null;
   smoking_status?: string | null;
   alcohol_use?: string | null;
-  notes?: string | null;
-  remarks?: string | null;
+  general_notes?: string | null;
+  is_pregnant?: boolean | null;
+  has_diabetes?: boolean | null;
+  has_hypertension?: boolean | null;
+  has_heart_disease?: boolean | null;
+  has_bleeding_disorder?: boolean | null;
   updated_at?: string | null;
   created_at?: string | null;
 };
@@ -123,6 +127,7 @@ type TreatmentRecord = {
   id?: string | null;
   display_id?: string | null;
   appointment_id?: string | null;
+  appointment_display_id?: string | null;
   treatment_name?: string | null;
   treatment_date?: string | null;
   performed_at?: string | null;
@@ -136,6 +141,8 @@ type TreatmentRecord = {
   type?: string | null;
   doctor_id?: string | null;
   doctor_name?: string | null;
+  doctor_first_name?: string | null;
+  doctor_last_name?: string | null;
   cost?: number | null;
   amount?: number | null;
   fee?: number | null;
@@ -569,6 +576,34 @@ async function loadTreatments(
 
   const treatmentRows = (data as TreatmentRecord[] | null) ?? [];
 
+  // Fetch appointment display_ids and doctor names in parallel
+  const [aptDisplayResult, doctorResult] = await Promise.all([
+    supabase
+      .from("appointments")
+      .select("appointment_id,display_id")
+      .in("appointment_id", appointmentIds),
+    supabase
+      .from("doctors")
+      .select("doctor_id,first_name,last_name"),
+  ]);
+
+  const aptDisplayMap = new Map<string, string>();
+  (aptDisplayResult.data || []).forEach((row: any) => {
+    if (row.appointment_id && row.display_id) {
+      aptDisplayMap.set(String(row.appointment_id), String(row.display_id));
+    }
+  });
+
+  const doctorNameMap = new Map<string, { first: string; last: string }>();
+  (doctorResult.data || []).forEach((row: any) => {
+    if (row.doctor_id) {
+      doctorNameMap.set(String(row.doctor_id), {
+        first: String(row.first_name || ""),
+        last: String(row.last_name || ""),
+      });
+    }
+  });
+
   const { data: doctorNotesData, error: doctorNotesError } = await supabase
     .from("doctor_notes")
     .select("appointment_id,note_text")
@@ -591,8 +626,13 @@ async function loadTreatments(
 
   const enrichedTreatments = treatmentRows.map((row) => {
     const appointmentId = String(row.appointment_id || "").trim();
+    const doctorId = String(row.doctor_id || "").trim();
+    const doctorNames = doctorId ? doctorNameMap.get(doctorId) : undefined;
     return {
       ...row,
+      appointment_display_id: appointmentId ? (aptDisplayMap.get(appointmentId) ?? null) : null,
+      doctor_first_name: doctorNames?.first ?? null,
+      doctor_last_name: doctorNames?.last ?? null,
       doctor_note_text: appointmentId
         ? (doctorNoteByAppointment.get(appointmentId) ?? null)
         : null,
@@ -880,7 +920,7 @@ export default async function PatientProfileDetailsPage({
         displayId: String(row.display_id || ""),
         treatmentId: String(row.treatment_id || row.id || ""),
         treatmentDate,
-        appointmentId: String(row.appointment_id || ""),
+        appointmentId: String(row.appointment_display_id || row.appointment_id || ""),
         teethTreated: teethTreated || "-",
         procedure:
           prettifyEnumLabel(normalizeMedicalValue(row.treatment_name)) ||
@@ -889,10 +929,12 @@ export default async function PatientProfileDetailsPage({
           normalizeMedicalValue(row.treatment_type) ||
           normalizeMedicalValue(row.type) ||
           "-",
-        doctor:
-          normalizeMedicalValue(row.doctor_name) ||
-          normalizeMedicalValue(row.doctor_id) ||
-          "-",
+        doctor: (() => {
+          const first = normalizeMedicalValue(row.doctor_first_name);
+          const last = normalizeMedicalValue(row.doctor_last_name);
+          if (first || last) return `${first} ${last}`.trim();
+          return normalizeMedicalValue(row.doctor_name) || normalizeMedicalValue(row.doctor_id) || "-";
+        })(),
         cost: typeof costValue === "number" ? costValue : 0,
         notes:
           normalizeMedicalValue(row.treatment_notes) ||
@@ -1028,23 +1070,27 @@ export default async function PatientProfileDetailsPage({
           registeredBy={registeredBy}
           bloodType={normalizeMedicalValue(medicalHistory?.blood_type)}
           allergies={
-            normalizeMedicalValue(medicalHistory?.allergies) ||
-            normalizeMedicalValue(medicalHistory?.allergy_notes)
+            normalizeMedicalValue(medicalHistory?.allergy_notes) ||
+            normalizeMedicalValue(medicalHistory?.allergies)
           }
           medications={
-            normalizeMedicalValue(medicalHistory?.medications) ||
             normalizeMedicalValue(medicalHistory?.current_medications)
           }
           medicalConditions={
-            normalizeMedicalValue(medicalHistory?.conditions) ||
-            normalizeMedicalValue(medicalHistory?.medical_conditions)
+            normalizeMedicalValue(medicalHistory?.other_conditions)
           }
           smokingStatus={normalizeMedicalValue(medicalHistory?.smoking_status)}
           alcoholUse={normalizeMedicalValue(medicalHistory?.alcohol_use)}
           medicalNotes={
-            normalizeMedicalValue(medicalHistory?.notes) ||
-            normalizeMedicalValue(medicalHistory?.remarks)
+            normalizeMedicalValue(medicalHistory?.general_notes)
           }
+          pastIllnesses={normalizeMedicalValue(medicalHistory?.past_illnesses)}
+          previousSurgeries={normalizeMedicalValue(medicalHistory?.previous_surgeries)}
+          isPregnant={Boolean(medicalHistory?.is_pregnant)}
+          hasDiabetes={Boolean(medicalHistory?.has_diabetes)}
+          hasHypertension={Boolean(medicalHistory?.has_hypertension)}
+          hasHeartDisease={Boolean(medicalHistory?.has_heart_disease)}
+          hasBleedingDisorder={Boolean(medicalHistory?.has_bleeding_disorder)}
           medicalHistoryUpdatedAt={formatDate(
             medicalHistory?.updated_at || medicalHistory?.created_at,
           )}

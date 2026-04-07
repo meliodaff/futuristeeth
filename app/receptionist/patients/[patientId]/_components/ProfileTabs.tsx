@@ -23,6 +23,13 @@ type ProfileTabsProps = {
   smokingStatus: string;
   alcoholUse: string;
   medicalNotes: string;
+  pastIllnesses: string;
+  previousSurgeries: string;
+  isPregnant: boolean;
+  hasDiabetes: boolean;
+  hasHypertension: boolean;
+  hasHeartDisease: boolean;
+  hasBleedingDisorder: boolean;
   medicalHistoryUpdatedAt: string;
 };
 
@@ -33,6 +40,11 @@ const tabs: Array<{ key: TabKey; label: string }> = [
 
 const isTabKey = (value: string): value is TabKey =>
   tabs.some((tab) => tab.key === value);
+
+const formatEnumLabel = (value: string) =>
+  value
+    .replace(/[_-]/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase());
 
 function TabContentSkeleton() {
   return (
@@ -72,6 +84,13 @@ export default function ProfileTabs({
   smokingStatus,
   alcoholUse,
   medicalNotes,
+  pastIllnesses,
+  previousSurgeries,
+  isPregnant,
+  hasDiabetes,
+  hasHypertension,
+  hasHeartDisease,
+  hasBleedingDisorder,
   medicalHistoryUpdatedAt,
 }: ProfileTabsProps) {
   const normalizedInitialTab = useMemo<TabKey>(
@@ -237,78 +256,66 @@ export default function ProfileTabs({
         ) : (
           <div className="space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-slate-900">
-                Medical History
-              </h2>
+              <h2 className="text-lg font-semibold text-slate-900">Medical History</h2>
               {medicalHistoryUpdatedAt && medicalHistoryUpdatedAt !== "-" && (
-                <p className="text-xs text-slate-500">
-                  Last updated: {medicalHistoryUpdatedAt}
-                </p>
+                <p className="text-xs text-slate-400">Last updated: {medicalHistoryUpdatedAt}</p>
               )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {/* Vitals row */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="rounded-lg border border-slate-200 bg-white p-4 shadow">
-                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
-                  Blood Type
-                </p>
-                <p className="mt-1 text-sm font-medium text-slate-900">
-                  {bloodType || "-"}
-                </p>
+                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Blood Type</p>
+                <p className="mt-1 text-sm font-medium text-slate-900">{bloodType || "-"}</p>
               </div>
-
               <div className="rounded-lg border border-slate-200 bg-white p-4 shadow">
-                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
-                  Smoking Status
-                </p>
-                <p className="mt-1 text-sm font-medium text-slate-900">
-                  {smokingStatus || "-"}
-                </p>
+                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Smoking Status</p>
+                <p className="mt-1 text-sm font-medium text-slate-900">{smokingStatus ? formatEnumLabel(smokingStatus) : "-"}</p>
               </div>
-
               <div className="rounded-lg border border-slate-200 bg-white p-4 shadow">
-                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
-                  Alcohol Use
-                </p>
-                <p className="mt-1 text-sm font-medium text-slate-900">
-                  {alcoholUse || "-"}
-                </p>
+                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Alcohol Use</p>
+                <p className="mt-1 text-sm font-medium text-slate-900">{alcoholUse ? formatEnumLabel(alcoholUse) : "-"}</p>
               </div>
             </div>
 
+            {/* Condition flags */}
+            <div>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Conditions</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {([
+                  ["Pregnant", isPregnant],
+                  ["Diabetes", hasDiabetes],
+                  ["Hypertension", hasHypertension],
+                  ["Heart Disease", hasHeartDisease],
+                  ["Bleeding Disorder", hasBleedingDisorder],
+                ] as [string, boolean][]).map(([label, value]) => (
+                  <div key={label} className="flex items-center justify-between rounded-lg border border-slate-200 bg-white px-4 py-3 shadow">
+                    <span className="text-sm text-slate-700">{label}</span>
+                    <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${value ? "bg-red-100 text-red-700" : "bg-slate-100 text-slate-500"}`}>
+                      {value ? "Yes" : "No"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Text fields */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="rounded-lg border border-slate-200 bg-white p-4 shadow">
-                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
-                  Allergies
-                </p>
-                <p className="mt-1 text-sm text-slate-900 whitespace-pre-wrap">
-                  {allergies || "-"}
-                </p>
-              </div>
-              <div className="rounded-lg border border-slate-200 bg-white p-4 shadow">
-                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
-                  Current Medications
-                </p>
-                <p className="mt-1 text-sm text-slate-900 whitespace-pre-wrap">
-                  {medications || "-"}
-                </p>
-              </div>
-              <div className="rounded-lg border border-slate-200 bg-white p-4 shadow">
-                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
-                  Medical Conditions
-                </p>
-                <p className="mt-1 text-sm text-slate-900 whitespace-pre-wrap">
-                  {medicalConditions || "-"}
-                </p>
-              </div>
-              <div className="rounded-lg border border-slate-200 bg-white p-4 shadow">
-                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
-                  Notes / Remarks
-                </p>
-                <p className="mt-1 text-sm text-slate-900 whitespace-pre-wrap">
-                  {medicalNotes || "-"}
-                </p>
-              </div>
+              {([
+                ["Allergies", allergies],
+                ["Current Medications", medications],
+                ["Other Conditions", medicalConditions],
+                ["Past Illnesses", pastIllnesses],
+                ["Previous Surgeries", previousSurgeries],
+                ["General Notes", medicalNotes],
+              ] as [string, string][]).map(([label, value]) => (
+                <div key={label} className="rounded-lg border border-slate-200 bg-white p-4 shadow">
+                  <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">{label}</p>
+                  <p className={`mt-1 text-sm whitespace-pre-wrap ${!value || value === "-" ? "text-slate-400" : "text-slate-900"}`}>
+                    {value || "-"}
+                  </p>
+                </div>
+              ))}
             </div>
           </div>
         )}

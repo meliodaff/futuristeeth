@@ -12,6 +12,6 @@ export default async function InventoryPage({
   ) as Tab;
 
   return (
-    <InventoryDashboardClient initialTab={initialTab} />
+    <InventoryDashboardClient initialTab={initialTab} readOnly/>
   );
 }

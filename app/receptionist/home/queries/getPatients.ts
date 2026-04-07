@@ -1,5 +1,4 @@
 import { SupabaseClient } from "@supabase/supabase-js";
-import { Patient } from "../_components/types";
 
 export async function getPatients(supabase: SupabaseClient) {
   try {
@@ -12,7 +11,7 @@ export async function getPatients(supabase: SupabaseClient) {
 
     if (error) throw error;
 
-    return (data as Patient[]) || [];
+    return data || [];
   } catch (error) {
     console.error("Error fetching patients:", error);
     return [];
@@ -36,7 +35,7 @@ export async function searchPatients(
 
     if (error) throw error;
 
-    return (data as Patient[]) || [];
+    return data || [];
   } catch (error) {
     console.error("Error searching patients:", error);
     return [];

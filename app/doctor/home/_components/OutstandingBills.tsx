@@ -1,6 +1,6 @@
 "use client";
 
-import { FaExclamationTriangle, FaMoneyBill } from "react-icons/fa";
+import { FaExclamationTriangle } from "react-icons/fa";
 import { LuPhilippinePeso } from "react-icons/lu";
 import Link from "next/link";
 
@@ -21,119 +21,94 @@ interface OutstandingBillsProps {
   loading?: boolean;
 }
 
+function formatCurrency(value: number): string {
+  return "₱" + value.toLocaleString("en-PH", { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+}
+
+function formatType(type: string): string {
+  return type.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
 function OutstandingBillsSkeleton() {
   return (
-    <div className="animate-pulse rounded-xl border border-slate-200 bg-white p-4">
-      <div className="h-5 w-40 rounded bg-slate-200" />
-      <div className="mt-4 space-y-3">
-        {Array.from({ length: 4 }).map((_, index) => (
-          <div key={index} className="grid grid-cols-12 gap-2">
-            <div className="col-span-4 h-4 rounded bg-slate-200" />
-            <div className="col-span-4 h-4 rounded bg-slate-200" />
-            <div className="col-span-2 h-4 rounded bg-slate-200" />
-            <div className="col-span-2 h-4 rounded bg-slate-200" />
-          </div>
+    <div className="animate-pulse bg-white rounded-xl border border-gray-200 shadow-sm p-4">
+      <div className="h-5 w-40 rounded bg-gray-200 mb-4" />
+      <div className="h-16 rounded-lg bg-red-100 mb-4" />
+      <div className="space-y-2">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <div key={i} className="h-16 rounded-lg bg-gray-100" />
         ))}
       </div>
     </div>
   );
 }
 
-export default function OutstandingBills({
-  bills = [],
-  loading = false,
-}: OutstandingBillsProps) {
-  if (loading) {
-    return <OutstandingBillsSkeleton />;
-  }
+export default function OutstandingBills({ bills = [], loading = false }: OutstandingBillsProps) {
+  if (loading) return <OutstandingBillsSkeleton />;
 
   const displayBills = bills || [];
-  const totalOutstanding = displayBills.reduce(
-    (sum, bill) => sum + bill.amount_due,
-    0,
-  );
+  const totalOutstanding = displayBills.reduce((sum, b) => sum + b.amount_due, 0);
 
   return (
-    <div className="bg-white border border-gray-200 rounded-lg p-4 shadow-sm">
-      {/* Header with Total */}
-      <div className="mb-4">
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-lg font-bold text-emerald-900 flex items-center gap-2">
-            <LuPhilippinePeso className="text-red-600" />
-            Outstanding Bills
-          </h2>
-          <Link
-            href="/doctor/billing/invoices"
-            className="text-slate-600 hover:text-slate-900 text-xs font-medium"
-          >
-            View All →
-          </Link>
-        </div>
-
-        {/* Total Outstanding */}
-        <div className="bg-gradient-to-r from-red-50 to-red-100 border border-red-200 rounded-lg p-3">
-          <p className="text-xs text-red-700 font-medium mb-1">
-            Total Outstanding
-          </p>
-          <p className="text-2xl font-bold text-red-900">
-            ₱
-            {totalOutstanding.toLocaleString("en-PH", {
-              minimumFractionDigits: 0,
-              maximumFractionDigits: 0,
-            })}
-          </p>
-        </div>
+    <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-4">
+      {/* Header */}
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="text-base font-bold text-emerald-900 flex items-center gap-2">
+          <LuPhilippinePeso className="text-red-500 text-lg" />
+          Outstanding Bills
+        </h2>
+        <Link
+          href="/doctor/billing/invoices"
+          className="text-xs font-medium text-slate-500 hover:text-slate-800 transition-colors"
+        >
+          View All →
+        </Link>
       </div>
 
-      {/* Bills Breakdown */}
+      {/* Total Outstanding Banner */}
+      <div className="bg-gradient-to-r from-red-50 to-rose-100 border border-red-200 rounded-xl p-4 mb-4">
+        <p className="text-xs font-semibold text-red-600 uppercase tracking-wide mb-1">Total Outstanding</p>
+        <p className="text-3xl font-bold text-red-800">{formatCurrency(totalOutstanding)}</p>
+        {displayBills.length > 0 && (
+          <p className="text-xs text-red-500 mt-1">{displayBills.length} unpaid bill{displayBills.length !== 1 ? "s" : ""}</p>
+        )}
+      </div>
+
+      {/* Bill Cards */}
       <div className="space-y-2">
         {displayBills.length === 0 ? (
-          <p className="text-gray-500 text-center py-3 text-sm">
-            No outstanding bills
-          </p>
+          <p className="text-sm text-gray-400 text-center py-4">No outstanding bills</p>
         ) : (
           displayBills.slice(0, 5).map((bill) => (
-            <Link
-              key={bill.bill_id}
-              href={`/doctor/billing/invoices?billId=${bill.bill_id}`}
-            >
-              <div className="p-2 bg-gray-50 hover:bg-red-50 rounded transition-colors duration-150 border border-gray-200 hover:border-red-200 cursor-pointer">
-                <div className="flex items-center justify-between">
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-1">
-                      <p className="font-medium text-xs text-gray-900 truncate">
-                        {bill.patient_name}
-                      </p>
-                      {bill.display_id && (
-                        <span className="text-xs font-semibold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded shrink-0">
-                          {bill.display_id}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-gray-600 truncate">
-                      {bill.appointment_type}
+            <Link key={bill.bill_id} href={`/doctor/billing/invoices?billId=${bill.bill_id}`}>
+              <div className="group flex items-center justify-between p-3 rounded-xl border border-gray-100 bg-gray-50 hover:bg-red-50 hover:border-red-200 transition-all duration-150 cursor-pointer">
+                {/* Left: patient info */}
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 mb-0.5">
+                    <p className="text-sm font-semibold text-gray-900 truncate group-hover:text-red-900 transition-colors">
+                      {bill.patient_name}
                     </p>
-                    {bill.days_old > 7 && (
-                      <div className="flex items-center gap-1 mt-1">
-                        <FaExclamationTriangle className="text-orange-500 text-xs" />
-                        <span className="text-xs text-orange-600 font-medium">
-                          {bill.days_old}d old
-                        </span>
-                      </div>
+                    {bill.display_id && (
+                      <span className="shrink-0 text-xs font-semibold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
+                        {bill.display_id}
+                      </span>
                     )}
                   </div>
-                  <div className="text-right shrink-0 ml-2">
-                    <p className="font-bold text-red-700 text-xs">
-                      ₱
-                      {bill.amount_due.toLocaleString("en-PH", {
-                        minimumFractionDigits: 0,
-                        maximumFractionDigits: 0,
-                      })}
-                    </p>
-                    <p className="text-xs text-gray-500">
-                      {bill.payment_status === "partial" ? "Partial" : "Unpaid"}
-                    </p>
-                  </div>
+                  <p className="text-xs text-gray-500 truncate">{formatType(bill.appointment_type)}</p>
+                  {bill.days_old > 7 && (
+                    <div className="flex items-center gap-1 mt-1">
+                      <FaExclamationTriangle className="text-orange-400 text-[10px] shrink-0" />
+                      <span className="text-[10px] font-medium text-orange-500">{bill.days_old}d overdue</span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Right: amount */}
+                <div className="text-right shrink-0 ml-3">
+                  <p className="text-sm font-bold text-red-600">{formatCurrency(bill.amount_due)}</p>
+                  <p className="text-xs text-gray-400 mt-0.5">
+                    {bill.payment_status === "partial" ? "Partial" : "Unpaid"}
+                  </p>
                 </div>
               </div>
             </Link>
