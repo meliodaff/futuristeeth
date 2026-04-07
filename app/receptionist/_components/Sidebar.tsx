@@ -127,7 +127,7 @@ export default function Sidebar() {
                 <h1 className="text-2xl font-bold text-[#ffcd08]">
                   FuturisTeeth
                 </h1>
-                <p className="text-xs text-[#a0c4c5] mt-1">Receptionist</p>
+                <p className="text-xs text-[#a0c4c5] mt-1">Receptionist Dashboard</p>
               </div>
               <button
                 onClick={() => setIsMinimized(true)}
