@@ -28,6 +28,14 @@
   - FK: user_id → users, registered_by (receptionist), assigned_doctor_id
   - Fields: first*name, last_name, date_of_birth, gender, phone, email, address, city, province, zip_code, emergency_contact*\*, profile_photo_url, facebook_link
 
+- **password_reset_tokens** — Password reset token management
+  - PK: `id` (uuid)
+  - Fields: email (text), token (text), expires_at (timestamptz), used (bool), created_at (timestamptz)
+
+- **otp_codes** — One-time password codes for authentication
+  - PK: `otp_id` (uuid)
+  - Fields: email (varchar), code (varchar), created_at (timestamptz), expires_at (timestamptz), is_used (bool), attempt_count (int4)
+
 ### Clinical Records
 
 - **medical_history** — Patient allergies, medications, conditions, smoking/alcohol status
@@ -267,20 +275,16 @@
 
 ## Total Table Count
 
-**33 tables:**
+**35 tables:**
 
-**Clinical & Appointments (10):**
+**Identity & Access (6):**
 
 1. users
 2. doctors
 3. receptionists
 4. patients
-5. medical_history
-6. appointments
-7. doctor_notes
-8. oral_charts
-9. oral_chart_findings
-10. oral_chart_history
+5. password_reset_tokens
+6. otp_codes
 
 **Dentistry Records (5):** 11. tooth_records 12. tooth_surface_conditions 13. perio_records 14. tooth_xrays 15. treatments
 
