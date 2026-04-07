@@ -546,9 +546,9 @@ export default function Header({
                 aria-expanded={isDropdownOpen}
               >
                 <div className="w-8 h-8 rounded-full bg-gradient-to-br from-emerald-400 to-green-500 flex items-center justify-center text-white font-bold shadow-sm">
-                  {!profileImage ? (
+                  {profileImage ? (
                     <img
-                      src={"/dona.png"}
+                      src={profileImage}
                       alt={receptionistName}
                       className="w-full h-full rounded-full object-cover"
                     />
