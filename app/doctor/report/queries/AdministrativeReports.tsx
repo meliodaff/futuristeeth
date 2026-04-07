@@ -4,6 +4,10 @@ import { useState } from 'react';
 import { Card, CardHeader, EmptyState, Shimmer, BarRow } from '../_components/ui';
 import { ProcedureProduction, InventoryItem, AuditLogEntry } from '../_components/types';
 
+function formatProcedureType(type: string) {
+  return type.replace(/[_-]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+}
+
 // ── 4a. Procedure / Treatment Production ─────────────────────────────────────
 export function ProcedureProductionReport({ data, loading }: { data: ProcedureProduction[]; loading: boolean }) {
   const max = Math.max(...data.map(d => d.count), 1);
@@ -22,7 +26,7 @@ export function ProcedureProductionReport({ data, loading }: { data: ProcedurePr
           data.map((d, i) => (
             <div key={i} className="flex items-center gap-3 group">
               <span className="text-xs text-gray-400 w-4 text-right flex-shrink-0">{i + 1}</span>
-              <span className="text-xs text-gray-600 w-28 flex-shrink-0 truncate capitalize">{d.type}</span>
+              <span className="text-xs text-gray-600 w-28 flex-shrink-0 truncate">{formatProcedureType(d.type)}</span>
               <div className="flex-1 h-2 bg-gray-100 rounded-full overflow-hidden">
                 <div className="h-full bg-gray-400 rounded-full transition-all duration-500" style={{ width: `${(d.count / max) * 100}%` }} />
               </div>
