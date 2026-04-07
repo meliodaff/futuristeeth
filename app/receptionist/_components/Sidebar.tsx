@@ -93,11 +93,11 @@ export default function Sidebar() {
       {/* Toggle button for mobile */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="md:hidden fixed top-4 left-4 z-50 p-2 rounded-lg bg-teal-50 hover:bg-teal-100 transition-colors"
+        className="md:hidden fixed top-4 left-4 z-50 p-2 rounded-lg bg-[#045458] hover:bg-[#0a6b70] transition-colors"
         aria-label="Toggle sidebar"
       >
         <svg
-          className="w-6 h-6 text-teal-700"
+          className="w-6 h-6 text-[#d6e6e7]"
           fill="none"
           stroke="currentColor"
           viewBox="0 0 24 24"
@@ -117,36 +117,36 @@ export default function Sidebar() {
           isOpen ? "translate-x-0" : "-translate-x-full"
         } md:translate-x-0 fixed flex flex-col ${
           isMinimized ? "md:w-20 lg:w-20" : "md:w-56 lg:w-64"
-        } w-60 h-screen md:h-[calc(100vh-2rem)] bg-linear-to-b from-teal-50 to-green-50 border border-teal-200 shadow-lg rounded-none md:rounded-2xl transition-all duration-300 ease-in-out z-40 md:top-4 md:left-4 lg:top-4 lg:left-4`}
+        } w-60 h-screen md:h-[calc(100vh-2rem)] bg-[#045458] border border-[#1f7b70] shadow-lg rounded-none md:rounded-2xl transition-all duration-300 ease-in-out z-40 md:top-4 md:left-4 lg:top-4 lg:left-4`}
       >
         {/* Header */}
-        <div className="p-6 border-b border-teal-200 flex items-center justify-between">
+        <div className="p-6 border-b border-[#1f7b70] flex items-center justify-between">
           {!isMinimized && (
             <>
               <div>
-                <h1 className="text-2xl font-bold text-gray-800">
+                <h1 className="text-2xl font-bold text-[#ffcd08]">
                   FuturisTeeth
                 </h1>
-                <p className="text-xs text-gray-700 mt-1">Receptionist</p>
+                <p className="text-xs text-[#a0c4c5] mt-1">Receptionist</p>
               </div>
               <button
                 onClick={() => setIsMinimized(true)}
-                className="p-1 hover:bg-teal-100 rounded transition-colors"
+                className="p-1 hover:bg-[#0a6b70] rounded transition-colors"
                 aria-label="Minimize sidebar"
                 title="Minimize"
               >
-                <MdChevronLeft className="w-5 h-5 text-teal-700" />
+                <MdChevronLeft className="w-5 h-5 text-[#d6e6e7]" />
               </button>
             </>
           )}
           {isMinimized && (
             <button
               onClick={() => setIsMinimized(false)}
-              className="p-1 hover:bg-teal-100 rounded transition-colors w-full flex justify-center"
+              className="p-1 hover:bg-[#0a6b70] rounded transition-colors w-full flex justify-center"
               aria-label="Expand sidebar"
               title="Expand"
             >
-              <MdChevronRight className="w-5 h-5 text-teal-700" />
+              <MdChevronRight className="w-5 h-5 text-[#d6e6e7]" />
             </button>
           )}
         </div>
@@ -174,8 +174,8 @@ export default function Sidebar() {
                       }
                       ${
                         isActive
-                          ? "bg-teal-200 text-gray-800 shadow-sm"
-                          : "text-gray-800 hover:bg-teal-100"
+                          ? "bg-[#ffcd08] text-[#064245] shadow-sm"
+                          : "text-[#d6e6e7] hover:bg-[#0a6b70]"
                       }
                     `}
                     title={isMinimized ? item.name : ""}
@@ -192,14 +192,14 @@ export default function Sidebar() {
         </nav>
 
         {/* Bottom utility actions */}
-        <div className="border-t border-teal-200 p-3">
+        <div className="border-t border-[#1f7b70] p-3">
           <div className="space-y-2">
             <button
               className={`
                 w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200 ${
                   isMinimized ? "justify-center" : ""
                 }
-                text-gray-800 hover:bg-teal-100
+                text-[#d6e6e7] hover:bg-[#0a6b70]
               `}
               title={isMinimized ? "Settings" : ""}
             >
@@ -215,7 +215,7 @@ export default function Sidebar() {
               href="mailto:support@futuristeeth.com"
               className={`
                 flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200
-                text-gray-800 hover:bg-teal-100 ${
+                text-[#d6e6e7] hover:bg-[#0a6b70] ${
                   isMinimized ? "justify-center" : ""
                 }
               `}
