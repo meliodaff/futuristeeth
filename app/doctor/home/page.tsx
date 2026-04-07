@@ -84,6 +84,7 @@ export default async function HomePage({
   } = await supabase.auth.getUser();
 
   let doctorId = "";
+  let doctorName = "";
   let role: string | null = null;
 
   if (authUser?.id) {
@@ -101,11 +102,12 @@ export default async function HomePage({
     if (needsDoctorId) {
       const { data: doctorData } = await supabase
         .from("doctors")
-        .select("doctor_id")
+        .select("doctor_id, first_name, last_name")
         .eq("user_id", authUser.id)
         .maybeSingle();
 
       doctorId = doctorData?.doctor_id ?? "";
+      doctorName = [doctorData?.first_name, doctorData?.last_name].filter(Boolean).join(" ");
     }
   }
 
@@ -234,6 +236,7 @@ export default async function HomePage({
       authUserId={authUser?.id || ""}
       canViewAllDoctors={canViewAllDoctors}
       doctorId={doctorId}
+      doctorName={doctorName}
       role={role}
       clinicToday={clinicToday}
       initialDashboardData={initialDashboardData}

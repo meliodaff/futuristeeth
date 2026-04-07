@@ -15,65 +15,60 @@ interface PendingNotesProps {
   loading?: boolean;
 }
 
+function formatType(type: string): string {
+  return type.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function formatTime(time: string): string {
+  const [h, m] = time.split(":");
+  const hour = parseInt(h, 10);
+  return `${hour % 12 === 0 ? 12 : hour % 12}:${m} ${hour >= 12 ? "PM" : "AM"}`;
+}
+
 function PendingNotesSkeleton() {
   return (
-    <div className="animate-pulse rounded-lg border-2 border-amber-200 bg-amber-50 p-4 sm:p-5">
-      <div className="h-6 w-64 rounded bg-amber-200" />
-      <div className="mt-4 space-y-2">
-        {Array.from({ length: 3 }).map((_, index) => (
-          <div
-            key={index}
-            className="rounded-lg border border-amber-100 bg-white p-3"
-          >
-            <div className="h-4 w-40 rounded bg-slate-200" />
-            <div className="mt-2 h-3 w-52 rounded bg-slate-200" />
-          </div>
+    <div className="animate-pulse rounded-xl border border-amber-200 bg-amber-50 p-4">
+      <div className="h-5 w-64 rounded bg-amber-200" />
+      <div className="mt-3 space-y-2">
+        {Array.from({ length: 2 }).map((_, i) => (
+          <div key={i} className="h-12 rounded-lg bg-amber-100" />
         ))}
       </div>
     </div>
   );
 }
 
-export default function PendingNotes({
-  appointments = [],
-  loading = false,
-}: PendingNotesProps) {
-  if (loading && appointments.length === 0) {
-    return <PendingNotesSkeleton />;
-  }
-
+export default function PendingNotes({ appointments = [], loading = false }: PendingNotesProps) {
+  if (loading && appointments.length === 0) return <PendingNotesSkeleton />;
   if (!appointments || appointments.length === 0) return null;
 
   return (
-    <div className="bg-amber-50 border-2 border-amber-300 rounded-lg p-4 sm:p-5">
-      <div className="flex items-start gap-4">
-        <div className="shrink-0 mt-0.5">
-          <FaExclamationCircle className="text-amber-600 text-xl" />
+    <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 sm:p-5">
+      <div className="flex items-start gap-3">
+        <div className="w-8 h-8 rounded-lg bg-amber-100 border border-amber-200 flex items-center justify-center shrink-0 mt-0.5">
+          <FaExclamationCircle className="text-amber-600 text-sm" />
         </div>
         <div className="flex-1 min-w-0">
-          <h2 className="text-lg font-bold text-amber-900 mb-3">
-            {appointments.length} Appointment
-            {appointments.length !== 1 ? "s" : ""} Pending Clinical Notes
-          </h2>
-          <div className="space-y-2">
-            {appointments.map((apt, index) => (
-              <div key={index}>
-                <Link href={`/doctor/appointment/${apt.appointment_id}`}>
-                  <div className="flex items-center justify-between p-3 bg-white border border-amber-200 rounded-lg hover:bg-amber-50 transition-colors duration-150">
-                    <div className="flex-1 min-w-0">
-                      <p className="font-medium text-sm text-gray-900 truncate">
-                        {apt.patient_name}
-                      </p>
-                      <p className="text-xs text-gray-600">
-                        {apt.appointment_type} • {apt.appointment_time}
-                      </p>
-                    </div>
-                    <div className="shrink-0 ml-3">
-                      <FaFileAlt className="text-amber-600" />
-                    </div>
+          <p className="text-sm font-semibold text-amber-900">
+            {appointments.length} appointment{appointments.length !== 1 ? "s" : ""} pending clinical notes
+          </p>
+          <p className="text-xs text-amber-700 mt-0.5 mb-3">Complete these notes before they become overdue.</p>
+          <div className="space-y-1.5">
+            {appointments.map((apt) => (
+              <Link key={apt.appointment_id} href={`/doctor/appointment/${apt.appointment_id}`}>
+                <div className="flex items-center justify-between px-3 py-2.5 bg-white border border-amber-200 rounded-lg hover:bg-amber-50 hover:border-amber-300 transition-colors group">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-gray-900 truncate">{apt.patient_name}</p>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      {formatType(apt.appointment_type)} · {formatTime(apt.appointment_time)}
+                    </p>
                   </div>
-                </Link>
-              </div>
+                  <div className="shrink-0 ml-3 flex items-center gap-1.5 text-amber-600 group-hover:text-amber-700">
+                    <FaFileAlt className="text-xs" />
+                    <span className="text-xs font-medium hidden sm:inline">Add notes</span>
+                  </div>
+                </div>
+              </Link>
             ))}
           </div>
         </div>
