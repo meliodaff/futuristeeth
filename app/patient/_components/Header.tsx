@@ -59,34 +59,37 @@ export default function Header({
 };
   return (
     <header className="bg-white border-b border-gray-300 shadow-sm sticky top-0 z-30">
-      <div className="px-4 sm:px-6 md:px-8 py-3">
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex-1">
-            <p className="text-sm font-semibold text-gray-800 hidden sm:block">
+      <div className="px-3 sm:px-4 md:px-6 lg:px-8 py-2.5 sm:py-3">
+        <div className="flex items-center justify-between gap-2 sm:gap-4">
+          <div className="flex-1 min-w-0">
+            <p className="text-xs sm:text-sm font-semibold text-gray-800 hidden sm:block">
               Welcome back, <span className="text-emerald-600">{patientName}</span> 👋
+            </p>
+            <p className="text-xs sm:hidden font-semibold text-gray-800">
+              Welcome, <span className="text-emerald-600">{patientName.split(" ")[0]}</span> 👋
             </p>
           </div>
 
-          <div className="flex items-center gap-2 flex-shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
             <div className="hidden sm:block text-right">
               <p className="text-xs font-semibold text-black">{dateFormatted}</p>
               <p className="text-xs text-gray-600 font-mono">{currentTime}</p>
             </div>
             <div className="hidden sm:block w-px h-6 bg-gray-300" />
 
-            <button onClick={() => setIsDarkMode(!isDarkMode)} className="p-1.5 rounded-lg hover:bg-gray-100 transition-colors" aria-label="Toggle dark mode">
-              {isDarkMode ? <FaSun className="w-5 h-5 text-black" /> : <IoMoon className="w-5 h-5 text-black" />}
+            <button onClick={() => setIsDarkMode(!isDarkMode)} className="p-1.5 sm:p-2 rounded-lg hover:bg-gray-100 transition-colors inline-flex" aria-label="Toggle dark mode">
+              {isDarkMode ? <FaSun className="w-4 h-4 sm:w-5 sm:h-5 text-black" /> : <IoMoon className="w-4 h-4 sm:w-5 sm:h-5 text-black" />}
             </button>
 
             <div className="relative" ref={notificationRef}>
-              <button onClick={() => setIsNotificationOpen(!isNotificationOpen)} className="relative p-1.5 rounded-lg hover:bg-gray-100 transition-colors" aria-label="Notifications">
-                <IoNotifications className="w-5 h-5 text-black" />
+              <button onClick={() => setIsNotificationOpen(!isNotificationOpen)} className="relative p-1.5 sm:p-2 rounded-lg hover:bg-gray-100 transition-colors inline-flex" aria-label="Notifications">
+                <IoNotifications className="w-4 h-4 sm:w-5 sm:h-5 text-black" />
                 {unreadCount > 0 && (
                   <span className="absolute -top-0.5 -right-0.5 flex items-center justify-center w-4 h-4 text-xs font-bold text-white bg-red-500 rounded-full">{unreadCount}</span>
                 )}
               </button>
               {isNotificationOpen && (
-                <div className="absolute right-0 mt-1 w-72 max-h-80 bg-white rounded-lg shadow-lg border border-gray-200 overflow-hidden z-50">
+                <div className="absolute right-0 mt-1 w-72 sm:w-80 max-h-80 bg-white rounded-lg shadow-lg border border-gray-200 overflow-hidden z-50">
                   <div className="px-3 py-2 border-b border-gray-200 bg-gray-50">
                     <p className="text-xs font-semibold text-black">Notifications</p>
                   </div>

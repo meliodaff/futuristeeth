@@ -81,6 +81,98 @@ export async function createAppointment(input: CreateAppointmentInput) {
   return { success: true };
 }
 
+interface CreatePatientAppointmentInput {
+  patient_id: string;
+  doctor_id: string;
+  appointment_date: string;
+  appointment_time: string;
+  duration_minutes: number;
+  type: string;
+  reason: string | null;
+}
+
+export async function createPatientAppointment(
+  input: CreatePatientAppointmentInput,
+) {
+  const supabase = await createServerSupabaseClient();
+
+  // Get current user from server-side auth
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
+
+  if (userError || !user) {
+    return { error: "Authentication failed. Please log in again." };
+  }
+
+  // Format appointment time
+  const appointmentTime =
+    input.appointment_time.length === 5
+      ? input.appointment_time + ":00"
+      : input.appointment_time;
+
+  // Validate clinic hours (10am - 6pm)
+  const [hours, minutes] = appointmentTime.split(":").map(Number);
+  const totalMinutes = hours * 60 + minutes;
+  const CLINIC_START = 10 * 60; // 10:00 AM
+  const CLINIC_END = 18 * 60; // 6:00 PM
+
+  if (totalMinutes < CLINIC_START || totalMinutes + input.duration_minutes > CLINIC_END) {
+    return {
+      error:
+        "Appointments must be between 10:00 AM and 6:00 PM. Please select a different time.",
+    };
+  }
+
+  // Check for conflicts with confirmed appointments only
+  const { data: conflictingAppointment, error: conflictError } = await supabase
+    .from("appointments")
+    .select("appointment_id")
+    .eq("doctor_id", input.doctor_id)
+    .eq("appointment_date", input.appointment_date)
+    .eq("appointment_time", appointmentTime)
+    .eq("status", "confirmed")
+    .maybeSingle();
+
+  if (conflictError) {
+    return { error: conflictError.message };
+  }
+
+  if (conflictingAppointment) {
+    return {
+      error:
+        "This time slot is no longer available. Another confirmed appointment exists at this time.",
+    };
+  }
+
+  // Insert appointment with pending status
+  const { error: insertErr } = await supabase.from("appointments").insert([
+    {
+      patient_id: input.patient_id.trim(),
+      doctor_id: input.doctor_id.trim(),
+      booked_by: user.id,
+      appointment_date: input.appointment_date,
+      appointment_time: appointmentTime,
+      duration_minutes: input.duration_minutes,
+      type: input.type,
+      status: "pending",
+      reason: input.reason?.trim() || null,
+      receptionist_notes: null,
+    },
+  ]);
+
+  if (insertErr) {
+    return { error: insertErr.message };
+  }
+
+  // Revalidate cache
+  revalidatePath("/patient/appointment");
+  revalidatePath("/patient/home");
+
+  return { success: true };
+}
+
 export async function markAppointmentInProgress(appointmentId: string) {
   const supabase = await createServerSupabaseClient();
 
