@@ -127,6 +127,7 @@ type TreatmentRecord = {
   id?: string | null;
   display_id?: string | null;
   appointment_id?: string | null;
+  appointment_display_id?: string | null;
   treatment_name?: string | null;
   treatment_date?: string | null;
   performed_at?: string | null;
@@ -140,6 +141,8 @@ type TreatmentRecord = {
   type?: string | null;
   doctor_id?: string | null;
   doctor_name?: string | null;
+  doctor_first_name?: string | null;
+  doctor_last_name?: string | null;
   cost?: number | null;
   amount?: number | null;
   fee?: number | null;
@@ -573,6 +576,34 @@ async function loadTreatments(
 
   const treatmentRows = (data as TreatmentRecord[] | null) ?? [];
 
+  // Fetch appointment display_ids and doctor names in parallel
+  const [aptDisplayResult, doctorResult] = await Promise.all([
+    supabase
+      .from("appointments")
+      .select("appointment_id,display_id")
+      .in("appointment_id", appointmentIds),
+    supabase
+      .from("doctors")
+      .select("doctor_id,first_name,last_name"),
+  ]);
+
+  const aptDisplayMap = new Map<string, string>();
+  (aptDisplayResult.data || []).forEach((row: any) => {
+    if (row.appointment_id && row.display_id) {
+      aptDisplayMap.set(String(row.appointment_id), String(row.display_id));
+    }
+  });
+
+  const doctorNameMap = new Map<string, { first: string; last: string }>();
+  (doctorResult.data || []).forEach((row: any) => {
+    if (row.doctor_id) {
+      doctorNameMap.set(String(row.doctor_id), {
+        first: String(row.first_name || ""),
+        last: String(row.last_name || ""),
+      });
+    }
+  });
+
   const { data: doctorNotesData, error: doctorNotesError } = await supabase
     .from("doctor_notes")
     .select("appointment_id,note_text")
@@ -595,8 +626,13 @@ async function loadTreatments(
 
   const enrichedTreatments = treatmentRows.map((row) => {
     const appointmentId = String(row.appointment_id || "").trim();
+    const doctorId = String(row.doctor_id || "").trim();
+    const doctorNames = doctorId ? doctorNameMap.get(doctorId) : undefined;
     return {
       ...row,
+      appointment_display_id: appointmentId ? (aptDisplayMap.get(appointmentId) ?? null) : null,
+      doctor_first_name: doctorNames?.first ?? null,
+      doctor_last_name: doctorNames?.last ?? null,
       doctor_note_text: appointmentId
         ? (doctorNoteByAppointment.get(appointmentId) ?? null)
         : null,
@@ -884,7 +920,7 @@ export default async function PatientProfileDetailsPage({
         displayId: String(row.display_id || ""),
         treatmentId: String(row.treatment_id || row.id || ""),
         treatmentDate,
-        appointmentId: String(row.appointment_id || ""),
+        appointmentId: String(row.appointment_display_id || row.appointment_id || ""),
         teethTreated: teethTreated || "-",
         procedure:
           prettifyEnumLabel(normalizeMedicalValue(row.treatment_name)) ||
@@ -893,10 +929,12 @@ export default async function PatientProfileDetailsPage({
           normalizeMedicalValue(row.treatment_type) ||
           normalizeMedicalValue(row.type) ||
           "-",
-        doctor:
-          normalizeMedicalValue(row.doctor_name) ||
-          normalizeMedicalValue(row.doctor_id) ||
-          "-",
+        doctor: (() => {
+          const first = normalizeMedicalValue(row.doctor_first_name);
+          const last = normalizeMedicalValue(row.doctor_last_name);
+          if (first || last) return `${first} ${last}`.trim();
+          return normalizeMedicalValue(row.doctor_name) || normalizeMedicalValue(row.doctor_id) || "-";
+        })(),
         cost: typeof costValue === "number" ? costValue : 0,
         notes:
           normalizeMedicalValue(row.treatment_notes) ||
