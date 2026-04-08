@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
+import toast from "react-hot-toast";
 
 type OralChart = {
   chartId: string;
@@ -91,6 +92,16 @@ type HistoryRow = {
   previous_data?: unknown;
   next_data?: unknown;
   changed_at?: string | null;
+};
+
+type SaveToothApiResponse = {
+  data?: {
+    chartId: string;
+    tooth: Tooth;
+    surfaces: Surface[];
+    findings: Finding[];
+  };
+  error?: string;
 };
 
 const TOOTH_STATUS_OPTIONS = [
@@ -226,6 +237,22 @@ const parseNullableNumber = (value: string) => {
 const toNullableText = (value: string) => {
   const text = value.trim();
   return text === "" ? null : text;
+};
+
+const formatDbError = (
+  operation: string,
+  error: {
+    message?: string;
+    code?: string;
+    details?: string;
+    hint?: string;
+  },
+) => {
+  const parts = [operation, error.message || "Database operation failed."];
+  if (error.code) parts.push(`Code: ${error.code}`);
+  if (error.details) parts.push(`Details: ${error.details}`);
+  if (error.hint) parts.push(`Hint: ${error.hint}`);
+  return parts.join(" ");
 };
 
 const makeFindingRow = (seed?: Partial<FindingFormRow>): FindingFormRow => ({
@@ -394,9 +421,6 @@ export default function OralChartTab({
   );
   const [findingsState, setFindingsState] = useState<Finding[]>(oralFindings);
 
-  const [message, setMessage] = useState<string | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
   const [isChartModalOpen, setIsChartModalOpen] = useState(false);
   const [isToothModalOpen, setIsToothModalOpen] = useState(false);
   const [isSavingChart, setIsSavingChart] = useState(false);
@@ -503,9 +527,6 @@ export default function OralChartTab({
   );
 
   const openToothModal = (selectedToothCode?: number) => {
-    setErrorMessage(null);
-    setMessage(null);
-
     if (!selectedToothCode) {
       setToothForm(getDefaultToothForm());
       setIsToothModalOpen(true);
@@ -841,8 +862,6 @@ export default function OralChartTab({
   };
 
   const saveChartDetails = async () => {
-    setErrorMessage(null);
-    setMessage(null);
     setIsSavingChart(true);
 
     try {
@@ -921,13 +940,13 @@ export default function OralChartTab({
       }
 
       setIsChartModalOpen(false);
-      setMessage(
+      const successMessage =
         historyResult.ok
           ? "Oral chart details saved."
-          : `Oral chart details saved. History log failed: ${historyResult.errorMessage || "Unknown error"}`,
-      );
+          : `Oral chart details saved. History log failed: ${historyResult.errorMessage || "Unknown error"}`;
+      toast.success(successMessage);
     } catch (error) {
-      setErrorMessage(
+      toast.error(
         error instanceof Error ? error.message : "Failed to save chart.",
       );
     } finally {
@@ -936,12 +955,9 @@ export default function OralChartTab({
   };
 
   const saveTooth = async () => {
-    setErrorMessage(null);
-    setMessage(null);
-
     const toothCode = Number(toothForm.toothCode);
     if (!Number.isInteger(toothCode) || toothCode < 11 || toothCode > 85) {
-      setErrorMessage("Tooth code must be a valid FDI code between 11 and 85.");
+      toast.error("Tooth code must be a valid FDI code between 11 and 85.");
       return;
     }
 
@@ -953,7 +969,7 @@ export default function OralChartTab({
       mobilityNum !== null &&
       (!Number.isInteger(mobilityNum) || mobilityNum < 0 || mobilityNum > 3)
     ) {
-      setErrorMessage("Mobility grade must be an integer from 0 to 3.");
+      toast.error("Mobility grade must be an integer from 0 to 3.");
       return;
     }
 
@@ -961,7 +977,7 @@ export default function OralChartTab({
       (row) => row.enabled && !row.condition,
     );
     if (invalidSurface) {
-      setErrorMessage(
+      toast.error(
         `Choose a condition for ${prettify(invalidSurface.surface)}.`,
       );
       return;
@@ -971,14 +987,16 @@ export default function OralChartTab({
       (row) => row.code && !CODE_OPTIONS.includes(row.code),
     );
     if (invalidFinding) {
-      setErrorMessage("One or more legend codes are invalid.");
+      toast.error("One or more legend codes are invalid.");
       return;
     }
 
     setIsSavingTooth(true);
 
     try {
-      const chartId = await ensureChart();
+      const enabledSurfaces = toothForm.surfaces.filter((row) => row.enabled);
+      const validFindings = toothForm.findings.filter((row) => row.code);
+
       const previousTooth =
         teethState.find((item) => item.toothCode === toothCode) || null;
       const previousData = {
@@ -990,97 +1008,36 @@ export default function OralChartTab({
           : [],
         findings: findingsState.filter((item) => item.toothCode === toothCode),
       };
+      const response = await fetch("/api/oral-chart-tooth", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          patientId,
+          chartId: chartState?.chartId || null,
+          toothCode,
+          toothName: toothForm.toothName,
+          isPrimary: toothForm.isPrimary,
+          status: toothForm.status,
+          mobilityGrade: mobilityNum,
+          notes: toothForm.notes,
+          chartCode: toothForm.chartCode,
+          chartCodeNote: toothForm.chartCodeNote,
+          surfaces: enabledSurfaces,
+          findings: validFindings,
+        }),
+      });
 
-      const { data: toothRow, error: toothError } = await supabase
-        .from("tooth_records")
-        .upsert(
-          {
-            chart_id: chartId,
-            patient_id: patientId,
-            tooth_code: toothCode,
-            tooth_name: toNullableText(toothForm.toothName),
-            is_primary: toothForm.isPrimary,
-            status: toothForm.status,
-            mobility_grade: mobilityNum,
-            notes: toNullableText(toothForm.notes),
-            chart_code: toNullableText(toothForm.chartCode),
-            chart_code_note: toNullableText(toothForm.chartCodeNote),
-          },
-          { onConflict: "chart_id,tooth_code" },
-        )
-        .select(
-          "tooth_record_id,tooth_code,tooth_name,is_primary,status,mobility_grade,notes,chart_code,chart_code_note",
-        )
-        .single();
-
-      if (toothError) {
-        throw new Error(toothError.message);
+      const result = (await response.json().catch(() => ({}))) as SaveToothApiResponse;
+      if (!response.ok || !result.data) {
+        throw new Error(result.error || "Failed to save tooth.");
       }
 
-      const toothRecordId = String(toothRow.tooth_record_id || "");
-
-      await supabase
-        .from("tooth_surface_conditions")
-        .delete()
-        .eq("tooth_record_id", toothRecordId);
-
-      const enabledSurfaces = toothForm.surfaces.filter((row) => row.enabled);
-      if (enabledSurfaces.length > 0) {
-        const { error: surfaceError } = await supabase
-          .from("tooth_surface_conditions")
-          .insert(
-            enabledSurfaces.map((row) => ({
-              tooth_record_id: toothRecordId,
-              surface: row.surface,
-              condition: row.condition,
-              filling_material: row.fillingMaterial || "none",
-            })),
-          );
-
-        if (surfaceError) {
-          throw new Error(surfaceError.message);
-        }
-      }
-
-      await supabase
-        .from("oral_chart_findings")
-        .delete()
-        .eq("chart_id", chartId)
-        .eq("tooth_code", toothCode);
-
-      const validFindings = toothForm.findings.filter((row) => row.code);
-      if (validFindings.length > 0) {
-        const { error: findingError } = await supabase
-          .from("oral_chart_findings")
-          .insert(
-            validFindings.map((row) => ({
-              chart_id: chartId,
-              tooth_code: toothCode,
-              surface: toNullableText(row.surface),
-              code: row.code,
-              note: toNullableText(row.note),
-            })),
-          );
-
-        if (findingError) {
-          throw new Error(findingError.message);
-        }
-      }
-
-      const savedTooth: Tooth = {
-        toothRecordId,
-        toothCode,
-        toothName: String(toothRow.tooth_name || ""),
-        isPrimary: Boolean(toothRow.is_primary),
-        status: String(toothRow.status || ""),
-        mobilityGrade:
-          typeof toothRow.mobility_grade === "number"
-            ? toothRow.mobility_grade
-            : null,
-        notes: String(toothRow.notes || ""),
-        chartCode: String(toothRow.chart_code || ""),
-        chartCodeNote: String(toothRow.chart_code_note || ""),
-      };
+      const chartId = result.data.chartId;
+      const savedTooth = result.data.tooth;
+      const savedSurfaces = result.data.surfaces;
+      const savedFindings = result.data.findings;
 
       setTeethState((prev) => {
         const withoutCurrent = prev.filter(
@@ -1093,46 +1050,23 @@ export default function OralChartTab({
 
       setSurfaceState((prev) => {
         const withoutCurrent = prev.filter(
-          (item) => item.toothRecordId !== toothRecordId,
+          (item) => item.toothRecordId !== savedTooth.toothRecordId,
         );
-        const nextRows = enabledSurfaces.map((row) => ({
-          toothRecordId,
-          surface: row.surface,
-          condition: row.condition,
-          fillingMaterial: row.fillingMaterial || "none",
-        }));
 
-        return [...withoutCurrent, ...nextRows];
+        return [...withoutCurrent, ...savedSurfaces];
       });
 
       setFindingsState((prev) => {
         const withoutCurrent = prev.filter(
           (item) => item.toothCode !== toothCode,
         );
-        const nextRows = validFindings.map((row) => ({
-          toothCode,
-          surface: row.surface,
-          code: row.code,
-          note: row.note,
-        }));
-
-        return [...withoutCurrent, ...nextRows];
+        return [...withoutCurrent, ...savedFindings];
       });
 
       const nextData = {
         tooth: savedTooth,
-        surfaces: enabledSurfaces.map((row) => ({
-          toothRecordId,
-          surface: row.surface,
-          condition: row.condition,
-          fillingMaterial: row.fillingMaterial || "none",
-        })),
-        findings: validFindings.map((row) => ({
-          toothCode,
-          surface: row.surface,
-          code: row.code,
-          note: row.note,
-        })),
+        surfaces: savedSurfaces,
+        findings: savedFindings,
       };
 
       const historyResult = await appendHistoryEvent({
@@ -1149,13 +1083,13 @@ export default function OralChartTab({
       }
 
       setIsToothModalOpen(false);
-      setMessage(
+      const successMessage =
         historyResult.ok
           ? `Tooth ${toothCode} saved.`
-          : `Tooth ${toothCode} saved. History log failed: ${historyResult.errorMessage || "Unknown error"}.`,
-      );
+          : `Tooth ${toothCode} saved. History log failed: ${historyResult.errorMessage || "Unknown error"}.`;
+      toast.success(successMessage);
     } catch (error) {
-      setErrorMessage(
+      toast.error(
         error instanceof Error ? error.message : "Failed to save tooth.",
       );
     } finally {
@@ -1184,18 +1118,6 @@ export default function OralChartTab({
           </button>
         </div>
       </div>
-
-      {message && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
-          {message}
-        </div>
-      )}
-
-      {errorMessage && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-          {errorMessage}
-        </div>
-      )}
 
       <ChartGrid toothMap={toothMap} onSelect={openToothModal} />
 
