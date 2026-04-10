@@ -27,11 +27,26 @@ type SortKey = "patient_id" | "patient_name" | "contact" | "email" | "date";
 type SortDirection = "asc" | "desc";
 
 const PATIENTS_CACHE_TTL_MS = 60_000;
+const PATIENTS_CACHE_INVALIDATION_KEY = "patients-cache-invalidated";
+const PATIENTS_OPTIMISTIC_UPDATE_EVENT = "patients-optimistic-update";
+
 const patientsCache = new Map<
   string,
   { expiresAt: number; data: PatientView[] }
 >();
 const patientsRequestInFlight = new Map<string, Promise<PatientView[]>>();
+
+type PatientsOptimisticUpdate =
+  | {
+      cacheKey: string;
+      type: "upsert";
+      patient: PatientRow;
+    }
+  | {
+      cacheKey: string;
+      type: "remove";
+      patientId: string;
+    };
 
 function getPatientName(patient: PatientRow) {
   if (patient.patient_name) return patient.patient_name;
@@ -160,6 +175,107 @@ async function fetchPatients(): Promise<PatientView[]> {
   }));
 }
 
+function toPatientView(patient: PatientRow): PatientView {
+  return {
+    ...patient,
+    _id: patient.patient_id || patient.id || "",
+    _displayId: patient.display_id || "",
+    _name: capitalizeName(getPatientName(patient)),
+    _contact: patient.phone || "-",
+  };
+}
+
+function setPatientsCacheEntry(cacheKey: string, data: PatientView[]) {
+  patientsCache.set(cacheKey, {
+    expiresAt: Date.now() + PATIENTS_CACHE_TTL_MS,
+    data,
+  });
+}
+
+function applyOptimisticPatientsUpdate(
+  current: PatientView[],
+  update: PatientsOptimisticUpdate,
+): PatientView[] {
+  if (update.type === "remove") {
+    return current.filter((patient) => patient._id !== update.patientId);
+  }
+
+  const nextPatient = toPatientView(update.patient);
+  if (!nextPatient._id) {
+    return current;
+  }
+
+  const exists = current.some((patient) => patient._id === nextPatient._id);
+  if (exists) {
+    return current.map((patient) =>
+      patient._id === nextPatient._id ? { ...patient, ...nextPatient } : patient,
+    );
+  }
+
+  return [nextPatient, ...current];
+}
+
+export function invalidatePatientsCache(cacheKey?: string) {
+  if (cacheKey) {
+    patientsCache.delete(cacheKey);
+    patientsRequestInFlight.delete(cacheKey);
+  } else {
+    patientsCache.clear();
+    patientsRequestInFlight.clear();
+  }
+
+  if (typeof window !== "undefined") {
+    localStorage.setItem(PATIENTS_CACHE_INVALIDATION_KEY, Date.now().toString());
+  }
+}
+
+export function optimisticallyUpsertPatient(
+  cacheKey: string,
+  patient: PatientRow,
+) {
+  const existing = patientsCache.get(cacheKey)?.data || [];
+  const nextData = applyOptimisticPatientsUpdate(existing, {
+    cacheKey,
+    type: "upsert",
+    patient,
+  });
+  setPatientsCacheEntry(cacheKey, nextData);
+
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(
+      new CustomEvent<PatientsOptimisticUpdate>(PATIENTS_OPTIMISTIC_UPDATE_EVENT, {
+        detail: {
+          cacheKey,
+          type: "upsert",
+          patient,
+        },
+      }),
+    );
+  }
+}
+
+export function optimisticallyRemovePatient(cacheKey: string, patientId: string) {
+  const existing = patientsCache.get(cacheKey)?.data || [];
+  const nextData = applyOptimisticPatientsUpdate(existing, {
+    cacheKey,
+    type: "remove",
+    patientId,
+  });
+  setPatientsCacheEntry(cacheKey, nextData);
+
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(
+      new CustomEvent<PatientsOptimisticUpdate>(PATIENTS_OPTIMISTIC_UPDATE_EVENT, {
+        detail: {
+          cacheKey,
+          type: "remove",
+          patientId,
+        },
+      }),
+    );
+  }
+}
+
 type PatientsPageClientProps = {
   cacheKey: string;
   profileBasePath: string;
@@ -219,10 +335,7 @@ export default function PatientsPageClient({
 
         if (!isActive) return;
 
-        patientsCache.set(cacheKey, {
-          expiresAt: Date.now() + PATIENTS_CACHE_TTL_MS,
-          data: freshPatients,
-        });
+        setPatientsCacheEntry(cacheKey, freshPatients);
 
         if (patientsCache.size > 200) {
           for (const [key, value] of patientsCache.entries()) {
@@ -254,6 +367,45 @@ export default function PatientsPageClient({
 
     return () => {
       isActive = false;
+    };
+  }, [cacheKey]);
+
+  useEffect(() => {
+    const handleStorageChange = (event: StorageEvent) => {
+      if (event.key !== PATIENTS_CACHE_INVALIDATION_KEY) {
+        return;
+      }
+
+      patientsCache.delete(cacheKey);
+      patientsRequestInFlight.delete(cacheKey);
+    };
+
+    const handleOptimisticUpdate = (event: Event) => {
+      const customEvent = event as CustomEvent<PatientsOptimisticUpdate>;
+      const detail = customEvent.detail;
+      if (!detail || detail.cacheKey !== cacheKey) {
+        return;
+      }
+
+      setPatients((previous) => {
+        const next = applyOptimisticPatientsUpdate(previous, detail);
+        setPatientsCacheEntry(cacheKey, next);
+        return next;
+      });
+    };
+
+    window.addEventListener("storage", handleStorageChange);
+    window.addEventListener(
+      PATIENTS_OPTIMISTIC_UPDATE_EVENT,
+      handleOptimisticUpdate,
+    );
+
+    return () => {
+      window.removeEventListener("storage", handleStorageChange);
+      window.removeEventListener(
+        PATIENTS_OPTIMISTIC_UPDATE_EVENT,
+        handleOptimisticUpdate,
+      );
     };
   }, [cacheKey]);
 
