@@ -551,6 +551,7 @@ export default function InvoiceTableClient({
         bill_id: string;
         total_amount: number | null;
         amount_paid: number | null;
+        balance: number | null;
         payment_status: string | null;
       };
 
