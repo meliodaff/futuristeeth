@@ -1,10 +1,7 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/app/actions/auth";
 import DashboardClient from "./DashboardClient";
-import { getTodayAppointments, getPendingAppointments } from "../queries/getAppointments";
-import { getOutstandingBills } from "../queries/getBillingRecords";
-import { computeTodayStats } from "./utils";
-import type { ReceptionistDashboardData } from "./types";
+import { getReceptionistDashboardData } from "../queries/getDashboardData";
 
 export default async function DashboardPageServer() {
   const user = await getCurrentUser();
@@ -20,7 +17,9 @@ export default async function DashboardPageServer() {
   const supabase = await createServerSupabaseClient();
 
   // Use the raw auth UUID to look up the receptionist profile
-  const { data: { user: authUser } } = await supabase.auth.getUser();
+  const {
+    data: { user: authUser },
+  } = await supabase.auth.getUser();
   const authUserId = authUser?.id ?? "";
 
   let receptionistName = "";
@@ -32,33 +31,13 @@ export default async function DashboardPageServer() {
       .maybeSingle();
 
     if (recData) {
-      receptionistName = [recData.first_name, recData.last_name].filter(Boolean).join(" ");
+      receptionistName = [recData.first_name, recData.last_name]
+        .filter(Boolean)
+        .join(" ");
     }
   }
 
-  const [todayResult, pendingResult] = await Promise.allSettled([
-    getTodayAppointments(supabase),
-    getPendingAppointments(supabase),
-  ]);
-
-  const todayAppointments = todayResult.status === "fulfilled" ? todayResult.value : [];
-  const pendingAppointments = pendingResult.status === "fulfilled" ? pendingResult.value : [];
-
-  const todayPatientIds = todayAppointments.map((a) => a.patient_id);
-
-  const billsResult = await Promise.allSettled([
-    getOutstandingBills(supabase, todayPatientIds),
-  ]);
-  const outstandingBills = billsResult[0].status === "fulfilled" ? billsResult[0].value : [];
-
-  const todayStats = computeTodayStats(todayAppointments, pendingAppointments);
-
-  const data: ReceptionistDashboardData = {
-    todayAppointments,
-    pendingAppointments,
-    outstandingBills,
-    todayStats,
-  };
+  const data = await getReceptionistDashboardData(supabase);
 
   return <DashboardClient data={data} receptionistName={receptionistName} />;
 }
