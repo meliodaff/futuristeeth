@@ -27,15 +27,22 @@ export async function loginWithEmail(email: string, password: string) {
     return { error: "Authentication failed" };
   }
 
-  // Get user role from database
+  // Get user role and status from database
   const { data: roleData, error: roleError } = await supabase
     .from("users")
-    .select("role")
+    .select("role, is_active")
     .eq("user_id", data.user.id)
     .single();
 
   if (roleError) {
     return { error: "Failed to fetch user data" };
+  }
+
+  if (roleData?.is_active === false) {
+    await supabase.auth.signOut();
+    return {
+      error: "Your account is currently inactive. Please contact an administrator.",
+    };
   }
 
   const role = roleData?.role || "patient";
