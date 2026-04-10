@@ -82,6 +82,10 @@ export default function Sidebar() {
     return () => clearTimeout(timeoutId);
   }, [router]);
 
+  const prefetchRoute = (href: string) => {
+    router.prefetch(href);
+  };
+
   return (
     <>
       {/* Toggle button for mobile */}
@@ -156,6 +160,9 @@ export default function Sidebar() {
                 <li key={item.href}>
                   <Link
                     href={item.href}
+                    onMouseEnter={() => prefetchRoute(item.href)}
+                    onFocus={() => prefetchRoute(item.href)}
+                    onTouchStart={() => prefetchRoute(item.href)}
                     onClick={() => {
                       // Close sidebar on mobile after clicking
                       if (window.innerWidth < 768) {

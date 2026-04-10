@@ -18,7 +18,7 @@ export default function ReceptionistLayout({
         {/* Main content */}
         <MainContent
           header={
-            <Suspense fallback={<div className="h-[57px] bg-white border-b border-gray-300" />}>
+            <Suspense fallback={null}>
               <HeaderWrapper />
             </Suspense>
           }
