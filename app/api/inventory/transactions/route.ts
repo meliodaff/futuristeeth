@@ -112,6 +112,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (transaction_type === "purchase" && !expiry_date) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Expiry date is required for purchase transactions.",
+        },
+        { status: 400 },
+      );
+    }
+
     // Get current stock
     const { data: stock } = await supabase
       .from("inventory_stock")
@@ -184,7 +194,8 @@ export async function POST(request: NextRequest) {
           const { error: batchUpdateError } = await supabase
             .from("inventory_stock_batches")
             .update({
-              quantity_received: (existingBatch.quantity_received || 0) + receivedQty,
+              quantity_received:
+                (existingBatch.quantity_received || 0) + receivedQty,
               quantity_remaining:
                 (existingBatch.quantity_remaining || 0) + receivedQty,
               updated_at: new Date().toISOString(),
@@ -230,13 +241,14 @@ export async function POST(request: NextRequest) {
         let qtyToDeduct = Math.abs(quantity_change);
 
         // Backfill one legacy batch when stock exists but no batches yet.
-        const { data: existingBatches, error: existingBatchesError } = await supabase
-          .from("inventory_stock_batches")
-          .select("batch_id")
-          .eq("item_id", item_id)
-          .eq("location_id", location_id)
-          .gt("quantity_remaining", 0)
-          .limit(1);
+        const { data: existingBatches, error: existingBatchesError } =
+          await supabase
+            .from("inventory_stock_batches")
+            .select("batch_id")
+            .eq("item_id", item_id)
+            .eq("location_id", location_id)
+            .gt("quantity_remaining", 0)
+            .limit(1);
 
         if (existingBatchesError) {
           return NextResponse.json(
@@ -248,7 +260,10 @@ export async function POST(request: NextRequest) {
           );
         }
 
-        if ((!existingBatches || existingBatches.length === 0) && currentQuantity > 0) {
+        if (
+          (!existingBatches || existingBatches.length === 0) &&
+          currentQuantity > 0
+        ) {
           const { error: legacyBatchError } = await supabase
             .from("inventory_stock_batches")
             .insert({

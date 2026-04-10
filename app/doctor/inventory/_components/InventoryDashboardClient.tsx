@@ -124,7 +124,9 @@ export default function InventoryDashboardClient({
   const [itemError, setItemError] = useState("");
   const [poError, setPoError] = useState("");
   const [supplierError, setSupplierError] = useState("");
+  const [itemSubmitAttempted, setItemSubmitAttempted] = useState(false);
   const [poSubmitAttempted, setPoSubmitAttempted] = useState(false);
+  const [supplierSubmitAttempted, setSupplierSubmitAttempted] = useState(false);
 
   const [itemForm, setItemForm] = useState({
     item_name: "",
@@ -533,6 +535,7 @@ export default function InventoryDashboardClient({
                 type="button"
                 onClick={() => {
                   setItemError("");
+                  setItemSubmitAttempted(false);
                   setIsCreateItemOpen(true);
                 }}
                 className="rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700"
@@ -562,6 +565,7 @@ export default function InventoryDashboardClient({
                   type="button"
                   onClick={() => {
                     setSupplierError("");
+                    setSupplierSubmitAttempted(false);
                     setIsCreateSupplierOpen(true);
                   }}
                   className="rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700"
@@ -753,7 +757,11 @@ export default function InventoryDashboardClient({
                       item_name: e.target.value,
                     }))
                   }
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
+                  className={`w-full rounded-md px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500 ${
+                    itemSubmitAttempted && !itemForm.item_name.trim()
+                      ? "border border-rose-400"
+                      : "border border-slate-300"
+                  }`}
                 />
               </div>
 
@@ -769,7 +777,11 @@ export default function InventoryDashboardClient({
                       category_id: e.target.value,
                     }))
                   }
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
+                  className={`w-full rounded-md px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500 ${
+                    itemSubmitAttempted && !itemForm.category_id
+                      ? "border border-rose-400"
+                      : "border border-slate-300"
+                  }`}
                 >
                   <option value="">Select category</option>
                   {categories.map((category) => (
@@ -934,6 +946,7 @@ export default function InventoryDashboardClient({
                 type="button"
                 onClick={() => {
                   if (isSavingItem) return;
+                  setItemSubmitAttempted(false);
                   setIsCreateItemOpen(false);
                 }}
                 className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
@@ -944,6 +957,8 @@ export default function InventoryDashboardClient({
                 type="button"
                 disabled={isSavingItem}
                 onClick={async () => {
+                  setItemSubmitAttempted(true);
+
                   if (!itemForm.item_name.trim() || !itemForm.category_id) {
                     setItemError("Item name and category are required.");
                     return;
@@ -1011,6 +1026,7 @@ export default function InventoryDashboardClient({
                     ]);
 
                     setIsCreateItemOpen(false);
+                    setItemSubmitAttempted(false);
                     toast.success(
                       payload.message || "Inventory item added successfully.",
                     );
@@ -1495,7 +1511,13 @@ export default function InventoryDashboardClient({
                       supplier_name: e.target.value,
                     }))
                   }
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
+                  placeholder="Enter supplier/company name"
+                  className={`w-full rounded-md px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500 ${
+                    supplierSubmitAttempted &&
+                    !supplierForm.supplier_name.trim()
+                      ? "border border-rose-400"
+                      : "border border-slate-300"
+                  }`}
                 />
               </div>
 
@@ -1512,7 +1534,14 @@ export default function InventoryDashboardClient({
                       contact_person: e.target.value,
                     }))
                   }
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
+                  required
+                  placeholder="Enter contact person"
+                  className={`w-full rounded-md px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500 ${
+                    supplierSubmitAttempted &&
+                    !supplierForm.contact_person.trim()
+                      ? "border border-rose-400"
+                      : "border border-slate-300"
+                  }`}
                 />
               </div>
 
@@ -1529,7 +1558,13 @@ export default function InventoryDashboardClient({
                       email: e.target.value,
                     }))
                   }
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
+                  required
+                  placeholder="example@company.com"
+                  className={`w-full rounded-md px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500 ${
+                    supplierSubmitAttempted && !supplierForm.email.trim()
+                      ? "border border-rose-400"
+                      : "border border-slate-300"
+                  }`}
                 />
               </div>
 
@@ -1543,10 +1578,19 @@ export default function InventoryDashboardClient({
                   onChange={(e) =>
                     setSupplierForm((prev) => ({
                       ...prev,
-                      phone: e.target.value,
+                      phone: e.target.value.replace(/\D/g, "").slice(0, 11),
                     }))
                   }
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
+                  inputMode="numeric"
+                  maxLength={11}
+                  required
+                  placeholder="e.g. 09171234567"
+                  className={`w-full rounded-md px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500 ${
+                    supplierSubmitAttempted &&
+                    supplierForm.phone.trim().length !== 11
+                      ? "border border-rose-400"
+                      : "border border-slate-300"
+                  }`}
                 />
               </div>
 
@@ -1563,7 +1607,13 @@ export default function InventoryDashboardClient({
                       city: e.target.value,
                     }))
                   }
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
+                  required
+                  placeholder="e.g. Quezon City"
+                  className={`w-full rounded-md px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500 ${
+                    supplierSubmitAttempted && !supplierForm.city.trim()
+                      ? "border border-rose-400"
+                      : "border border-slate-300"
+                  }`}
                 />
               </div>
 
@@ -1580,7 +1630,14 @@ export default function InventoryDashboardClient({
                       payment_terms: e.target.value,
                     }))
                   }
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
+                  required
+                  placeholder="e.g. Net 30"
+                  className={`w-full rounded-md px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500 ${
+                    supplierSubmitAttempted &&
+                    !supplierForm.payment_terms.trim()
+                      ? "border border-rose-400"
+                      : "border border-slate-300"
+                  }`}
                 />
               </div>
 
@@ -1597,6 +1654,7 @@ export default function InventoryDashboardClient({
                       notes: e.target.value,
                     }))
                   }
+                  placeholder="Optional notes about this supplier"
                   className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
                 />
               </div>
@@ -1613,6 +1671,7 @@ export default function InventoryDashboardClient({
                 type="button"
                 onClick={() => {
                   if (isSavingSupplier) return;
+                  setSupplierSubmitAttempted(false);
                   setIsCreateSupplierOpen(false);
                 }}
                 className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
@@ -1623,8 +1682,25 @@ export default function InventoryDashboardClient({
                 type="button"
                 disabled={isSavingSupplier}
                 onClick={async () => {
-                  if (!supplierForm.supplier_name.trim()) {
-                    setSupplierError("Supplier name is required.");
+                  setSupplierSubmitAttempted(true);
+                  const normalizedPhone = supplierForm.phone.trim();
+                  const hasMissingRequiredSupplierField =
+                    !supplierForm.supplier_name.trim() ||
+                    !supplierForm.contact_person.trim() ||
+                    !supplierForm.email.trim() ||
+                    !normalizedPhone ||
+                    !supplierForm.city.trim() ||
+                    !supplierForm.payment_terms.trim();
+
+                  if (hasMissingRequiredSupplierField) {
+                    setSupplierError(
+                      "Supplier name, contact person, email, phone, city, and payment terms are required.",
+                    );
+                    return;
+                  }
+
+                  if (normalizedPhone && !/^\d{11}$/.test(normalizedPhone)) {
+                    setSupplierError("Phone number must be exactly 11 digits.");
                     return;
                   }
 
@@ -1640,7 +1716,7 @@ export default function InventoryDashboardClient({
                         contact_person:
                           supplierForm.contact_person.trim() || null,
                         email: supplierForm.email.trim() || null,
-                        phone: supplierForm.phone.trim() || null,
+                        phone: normalizedPhone || null,
                         city: supplierForm.city.trim() || null,
                         payment_terms:
                           supplierForm.payment_terms.trim() || null,
@@ -1662,6 +1738,7 @@ export default function InventoryDashboardClient({
 
                     setSuppliers((prev) => [createdSupplier, ...prev]);
                     setIsCreateSupplierOpen(false);
+                    setSupplierSubmitAttempted(false);
                     setSupplierForm({
                       supplier_name: "",
                       contact_person: "",

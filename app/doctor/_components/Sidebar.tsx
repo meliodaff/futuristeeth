@@ -63,7 +63,7 @@ const sidebarItems = [
 export default function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
-  const [isOpen, setIsOpen] = useState(true);
+  const [isOpen, setIsOpen] = useState(false);
   const { isMinimized, setIsMinimized } = useSidebar();
 
   useEffect(() => {

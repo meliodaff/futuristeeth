@@ -51,6 +51,7 @@ export default function StockLevelsView({
   const [restockExpiryDate, setRestockExpiryDate] = useState("");
   const [restockNotes, setRestockNotes] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [restockSubmitAttempted, setRestockSubmitAttempted] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [requests, setRequests] = useState<RestockRequest[]>([]);
   const [requestsLoading, setRequestsLoading] = useState(false);
@@ -765,6 +766,7 @@ export default function StockLevelsView({
                               setRestockLotNumber("");
                               setRestockExpiryDate("");
                               setRestockNotes("");
+                              setRestockSubmitAttempted(false);
                               setSubmitError("");
                             }}
                             className="rounded-md border border-blue-300 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50"
@@ -879,9 +881,14 @@ export default function StockLevelsView({
                 <input
                   type="date"
                   min={todayLocalDate}
+                  required
                   value={restockExpiryDate}
                   onChange={(e) => setRestockExpiryDate(e.target.value)}
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
+                  className={`w-full rounded-md px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500 ${
+                    restockSubmitAttempted && !restockExpiryDate
+                      ? "border border-rose-400"
+                      : "border border-slate-300"
+                  }`}
                 />
               </div>
 
@@ -910,6 +917,7 @@ export default function StockLevelsView({
                 type="button"
                 onClick={() => {
                   if (isSubmitting) return;
+                  setRestockSubmitAttempted(false);
                   setSelectedStock(null);
                 }}
                 className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
@@ -920,6 +928,8 @@ export default function StockLevelsView({
                 type="button"
                 disabled={isSubmitting}
                 onClick={async () => {
+                  setRestockSubmitAttempted(true);
+
                   const parsedQty = Number(restockQuantity);
                   if (!Number.isFinite(parsedQty) || parsedQty <= 0) {
                     setSubmitError(
@@ -932,6 +942,11 @@ export default function StockLevelsView({
                     setSubmitError(
                       "Cannot restock this row due to missing item/location.",
                     );
+                    return;
+                  }
+
+                  if (!restockExpiryDate) {
+                    setSubmitError("Expiry date is required.");
                     return;
                   }
 
@@ -1000,6 +1015,7 @@ export default function StockLevelsView({
                       ]);
                     }
                     setSelectedStock(null);
+                    setRestockSubmitAttempted(false);
                     toast.success(
                       payload.message ||
                         (canDirectRestock

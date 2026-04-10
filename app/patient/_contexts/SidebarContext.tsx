@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, ReactNode } from "react";
 
 interface SidebarContextType {
   isMinimized: boolean;
@@ -8,9 +8,21 @@ interface SidebarContextType {
 }
 
 const SidebarContext = createContext<SidebarContextType | undefined>(undefined);
+const STORAGE_KEY = "patient-sidebar-minimized";
 
 export function SidebarProvider({ children }: { children: ReactNode }) {
-  const [isMinimized, setIsMinimized] = useState(false);
+  const [isMinimized, setIsMinimized] = useState(true);
+
+  useEffect(() => {
+    const stored = window.localStorage.getItem(STORAGE_KEY);
+    if (stored === "true" || stored === "false") {
+      setIsMinimized(stored === "true");
+    }
+  }, []);
+
+  useEffect(() => {
+    window.localStorage.setItem(STORAGE_KEY, String(isMinimized));
+  }, [isMinimized]);
 
   return (
     <SidebarContext.Provider value={{ isMinimized, setIsMinimized }}>

@@ -245,7 +245,11 @@ export default function SuppliersView({
                   if (rejectError) setRejectError("");
                 }}
                 placeholder="State why this supplier is rejected"
-                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-rose-500"
+                className={`w-full rounded-md px-3 py-2 text-sm text-slate-800 outline-none focus:border-rose-500 ${
+                  rejectError
+                    ? "border border-rose-400"
+                    : "border border-slate-300"
+                }`}
               />
               {rejectError && (
                 <p className="mt-2 text-xs font-medium text-rose-700">

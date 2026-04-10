@@ -141,6 +141,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (!expiryDate) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Expiry date is required.",
+        },
+        { status: 400 },
+      );
+    }
+
     if (expiryDate) {
       const today = new Date();
       today.setHours(0, 0, 0, 0);

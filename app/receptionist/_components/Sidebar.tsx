@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import {
-  FaHome,
-  FaCalendar,
-  FaFileInvoiceDollar,
-} from "react-icons/fa";
+import { FaHome, FaCalendar, FaFileInvoiceDollar } from "react-icons/fa";
 import { FaChartLine } from "react-icons/fa6";
 import { IoMdPeople } from "react-icons/io";
-import { IoCubeOutline, IoSettings, IoHelpCircleOutline } from "react-icons/io5";
+import {
+  IoCubeOutline,
+  IoSettings,
+  IoHelpCircleOutline,
+} from "react-icons/io5";
 import { MdChevronLeft, MdChevronRight } from "react-icons/md";
 import { useSidebar } from "@/app/receptionist/_contexts/SidebarContext";
 
@@ -50,7 +50,7 @@ const sidebarItems = [
 export default function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
-  const [isOpen, setIsOpen] = useState(true);
+  const [isOpen, setIsOpen] = useState(false);
   const { isMinimized, setIsMinimized } = useSidebar();
 
   useEffect(() => {
@@ -91,7 +91,7 @@ export default function Sidebar() {
       {/* Toggle button for mobile */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="md:hidden fixed top-4 left-4 z-50 p-2 rounded-lg bg-[#045458] hover:bg-[#0a6b70] transition-colors"
+        className="md:hidden fixed top-4 left-4 z-50 p-2 rounded-lg bg-[#9f1f63] hover:bg-[#81214f] transition-colors"
         aria-label="Toggle sidebar"
       >
         <svg
@@ -125,7 +125,9 @@ export default function Sidebar() {
                 <h1 className="text-2xl font-bold text-[#ffcd08]">
                   FuturisTeeth
                 </h1>
-                <p className="text-xs text-[#a0c4c5] mt-1">Receptionist Dashboard</p>
+                <p className="text-xs text-[#a0c4c5] mt-1">
+                  Receptionist Dashboard
+                </p>
               </div>
               <button
                 onClick={() => setIsMinimized(true)}

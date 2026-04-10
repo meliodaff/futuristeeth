@@ -131,9 +131,30 @@ export async function POST(request: NextRequest) {
     const payment_terms = String(body?.payment_terms || "").trim() || null;
     const notes = String(body?.notes || "").trim() || null;
 
-    if (!supplier_name) {
+    if (
+      !supplier_name ||
+      !contact_person ||
+      !email ||
+      !phone ||
+      !city ||
+      !payment_terms
+    ) {
       return NextResponse.json(
-        { success: false, error: "Supplier name is required" },
+        {
+          success: false,
+          error:
+            "Supplier name, contact person, email, phone, city, and payment terms are required.",
+        },
+        { status: 400 },
+      );
+    }
+
+    if (phone && !/^\d{11}$/.test(phone)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Phone number must be exactly 11 digits.",
+        },
         { status: 400 },
       );
     }

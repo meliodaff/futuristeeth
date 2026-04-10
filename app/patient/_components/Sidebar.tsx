@@ -9,16 +9,36 @@ import { MdChevronLeft, MdChevronRight } from "react-icons/md";
 import { useSidebar } from "@/app/patient/_contexts/SidebarContext";
 
 const sidebarItems = [
-  { name: "Dashboard", href: "/patient/home", icon: <FaHome />, color: "group-hover:text-[#10b981]" },
-  { name: "Appointments", href: "/patient/appointment", icon: <FaCalendar />, color: "group-hover:text-[#10b981]" },
-  { name: "Medical History", href: "/patient/records", icon: <FaTooth />, color: "group-hover:text-[#10b981]" },
-  { name: "My Profile", href: "/patient/profile", icon: <IoPersonOutline />, color: "group-hover:text-[#10b981]" },
+  {
+    name: "Dashboard",
+    href: "/patient/home",
+    icon: <FaHome />,
+    color: "group-hover:text-[#10b981]",
+  },
+  {
+    name: "Appointments",
+    href: "/patient/appointment",
+    icon: <FaCalendar />,
+    color: "group-hover:text-[#10b981]",
+  },
+  {
+    name: "Medical History",
+    href: "/patient/records",
+    icon: <FaTooth />,
+    color: "group-hover:text-[#10b981]",
+  },
+  {
+    name: "My Profile",
+    href: "/patient/profile",
+    icon: <IoPersonOutline />,
+    color: "group-hover:text-[#10b981]",
+  },
 ];
 
 export default function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
-  const [isOpen, setIsOpen] = useState(true);
+  const [isOpen, setIsOpen] = useState(false);
   const { isMinimized, setIsMinimized } = useSidebar();
 
   useEffect(() => {
@@ -82,7 +102,9 @@ export default function Sidebar() {
           {!isMinimized ? (
             <div className="flex items-center justify-between">
               <div>
-                <h1 className="text-xl sm:text-2xl font-bold text-[#10b981]">FuturisTeeth</h1>
+                <h1 className="text-xl sm:text-2xl font-bold text-[#10b981]">
+                  FuturisTeeth
+                </h1>
                 <p className="text-xs text-gray-500 mt-1">Patient Portal</p>
               </div>
               <button
@@ -97,7 +119,7 @@ export default function Sidebar() {
           ) : (
             <button
               onClick={() => setIsMinimized(false)}
-              className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors w-full flex justify-center h-9 w-9 min-h-9 min-w-9 flex items-center justify-center"
+              className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors h-9 w-9 min-h-9 min-w-9 flex items-center justify-center"
               aria-label="Expand sidebar"
               title="Expand"
             >
@@ -110,7 +132,8 @@ export default function Sidebar() {
         <nav className="flex-1 overflow-y-auto py-6 px-3">
           <ul className="space-y-2">
             {sidebarItems.map((item) => {
-              const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
+              const isActive =
+                pathname === item.href || pathname.startsWith(item.href + "/");
 
               return (
                 <li key={item.href}>
@@ -133,14 +156,18 @@ export default function Sidebar() {
                     `}
                     title={isMinimized ? item.name : ""}
                   >
-                    <span className={`text-lg shrink-0 transition-transform group-hover:scale-110 ${
-                      isActive ? "text-white" : "text-[#10b981]"
-                    }`}>
+                    <span
+                      className={`text-lg shrink-0 transition-transform group-hover:scale-110 ${
+                        isActive ? "text-white" : "text-[#10b981]"
+                      }`}
+                    >
                       {item.icon}
                     </span>
                     {!isMinimized && (
                       <div className="flex-1">
-                        <span className="font-semibold text-sm">{item.name}</span>
+                        <span className="font-semibold text-sm">
+                          {item.name}
+                        </span>
                       </div>
                     )}
                   </Link>
