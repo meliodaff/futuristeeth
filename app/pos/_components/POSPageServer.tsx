@@ -190,6 +190,9 @@ export default async function POSPageServer({
       items={items}
       stockRows={stockRows}
       patients={patients}
+      billingCacheKey={
+        role === "receptionist" ? `receptionist-billing|${user.id}` : undefined
+      }
       initialAppointmentId={initialAppointmentId}
       initialPatientId={initialPatientId}
       initialCustomerMode={initialCustomerMode}

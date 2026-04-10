@@ -63,6 +63,11 @@ export default async function InvoiceVaultPage() {
   noStore();
   const supabase = await createServerSupabaseClient();
 
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const billingCacheKey = `receptionist-billing|${user?.id || "anonymous"}`;
+
   const { data: bills = [], error } = await supabase
     .from("bills")
     .select("*, patients(first_name, last_name), appointments(type)")
@@ -120,7 +125,9 @@ export default async function InvoiceVaultPage() {
             quantity,
             unit_price: unitPrice,
             line_total: lineTotal,
-            treatments: treatmentName ? { treatment_name: treatmentName } : null,
+            treatments: treatmentName
+              ? { treatment_name: treatmentName }
+              : null,
           };
         });
 
@@ -198,6 +205,7 @@ export default async function InvoiceVaultPage() {
       <InvoiceTableClient
         invoices={invoices}
         initialBreakdowns={initialBreakdowns}
+        billingCacheKey={billingCacheKey}
       />
     </div>
   );

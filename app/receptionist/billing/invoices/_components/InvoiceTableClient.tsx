@@ -14,6 +14,10 @@ import {
   statusBadgeClass,
   prettifyEnumLabel,
 } from "../../_components/billingUtils";
+import {
+  invalidateReceptionistBillingCache,
+  optimisticallyUpsertReceptionistBill,
+} from "../../_components/BillingPageClient";
 
 interface InvoiceTableClientProps {
   invoices: (BillRecord & {
@@ -28,6 +32,7 @@ interface InvoiceTableClientProps {
       summary: InvoiceBreakdownData["summary"];
     }
   >;
+  billingCacheKey?: string;
 }
 
 type InvoiceBreakdownData = {
@@ -334,6 +339,7 @@ const getSortIcon = (
 export default function InvoiceTableClient({
   invoices,
   initialBreakdowns = {},
+  billingCacheKey,
 }: InvoiceTableClientProps) {
   const searchParams = useSearchParams();
   const [invoiceRows, setInvoiceRows] = useState(invoices);
@@ -555,11 +561,22 @@ export default function InvoiceTableClient({
                 ...row,
                 total_amount: updatedBill.total_amount,
                 amount_paid: updatedBill.amount_paid,
+                balance: updatedBill.balance,
                 payment_status: updatedBill.payment_status,
               }
             : row,
         ),
       );
+
+      if (billingCacheKey) {
+        optimisticallyUpsertReceptionistBill(billingCacheKey, {
+          ...selectedInvoice,
+          total_amount: updatedBill.total_amount,
+          amount_paid: updatedBill.amount_paid,
+          payment_status: updatedBill.payment_status,
+        });
+        invalidateReceptionistBillingCache(billingCacheKey);
+      }
 
       if (breakdownData?.bill?.bill_id === updatedBill.bill_id) {
         await loadInvoiceBreakdown(updatedBill.bill_id);
@@ -1139,8 +1156,18 @@ export default function InvoiceTableClient({
             disabled={isBulkPrinting || paginatedInvoices.length === 0}
             className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-md border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 transition-colors"
           >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+            <svg
+              className="w-4 h-4"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"
+              />
             </svg>
             {isBulkPrinting ? "Preparing..." : "Export Page"}
           </button>
@@ -1148,11 +1175,23 @@ export default function InvoiceTableClient({
           <button
             type="button"
             onClick={() => void handlePrintBulkInvoices("month")}
-            disabled={isBulkPrinting || !monthFilter || !hasDataForSelectedMonth}
+            disabled={
+              isBulkPrinting || !monthFilter || !hasDataForSelectedMonth
+            }
             className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-md border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 transition-colors"
           >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+            <svg
+              className="w-4 h-4"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"
+              />
             </svg>
             {isBulkPrinting ? "Preparing..." : "Export Month"}
           </button>

@@ -2,6 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
+import {
+  invalidateReceptionistBillingCache,
+  optimisticallyUpsertReceptionistBill,
+} from "@/app/receptionist/billing/_components/BillingPageClient";
 
 type POSItem = {
   item_id: string;
@@ -57,6 +61,7 @@ export default function POSClient({
   items,
   stockRows,
   patients,
+  billingCacheKey,
   initialAppointmentId,
   initialPatientId,
   initialCustomerMode,
@@ -65,6 +70,7 @@ export default function POSClient({
   items: POSItem[];
   stockRows: POSStockRow[];
   patients: POSPatient[];
+  billingCacheKey?: string;
   initialAppointmentId?: string;
   initialPatientId?: string;
   initialCustomerMode?: string;
@@ -462,7 +468,11 @@ export default function POSClient({
       const invoicePayload = (await invoiceResponse.json()) as {
         success?: boolean;
         error?: string;
-        data?: { display_id?: string | null };
+        data?: {
+          bill_id?: string | null;
+          display_id?: string | null;
+          total_amount?: number | null;
+        };
       };
 
       if (!invoiceResponse.ok || !invoicePayload.success) {
@@ -474,6 +484,28 @@ export default function POSClient({
 
       const createdInvoiceDisplayId =
         String(invoicePayload.data?.display_id || "").trim() || null;
+
+      if (billingCacheKey) {
+        optimisticallyUpsertReceptionistBill(billingCacheKey, {
+          bill_id: String(invoicePayload.data?.bill_id || "").trim() || null,
+          display_id: createdInvoiceDisplayId,
+          total_amount:
+            typeof invoicePayload.data?.total_amount === "number"
+              ? invoicePayload.data.total_amount
+              : subtotal,
+          amount_paid: 0,
+          payment_status: "unpaid",
+          issued_at: new Date().toISOString(),
+          appointment_id: linkedAppointmentId || null,
+          patient_id: customerMode === "registered" ? selectedPatientId : null,
+          customer_type: customerMode,
+          walkin_name:
+            customerMode === "walkin" ? walkinName.trim() || null : null,
+          walkin_phone:
+            customerMode === "walkin" ? walkinPhone.trim() || null : null,
+        });
+        invalidateReceptionistBillingCache(billingCacheKey);
+      }
 
       // Replace loading toast with success toast
       toast.success(
