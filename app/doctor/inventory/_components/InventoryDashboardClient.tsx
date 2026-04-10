@@ -89,7 +89,10 @@ type Props = {
   readOnly?: boolean;
 };
 
-export default function InventoryDashboardClient({ initialTab, readOnly = false }: Props) {
+export default function InventoryDashboardClient({
+  initialTab,
+  readOnly = false,
+}: Props) {
   const [activeTab, setActiveTab] = useState<Tab>(initialTab);
   const [itemsState, setItemsState] = useState<InventoryItem[]>([]);
   const [stockState, setStockState] = useState<StockItem[]>([]);
@@ -161,6 +164,14 @@ export default function InventoryDashboardClient({ initialTab, readOnly = false 
     return `${year}-${month}-${day}`;
   }, []);
 
+  const hasLoadedData =
+    itemsState.length > 0 ||
+    stockState.length > 0 ||
+    suppliers.length > 0 ||
+    categories.length > 0 ||
+    purchaseOrdersState.length > 0 ||
+    locations.length > 0;
+
   const applyInventoryData = (data: InventoryDashboardData) => {
     setItemsState(data.items);
     setStockState(data.stock);
@@ -168,6 +179,25 @@ export default function InventoryDashboardClient({ initialTab, readOnly = false 
     setCategories(data.categories);
     setPurchaseOrdersState(data.purchaseOrders);
     setLocations(data.locations);
+  };
+
+  const syncInventoryCacheFromState = () => {
+    // Avoid clobbering a warm module cache with empty initial state on remount.
+    if (!hasLoadedData) {
+      return;
+    }
+
+    inventoryDashboardCache = {
+      data: {
+        items: itemsState,
+        stock: stockState,
+        suppliers,
+        categories,
+        purchaseOrders: purchaseOrdersState,
+        locations,
+      },
+      fetchedAt: Date.now(),
+    };
   };
 
   const loadInventoryData = async ({
@@ -226,13 +256,17 @@ export default function InventoryDashboardClient({ initialTab, readOnly = false 
     void loadInventoryData();
   }, []);
 
-  const hasLoadedData =
-    itemsState.length > 0 ||
-    stockState.length > 0 ||
-    suppliers.length > 0 ||
-    categories.length > 0 ||
-    purchaseOrdersState.length > 0 ||
-    locations.length > 0;
+  useEffect(() => {
+    syncInventoryCacheFromState();
+  }, [
+    itemsState,
+    stockState,
+    suppliers,
+    categories,
+    purchaseOrdersState,
+    locations,
+    hasLoadedData,
+  ]);
 
   if (loading && !hasLoadedData) {
     return <InventoryDashboardSkeleton />;

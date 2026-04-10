@@ -1,5 +1,9 @@
 function Shimmer({ className }: { className?: string }) {
-  return <div className={`animate-pulse rounded-md bg-gray-200 ${className || ""}`} />;
+  return (
+    <div
+      className={`animate-pulse rounded-md bg-gray-200 ${className || ""}`}
+    />
+  );
 }
 
 function CalendarSkeleton() {
@@ -56,7 +60,10 @@ function SidebarSkeleton() {
 
         <div className="hidden p-4 sm:grid 2xl:hidden grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
           {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="rounded-xl border border-gray-200 p-3 space-y-2">
+            <div
+              key={i}
+              className="rounded-xl border border-gray-200 p-3 space-y-2"
+            >
               <Shimmer className="h-4 w-16 rounded-full" />
               <Shimmer className="h-4 w-full" />
               <Shimmer className="h-3 w-2/3" />
@@ -80,7 +87,10 @@ function SidebarSkeleton() {
 
         <div className="sm:hidden p-3 space-y-2">
           {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="rounded-xl border border-gray-200 p-3 space-y-2">
+            <div
+              key={i}
+              className="rounded-xl border border-gray-200 p-3 space-y-2"
+            >
               <Shimmer className="h-4 w-24" />
               <Shimmer className="h-3 w-3/4" />
             </div>
