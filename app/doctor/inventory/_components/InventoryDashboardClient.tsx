@@ -586,6 +586,9 @@ export default function InventoryDashboardClient({
           <StockLevelsView
             stock={stockState}
             items={itemsState}
+            canDirectRestock={currentUserRole === "doctor"}
+            canRequestRestock={currentUserRole === "receptionist"}
+            canApproveRequests={currentUserRole === "doctor"}
             onStockUpdated={(stockId, newQuantityOnHand) => {
               setStockState((prev) =>
                 prev.map((entry) => {

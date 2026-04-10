@@ -1,6 +1,49 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
+type AppRole = "doctor" | "receptionist" | "patient";
+
+async function getAuthenticatedUserAndRole(
+  supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>,
+) {
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError || !user) {
+    return { user: null, role: null, error: "Unauthorized", status: 401 };
+  }
+
+  const { data: profile, error: roleError } = await supabase
+    .from("users")
+    .select("role")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (roleError) {
+    return {
+      user: null,
+      role: null,
+      error: roleError.message,
+      status: 400,
+    };
+  }
+
+  const role = (profile?.role || null) as AppRole | null;
+
+  if (!role) {
+    return {
+      user: null,
+      role: null,
+      error: "Unable to determine user role",
+      status: 403,
+    };
+  }
+
+  return { user, role, error: null, status: 200 };
+}
+
 // GET stock levels with optional filtering
 export async function GET(request: NextRequest) {
   try {
@@ -56,13 +99,23 @@ export async function GET(request: NextRequest) {
 export async function PUT(request: NextRequest) {
   try {
     const supabase = await createServerSupabaseClient();
-    const { data: authData } = await supabase.auth.getUser();
-    const user = authData?.user;
-
-    if (!user) {
+    const auth = await getAuthenticatedUserAndRole(supabase);
+    if (auth.error || !auth.user || !auth.role) {
       return NextResponse.json(
-        { success: false, error: "Unauthorized" },
-        { status: 401 },
+        { success: false, error: auth.error || "Unauthorized" },
+        { status: auth.status || 401 },
+      );
+    }
+
+    const { user, role } = auth;
+
+    if (role !== "doctor") {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Only doctors can update stock directly",
+        },
+        { status: 403 },
       );
     }
 
@@ -78,7 +131,9 @@ export async function PUT(request: NextRequest) {
 
     const { data: existingStock, error: existingStockError } = await supabase
       .from("inventory_stock")
-      .select("stock_id, item_id, location_id, quantity_on_hand, quantity_reserved")
+      .select(
+        "stock_id, item_id, location_id, quantity_on_hand, quantity_reserved",
+      )
       .eq("stock_id", stock_id)
       .single();
 
@@ -134,21 +189,22 @@ export async function PUT(request: NextRequest) {
       const quantityDelta = nextOnHand - currentOnHand;
 
       if (quantityDelta !== 0) {
-        const { data: transactionData, error: transactionError } = await supabase
-          .from("inventory_transactions")
-          .insert({
-            item_id: existingStock.item_id,
-            location_id: existingStock.location_id,
-            transaction_type: "adjustment",
-            quantity_change: quantityDelta,
-            quantity_before: currentOnHand,
-            quantity_after: nextOnHand,
-            reference_type: "manual_adjustment",
-            notes: "Stock level adjusted from inventory stock page",
-            created_by: user.id,
-          })
-          .select("transaction_id")
-          .single();
+        const { data: transactionData, error: transactionError } =
+          await supabase
+            .from("inventory_transactions")
+            .insert({
+              item_id: existingStock.item_id,
+              location_id: existingStock.location_id,
+              transaction_type: "adjustment",
+              quantity_change: quantityDelta,
+              quantity_before: currentOnHand,
+              quantity_after: nextOnHand,
+              reference_type: "manual_adjustment",
+              notes: "Stock level adjusted from inventory stock page",
+              created_by: user.id,
+            })
+            .select("transaction_id")
+            .single();
 
         if (transactionError) {
           return NextResponse.json(
@@ -230,7 +286,10 @@ export async function PUT(request: NextRequest) {
           for (const batch of fefoBatches || []) {
             if (qtyToDeduct <= 0) break;
 
-            const canTake = Math.min(qtyToDeduct, batch.quantity_remaining || 0);
+            const canTake = Math.min(
+              qtyToDeduct,
+              batch.quantity_remaining || 0,
+            );
             if (canTake <= 0) continue;
 
             const { error: batchDeductError } = await supabase

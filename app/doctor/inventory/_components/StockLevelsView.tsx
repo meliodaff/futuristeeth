@@ -5,17 +5,39 @@ import toast from "react-hot-toast";
 import { FaSort, FaSortDown, FaSortUp } from "react-icons/fa";
 import type { InventoryItem, StockItem } from "./types";
 
+type RestockRequest = {
+  request_id: string;
+  stock_id: string;
+  item_id: string;
+  location_id: string;
+  quantity_requested: number;
+  lot_number: string | null;
+  expiry_date: string | null;
+  notes: string | null;
+  status: "pending" | "approved" | "rejected";
+  approval_notes: string | null;
+  created_at: string;
+  item?: { item_name: string; display_id: string } | null;
+  location?: { location_name: string; display_id: string } | null;
+};
+
 export default function StockLevelsView({
   stock,
   items,
+  canDirectRestock = true,
+  canRequestRestock = false,
+  canApproveRequests = false,
   onStockUpdated,
 }: {
   stock: StockItem[];
   items: InventoryItem[];
+  canDirectRestock?: boolean;
+  canRequestRestock?: boolean;
+  canApproveRequests?: boolean;
   onStockUpdated: (stockId: string, newQuantityOnHand: number) => void;
 }) {
   const [search, setSearch] = useState("");
-  const [locationFilter, setLocationFilter] = useState("all");
+  const [locationFilter, setLocationFilter] = useState("Futuristeeth Clinic");
   const [statusFilter, setStatusFilter] = useState<"all" | "low" | "ok">("all");
   const [selectedStock, setSelectedStock] = useState<StockItem | null>(null);
   const [sortBy, setSortBy] = useState<
@@ -30,6 +52,29 @@ export default function StockLevelsView({
   const [restockNotes, setRestockNotes] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
+  const [requests, setRequests] = useState<RestockRequest[]>([]);
+  const [requestsLoading, setRequestsLoading] = useState(false);
+  const [requestSearch, setRequestSearch] = useState("");
+  const [requestStatusFilter, setRequestStatusFilter] = useState<
+    "all" | "pending" | "approved" | "rejected"
+  >("all");
+  const [requestSortBy, setRequestSortBy] = useState<
+    "created_at" | "item" | "location" | "quantity" | "status"
+  >("created_at");
+  const [requestSortDirection, setRequestSortDirection] = useState<
+    "asc" | "desc"
+  >("desc");
+  const [requestPage, setRequestPage] = useState(1);
+  const requestItemsPerPage = 2;
+  const [pendingApprovalRequestId, setPendingApprovalRequestId] = useState<
+    string | null
+  >(null);
+  const [rejectModalRequest, setRejectModalRequest] = useState<{
+    request_id: string;
+    label: string;
+  } | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
+  const [rejectError, setRejectError] = useState("");
 
   const todayLocalDate = useMemo(() => {
     const now = new Date();
@@ -46,6 +91,13 @@ export default function StockLevelsView({
       ),
     ) as string[];
   }, [stock]);
+
+  useEffect(() => {
+    if (locationFilter === "all") return;
+    if (!locations.includes(locationFilter)) {
+      setLocationFilter("all");
+    }
+  }, [locationFilter, locations]);
 
   const filteredStock = useMemo(() => {
     const keyword = search.trim().toLowerCase();
@@ -136,6 +188,114 @@ export default function StockLevelsView({
     setCurrentPage((prev) => Math.min(prev, totalPages));
   }, [totalPages]);
 
+  useEffect(() => {
+    if (!canApproveRequests && !canRequestRestock) {
+      setRequests([]);
+      return;
+    }
+
+    const loadRequests = async () => {
+      setRequestsLoading(true);
+      try {
+        const response = await fetch("/api/inventory/stock/requests", {
+          cache: "no-store",
+        });
+        const payload = await response.json();
+        if (!response.ok || !payload.success) {
+          toast.error(payload.error || "Failed to load restock requests.");
+          return;
+        }
+        setRequests((payload.data as RestockRequest[]) || []);
+      } catch {
+        toast.error("Failed to load restock requests.");
+      } finally {
+        setRequestsLoading(false);
+      }
+    };
+
+    void loadRequests();
+  }, [canApproveRequests, canRequestRestock]);
+
+  const filteredAndSortedRequests = useMemo(() => {
+    const keyword = requestSearch.trim().toLowerCase();
+
+    const filtered = requests.filter((request) => {
+      const matchesStatus =
+        requestStatusFilter === "all" || request.status === requestStatusFilter;
+
+      const matchesSearch =
+        keyword.length === 0 ||
+        (request.item?.item_name || "").toLowerCase().includes(keyword) ||
+        (request.item?.display_id || "").toLowerCase().includes(keyword) ||
+        (request.location?.location_name || "")
+          .toLowerCase()
+          .includes(keyword) ||
+        (request.location?.display_id || "").toLowerCase().includes(keyword) ||
+        (request.notes || "").toLowerCase().includes(keyword) ||
+        (request.lot_number || "").toLowerCase().includes(keyword);
+
+      return matchesStatus && matchesSearch;
+    });
+
+    const sorted = [...filtered].sort((a, b) => {
+      const aValue =
+        requestSortBy === "created_at"
+          ? new Date(a.created_at).getTime()
+          : requestSortBy === "item"
+            ? a.item?.item_name || ""
+            : requestSortBy === "location"
+              ? a.location?.location_name || ""
+              : requestSortBy === "quantity"
+                ? a.quantity_requested
+                : a.status;
+
+      const bValue =
+        requestSortBy === "created_at"
+          ? new Date(b.created_at).getTime()
+          : requestSortBy === "item"
+            ? b.item?.item_name || ""
+            : requestSortBy === "location"
+              ? b.location?.location_name || ""
+              : requestSortBy === "quantity"
+                ? b.quantity_requested
+                : b.status;
+
+      if (typeof aValue === "number" && typeof bValue === "number") {
+        return aValue - bValue;
+      }
+
+      return String(aValue).localeCompare(String(bValue));
+    });
+
+    return requestSortDirection === "asc" ? sorted : sorted.reverse();
+  }, [
+    requestSearch,
+    requestSortBy,
+    requestSortDirection,
+    requestStatusFilter,
+    requests,
+  ]);
+
+  const requestTotalPages = Math.max(
+    1,
+    Math.ceil(filteredAndSortedRequests.length / requestItemsPerPage),
+  );
+  const safeRequestPage = Math.min(requestPage, requestTotalPages);
+  const requestStartIndex = (safeRequestPage - 1) * requestItemsPerPage;
+  const requestEndIndex = requestStartIndex + requestItemsPerPage;
+  const paginatedRequests = filteredAndSortedRequests.slice(
+    requestStartIndex,
+    requestEndIndex,
+  );
+
+  useEffect(() => {
+    setRequestPage(1);
+  }, [requestSearch, requestStatusFilter, requestSortBy, requestSortDirection]);
+
+  useEffect(() => {
+    setRequestPage((prev) => Math.min(prev, requestTotalPages));
+  }, [requestTotalPages]);
+
   const toggleSort = (
     key: "item" | "location" | "on_hand" | "reserved" | "available" | "status",
   ) => {
@@ -164,6 +324,286 @@ export default function StockLevelsView({
 
   return (
     <div className="space-y-3">
+      {(canApproveRequests || canRequestRestock) && (
+        <div className="rounded-lg border border-slate-200 bg-white p-3">
+          <div className="mb-2 flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-slate-900">
+              Restock Requests
+            </h3>
+            {requestsLoading && (
+              <span className="text-xs text-slate-500">Loading...</span>
+            )}
+          </div>
+
+          <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-start">
+            <input
+              value={requestSearch}
+              onChange={(e) => setRequestSearch(e.target.value)}
+              placeholder="Search request"
+              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500 sm:w-72"
+            />
+            <select
+              value={requestStatusFilter}
+              onChange={(e) =>
+                setRequestStatusFilter(
+                  e.target.value as "all" | "pending" | "approved" | "rejected",
+                )
+              }
+              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500 sm:w-48"
+            >
+              <option value="all">All Statuses</option>
+              <option value="pending">Pending</option>
+              <option value="approved">Approved</option>
+              <option value="rejected">Rejected</option>
+            </select>
+            <select
+              value={requestSortBy}
+              onChange={(e) =>
+                setRequestSortBy(
+                  e.target.value as
+                    | "created_at"
+                    | "item"
+                    | "location"
+                    | "quantity"
+                    | "status",
+                )
+              }
+              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500 sm:w-56"
+            >
+              <option value="created_at">Sort by Requested Date</option>
+              <option value="item">Sort by Item</option>
+              <option value="location">Sort by Location</option>
+              <option value="quantity">Sort by Quantity</option>
+              <option value="status">Sort by Status</option>
+            </select>
+            <button
+              type="button"
+              onClick={() =>
+                setRequestSortDirection((prev) =>
+                  prev === "asc" ? "desc" : "asc",
+                )
+              }
+              className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 sm:w-auto"
+            >
+              Direction: {requestSortDirection === "asc" ? "Asc" : "Desc"}
+            </button>
+          </div>
+
+          {filteredAndSortedRequests.length === 0 ? (
+            <p className="text-sm text-slate-600">No restock requests found.</p>
+          ) : (
+            <div className="overflow-hidden rounded-md border border-slate-200">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-180">
+                  <thead className="border-b border-slate-200 bg-slate-50">
+                    <tr>
+                      <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                        Requested
+                      </th>
+                      <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                        Item
+                      </th>
+                      <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                        Location
+                      </th>
+                      <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                        Qty
+                      </th>
+                      <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                        Status
+                      </th>
+                      <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                        Details
+                      </th>
+                      <th className="px-3 py-2 text-right text-xs font-semibold uppercase tracking-wide text-slate-600">
+                        Action
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {paginatedRequests.map((request) => {
+                      const isPending = request.status === "pending";
+                      const statusClassName =
+                        request.status === "approved"
+                          ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                          : request.status === "rejected"
+                            ? "border-rose-200 bg-rose-50 text-rose-700"
+                            : "border-amber-200 bg-amber-50 text-amber-700";
+
+                      return (
+                        <tr
+                          key={request.request_id}
+                          className="border-b border-slate-100 last:border-b-0"
+                        >
+                          <td className="px-3 py-2 text-xs text-slate-700">
+                            {new Date(request.created_at).toLocaleString()}
+                          </td>
+                          <td className="px-3 py-2 text-sm text-slate-900">
+                            {request.item?.item_name || request.item_id}
+                          </td>
+                          <td className="px-3 py-2 text-sm text-slate-700">
+                            {request.location?.location_name ||
+                              request.location_id}
+                          </td>
+                          <td className="px-3 py-2 text-sm font-medium text-slate-900">
+                            {request.quantity_requested}
+                          </td>
+                          <td className="px-3 py-2 text-sm">
+                            <span
+                              className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${statusClassName}`}
+                            >
+                              {request.status}
+                            </span>
+                          </td>
+                          <td className="px-3 py-2 text-xs text-slate-600">
+                            {[
+                              request.lot_number &&
+                                `Lot: ${request.lot_number}`,
+                              request.expiry_date &&
+                                `Expiry: ${request.expiry_date}`,
+                              request.notes,
+                            ]
+                              .filter(Boolean)
+                              .join(" | ") || "-"}
+                          </td>
+                          <td className="px-3 py-2 text-right text-sm">
+                            {canApproveRequests && isPending ? (
+                              <div className="flex justify-end gap-2">
+                                <button
+                                  type="button"
+                                  disabled={
+                                    pendingApprovalRequestId ===
+                                    request.request_id
+                                  }
+                                  onClick={async () => {
+                                    setPendingApprovalRequestId(
+                                      request.request_id,
+                                    );
+                                    try {
+                                      const response = await fetch(
+                                        "/api/inventory/stock/requests/approval",
+                                        {
+                                          method: "PATCH",
+                                          headers: {
+                                            "Content-Type": "application/json",
+                                          },
+                                          body: JSON.stringify({
+                                            request_id: request.request_id,
+                                            action: "approve",
+                                          }),
+                                        },
+                                      );
+                                      const payload = await response.json();
+                                      if (!response.ok || !payload.success) {
+                                        toast.error(
+                                          payload.error ||
+                                            "Failed to approve restock request.",
+                                        );
+                                        return;
+                                      }
+                                      setRequests((prev) =>
+                                        prev.map((row) =>
+                                          row.request_id === request.request_id
+                                            ? (payload.data as RestockRequest)
+                                            : row,
+                                        ),
+                                      );
+                                      if (request.stock_id) {
+                                        const row = stock.find(
+                                          (s) =>
+                                            s.stock_id === request.stock_id,
+                                        );
+                                        if (row) {
+                                          onStockUpdated(
+                                            row.stock_id,
+                                            row.quantity_on_hand +
+                                              request.quantity_requested,
+                                          );
+                                        }
+                                      }
+                                      toast.success(
+                                        payload.message ||
+                                          "Restock request approved successfully.",
+                                      );
+                                    } catch {
+                                      toast.error("Failed to reach server.");
+                                    } finally {
+                                      setPendingApprovalRequestId(null);
+                                    }
+                                  }}
+                                  className="rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-60"
+                                >
+                                  Approve
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={
+                                    pendingApprovalRequestId ===
+                                    request.request_id
+                                  }
+                                  onClick={() => {
+                                    setRejectReason("");
+                                    setRejectError("");
+                                    setRejectModalRequest({
+                                      request_id: request.request_id,
+                                      label: request.item?.item_name || "Item",
+                                    });
+                                  }}
+                                  className="rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-60"
+                                >
+                                  Reject
+                                </button>
+                              </div>
+                            ) : (
+                              <span className="text-xs text-slate-500">-</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-3 py-2">
+                <div className="text-xs text-slate-600">
+                  {filteredAndSortedRequests.length === 0
+                    ? "Showing 0 of 0"
+                    : `Showing ${requestStartIndex + 1}-${Math.min(requestEndIndex, filteredAndSortedRequests.length)} of ${filteredAndSortedRequests.length}`}
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setRequestPage((prev) => Math.max(1, prev - 1))
+                    }
+                    disabled={safeRequestPage === 1}
+                    className="rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Previous
+                  </button>
+                  <span className="text-xs text-slate-600">
+                    Page {safeRequestPage} of {requestTotalPages}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setRequestPage((prev) =>
+                        Math.min(requestTotalPages, prev + 1),
+                      )
+                    }
+                    disabled={safeRequestPage === requestTotalPages}
+                    className="rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-start">
         <input
           value={search}
@@ -316,20 +756,22 @@ export default function StockLevelsView({
                         </span>
                       </td>
                       <td className="px-4 py-3 text-center text-sm">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedStock(entry);
-                            setRestockQuantity("1");
-                            setRestockLotNumber("");
-                            setRestockExpiryDate("");
-                            setRestockNotes("");
-                            setSubmitError("");
-                          }}
-                          className="rounded-md border border-blue-300 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50"
-                        >
-                          Restock
-                        </button>
+                        {(canDirectRestock || canRequestRestock) && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedStock(entry);
+                              setRestockQuantity("1");
+                              setRestockLotNumber("");
+                              setRestockExpiryDate("");
+                              setRestockNotes("");
+                              setSubmitError("");
+                            }}
+                            className="rounded-md border border-blue-300 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50"
+                          >
+                            {canDirectRestock ? "Restock" : "Request Restock"}
+                          </button>
+                        )}
                       </td>
                     </tr>
                   );
@@ -394,7 +836,7 @@ export default function StockLevelsView({
           <div className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-4 shadow-lg">
             <div className="mb-3">
               <h3 className="text-lg font-semibold text-slate-900">
-                Restock Item
+                {canDirectRestock ? "Restock Item" : "Request Restock"}
               </h3>
               <p className="mt-1 text-sm text-slate-600">
                 {selectedStock.item?.item_name || "Unknown item"} -{" "}
@@ -502,25 +944,40 @@ export default function StockLevelsView({
                   setSubmitError("");
 
                   try {
-                    const response = await fetch(
-                      "/api/inventory/transactions",
-                      {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                          item_id: selectedStock.item_id,
-                          location_id: selectedStock.location_id,
-                          transaction_type: "purchase",
-                          quantity_change: parsedQty,
-                          lot_number: restockLotNumber.trim() || null,
-                          expiry_date: restockExpiryDate || null,
-                          notes:
-                            restockNotes ||
-                            "Manual restock from inventory screen",
-                          reference_type: "manual_adjustment",
-                        }),
-                      },
-                    );
+                    const endpoint = canDirectRestock
+                      ? "/api/inventory/transactions"
+                      : "/api/inventory/stock/requests";
+
+                    const response = await fetch(endpoint, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify(
+                        canDirectRestock
+                          ? {
+                              item_id: selectedStock.item_id,
+                              location_id: selectedStock.location_id,
+                              transaction_type: "purchase",
+                              quantity_change: parsedQty,
+                              lot_number: restockLotNumber.trim() || null,
+                              expiry_date: restockExpiryDate || null,
+                              notes:
+                                restockNotes ||
+                                "Manual restock from inventory screen",
+                              reference_type: "manual_adjustment",
+                            }
+                          : {
+                              stock_id: selectedStock.stock_id,
+                              item_id: selectedStock.item_id,
+                              location_id: selectedStock.location_id,
+                              quantity_requested: parsedQty,
+                              lot_number: restockLotNumber.trim() || null,
+                              expiry_date: restockExpiryDate || null,
+                              notes:
+                                restockNotes ||
+                                "Restock request from inventory screen",
+                            },
+                      ),
+                    });
 
                     const payload = await response.json();
                     if (!response.ok || !payload.success) {
@@ -532,11 +989,23 @@ export default function StockLevelsView({
                       return;
                     }
 
-                    const newQuantityOnHand =
-                      selectedStock.quantity_on_hand + parsedQty;
-                    onStockUpdated(selectedStock.stock_id, newQuantityOnHand);
+                    if (canDirectRestock) {
+                      const newQuantityOnHand =
+                        selectedStock.quantity_on_hand + parsedQty;
+                      onStockUpdated(selectedStock.stock_id, newQuantityOnHand);
+                    } else {
+                      setRequests((prev) => [
+                        payload.data as RestockRequest,
+                        ...prev,
+                      ]);
+                    }
                     setSelectedStock(null);
-                    toast.success("Stock restocked successfully.");
+                    toast.success(
+                      payload.message ||
+                        (canDirectRestock
+                          ? "Stock restocked successfully."
+                          : "Restock request submitted."),
+                    );
                   } catch {
                     setSubmitError(
                       "Failed to reach the server. Please try again.",
@@ -550,7 +1019,118 @@ export default function StockLevelsView({
                 }}
                 className="rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {isSubmitting ? "Restocking..." : "Confirm Restock"}
+                {isSubmitting
+                  ? canDirectRestock
+                    ? "Restocking..."
+                    : "Submitting..."
+                  : canDirectRestock
+                    ? "Confirm Restock"
+                    : "Submit Request"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {rejectModalRequest && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+          <div className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-4 shadow-lg">
+            <h3 className="text-base font-semibold text-slate-900">
+              Reject Restock Request
+            </h3>
+            <p className="mt-1 text-sm text-slate-600">
+              Provide a rejection reason for {rejectModalRequest.label}.
+            </p>
+
+            <div className="mt-3">
+              <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                Rejection Reason
+              </label>
+              <textarea
+                rows={4}
+                value={rejectReason}
+                onChange={(e) => {
+                  setRejectReason(e.target.value);
+                  if (rejectError) setRejectError("");
+                }}
+                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-rose-500"
+              />
+              {rejectError && (
+                <p className="mt-2 text-xs font-medium text-rose-700">
+                  {rejectError}
+                </p>
+              )}
+            </div>
+
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (pendingApprovalRequestId) return;
+                  setRejectModalRequest(null);
+                  setRejectReason("");
+                  setRejectError("");
+                }}
+                disabled={!!pendingApprovalRequestId}
+                className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={!!pendingApprovalRequestId}
+                onClick={async () => {
+                  if (!rejectModalRequest) return;
+
+                  const trimmedReason = rejectReason.trim();
+                  if (!trimmedReason) {
+                    setRejectError("Rejection reason is required.");
+                    return;
+                  }
+
+                  setPendingApprovalRequestId(rejectModalRequest.request_id);
+                  try {
+                    const response = await fetch(
+                      "/api/inventory/stock/requests/approval",
+                      {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          request_id: rejectModalRequest.request_id,
+                          action: "reject",
+                          approval_notes: trimmedReason,
+                        }),
+                      },
+                    );
+                    const payload = await response.json();
+                    if (!response.ok || !payload.success) {
+                      toast.error(
+                        payload.error || "Failed to reject restock request.",
+                      );
+                      return;
+                    }
+                    setRequests((prev) =>
+                      prev.map((row) =>
+                        row.request_id === rejectModalRequest.request_id
+                          ? (payload.data as RestockRequest)
+                          : row,
+                      ),
+                    );
+                    setRejectModalRequest(null);
+                    setRejectReason("");
+                    setRejectError("");
+                    toast.success(
+                      payload.message || "Restock request rejected.",
+                    );
+                  } catch {
+                    toast.error("Failed to reach server.");
+                  } finally {
+                    setPendingApprovalRequestId(null);
+                  }
+                }}
+                className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-medium text-rose-700 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {pendingApprovalRequestId ? "Submitting..." : "Confirm Reject"}
               </button>
             </div>
           </div>
