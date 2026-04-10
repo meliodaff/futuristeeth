@@ -203,7 +203,7 @@ export default function StockLevelsView({
           <table className="w-full min-w-200">
             <thead className="border-b border-slate-200 bg-slate-50">
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-600">
                   <button
                     type="button"
                     onClick={() => toggleSort("item")}
@@ -212,7 +212,7 @@ export default function StockLevelsView({
                     Item {renderSortIcon("item")}
                   </button>
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-600">
                   <button
                     type="button"
                     onClick={() => toggleSort("location")}
@@ -221,7 +221,7 @@ export default function StockLevelsView({
                     Location {renderSortIcon("location")}
                   </button>
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-600">
                   <button
                     type="button"
                     onClick={() => toggleSort("on_hand")}
@@ -230,7 +230,7 @@ export default function StockLevelsView({
                     On Hand {renderSortIcon("on_hand")}
                   </button>
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-600">
                   <button
                     type="button"
                     onClick={() => toggleSort("reserved")}
@@ -239,7 +239,7 @@ export default function StockLevelsView({
                     Reserved {renderSortIcon("reserved")}
                   </button>
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-600">
                   <button
                     type="button"
                     onClick={() => toggleSort("available")}
@@ -248,7 +248,7 @@ export default function StockLevelsView({
                     Available {renderSortIcon("available")}
                   </button>
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-600">
                   <button
                     type="button"
                     onClick={() => toggleSort("status")}
@@ -257,7 +257,7 @@ export default function StockLevelsView({
                     Status {renderSortIcon("status")}
                   </button>
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-600">
                   Action
                 </th>
               </tr>
@@ -285,26 +285,26 @@ export default function StockLevelsView({
                       key={entry.stock_id}
                       className="border-b border-slate-100 last:border-b-0 hover:bg-slate-50"
                     >
-                      <td className="px-4 py-3 text-sm font-medium text-slate-900">
+                      <td className="px-4 py-3 text-center text-sm font-medium text-slate-900">
                         {entry.item?.item_name || "-"}
                       </td>
-                      <td className="px-4 py-3 text-sm text-slate-700">
+                      <td className="px-4 py-3 text-center text-sm text-slate-700">
                         {entry.location?.location_name || "-"}
                       </td>
-                      <td className="px-4 py-3 text-sm text-slate-700">
+                      <td className="px-4 py-3 text-center text-sm text-slate-700">
                         {entry.quantity_on_hand}
                       </td>
-                      <td className="px-4 py-3 text-sm text-slate-700">
+                      <td className="px-4 py-3 text-center text-sm text-slate-700">
                         {entry.quantity_reserved}
                       </td>
-                      <td className="px-4 py-3 text-sm font-medium">
+                      <td className="px-4 py-3 text-center text-sm font-medium">
                         <span
                           className={isLow ? "text-amber-700" : "text-blue-700"}
                         >
                           {entry.quantity_available}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-sm">
+                      <td className="px-4 py-3 text-center text-sm">
                         <span
                           className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${
                             isLow
@@ -315,7 +315,7 @@ export default function StockLevelsView({
                           {isLow ? "Low Stock" : "In Stock"}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-sm">
+                      <td className="px-4 py-3 text-center text-sm">
                         <button
                           type="button"
                           onClick={() => {

@@ -211,16 +211,16 @@ export default function InventoryItemsView({
           <table className="w-full min-w-180">
             <thead className="border-b border-slate-200 bg-slate-50">
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-600">
                   <button
                     type="button"
                     onClick={() => toggleSort("display_id")}
                     className={`inline-flex items-center gap-1 ${sortBy === "display_id" ? "text-blue-700" : "hover:text-slate-900"}`}
                   >
-                    Display ID {renderSortIcon("display_id")}
+                    Item ID {renderSortIcon("display_id")}
                   </button>
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-600">
                   <button
                     type="button"
                     onClick={() => toggleSort("item_name")}
@@ -229,7 +229,7 @@ export default function InventoryItemsView({
                     Item Name {renderSortIcon("item_name")}
                   </button>
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-600">
                   <button
                     type="button"
                     onClick={() => toggleSort("category")}
@@ -238,7 +238,7 @@ export default function InventoryItemsView({
                     Category {renderSortIcon("category")}
                   </button>
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-600">
                   <button
                     type="button"
                     onClick={() => toggleSort("sku")}
@@ -247,7 +247,7 @@ export default function InventoryItemsView({
                     SKU {renderSortIcon("sku")}
                   </button>
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-600">
                   <button
                     type="button"
                     onClick={() => toggleSort("unit_cost")}
@@ -256,7 +256,7 @@ export default function InventoryItemsView({
                     Unit Cost {renderSortIcon("unit_cost")}
                   </button>
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-600">
                   <button
                     type="button"
                     onClick={() => toggleSort("available")}
@@ -287,24 +287,24 @@ export default function InventoryItemsView({
                       key={item.item_id}
                       className="border-b border-slate-100 last:border-b-0 hover:bg-slate-50"
                     >
-                      <td className="px-4 py-3 text-sm font-medium text-slate-900">
+                      <td className="px-4 py-3 text-center text-sm font-medium text-slate-900">
                         {item.display_id}
                       </td>
-                      <td className="px-4 py-3 text-sm text-slate-700">
+                      <td className="px-4 py-3 text-center text-sm text-slate-700">
                         {item.item_name}
                       </td>
-                      <td className="px-4 py-3 text-sm text-slate-700">
+                      <td className="px-4 py-3 text-center text-sm text-slate-700">
                         {item.category?.category_name || "-"}
                       </td>
-                      <td className="px-4 py-3 text-sm text-slate-700">
+                      <td className="px-4 py-3 text-center text-sm text-slate-700">
                         {item.sku || "-"}
                       </td>
-                      <td className="px-4 py-3 text-sm text-slate-700">
+                      <td className="px-4 py-3 text-center text-sm text-slate-700">
                         {item.unit_cost != null
                           ? `PHP ${item.unit_cost.toFixed(2)}`
                           : "-"}
                       </td>
-                      <td className="px-4 py-3 text-sm font-medium">
+                      <td className="px-4 py-3 text-center text-sm font-medium">
                         <span
                           className={isLow ? "text-amber-700" : "text-blue-700"}
                         >

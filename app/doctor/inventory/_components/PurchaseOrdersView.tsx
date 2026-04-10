@@ -409,7 +409,7 @@ export default function PurchaseOrdersView({
           <table className="w-full min-w-260">
             <thead className="border-b border-slate-200 bg-slate-50">
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-600">
                   <button
                     type="button"
                     onClick={() => toggleSort("order_id")}
@@ -418,7 +418,7 @@ export default function PurchaseOrdersView({
                     Order ID {renderSortIcon("order_id")}
                   </button>
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-600">
                   <button
                     type="button"
                     onClick={() => toggleSort("supplier")}
@@ -427,7 +427,7 @@ export default function PurchaseOrdersView({
                     Supplier {renderSortIcon("supplier")}
                   </button>
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-600">
                   <button
                     type="button"
                     onClick={() => toggleSort("order_date")}
@@ -436,7 +436,7 @@ export default function PurchaseOrdersView({
                     Order Date {renderSortIcon("order_date")}
                   </button>
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-600">
                   <button
                     type="button"
                     onClick={() => toggleSort("expected_delivery")}
@@ -445,7 +445,7 @@ export default function PurchaseOrdersView({
                     Expected Delivery {renderSortIcon("expected_delivery")}
                   </button>
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-600">
                   <button
                     type="button"
                     onClick={() => toggleSort("status")}
@@ -454,7 +454,7 @@ export default function PurchaseOrdersView({
                     Status {renderSortIcon("status")}
                   </button>
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-600">
                   <button
                     type="button"
                     onClick={() => toggleSort("total_amount")}
@@ -463,7 +463,7 @@ export default function PurchaseOrdersView({
                     Total Amount {renderSortIcon("total_amount")}
                   </button>
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-600">
                   Actions
                 </th>
               </tr>
@@ -493,13 +493,13 @@ export default function PurchaseOrdersView({
                       key={order.order_id}
                       className="border-b border-slate-100 last:border-b-0 hover:bg-slate-50"
                     >
-                      <td className="px-4 py-3 text-sm font-medium text-slate-900">
+                      <td className="px-4 py-3 text-center text-sm font-medium text-slate-900">
                         {order.display_id}
                       </td>
-                      <td className="px-4 py-3 text-sm text-slate-700">
+                      <td className="px-4 py-3 text-center text-sm text-slate-700">
                         {order.supplier?.supplier_name || "-"}
                       </td>
-                      <td className="px-4 py-3 text-sm text-slate-700">
+                      <td className="px-4 py-3 text-center text-sm text-slate-700">
                         {new Date(order.order_date).toLocaleDateString(
                           "en-US",
                           {
@@ -509,7 +509,7 @@ export default function PurchaseOrdersView({
                           },
                         )}
                       </td>
-                      <td className="px-4 py-3 text-sm text-slate-700">
+                      <td className="px-4 py-3 text-center text-sm text-slate-700">
                         {order.expected_delivery_date
                           ? new Date(
                               order.expected_delivery_date,
@@ -520,7 +520,7 @@ export default function PurchaseOrdersView({
                             })
                           : "-"}
                       </td>
-                      <td className="px-4 py-3 text-sm">
+                      <td className="px-4 py-3 text-center text-sm">
                         <span
                           className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${statusColor}`}
                         >
@@ -528,16 +528,16 @@ export default function PurchaseOrdersView({
                             order.status.slice(1)}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-sm font-medium text-slate-900">
+                      <td className="px-4 py-3 text-center text-sm font-medium text-slate-900">
                         {order.total_amount != null
                           ? `PHP ${order.total_amount.toFixed(2)}`
                           : "-"}
                       </td>
-                      <td className="px-4 py-3 text-sm">
+                      <td className="px-4 py-3 text-center text-sm">
                         {(order.status === "pending" ||
                           order.status === "ordered" ||
                           order.status === "partially_received") && (
-                          <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex flex-wrap items-center justify-center gap-2">
                             <button
                               type="button"
                               disabled={rowActionsDisabled}
