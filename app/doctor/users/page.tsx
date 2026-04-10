@@ -1,4 +1,5 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { redirect } from "next/navigation";
 import CreateStaffAccountCard from "../setting/_components/CreateStaffAccountCard";
 import UsersTableClient, {
   StaffUserTableRow,
@@ -47,6 +48,10 @@ export default async function UsersPage() {
 
     isAdminDoctor =
       userData?.role === "doctor" && userData?.is_admin_doctor === true;
+  }
+
+  if (!isAdminDoctor) {
+    redirect("/doctor/home");
   }
 
   const { data: usersData } = await supabase
@@ -148,16 +153,13 @@ export default async function UsersPage() {
           </h2>
           <p className="text-xs sm:text-sm text-slate-600 mt-1">
             Doctors and receptionists currently registered in the system.
-            {!isAdminDoctor
-              ? " Only admin doctors can create new accounts."
-              : ""}
           </p>
         </div>
 
         <div className="p-4 sm:p-6">
           <UsersTableClient
             users={usersForTable}
-            toolbarAction={isAdminDoctor ? <CreateStaffAccountCard /> : null}
+            toolbarAction={<CreateStaffAccountCard />}
           />
         </div>
       </section>

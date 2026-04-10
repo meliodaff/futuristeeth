@@ -65,11 +65,15 @@ const sidebarItems = [
   },
 ];
 
-export default function Sidebar() {
+export default function Sidebar({ isAdminDoctor }: { isAdminDoctor: boolean }) {
   const pathname = usePathname();
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const { isMinimized, setIsMinimized } = useSidebar();
+
+  const visibleSidebarItems = sidebarItems.filter(
+    (item) => item.name !== "Users" || isAdminDoctor,
+  );
 
   useEffect(() => {
     document.body.classList.toggle("doctor-sidebar-minimized", isMinimized);
@@ -81,7 +85,7 @@ export default function Sidebar() {
 
   useEffect(() => {
     const prefetchTargets = [
-      ...sidebarItems.map((item) => item.href),
+      ...visibleSidebarItems.map((item) => item.href),
       "/doctor/setting",
     ];
 
@@ -98,7 +102,7 @@ export default function Sidebar() {
 
     const timeoutId = setTimeout(runPrefetch, 250);
     return () => clearTimeout(timeoutId);
-  }, [router]);
+  }, [router, visibleSidebarItems]);
 
   return (
     <>
@@ -166,7 +170,7 @@ export default function Sidebar() {
         {/* Navigation */}
         <nav className="flex-1 md:flex-none lg:flex-1 overflow-y-auto py-4 px-3">
           <ul className="space-y-2">
-            {sidebarItems.map((item) => {
+            {visibleSidebarItems.map((item) => {
               const isActive =
                 pathname === item.href || pathname.startsWith(item.href + "/");
 

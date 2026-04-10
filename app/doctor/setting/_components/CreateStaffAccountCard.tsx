@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import toast from "react-hot-toast";
 
 type StaffRole = "doctor" | "receptionist";
 type FieldErrors = Partial<
@@ -225,16 +226,22 @@ export default function CreateStaffAccountCard() {
       const payload = await response.json();
 
       if (!response.ok || !payload?.success) {
-        setError(payload?.error || "Failed to create account");
+        const message = payload?.error || "Failed to create account";
+        setError(message);
+        toast.error(message);
         return;
       }
 
-      setSuccess(payload?.message || "Account created");
+      const message = payload?.message || "Account created";
+      setSuccess(message);
+      toast.success(message);
       router.refresh();
       resetForm();
       setIsModalOpen(false);
     } catch {
-      setError("Unexpected error while creating account");
+      const message = "Unexpected error while creating account";
+      setError(message);
+      toast.error(message);
     } finally {
       setIsSubmitting(false);
     }
@@ -297,7 +304,9 @@ export default function CreateStaffAccountCard() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="mb-1.5 block text-xs font-semibold text-slate-700">First Name</label>
+                      <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                        First Name
+                      </label>
                       <input
                         value={firstName}
                         onChange={(e) => {
@@ -314,7 +323,9 @@ export default function CreateStaffAccountCard() {
                       ) : null}
                     </div>
                     <div>
-                      <label className="mb-1.5 block text-xs font-semibold text-slate-700">Last Name</label>
+                      <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                        Last Name
+                      </label>
                       <input
                         value={lastName}
                         onChange={(e) => {
@@ -334,7 +345,9 @@ export default function CreateStaffAccountCard() {
 
                   <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="mb-1.5 block text-xs font-semibold text-slate-700">Email Address</label>
+                      <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                        Email Address
+                      </label>
                       <input
                         type="email"
                         value={email}
@@ -352,7 +365,9 @@ export default function CreateStaffAccountCard() {
                       ) : null}
                     </div>
                     <div>
-                      <label className="mb-1.5 block text-xs font-semibold text-slate-700">Temporary Password</label>
+                      <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                        Temporary Password
+                      </label>
                       <input
                         type="password"
                         value={password}
@@ -373,7 +388,14 @@ export default function CreateStaffAccountCard() {
 
                   <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="mb-1.5 block text-xs font-semibold text-slate-700">Phone Number {role !== "doctor" && <span className="font-normal text-slate-400">(optional)</span>}</label>
+                      <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                        Phone Number{" "}
+                        {role !== "doctor" && (
+                          <span className="font-normal text-slate-400">
+                            (optional)
+                          </span>
+                        )}
+                      </label>
                       <input
                         type="tel"
                         value={phone}
@@ -390,7 +412,9 @@ export default function CreateStaffAccountCard() {
                       ) : null}
                     </div>
                     <div>
-                      <label className="mb-1.5 block text-xs font-semibold text-slate-700">Account Role</label>
+                      <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                        Account Role
+                      </label>
                       <select
                         value={role}
                         onChange={(e) => {
@@ -432,7 +456,9 @@ export default function CreateStaffAccountCard() {
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <label className="mb-1.5 block text-xs font-semibold text-slate-700">Specialization</label>
+                        <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                          Specialization
+                        </label>
                         <input
                           value={specialization}
                           onChange={(e) => {
@@ -449,7 +475,9 @@ export default function CreateStaffAccountCard() {
                         ) : null}
                       </div>
                       <div>
-                        <label className="mb-1.5 block text-xs font-semibold text-slate-700">License Number</label>
+                        <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                          License Number
+                        </label>
                         <input
                           value={licenseNumber}
                           onChange={(e) => {
@@ -546,7 +574,9 @@ export default function CreateStaffAccountCard() {
                     </h4>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <label className="mb-1.5 block text-xs font-semibold text-slate-700">Hire Date</label>
+                        <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                          Hire Date
+                        </label>
                         <input
                           type="date"
                           value={hireDate}
