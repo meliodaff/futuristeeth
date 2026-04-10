@@ -58,6 +58,11 @@ const sidebarItems = [
     href: "/doctor/report",
     icon: <FaChartLine />,
   },
+  {
+    name: "Users",
+    href: "/doctor/users",
+    icon: <IoPerson />,
+  },
 ];
 
 export default function Sidebar() {
