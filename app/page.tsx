@@ -119,7 +119,13 @@ const services: IconItem[] = [
     title: "Braces",
     mediaSrc: "/braces1.mp4",
     icon: (
-      <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2">
+      <svg
+        viewBox="0 0 24 24"
+        className="h-6 w-6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+      >
         <circle cx="12" cy="12" r="8" />
         <path d="M8.5 12h7" />
         <path d="M9.5 9.5h5" />
@@ -131,7 +137,13 @@ const services: IconItem[] = [
     title: "Dentures",
     mediaSrc: "/dentures.mp4",
     icon: (
-      <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2">
+      <svg
+        viewBox="0 0 24 24"
+        className="h-6 w-6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+      >
         <path d="M6 12a6 6 0 0 1 12 0" />
         <path d="M7 12v2a5 5 0 0 0 10 0v-2" />
         <path d="M9 12v2" />
@@ -144,7 +156,13 @@ const services: IconItem[] = [
     title: "Root Canal Treatment",
     mediaSrc: "/root-canal.mp4",
     icon: (
-      <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2">
+      <svg
+        viewBox="0 0 24 24"
+        className="h-6 w-6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+      >
         <path d="M9 4h6" />
         <path d="M8 4c0 4 2 7 2 11a2 2 0 1 0 4 0c0-4 2-7 2-11" />
         <path d="M7 9h10" />
@@ -155,7 +173,13 @@ const services: IconItem[] = [
     title: "Composite Direct Veneers",
     mediaSrc: "/veeners.mp4",
     icon: (
-      <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2">
+      <svg
+        viewBox="0 0 24 24"
+        className="h-6 w-6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+      >
         <path d="M4 14c3-2 5-2 8 0 3 2 5 2 8 0" />
         <path d="M6 10h12" />
         <path d="M8 6h8" />
@@ -166,7 +190,13 @@ const services: IconItem[] = [
     title: "Jacket Crowns",
     mediaSrc: "/jacket-crowns.mp4",
     icon: (
-      <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2">
+      <svg
+        viewBox="0 0 24 24"
+        className="h-6 w-6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+      >
         <path d="m4 8 3 2 5-5 5 5 3-2v8a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V8Z" />
       </svg>
     ),
@@ -175,7 +205,13 @@ const services: IconItem[] = [
     title: "Tooth-Colored Dental Filling",
     mediaSrc: "/tooth-colored-2.mp4",
     icon: (
-      <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2">
+      <svg
+        viewBox="0 0 24 24"
+        className="h-6 w-6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+      >
         <path d="m6 6 12 12" />
         <path d="M18 6 6 18" />
         <circle cx="12" cy="12" r="8" />
@@ -186,7 +222,13 @@ const services: IconItem[] = [
     title: "Gingival Tooth Cleaning",
     mediaSrc: "/gingival33.mp4",
     icon: (
-      <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2">
+      <svg
+        viewBox="0 0 24 24"
+        className="h-6 w-6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+      >
         <path d="M3 12h12" />
         <path d="m10 7 5 5-5 5" />
         <path d="M19 6v12" />
@@ -197,7 +239,13 @@ const services: IconItem[] = [
     title: "Surgical Tooth Removal",
     mediaSrc: "/final-surgical.mp4",
     icon: (
-      <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2">
+      <svg
+        viewBox="0 0 24 24"
+        className="h-6 w-6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+      >
         <path d="M13 3 6 13h5l-1 8 7-10h-5l1-8Z" />
       </svg>
     ),
@@ -213,7 +261,13 @@ const actionButtonClass =
   "inline-flex items-center justify-center rounded-full px-7 py-3 text-base font-extrabold transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_16px_38px_-18px_#0d2b2d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a5458]";
 
 // Shared heading block for major sections to keep spacing/scale consistent.
-function SectionHeading({ title, subtitle }: { title: string; subtitle: string }) {
+function SectionHeading({
+  title,
+  subtitle,
+}: {
+  title: string;
+  subtitle: string;
+}) {
   return (
     <>
       <h2 className="text-center text-3xl font-extrabold tracking-tight text-[#ffcd08] sm:text-4xl md:text-[2.6rem] [font-family:var(--font-heading)]">
@@ -230,7 +284,10 @@ function SectionHeading({ title, subtitle }: { title: string; subtitle: string }
 // Card UI for clinic values in the About section.
 function ValueCard({ item, index }: { item: IconItem; index: number }) {
   return (
-    <article className={cardHoverClass} style={{ animationDelay: `${index * 100}ms` }}>
+    <article
+      className={cardHoverClass}
+      style={{ animationDelay: `${index * 100}ms` }}
+    >
       <div className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-[#26cfc630] blur-2xl transition-all duration-500 group-hover:scale-125" />
       <div className="pointer-events-none absolute inset-0 translate-y-full bg-[linear-gradient(160deg,transparent_0%,#65eeed22_50%,transparent_100%)] transition-transform duration-700 group-hover:translate-y-0" />
       <div className="relative mb-6 h-[4.2rem] w-[4.2rem]">
@@ -239,11 +296,17 @@ function ValueCard({ item, index }: { item: IconItem; index: number }) {
         <div className="pointer-events-none absolute -left-1 bottom-1 h-2.5 w-2.5 rounded-full bg-[#3fe7de]/70" />
         <div className="relative flex h-full w-full items-center justify-center rounded-[1.2rem] border border-[#ffe3809e] bg-[linear-gradient(145deg,#ffe36f_0%,#ffcd08_58%,#f3b300_100%)] text-[#0b5759] shadow-[0_0_0_6px_#ffcd081f,0_16px_30px_-18px_#f2ba00] transition-all duration-500 group-hover:-translate-y-1 group-hover:scale-110 group-hover:rotate-6">
           <div className="pointer-events-none absolute inset-0 rounded-[1.2rem] bg-[radial-gradient(circle_at_30%_22%,#ffffff8f_0%,transparent_50%)]" />
-          <div className="relative z-10 drop-shadow-[0_6px_10px_#e39e002d]">{item.icon}</div>
+          <div className="relative z-10 drop-shadow-[0_6px_10px_#e39e002d]">
+            {item.icon}
+          </div>
         </div>
       </div>
-      <h3 className="mb-4 text-[1.65rem] font-extrabold tracking-tight text-[#ecf4f5] md:text-[1.8rem]">{item.title}</h3>
-      <p className="text-[0.95rem] font-medium leading-7 text-[#b9d2d3] md:text-base">{item.description}</p>
+      <h3 className="mb-4 text-[1.65rem] font-extrabold tracking-tight text-[#ecf4f5] md:text-[1.8rem]">
+        {item.title}
+      </h3>
+      <p className="text-[0.95rem] font-medium leading-7 text-[#b9d2d3] md:text-base">
+        {item.description}
+      </p>
     </article>
   );
 }
@@ -277,16 +340,21 @@ function ServiceCard({ item, index }: { item: IconItem; index: number }) {
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,#ffffff2a_0%,transparent_58%)]" />
         <div className="pointer-events-none absolute -inset-y-full left-0 w-full rotate-12 bg-[linear-gradient(90deg,transparent_0%,#ffffff26_50%,transparent_100%)] transition-all duration-700 group-hover:translate-y-[180%]" />
         {!item.mediaSrc ? (
-          <p className="w-full bg-[#032f3340] p-3 text-center text-2xl font-black text-white">Service Image</p>
+          <p className="w-full bg-[#032f3340] p-3 text-center text-2xl font-black text-white">
+            Service Image
+          </p>
         ) : null}
       </div>
       <div className="p-6">
         <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#ffcd08] text-[#0b5658] shadow-[0_0_0_5px_#ffcd081f] transition-transform duration-500 group-hover:scale-110 group-hover:-rotate-6">
           {item.icon}
         </div>
-        <h3 className="mb-2 text-lg font-extrabold leading-tight text-[#ecf5f5] md:text-xl">{item.title}</h3>
+        <h3 className="mb-2 text-lg font-extrabold leading-tight text-[#ecf5f5] md:text-xl">
+          {item.title}
+        </h3>
         <p className="text-[0.92rem] font-medium leading-6 text-[#b8d1d2] md:text-[0.95rem]">
-          Personalized treatment plans designed to improve comfort, health, and long-term confidence in your smile.
+          Personalized treatment plans designed to improve comfort, health, and
+          long-term confidence in your smile.
         </p>
       </div>
     </article>
@@ -348,15 +416,22 @@ function HeroSection() {
 
       <div className="relative mx-auto grid w-full max-w-6xl gap-6 px-4 py-12 sm:gap-8 sm:px-6 sm:py-20 lg:grid-cols-[0.95fr_1.05fr] lg:items-center lg:gap-12 lg:py-28">
         <div>
-          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.24em] text-[#35e3e7] sm:mb-4 sm:text-sm md:text-base">Futuristeeth</p>
+          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.24em] text-[#35e3e7] sm:mb-4 sm:text-sm md:text-base">
+            Futuristeeth
+          </p>
           <h1 className="mb-3 text-[1.75rem] font-black leading-tight text-[#ffcd08] sm:mb-5 sm:text-4xl md:text-5xl [font-family:var(--font-heading)]">
             Your Key to
-            <span className="mt-1 block text-[#ecf5f5] sm:mt-2">Future Health!</span>
+            <span className="mt-1 block text-[#ecf5f5] sm:mt-2">
+              Future Health!
+            </span>
           </h1>
           <p className="mb-3 text-sm font-semibold leading-relaxed text-[#deeded] sm:mb-6 sm:text-base md:text-lg">
-            We treat you with passion, ensuring high-quality service through excellence and proficiency.
+            We treat you with passion, ensuring high-quality service through
+            excellence and proficiency.
           </p>
-          <p className="mb-5 text-xs font-bold text-[#11d4db] sm:mb-8 sm:text-sm md:text-base">Your oral health is our top priority.</p>
+          <p className="mb-5 text-xs font-bold text-[#11d4db] sm:mb-8 sm:text-sm md:text-base">
+            Your oral health is our top priority.
+          </p>
 
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-3 md:gap-4">
             <Link
@@ -402,7 +477,6 @@ export default function Home() {
     <div
       className={`${headingFont.variable} ${bodyFont.variable} page-enter relative isolate min-h-screen overflow-hidden bg-[#035b5d] text-[14px] text-[#d6e6e7] md:text-[15px] [font-family:var(--font-body)]`}
     >
-
       {/* Decorative background layers */}
       <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
         <div className="absolute inset-0 opacity-[0.22] [background:radial-gradient(circle_at_14%_18%,#6ff4ee24_0%,transparent_35%),radial-gradient(circle_at_85%_26%,#ffe27a1f_0%,transparent_33%),radial-gradient(circle_at_52%_86%,#8bc8ff22_0%,transparent_38%)]" />
@@ -455,14 +529,20 @@ export default function Home() {
                 Our Philosophy
               </h3>
               <p className="mx-auto mt-6 max-w-4xl text-center text-base font-medium leading-8 text-[#d9e8e9] md:text-[1.15rem] md:leading-9">
-                We believe exceptional dental care goes beyond treating teeth. It is about creating healthy, confident smiles that last a lifetime.
+                We believe exceptional dental care goes beyond treating teeth.
+                It is about creating healthy, confident smiles that last a
+                lifetime.
               </p>
             </article>
           </div>
         </section>
 
         {/* Services */}
-        <section id="services" data-reveal className="section-enter section-enter-delay-3 scroll-mt-24 border-b border-[#1f7b70] bg-[linear-gradient(180deg,#035d60_0%,#045154_100%)]">
+        <section
+          id="services"
+          data-reveal
+          className="section-enter section-enter-delay-3 scroll-mt-24 border-b border-[#1f7b70] bg-[linear-gradient(180deg,#035d60_0%,#045154_100%)]"
+        >
           <div className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6 sm:py-16 md:py-20">
             <SectionHeading
               title="Our Services"
@@ -476,7 +556,8 @@ export default function Home() {
             </div>
 
             <p className="mt-8 sm:mt-10 text-center text-xs sm:text-sm font-medium text-[#a9c6c7] md:text-base">
-              All services performed with state-of-the-art equipment and sterilization protocols.
+              All services performed with state-of-the-art equipment and
+              sterilization protocols.
             </p>
           </div>
         </section>
@@ -506,7 +587,8 @@ export default function Home() {
                 </h2>
 
                 <p className="mx-auto mt-4 max-w-4xl text-center text-sm font-medium leading-relaxed text-[#d4e4e5] sm:mt-6 sm:text-base md:text-lg">
-                  Take the first step towards a healthier, brighter smile. Book your appointment today and experience world-class dental care.
+                  Take the first step towards a healthier, brighter smile. Book
+                  your appointment today and experience world-class dental care.
                 </p>
 
                 <div className="mx-auto mt-6 grid max-w-3xl gap-2 text-center sm:mt-8 sm:grid-cols-3 sm:gap-3">
@@ -547,13 +629,15 @@ export default function Home() {
               Futuristeeth
             </h2>
             <p className="mt-3 sm:mt-6 max-w-xl text-sm sm:text-base font-medium leading-relaxed text-[#d6e6e7] md:text-lg">
-              Your trusted partner in achieving optimal oral health. Experience the future of dental care today.
+              Your trusted partner in achieving optimal oral health. Experience
+              the future of dental care today.
             </p>
 
             <div className="mt-6 sm:mt-8 space-y-3 sm:space-y-5 text-xs sm:text-sm font-medium md:text-base">
               <p>
                 <span className="mb-1 block text-[#16d9dd]">Address</span>
-                T-009 2nd Floor, Sta. Monica Shop and Ride, Quirino Highway, Novaliches Bayan, Quezon City, Philippines, 1123
+                T-009 2nd Floor, Sta. Monica Shop and Ride, Quirino Highway,
+                Novaliches Bayan, Quezon City, Philippines, 1123
               </p>
               <p>
                 <span className="mb-1 block text-[#16d9dd]">Phone</span>
@@ -566,7 +650,7 @@ export default function Home() {
             </div>
 
             <Link
-              href="https://www.facebook.com"
+              href="https://www.facebook.com/profile.php?id=61561876665603"
               target="_blank"
               className="mt-6 sm:mt-8 inline-flex w-full items-center justify-center rounded-full bg-gradient-to-r from-[#0a89ff] to-[#005ddf] px-5 sm:px-7 py-2.5 sm:py-3 text-sm sm:text-base md:text-lg font-extrabold text-white transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_20px_48px_-24px_#0a89ff] sm:w-auto"
             >
@@ -575,16 +659,18 @@ export default function Home() {
           </div>
 
           <div>
-            <h3 className="text-2xl sm:text-3xl md:text-4xl font-black text-white [font-family:var(--font-heading)]">Visit Us</h3>
+            <h3 className="text-2xl sm:text-3xl md:text-4xl font-black text-white [font-family:var(--font-heading)]">
+              Visit Us
+            </h3>
             <Link
-              href="https://maps.google.com"
+              href="https://www.google.com/maps/place/Jordan+Commercial+Complex,+B+1+L+5+Jordan+Plaines+Nova,+Sta+Monica,+Quezon+City,+1121+Metro+Manila/@14.7230698,121.0413988,19.5z/data=!4m15!1m8!3m7!1s0x3397b0f903ec8ca7:0x24da732f5226436!2sJordan+Commercial+Complex,+B+1+L+5+Jordan+Plaines+Nova,+Sta+Monica,+Quezon+City,+1121+Metro+Manila!3b1!8m2!3d14.7231377!4d121.0416721!16s%2Fg%2F11q85y2q__!3m5!1s0x3397b0f903ec8ca7:0x24da732f5226436!8m2!3d14.7231377!4d121.0416721!16s%2Fg%2F11q85y2q__?entry=ttu&g_ep=EgoyMDI2MDQwNy4wIKXMDSoASAFQAw%3D%3D"
               target="_blank"
               className="group mt-4 sm:mt-5 block overflow-hidden rounded-xl sm:rounded-2xl border border-[#4ce5e7] transition-all duration-300 hover:-translate-y-1 hover:border-[#8ff8f2] hover:shadow-[0_22px_62px_-30px_#4ce5e7]"
             >
               <div className="relative grid aspect-[4/3] place-items-center bg-[linear-gradient(130deg,#deeaef_0%,#b9d4e1_45%,#a8c7d8_100%)]">
                 <div className="pointer-events-none absolute -inset-y-full left-0 w-full rotate-12 bg-[linear-gradient(90deg,transparent_0%,#ffffff4f_50%,transparent_100%)] transition-all duration-700 group-hover:translate-y-[180%]" />
                 <Image
-                  src="/map.png"
+                  src="/map1.png"
                   alt="Clinic Location Map"
                   fill
                   className="object-cover"
@@ -592,7 +678,9 @@ export default function Home() {
                 />
               </div>
             </Link>
-            <p className="mt-3 sm:mt-4 text-center text-xs sm:text-sm font-medium text-[#a8c4c5] md:text-base">Click the map to get directions</p>
+            <p className="mt-3 sm:mt-4 text-center text-xs sm:text-sm font-medium text-[#a8c4c5] md:text-base">
+              Click the map to get directions
+            </p>
           </div>
         </div>
 
