@@ -208,7 +208,8 @@
 - **inventory_suppliers** — Vendor/supplier information
   - PK: `supplier_id` (uuid)
   - Display ID: `SUPP-001`, `SUPP-002`, etc.
-  - Fields: supplier_name, contact_person, email, phone, address, city, state_province, postal_code, country, payment_terms, tax_id, is_active, notes
+  - Fields: supplier_name, contact_person, email, phone, address, city, state_province, postal_code, country, payment_terms, tax_id, is_active, notes, created_by, created_by_role, approval_status, approved_by, approved_at, approval_notes, submitted_at
+  - Notes: receptionist-created suppliers are submitted as `pending` and require doctor confirmation before becoming active
 
 - **inventory_transactions** — Audit trail for stock movements
   - PK: `transaction_id` (uuid)
@@ -231,7 +232,8 @@
   - PK: `order_id` (uuid)
   - Display ID: `PO-001`, `PO-002`, etc.
   - FK: supplier_id → inventory_suppliers, created_by → auth.users
-  - Fields: order_date, expected_delivery_date, actual_delivery_date, status (pending|ordered|partially_received|received|cancelled), total_amount, notes, created_at, updated_at
+  - Fields: order_date, expected_delivery_date, actual_delivery_date, status (pending|ordered|partially_received|received|cancelled), total_amount, notes, created_by_role, approval_status, approved_by, approved_at, approval_notes, submitted_at, created_at, updated_at
+  - Notes: receptionist-created purchase orders are submitted as `pending` and require doctor confirmation before operational actions (edit/receive/status changes)
 
 - **inventory_purchase_order_items** — Line items for purchase orders
   - PK: `order_item_id` (uuid)
@@ -278,6 +280,8 @@
 **Inventory:**
 
 - `inventory_item_approval_status` — pending, approved, rejected
+- `inventory_supplier_approval_status` — pending, approved, rejected
+- `inventory_purchase_order_approval_status` — pending, approved, rejected
 
 ## Key Constraints
 
@@ -362,3 +366,5 @@ Each table uses a descriptive PK name:
 **Changes from v2.1:** Added 8 inventory management tables (categories, items, locations, stock, suppliers, transactions, purchase orders, purchase order items)
 **Changes from v2.2:** Expanded `medical_history` documentation to reflect full column set including boolean condition flags, enum defaults, and FK constraints
 **Changes from v2.3:** Added inventory item approval workflow documentation (`approval_status`, `approved_by`, `approved_at`, `approval_notes`, submitter metadata) and documented `partially_received` purchase-order status
+**Changes from v2.4:** Added supplier approval workflow documentation (`approval_status`, `approved_by`, `approved_at`, `approval_notes`, submitter metadata)
+**Changes from v2.5:** Added purchase-order approval workflow documentation and enum (`inventory_purchase_order_approval_status`)

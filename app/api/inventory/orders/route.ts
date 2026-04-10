@@ -2,18 +2,80 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { InventoryPurchaseOrderItem } from "@/lib/types/inventory";
 
+type AppRole = "doctor" | "receptionist" | "patient";
+
+async function getAuthenticatedUserAndRole(
+  supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>,
+) {
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError || !user) {
+    return { user: null, role: null, error: "Unauthorized", status: 401 };
+  }
+
+  const { data: profile, error: roleError } = await supabase
+    .from("users")
+    .select("role")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (roleError) {
+    return {
+      user: null,
+      role: null,
+      error: roleError.message,
+      status: 400,
+    };
+  }
+
+  const role = (profile?.role || null) as AppRole | null;
+
+  if (!role) {
+    return {
+      user: null,
+      role: null,
+      error: "Unable to determine user role",
+      status: 403,
+    };
+  }
+
+  return { user, role, error: null, status: 200 };
+}
+
 export async function GET(request: NextRequest) {
   try {
     const supabase = await createServerSupabaseClient();
     const { searchParams } = new URL(request.url);
 
-    let query = supabase.from("inventory_purchase_orders").select(
+    const auth = await getAuthenticatedUserAndRole(supabase);
+    if (auth.error || !auth.user || !auth.role) {
+      return NextResponse.json(
+        { success: false, error: auth.error || "Unauthorized" },
+        { status: auth.status || 401 },
+      );
+    }
+
+    const { user, role } = auth;
+
+    const baseQuery = supabase.from("inventory_purchase_orders").select(
       `
       *,
       supplier:inventory_suppliers(*),
       items:inventory_purchase_order_items(*)
     `,
     );
+
+    let query =
+      role === "doctor"
+        ? baseQuery
+        : role === "receptionist"
+          ? baseQuery.or(
+              `approval_status.eq.approved,and(created_by.eq.${user.id},approval_status.eq.pending)`,
+            )
+          : baseQuery.eq("approval_status", "approved");
 
     const status = searchParams.get("status");
     const limit = searchParams.get("limit") || "100";
@@ -51,13 +113,24 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const supabase = await createServerSupabaseClient();
-    const { data } = await supabase.auth.getUser();
-    const user = data?.user;
 
-    if (!user) {
+    const auth = await getAuthenticatedUserAndRole(supabase);
+    if (auth.error || !auth.user || !auth.role) {
       return NextResponse.json(
-        { success: false, error: "Unauthorized" },
-        { status: 401 },
+        { success: false, error: auth.error || "Unauthorized" },
+        { status: auth.status || 401 },
+      );
+    }
+
+    const { user, role } = auth;
+
+    if (role !== "doctor" && role !== "receptionist") {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Only doctors and receptionists can create purchase orders",
+        },
+        { status: 403 },
       );
     }
 
@@ -114,6 +187,11 @@ export async function POST(request: NextRequest) {
         total_amount: totalAmount,
         notes,
         created_by: user.id,
+        created_by_role: role,
+        approval_status: role === "doctor" ? "approved" : "pending",
+        approved_by: role === "doctor" ? user.id : null,
+        approved_at: role === "doctor" ? new Date().toISOString() : null,
+        status: "pending",
       })
       .select();
 
@@ -155,7 +233,10 @@ export async function POST(request: NextRequest) {
       {
         success: true,
         data: poData?.[0],
-        message: "Purchase order created successfully",
+        message:
+          poData?.[0]?.approval_status === "pending"
+            ? "Purchase order submitted for doctor approval"
+            : "Purchase order created and approved successfully",
       },
       { status: 201 },
     );
@@ -176,13 +257,22 @@ export async function POST(request: NextRequest) {
 export async function PUT(request: NextRequest) {
   try {
     const supabase = await createServerSupabaseClient();
-    const { data } = await supabase.auth.getUser();
-    const user = data?.user;
 
-    if (!user) {
+    const auth = await getAuthenticatedUserAndRole(supabase);
+    if (auth.error || !auth.user || !auth.role) {
       return NextResponse.json(
-        { success: false, error: "Unauthorized" },
-        { status: 401 },
+        { success: false, error: auth.error || "Unauthorized" },
+        { status: auth.status || 401 },
+      );
+    }
+
+    if (auth.role !== "doctor") {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Only doctors can update purchase orders",
+        },
+        { status: 403 },
       );
     }
 
@@ -516,15 +606,26 @@ export async function PUT(request: NextRequest) {
 export async function PATCH(request: NextRequest) {
   try {
     const supabase = await createServerSupabaseClient();
-    const { data } = await supabase.auth.getUser();
-    const user = data?.user;
 
-    if (!user) {
+    const auth = await getAuthenticatedUserAndRole(supabase);
+    if (auth.error || !auth.user || !auth.role) {
       return NextResponse.json(
-        { success: false, error: "Unauthorized" },
-        { status: 401 },
+        { success: false, error: auth.error || "Unauthorized" },
+        { status: auth.status || 401 },
       );
     }
+
+    if (auth.role !== "doctor") {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Only doctors can receive purchase orders",
+        },
+        { status: 403 },
+      );
+    }
+
+    const { user } = auth;
 
     const body = await request.json();
     const { order_id, location_id, received_items } = body;

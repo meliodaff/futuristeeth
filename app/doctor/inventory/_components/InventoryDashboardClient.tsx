@@ -90,12 +90,16 @@ type Props = {
   initialTab: Tab;
   readOnly?: boolean;
   allowItemSubmission?: boolean;
+  allowSupplierSubmission?: boolean;
+  allowPurchaseOrderSubmission?: boolean;
 };
 
 export default function InventoryDashboardClient({
   initialTab,
   readOnly = false,
   allowItemSubmission = false,
+  allowSupplierSubmission = false,
+  allowPurchaseOrderSubmission = false,
 }: Props) {
   const [activeTab, setActiveTab] = useState<Tab>(initialTab);
   const [itemsState, setItemsState] = useState<InventoryItem[]>([]);
@@ -113,10 +117,13 @@ export default function InventoryDashboardClient({
   const [error, setError] = useState<string | null>(null);
   const [isCreateItemOpen, setIsCreateItemOpen] = useState(false);
   const [isCreatePOpen, setIsCreatePOpen] = useState(false);
+  const [isCreateSupplierOpen, setIsCreateSupplierOpen] = useState(false);
   const [isSavingItem, setIsSavingItem] = useState(false);
   const [isSavingPO, setIsSavingPO] = useState(false);
+  const [isSavingSupplier, setIsSavingSupplier] = useState(false);
   const [itemError, setItemError] = useState("");
   const [poError, setPoError] = useState("");
+  const [supplierError, setSupplierError] = useState("");
   const [poSubmitAttempted, setPoSubmitAttempted] = useState(false);
 
   const [itemForm, setItemForm] = useState({
@@ -147,6 +154,16 @@ export default function InventoryDashboardClient({
     items: [{ item_id: "", quantity_ordered: "1", unit_price: "" }],
   });
 
+  const [supplierForm, setSupplierForm] = useState({
+    supplier_name: "",
+    contact_person: "",
+    email: "",
+    phone: "",
+    city: "",
+    payment_terms: "",
+    notes: "",
+  });
+
   const lowStockItems = useMemo(() => {
     return itemsState.filter((item) => {
       const totalStock = stockState
@@ -164,6 +181,9 @@ export default function InventoryDashboardClient({
   ).length;
   const pendingOrders = purchaseOrdersState.filter(
     (po) => po.status === "pending" || po.status === "ordered",
+  ).length;
+  const pendingPurchaseOrderApprovals = purchaseOrdersState.filter(
+    (po) => po.approval_status === "pending",
   ).length;
 
   const todayLocalDate = useMemo(() => {
@@ -247,6 +267,90 @@ export default function InventoryDashboardClient({
       );
 
       toast.success(payload.message || "Item approval updated.");
+    } catch {
+      toast.error("Failed to reach server. Please try again.");
+    }
+  };
+
+  const handleSupplierApproval = async (
+    supplierId: string,
+    action: "approve" | "reject",
+    approvalNotes?: string,
+  ) => {
+    try {
+      const response = await fetch("/api/inventory/suppliers/approval", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          supplier_id: supplierId,
+          action,
+          approval_notes: approvalNotes || null,
+        }),
+      });
+
+      const payload = (await response.json()) as {
+        success?: boolean;
+        data?: Supplier;
+        error?: string;
+        message?: string;
+      };
+
+      if (!response.ok || !payload.success || !payload.data) {
+        toast.error(payload.error || "Failed to update supplier approval.");
+        return;
+      }
+
+      setSuppliers((prev) =>
+        prev.map((supplier) =>
+          supplier.supplier_id === supplierId
+            ? { ...supplier, ...payload.data }
+            : supplier,
+        ),
+      );
+
+      toast.success(payload.message || "Supplier approval updated.");
+    } catch {
+      toast.error("Failed to reach server. Please try again.");
+    }
+  };
+
+  const handlePurchaseOrderApproval = async (
+    orderId: string,
+    action: "approve" | "reject",
+    approvalNotes?: string,
+  ) => {
+    try {
+      const response = await fetch("/api/inventory/orders/approval", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          order_id: orderId,
+          action,
+          approval_notes: approvalNotes || null,
+        }),
+      });
+
+      const payload = (await response.json()) as {
+        success?: boolean;
+        data?: PurchaseOrder;
+        error?: string;
+        message?: string;
+      };
+
+      if (!response.ok || !payload.success || !payload.data) {
+        toast.error(
+          payload.error || "Failed to update purchase order approval.",
+        );
+        return;
+      }
+
+      setPurchaseOrdersState((prev) =>
+        prev.map((order) =>
+          order.order_id === orderId ? { ...order, ...payload.data } : order,
+        ),
+      );
+
+      toast.success(payload.message || "Purchase order approval updated.");
     } catch {
       toast.error("Failed to reach server. Please try again.");
     }
@@ -378,6 +482,11 @@ export default function InventoryDashboardClient({
           value={String(pendingOrders)}
           valueClass="text-blue-600"
         />
+        <SummaryCard
+          title="Pending PO Approvals"
+          value={String(pendingPurchaseOrderApprovals)}
+          valueClass="text-amber-700"
+        />
       </div>
 
       {lowStockItems.length > 0 && (
@@ -432,19 +541,34 @@ export default function InventoryDashboardClient({
               </button>
             )}
 
-            {!readOnly && activeTab === "orders" && (
-              <button
-                type="button"
-                onClick={() => {
-                  setPoError("");
-                  setPoSubmitAttempted(false);
-                  setIsCreatePOpen(true);
-                }}
-                className="rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700"
-              >
-                Create Purchase Order
-              </button>
-            )}
+            {(!readOnly || allowPurchaseOrderSubmission) &&
+              activeTab === "orders" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPoError("");
+                    setPoSubmitAttempted(false);
+                    setIsCreatePOpen(true);
+                  }}
+                  className="rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                >
+                  Create Purchase Order
+                </button>
+              )}
+
+            {(!readOnly || allowSupplierSubmission) &&
+              activeTab === "suppliers" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSupplierError("");
+                    setIsCreateSupplierOpen(true);
+                  }}
+                  className="rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                >
+                  Add Supplier
+                </button>
+              )}
           </div>
         </div>
       </div>
@@ -484,13 +608,22 @@ export default function InventoryDashboardClient({
             }}
           />
         )}
-        {activeTab === "suppliers" && <SuppliersView suppliers={suppliers} />}
+        {activeTab === "suppliers" && (
+          <SuppliersView
+            suppliers={suppliers}
+            canApproveSuppliers={currentUserRole === "doctor"}
+            onApprovalAction={handleSupplierApproval}
+          />
+        )}
         {activeTab === "orders" && (
           <PurchaseOrdersView
             orders={purchaseOrdersState}
             suppliers={suppliers}
             items={itemsState}
             locations={locations}
+            canManageOrders={currentUserRole === "doctor"}
+            canApproveOrders={currentUserRole === "doctor"}
+            onApprovalAction={handlePurchaseOrderApproval}
             onOrderReceived={(orderId, status, transactions) => {
               setPurchaseOrdersState((prev) =>
                 prev.map((order) =>
@@ -1310,7 +1443,9 @@ export default function InventoryDashboardClient({
                     setPurchaseOrdersState((prev) => [createdOrder, ...prev]);
                     setIsCreatePOpen(false);
                     setPoSubmitAttempted(false);
-                    toast.success("Purchase order created successfully.");
+                    toast.success(
+                      payload.message || "Purchase order created successfully.",
+                    );
                     void loadInventoryData({ forceRefresh: true });
                     setPoForm({
                       supplier_id: "",
@@ -1330,6 +1465,225 @@ export default function InventoryDashboardClient({
                 className="rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {isSavingPO ? "Saving..." : "Save Purchase Order"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {isCreateSupplierOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+          <div className="w-full max-w-2xl rounded-lg border border-slate-200 bg-white p-4 shadow-lg">
+            <h3 className="text-lg font-semibold text-slate-900">
+              Add Supplier
+            </h3>
+
+            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Supplier Name
+                </label>
+                <input
+                  type="text"
+                  value={supplierForm.supplier_name}
+                  onChange={(e) =>
+                    setSupplierForm((prev) => ({
+                      ...prev,
+                      supplier_name: e.target.value,
+                    }))
+                  }
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Contact Person
+                </label>
+                <input
+                  type="text"
+                  value={supplierForm.contact_person}
+                  onChange={(e) =>
+                    setSupplierForm((prev) => ({
+                      ...prev,
+                      contact_person: e.target.value,
+                    }))
+                  }
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Email
+                </label>
+                <input
+                  type="email"
+                  value={supplierForm.email}
+                  onChange={(e) =>
+                    setSupplierForm((prev) => ({
+                      ...prev,
+                      email: e.target.value,
+                    }))
+                  }
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Phone
+                </label>
+                <input
+                  type="text"
+                  value={supplierForm.phone}
+                  onChange={(e) =>
+                    setSupplierForm((prev) => ({
+                      ...prev,
+                      phone: e.target.value,
+                    }))
+                  }
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  City
+                </label>
+                <input
+                  type="text"
+                  value={supplierForm.city}
+                  onChange={(e) =>
+                    setSupplierForm((prev) => ({
+                      ...prev,
+                      city: e.target.value,
+                    }))
+                  }
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Payment Terms
+                </label>
+                <input
+                  type="text"
+                  value={supplierForm.payment_terms}
+                  onChange={(e) =>
+                    setSupplierForm((prev) => ({
+                      ...prev,
+                      payment_terms: e.target.value,
+                    }))
+                  }
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Notes
+                </label>
+                <textarea
+                  rows={3}
+                  value={supplierForm.notes}
+                  onChange={(e) =>
+                    setSupplierForm((prev) => ({
+                      ...prev,
+                      notes: e.target.value,
+                    }))
+                  }
+                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
+                />
+              </div>
+            </div>
+
+            {supplierError && (
+              <p className="mt-3 text-sm font-medium text-red-700">
+                {supplierError}
+              </p>
+            )}
+
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (isSavingSupplier) return;
+                  setIsCreateSupplierOpen(false);
+                }}
+                className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isSavingSupplier}
+                onClick={async () => {
+                  if (!supplierForm.supplier_name.trim()) {
+                    setSupplierError("Supplier name is required.");
+                    return;
+                  }
+
+                  setIsSavingSupplier(true);
+                  setSupplierError("");
+
+                  try {
+                    const response = await fetch("/api/inventory/suppliers", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        supplier_name: supplierForm.supplier_name.trim(),
+                        contact_person:
+                          supplierForm.contact_person.trim() || null,
+                        email: supplierForm.email.trim() || null,
+                        phone: supplierForm.phone.trim() || null,
+                        city: supplierForm.city.trim() || null,
+                        payment_terms:
+                          supplierForm.payment_terms.trim() || null,
+                        notes: supplierForm.notes.trim() || null,
+                      }),
+                    });
+
+                    const payload = await response.json();
+                    if (!response.ok || !payload.success) {
+                      setSupplierError(
+                        payload.error || "Failed to add supplier.",
+                      );
+                      toast.error(payload.error || "Failed to add supplier.");
+                      setIsSavingSupplier(false);
+                      return;
+                    }
+
+                    const createdSupplier = payload.data as Supplier;
+
+                    setSuppliers((prev) => [createdSupplier, ...prev]);
+                    setIsCreateSupplierOpen(false);
+                    setSupplierForm({
+                      supplier_name: "",
+                      contact_person: "",
+                      email: "",
+                      phone: "",
+                      city: "",
+                      payment_terms: "",
+                      notes: "",
+                    });
+                    toast.success(
+                      payload.message || "Supplier added successfully.",
+                    );
+                    void loadInventoryData({ forceRefresh: true });
+                  } catch {
+                    setSupplierError(
+                      "Failed to reach server. Please try again.",
+                    );
+                    toast.error("Failed to reach server. Please try again.");
+                  } finally {
+                    setIsSavingSupplier(false);
+                  }
+                }}
+                className="rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isSavingSupplier ? "Saving..." : "Save Supplier"}
               </button>
             </div>
           </div>

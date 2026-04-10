@@ -16,6 +16,8 @@ export default async function InventoryPage({
       initialTab={initialTab}
       readOnly
       allowItemSubmission
+      allowSupplierSubmission
+      allowPurchaseOrderSubmission
     />
   );
 }

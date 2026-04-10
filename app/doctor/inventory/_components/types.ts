@@ -48,6 +48,14 @@ export type Supplier = {
   phone: string | null;
   city: string | null;
   payment_terms: string | null;
+  is_active?: boolean | null;
+  created_by?: string | null;
+  created_by_role?: "doctor" | "receptionist" | "patient" | null;
+  approval_status?: "pending" | "approved" | "rejected" | null;
+  approved_by?: string | null;
+  approved_at?: string | null;
+  approval_notes?: string | null;
+  submitted_at?: string | null;
 };
 
 export type InventoryLocation = {
@@ -76,6 +84,13 @@ export type PurchaseOrder = {
   order_id: string;
   display_id: string;
   supplier_id?: string | null;
+  created_by?: string | null;
+  created_by_role?: "doctor" | "receptionist" | "patient" | null;
+  approval_status?: "pending" | "approved" | "rejected" | null;
+  approved_by?: string | null;
+  approved_at?: string | null;
+  approval_notes?: string | null;
+  submitted_at?: string | null;
   status: string;
   order_date: string;
   expected_delivery_date: string | null;

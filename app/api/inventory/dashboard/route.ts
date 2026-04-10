@@ -53,6 +53,40 @@ export async function GET() {
             )
           : itemsQuery.eq("is_active", true);
 
+    const suppliersQuery = supabase
+      .from("inventory_suppliers")
+      .select("*")
+      .order("supplier_name", { ascending: true });
+
+    const scopedSuppliersQuery =
+      role === "doctor"
+        ? suppliersQuery
+        : role === "receptionist"
+          ? suppliersQuery.or(
+              `is_active.eq.true,and(created_by.eq.${user.id},approval_status.eq.pending)`,
+            )
+          : suppliersQuery.eq("is_active", true);
+
+    const purchaseOrdersQuery = supabase
+      .from("inventory_purchase_orders")
+      .select(
+        `
+            *,
+            supplier:inventory_suppliers(*),
+            items:inventory_purchase_order_items(*, item:inventory_items(item_id, item_name, display_id))
+          `,
+      )
+      .order("order_date", { ascending: false });
+
+    const scopedPurchaseOrdersQuery =
+      role === "doctor"
+        ? purchaseOrdersQuery
+        : role === "receptionist"
+          ? purchaseOrdersQuery.or(
+              `approval_status.eq.approved,and(created_by.eq.${user.id},approval_status.eq.pending)`,
+            )
+          : purchaseOrdersQuery.eq("approval_status", "approved");
+
     const [
       itemsResult,
       stockResult,
@@ -72,26 +106,13 @@ export async function GET() {
           `,
         )
         .order("updated_at", { ascending: false }),
-      supabase
-        .from("inventory_suppliers")
-        .select("*")
-        .eq("is_active", true)
-        .order("supplier_name"),
+      scopedSuppliersQuery,
       supabase
         .from("inventory_categories")
         .select("category_id, display_id, category_name")
         .eq("is_active", true)
         .order("category_name", { ascending: true }),
-      supabase
-        .from("inventory_purchase_orders")
-        .select(
-          `
-            *,
-            supplier:inventory_suppliers(*),
-            items:inventory_purchase_order_items(*, item:inventory_items(item_id, item_name, display_id))
-          `,
-        )
-        .order("order_date", { ascending: false }),
+      scopedPurchaseOrdersQuery,
       supabase
         .from("inventory_locations")
         .select("location_id, display_id, location_name")

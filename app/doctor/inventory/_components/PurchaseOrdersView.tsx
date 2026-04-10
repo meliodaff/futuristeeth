@@ -39,6 +39,9 @@ export default function PurchaseOrdersView({
   suppliers,
   items,
   locations,
+  canManageOrders = true,
+  canApproveOrders = false,
+  onApprovalAction,
   onOrderReceived,
   onOrderUpdated,
 }: {
@@ -46,6 +49,13 @@ export default function PurchaseOrdersView({
   suppliers: Supplier[];
   items: InventoryItem[];
   locations: InventoryLocation[];
+  canManageOrders?: boolean;
+  canApproveOrders?: boolean;
+  onApprovalAction?: (
+    orderId: string,
+    action: "approve" | "reject",
+    approvalNotes?: string,
+  ) => Promise<void>;
   onOrderReceived: (
     orderId: string,
     status: string,
@@ -106,6 +116,15 @@ export default function PurchaseOrdersView({
     >
   >({});
   const [receiveAttempted, setReceiveAttempted] = useState(false);
+  const [pendingApprovalOrderId, setPendingApprovalOrderId] = useState<
+    string | null
+  >(null);
+  const [rejectModalOrder, setRejectModalOrder] = useState<{
+    order_id: string;
+    display_id: string;
+  } | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
+  const [rejectError, setRejectError] = useState("");
 
   const todayLocalDate = useMemo(() => {
     const now = new Date();
@@ -455,6 +474,9 @@ export default function PurchaseOrdersView({
                   </button>
                 </th>
                 <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  Approval
+                </th>
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-600">
                   <button
                     type="button"
                     onClick={() => toggleSort("total_amount")}
@@ -463,16 +485,18 @@ export default function PurchaseOrdersView({
                     Total Amount {renderSortIcon("total_amount")}
                   </button>
                 </th>
-                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-600">
-                  Actions
-                </th>
+                {(canManageOrders || canApproveOrders) && (
+                  <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-600">
+                    Actions
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
               {sortedOrders.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={7}
+                    colSpan={canManageOrders || canApproveOrders ? 8 : 7}
                     className="px-4 py-8 text-center text-sm text-slate-600"
                   >
                     No purchase orders match the selected filters.
@@ -480,6 +504,13 @@ export default function PurchaseOrdersView({
                 </tr>
               ) : (
                 paginatedOrders.map((order) => {
+                  const approvalStatus = order.approval_status || "approved";
+                  const approvalStatusColor =
+                    approvalStatus === "approved"
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                      : approvalStatus === "rejected"
+                        ? "border-rose-200 bg-rose-50 text-rose-700"
+                        : "border-amber-200 bg-amber-50 text-amber-700";
                   const statusColor =
                     purchaseOrderStatusStyles[order.status] ||
                     "border-slate-200 bg-slate-100 text-slate-700";
@@ -528,97 +559,154 @@ export default function PurchaseOrdersView({
                             order.status.slice(1)}
                         </span>
                       </td>
+                      <td className="px-4 py-3 text-center text-sm">
+                        <span
+                          className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${approvalStatusColor}`}
+                        >
+                          {approvalStatus.charAt(0).toUpperCase() +
+                            approvalStatus.slice(1)}
+                        </span>
+                      </td>
                       <td className="px-4 py-3 text-center text-sm font-medium text-slate-900">
                         {order.total_amount != null
-                          ? `PHP ${order.total_amount.toFixed(2)}`
+                          ? `${order.total_amount.toFixed(2)}`
                           : "-"}
                       </td>
-                      <td className="px-4 py-3 text-center text-sm">
-                        {(order.status === "pending" ||
-                          order.status === "ordered" ||
-                          order.status === "partially_received") && (
-                          <div className="flex flex-wrap items-center justify-center gap-2">
-                            <button
-                              type="button"
-                              disabled={rowActionsDisabled}
-                              onClick={() => initializeEditForm(order)}
-                              className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-                            >
-                              Edit
-                            </button>
-                            <button
-                              type="button"
-                              disabled={
-                                rowActionsDisabled || order.status !== "ordered"
-                              }
-                              onClick={() => initializeReceiveForm(order)}
-                              className="rounded-md border border-blue-300 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-60"
-                            >
-                              Receive
-                            </button>
-                            {order.status === "pending" && (
+                      {(canManageOrders || canApproveOrders) && (
+                        <td className="px-4 py-3 text-center text-sm">
+                          {canApproveOrders && approvalStatus === "pending" && (
+                            <div className="mb-2 flex flex-wrap items-center justify-center gap-2">
                               <button
                                 type="button"
-                                disabled={rowActionsDisabled}
-                                onClick={() =>
-                                  void submitOrderUpdate({
-                                    order,
-                                    status: "ordered",
-                                    action: "mark_ordered",
-                                    toastMessage:
-                                      "Purchase order marked as ordered.",
-                                  })
+                                disabled={
+                                  pendingApprovalOrderId === order.order_id ||
+                                  !onApprovalAction
                                 }
-                                className="rounded-md border border-blue-300 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-60"
+                                onClick={async () => {
+                                  if (!onApprovalAction) return;
+                                  setPendingApprovalOrderId(order.order_id);
+                                  try {
+                                    await onApprovalAction(
+                                      order.order_id,
+                                      "approve",
+                                    );
+                                  } finally {
+                                    setPendingApprovalOrderId(null);
+                                  }
+                                }}
+                                className="rounded-md border border-emerald-300 px-2.5 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-60"
                               >
-                                {updatingOrderId === order.order_id &&
-                                updatingOrderAction === "mark_ordered"
-                                  ? "Saving..."
-                                  : "Mark Ordered"}
+                                Approve
                               </button>
-                            )}
-                            {order.status === "ordered" && (
                               <button
                                 type="button"
-                                disabled={rowActionsDisabled}
-                                onClick={() =>
-                                  void submitOrderUpdate({
-                                    order,
-                                    status: "pending",
-                                    action: "mark_pending",
-                                    toastMessage:
-                                      "Purchase order moved back to pending.",
-                                  })
+                                disabled={
+                                  pendingApprovalOrderId === order.order_id ||
+                                  !onApprovalAction
                                 }
-                                className="rounded-md border border-amber-300 px-2.5 py-1 text-xs font-medium text-amber-700 hover:bg-amber-50 disabled:cursor-not-allowed disabled:opacity-60"
+                                onClick={() => {
+                                  setRejectReason("");
+                                  setRejectError("");
+                                  setRejectModalOrder({
+                                    order_id: order.order_id,
+                                    display_id: order.display_id,
+                                  });
+                                }}
+                                className="rounded-md border border-rose-300 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60"
                               >
-                                {updatingOrderId === order.order_id &&
-                                updatingOrderAction === "mark_pending"
-                                  ? "Saving..."
-                                  : "Mark Pending"}
+                                Reject
                               </button>
+                            </div>
+                          )}
+                          {canManageOrders &&
+                            approvalStatus === "approved" &&
+                            (order.status === "pending" ||
+                              order.status === "ordered" ||
+                              order.status === "partially_received") && (
+                              <div className="flex flex-wrap items-center justify-center gap-2">
+                                <button
+                                  type="button"
+                                  disabled={rowActionsDisabled}
+                                  onClick={() => initializeEditForm(order)}
+                                  className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+                                >
+                                  Edit
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={
+                                    rowActionsDisabled ||
+                                    order.status !== "ordered"
+                                  }
+                                  onClick={() => initializeReceiveForm(order)}
+                                  className="rounded-md border border-blue-300 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-60"
+                                >
+                                  Receive
+                                </button>
+                                {order.status === "pending" && (
+                                  <button
+                                    type="button"
+                                    disabled={rowActionsDisabled}
+                                    onClick={() =>
+                                      void submitOrderUpdate({
+                                        order,
+                                        status: "ordered",
+                                        action: "mark_ordered",
+                                        toastMessage:
+                                          "Purchase order marked as ordered.",
+                                      })
+                                    }
+                                    className="rounded-md border border-blue-300 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-60"
+                                  >
+                                    {updatingOrderId === order.order_id &&
+                                    updatingOrderAction === "mark_ordered"
+                                      ? "Saving..."
+                                      : "Mark Ordered"}
+                                  </button>
+                                )}
+                                {order.status === "ordered" && (
+                                  <button
+                                    type="button"
+                                    disabled={rowActionsDisabled}
+                                    onClick={() =>
+                                      void submitOrderUpdate({
+                                        order,
+                                        status: "pending",
+                                        action: "mark_pending",
+                                        toastMessage:
+                                          "Purchase order moved back to pending.",
+                                      })
+                                    }
+                                    className="rounded-md border border-amber-300 px-2.5 py-1 text-xs font-medium text-amber-700 hover:bg-amber-50 disabled:cursor-not-allowed disabled:opacity-60"
+                                  >
+                                    {updatingOrderId === order.order_id &&
+                                    updatingOrderAction === "mark_pending"
+                                      ? "Saving..."
+                                      : "Mark Pending"}
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  disabled={rowActionsDisabled}
+                                  onClick={() =>
+                                    void submitOrderUpdate({
+                                      order,
+                                      status: "cancelled",
+                                      action: "cancel",
+                                      toastMessage: "Purchase order cancelled.",
+                                    })
+                                  }
+                                  className="rounded-md border border-rose-300 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60"
+                                >
+                                  {updatingOrderId === order.order_id &&
+                                  updatingOrderAction === "cancel"
+                                    ? "Saving..."
+                                    : "Cancel"}
+                                </button>
+                              </div>
                             )}
-                            <button
-                              type="button"
-                              disabled={rowActionsDisabled}
-                              onClick={() =>
-                                void submitOrderUpdate({
-                                  order,
-                                  status: "cancelled",
-                                  action: "cancel",
-                                  toastMessage: "Purchase order cancelled.",
-                                })
-                              }
-                              className="rounded-md border border-rose-300 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60"
-                            >
-                              {updatingOrderId === order.order_id &&
-                              updatingOrderAction === "cancel"
-                                ? "Saving..."
-                                : "Cancel"}
-                            </button>
-                          </div>
-                        )}
-                      </td>
+                        </td>
+                      )}
                     </tr>
                   );
                 })
@@ -676,6 +764,86 @@ export default function PurchaseOrdersView({
           </button>
         </div>
       </div>
+
+      {rejectModalOrder && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+          <div className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-4 shadow-lg">
+            <h3 className="text-base font-semibold text-slate-900">
+              Reject Purchase Order
+            </h3>
+            <p className="mt-1 text-sm text-slate-600">
+              Provide a rejection reason for {rejectModalOrder.display_id}.
+            </p>
+
+            <div className="mt-3">
+              <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                Rejection Reason
+              </label>
+              <textarea
+                rows={4}
+                value={rejectReason}
+                onChange={(e) => {
+                  setRejectReason(e.target.value);
+                  if (rejectError) setRejectError("");
+                }}
+                placeholder="State why this purchase order is rejected"
+                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-rose-500"
+              />
+              {rejectError && (
+                <p className="mt-2 text-xs font-medium text-rose-700">
+                  {rejectError}
+                </p>
+              )}
+            </div>
+
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (pendingApprovalOrderId) return;
+                  setRejectModalOrder(null);
+                  setRejectReason("");
+                  setRejectError("");
+                }}
+                disabled={!!pendingApprovalOrderId}
+                className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  if (!onApprovalAction || !rejectModalOrder) return;
+
+                  const trimmedReason = rejectReason.trim();
+                  if (!trimmedReason) {
+                    setRejectError("Rejection reason is required.");
+                    return;
+                  }
+
+                  setPendingApprovalOrderId(rejectModalOrder.order_id);
+                  try {
+                    await onApprovalAction(
+                      rejectModalOrder.order_id,
+                      "reject",
+                      trimmedReason,
+                    );
+                    setRejectModalOrder(null);
+                    setRejectReason("");
+                    setRejectError("");
+                  } finally {
+                    setPendingApprovalOrderId(null);
+                  }
+                }}
+                disabled={!!pendingApprovalOrderId}
+                className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-medium text-rose-700 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {pendingApprovalOrderId ? "Submitting..." : "Confirm Reject"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {selectedOrder && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
