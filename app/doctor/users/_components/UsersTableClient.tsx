@@ -27,6 +27,11 @@ type SortKey =
   | "admin"
   | "created";
 type SortDirection = "asc" | "desc";
+type ModalMode = "details" | "edit";
+type PendingAction =
+  | { type: "toggleActive"; user: StaffUserTableRow }
+  | { type: "toggleAdmin"; user: StaffUserTableRow }
+  | null;
 
 const PAGE_SIZE = 10;
 
@@ -78,12 +83,14 @@ export default function UsersTableClient({
   const [selectedUser, setSelectedUser] = useState<StaffUserTableRow | null>(
     null,
   );
+  const [modalMode, setModalMode] = useState<ModalMode | null>(null);
   const [editFirstName, setEditFirstName] = useState("");
   const [editLastName, setEditLastName] = useState("");
   const [editEmail, setEditEmail] = useState("");
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [isTogglingActive, setIsTogglingActive] = useState(false);
   const [isTogglingAdmin, setIsTogglingAdmin] = useState(false);
+  const [pendingAction, setPendingAction] = useState<PendingAction>(null);
 
   useEffect(() => {
     setLocalUsers(users);
@@ -221,12 +228,57 @@ export default function UsersTableClient({
     };
   };
 
-  const openUserModal = (user: StaffUserTableRow) => {
-    setSelectedUser(user);
+  const hasEditChanges = useMemo(() => {
+    if (!selectedUser || modalMode !== "edit") return false;
+
+    const currentName = splitName(selectedUser.full_name);
+    const nextFirstName = editFirstName.trim();
+    const nextLastName = editLastName.trim();
+    const nextEmail = editEmail.trim().toLowerCase();
+
+    return (
+      currentName.firstName !== nextFirstName ||
+      currentName.lastName !== nextLastName ||
+      selectedUser.email.trim().toLowerCase() !== nextEmail
+    );
+  }, [selectedUser, modalMode, editFirstName, editLastName, editEmail]);
+
+  const prepareEditState = (user: StaffUserTableRow) => {
     const nameParts = splitName(user.full_name);
     setEditFirstName(nameParts.firstName);
     setEditLastName(nameParts.lastName);
     setEditEmail(user.email);
+  };
+
+  const openUserDetailsModal = (user: StaffUserTableRow) => {
+    setSelectedUser(user);
+    setModalMode("details");
+  };
+
+  const openUserEditModal = (user: StaffUserTableRow) => {
+    setSelectedUser(user);
+    prepareEditState(user);
+    setModalMode("edit");
+  };
+
+  const closeModal = () => {
+    setSelectedUser(null);
+    setModalMode(null);
+    setPendingAction(null);
+  };
+
+  const openAccountActionModal = (
+    type: "toggleActive" | "toggleAdmin",
+    userOverride?: StaffUserTableRow,
+  ) => {
+    const activeUser = userOverride ?? selectedUser;
+    if (!activeUser) return;
+    if (type === "toggleAdmin" && activeUser.role !== "doctor") return;
+    setPendingAction({ type, user: activeUser });
+  };
+
+  const closeAccountActionModal = () => {
+    setPendingAction(null);
   };
 
   const applyUserPatch = (
@@ -300,23 +352,6 @@ export default function UsersTableClient({
     if (!activeUser) return;
 
     const nextIsActive = !activeUser.is_active;
-    if (
-      !nextIsActive &&
-      !window.confirm(
-        `Disable account for ${activeUser.full_name || activeUser.email}?`,
-      )
-    ) {
-      return;
-    }
-
-    if (
-      nextIsActive &&
-      !window.confirm(
-        `Enable account for ${activeUser.full_name || activeUser.email}?`,
-      )
-    ) {
-      return;
-    }
 
     setIsTogglingActive(true);
     try {
@@ -358,16 +393,6 @@ export default function UsersTableClient({
     if (!activeUser || activeUser.role !== "doctor") return;
 
     const nextIsAdmin = !activeUser.is_admin_doctor;
-    if (
-      !window.confirm(
-        nextIsAdmin
-          ? `Promote ${activeUser.full_name || activeUser.email} to admin doctor?`
-          : `Remove admin doctor access from ${activeUser.full_name || activeUser.email}?`,
-      )
-    ) {
-      return;
-    }
-
     setIsTogglingAdmin(true);
     try {
       const response = await fetch(`/api/admin/users/${activeUser.user_id}`, {
@@ -403,6 +428,19 @@ export default function UsersTableClient({
     } finally {
       setIsTogglingAdmin(false);
     }
+  };
+
+  const handleConfirmPendingAction = async () => {
+    if (!pendingAction) return;
+
+    const { type, user } = pendingAction;
+    if (type === "toggleActive") {
+      await handleToggleActive(user);
+    } else {
+      await handleToggleAdminDoctor(user);
+    }
+
+    setPendingAction(null);
   };
 
   return (
@@ -579,13 +617,13 @@ export default function UsersTableClient({
                 <tr
                   key={user.user_id}
                   className="cursor-pointer border-b border-gray-300 transition-colors hover:bg-gray-50"
-                  onClick={() => openUserModal(user)}
+                  onClick={() => openUserDetailsModal(user)}
                   role="button"
                   tabIndex={0}
                   onKeyDown={(event) => {
                     if (event.key === "Enter" || event.key === " ") {
                       event.preventDefault();
-                      openUserModal(user);
+                      openUserDetailsModal(user);
                     }
                   }}
                 >
@@ -637,44 +675,12 @@ export default function UsersTableClient({
                         type="button"
                         onClick={(event) => {
                           event.stopPropagation();
-                          openUserModal(user);
+                          openUserEditModal(user);
                         }}
                         className="rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
                       >
                         Edit
                       </button>
-                      <button
-                        type="button"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          void handleToggleActive(user);
-                        }}
-                        disabled={isTogglingActive}
-                        className={`rounded-md px-2 py-1 text-[11px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60 ${
-                          user.is_active
-                            ? "bg-rose-600 hover:bg-rose-700"
-                            : "bg-emerald-600 hover:bg-emerald-700"
-                        }`}
-                      >
-                        {user.is_active ? "Disable" : "Enable"}
-                      </button>
-                      {user.role === "doctor" ? (
-                        <button
-                          type="button"
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            void handleToggleAdminDoctor(user);
-                          }}
-                          disabled={isTogglingAdmin}
-                          className={`rounded-md px-2 py-1 text-[11px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60 ${
-                            user.is_admin_doctor
-                              ? "bg-amber-600 hover:bg-amber-700"
-                              : "bg-violet-600 hover:bg-violet-700"
-                          }`}
-                        >
-                          {user.is_admin_doctor ? "Remove Admin" : "Make Admin"}
-                        </button>
-                      ) : null}
                     </div>
                   </td>
                 </tr>
@@ -737,120 +743,184 @@ export default function UsersTableClient({
         </div>
       </div>
 
-      {selectedUser ? (
+      {selectedUser && modalMode ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4"
-          onClick={() => setSelectedUser(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[1px]"
+          onClick={closeModal}
         >
           <div
-            className="w-full max-w-xl max-h-[90vh] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl"
+            className="w-full max-w-3xl max-h-[90vh] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="flex items-start justify-between border-b border-slate-200 px-5 py-4">
+            <div
+              className={`flex items-start justify-between border-b px-5 py-4 ${
+                modalMode === "edit"
+                  ? "border-blue-200 bg-gradient-to-r from-blue-50 via-white to-white"
+                  : "border-slate-200"
+              }`}
+            >
               <div>
-                <h3 className="text-lg font-semibold text-slate-900">
-                  User Details
+                <h3 className="text-lg font-semibold tracking-tight text-slate-900">
+                  {modalMode === "edit" ? "Edit User" : "User Details"}
                 </h3>
                 <p className="mt-1 text-sm text-slate-600">
-                  Complete profile information for this account.
+                  {modalMode === "edit"
+                    ? "Update profile information and account permissions."
+                    : "Complete profile information for this account."}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setSelectedUser(null)}
-                className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
-              >
-                Close
-              </button>
+              <div className="flex items-center gap-2">
+                {modalMode === "details" ? (
+                  <button
+                    type="button"
+                    onClick={() => openUserEditModal(selectedUser)}
+                    className="rounded-md border border-blue-300 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-100"
+                  >
+                    Edit
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={closeModal}
+                  className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                >
+                  Close
+                </button>
+              </div>
             </div>
 
             <div className="grid max-h-[75vh] grid-cols-1 gap-4 overflow-y-auto px-5 py-4 sm:grid-cols-2">
-              <div className="sm:col-span-2 rounded-lg border border-blue-200 bg-blue-50 p-3">
-                <p className="text-xs font-semibold uppercase text-blue-700">
-                  Quick Edit
-                </p>
-                <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
-                  <input
-                    value={editFirstName}
-                    onChange={(event) => setEditFirstName(event.target.value)}
-                    placeholder="First name"
-                    className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
-                  />
-                  <input
-                    value={editLastName}
-                    onChange={(event) => setEditLastName(event.target.value)}
-                    placeholder="Last name"
-                    className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
-                  />
-                  <input
-                    type="email"
-                    value={editEmail}
-                    onChange={(event) => setEditEmail(event.target.value)}
-                    placeholder="Email"
-                    className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
-                  />
-                </div>
-                <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={handleSaveInfo}
-                    disabled={isSavingEdit}
-                    className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {isSavingEdit ? "Saving..." : "Save Info"}
-                  </button>
-                </div>
-              </div>
+              {modalMode === "edit" ? (
+                <>
+                  <div className="sm:col-span-2 rounded-xl border border-blue-200 bg-blue-50/70 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">
+                          Profile Editor
+                        </p>
+                        <p className="mt-1 text-xs text-blue-800">
+                          Update identity fields then save your changes.
+                        </p>
+                      </div>
+                      <span
+                        className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+                          hasEditChanges
+                            ? "border-amber-300 bg-amber-50 text-amber-700"
+                            : "border-emerald-300 bg-emerald-50 text-emerald-700"
+                        }`}
+                      >
+                        {hasEditChanges ? "Unsaved changes" : "No changes"}
+                      </span>
+                    </div>
 
-              <div className="sm:col-span-2 rounded-lg border border-amber-200 bg-amber-50 p-3">
-                <p className="text-xs font-semibold uppercase text-amber-700">
-                  Account Actions
-                </p>
-                <p className="mt-1 text-xs text-amber-800">
-                  Manage account access and admin privileges.
-                </p>
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void handleToggleActive();
-                    }}
-                    disabled={isTogglingActive}
-                    className={`rounded-md px-3 py-1.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60 ${
-                      selectedUser.is_active
-                        ? "bg-rose-600 hover:bg-rose-700"
-                        : "bg-emerald-600 hover:bg-emerald-700"
-                    }`}
-                  >
-                    {isTogglingActive
-                      ? "Updating..."
-                      : selectedUser.is_active
-                        ? "Disable Account"
-                        : "Enable Account"}
-                  </button>
+                    <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <label className="block">
+                        <span className="mb-1 block text-xs font-semibold text-slate-700">
+                          First Name
+                        </span>
+                        <input
+                          value={editFirstName}
+                          onChange={(event) => setEditFirstName(event.target.value)}
+                          placeholder="First name"
+                          className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition-colors focus:border-blue-500"
+                        />
+                      </label>
+                      <label className="block">
+                        <span className="mb-1 block text-xs font-semibold text-slate-700">
+                          Last Name
+                        </span>
+                        <input
+                          value={editLastName}
+                          onChange={(event) => setEditLastName(event.target.value)}
+                          placeholder="Last name"
+                          className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition-colors focus:border-blue-500"
+                        />
+                      </label>
+                      <label className="block">
+                        <span className="mb-1 block text-xs font-semibold text-slate-700">
+                          Email Address
+                        </span>
+                        <input
+                          type="email"
+                          value={editEmail}
+                          onChange={(event) => setEditEmail(event.target.value)}
+                          placeholder="Email"
+                          className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition-colors focus:border-blue-500"
+                        />
+                      </label>
+                    </div>
 
-                  {selectedUser.role === "doctor" ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void handleToggleAdminDoctor();
-                      }}
-                      disabled={isTogglingAdmin}
-                      className={`rounded-md px-3 py-1.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60 ${
-                        selectedUser.is_admin_doctor
-                          ? "bg-amber-600 hover:bg-amber-700"
-                          : "bg-violet-600 hover:bg-violet-700"
-                      }`}
-                    >
-                      {isTogglingAdmin
-                        ? "Updating..."
-                        : selectedUser.is_admin_doctor
-                          ? "Remove Admin"
-                          : "Make Admin"}
-                    </button>
-                  ) : null}
-                </div>
-              </div>
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => prepareEditState(selectedUser)}
+                        disabled={isSavingEdit || !hasEditChanges}
+                        className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        Reset
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleSaveInfo}
+                        disabled={isSavingEdit || !hasEditChanges}
+                        className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {isSavingEdit ? "Saving..." : "Save Info"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="sm:col-span-2 rounded-xl border border-amber-200 bg-amber-50 p-4">
+                    <p className="text-xs font-semibold uppercase text-amber-700">
+                      Account Actions
+                    </p>
+                    <p className="mt-1 text-xs text-amber-800">
+                      Manage account access and admin privileges.
+                    </p>
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          openAccountActionModal("toggleActive");
+                        }}
+                        disabled={isTogglingActive}
+                        className={`rounded-md px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                          selectedUser.is_active
+                            ? "bg-rose-600 hover:bg-rose-700"
+                            : "bg-emerald-600 hover:bg-emerald-700"
+                        }`}
+                      >
+                        {isTogglingActive
+                          ? "Updating..."
+                          : selectedUser.is_active
+                            ? "Disable Account"
+                            : "Enable Account"}
+                      </button>
+
+                      {selectedUser.role === "doctor" ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            openAccountActionModal("toggleAdmin");
+                          }}
+                          disabled={isTogglingAdmin}
+                          className={`rounded-md px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                            selectedUser.is_admin_doctor
+                              ? "bg-amber-600 hover:bg-amber-700"
+                              : "bg-violet-600 hover:bg-violet-700"
+                          }`}
+                        >
+                          {isTogglingAdmin
+                            ? "Updating..."
+                            : selectedUser.is_admin_doctor
+                              ? "Remove Admin"
+                              : "Make Admin"}
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                </>
+              ) : null}
 
               <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
                 <p className="text-xs font-semibold uppercase text-slate-500">
@@ -916,6 +986,74 @@ export default function UsersTableClient({
                   {formatCreatedDateTime(selectedUser.created_at)}
                 </p>
               </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {pendingAction ? (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/55 p-4"
+          onClick={closeAccountActionModal}
+        >
+          <div
+            className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-5 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h4 className="text-base font-semibold text-slate-900">
+              {pendingAction.type === "toggleActive"
+                ? pendingAction.user.is_active
+                  ? "Disable account?"
+                  : "Enable account?"
+                : pendingAction.user.is_admin_doctor
+                  ? "Remove admin access?"
+                  : "Grant admin access?"}
+            </h4>
+            <p className="mt-2 text-sm text-slate-600">
+              {pendingAction.type === "toggleActive"
+                ? pendingAction.user.is_active
+                  ? `This will disable login access for ${pendingAction.user.full_name || pendingAction.user.email}.`
+                  : `This will restore login access for ${pendingAction.user.full_name || pendingAction.user.email}.`
+                : pendingAction.user.is_admin_doctor
+                  ? `This will remove admin doctor privileges from ${pendingAction.user.full_name || pendingAction.user.email}.`
+                  : `This will grant admin doctor privileges to ${pendingAction.user.full_name || pendingAction.user.email}.`}
+            </p>
+
+            <div className="mt-4 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={closeAccountActionModal}
+                disabled={isTogglingActive || isTogglingAdmin}
+                className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  void handleConfirmPendingAction();
+                }}
+                disabled={isTogglingActive || isTogglingAdmin}
+                className={`rounded-md px-3 py-1.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60 ${
+                  pendingAction.type === "toggleActive"
+                    ? pendingAction.user.is_active
+                      ? "bg-rose-600 hover:bg-rose-700"
+                      : "bg-emerald-600 hover:bg-emerald-700"
+                    : pendingAction.user.is_admin_doctor
+                      ? "bg-amber-600 hover:bg-amber-700"
+                      : "bg-violet-600 hover:bg-violet-700"
+                }`}
+              >
+                {isTogglingActive || isTogglingAdmin
+                  ? "Updating..."
+                  : pendingAction.type === "toggleActive"
+                    ? pendingAction.user.is_active
+                      ? "Disable Account"
+                      : "Enable Account"
+                    : pendingAction.user.is_admin_doctor
+                      ? "Remove Admin"
+                      : "Make Admin"}
+              </button>
             </div>
           </div>
         </div>
