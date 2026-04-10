@@ -7,13 +7,24 @@ import type { InventoryItem, StockItem } from "./types";
 export default function InventoryItemsView({
   items,
   stock,
+  canApproveItems = false,
+  onApprovalAction,
 }: {
   items: InventoryItem[];
   stock: StockItem[];
+  canApproveItems?: boolean;
+  onApprovalAction?: (
+    itemId: string,
+    action: "approve" | "reject",
+    approvalNotes?: string,
+  ) => Promise<void>;
 }) {
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [stockFilter, setStockFilter] = useState<"all" | "low" | "ok">("all");
+  const [approvalFilter, setApprovalFilter] = useState<
+    "all" | "pending" | "approved" | "rejected"
+  >("all");
   const [sortBy, setSortBy] = useState<
     | "display_id"
     | "item_name"
@@ -21,9 +32,19 @@ export default function InventoryItemsView({
     | "sku"
     | "unit_cost"
     | "available"
+    | "approval_status"
     | null
   >(null);
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
+  const [pendingActionItemId, setPendingActionItemId] = useState<string | null>(
+    null,
+  );
+  const [rejectModalItem, setRejectModalItem] = useState<{
+    item_id: string;
+    item_name: string;
+  } | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
+  const [rejectError, setRejectError] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
 
@@ -71,9 +92,22 @@ export default function InventoryItemsView({
         (stockFilter === "low" && isLow) ||
         (stockFilter === "ok" && !isLow);
 
-      return matchesSearch && matchesCategory && matchesStock;
+      const matchesApproval =
+        approvalFilter === "all" ||
+        (item.approval_status || "approved") === approvalFilter;
+
+      return (
+        matchesSearch && matchesCategory && matchesStock && matchesApproval
+      );
     });
-  }, [availableByItemId, categoryFilter, items, search, stockFilter]);
+  }, [
+    approvalFilter,
+    availableByItemId,
+    categoryFilter,
+    items,
+    search,
+    stockFilter,
+  ]);
 
   const sortedItems = useMemo(() => {
     if (!sortBy) return filteredItems;
@@ -93,7 +127,9 @@ export default function InventoryItemsView({
                 ? a.sku || ""
                 : sortBy === "unit_cost"
                   ? (a.unit_cost ?? Number.NEGATIVE_INFINITY)
-                  : aAvailable;
+                  : sortBy === "approval_status"
+                    ? a.approval_status || "approved"
+                    : aAvailable;
 
       const bValue =
         sortBy === "display_id"
@@ -106,7 +142,9 @@ export default function InventoryItemsView({
                 ? b.sku || ""
                 : sortBy === "unit_cost"
                   ? (b.unit_cost ?? Number.NEGATIVE_INFINITY)
-                  : bAvailable;
+                  : sortBy === "approval_status"
+                    ? b.approval_status || "approved"
+                    : bAvailable;
 
       if (typeof aValue === "number" && typeof bValue === "number") {
         return aValue - bValue;
@@ -126,7 +164,14 @@ export default function InventoryItemsView({
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [search, categoryFilter, stockFilter, sortBy, sortDirection]);
+  }, [
+    search,
+    categoryFilter,
+    stockFilter,
+    approvalFilter,
+    sortBy,
+    sortDirection,
+  ]);
 
   useEffect(() => {
     setCurrentPage((prev) => Math.min(prev, totalPages));
@@ -139,7 +184,8 @@ export default function InventoryItemsView({
       | "category"
       | "sku"
       | "unit_cost"
-      | "available",
+      | "available"
+      | "approval_status",
   ) => {
     if (sortBy === key) {
       setSortDirection((prev) => (prev === "asc" ? "desc" : "asc"));
@@ -157,7 +203,8 @@ export default function InventoryItemsView({
       | "category"
       | "sku"
       | "unit_cost"
-      | "available",
+      | "available"
+      | "approval_status",
   ) => {
     if (sortBy !== key) {
       return <FaSort className="h-3 w-3 text-slate-400" />;
@@ -203,6 +250,21 @@ export default function InventoryItemsView({
           <option value="all">All Stock Status</option>
           <option value="low">Low Stock</option>
           <option value="ok">In Stock</option>
+        </select>
+
+        <select
+          value={approvalFilter}
+          onChange={(e) =>
+            setApprovalFilter(
+              e.target.value as "all" | "pending" | "approved" | "rejected",
+            )
+          }
+          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500 sm:w-52"
+        >
+          <option value="all">All Approval Status</option>
+          <option value="pending">Pending</option>
+          <option value="approved">Approved</option>
+          <option value="rejected">Rejected</option>
         </select>
       </div>
 
@@ -265,13 +327,27 @@ export default function InventoryItemsView({
                     Available {renderSortIcon("available")}
                   </button>
                 </th>
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-600">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort("approval_status")}
+                    className={`inline-flex items-center gap-1 ${sortBy === "approval_status" ? "text-blue-700" : "hover:text-slate-900"}`}
+                  >
+                    Approval {renderSortIcon("approval_status")}
+                  </button>
+                </th>
+                {canApproveItems && (
+                  <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-600">
+                    Actions
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
               {sortedItems.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={6}
+                    colSpan={canApproveItems ? 8 : 7}
                     className="px-4 py-8 text-center text-sm text-slate-600"
                   >
                     No inventory items match the selected filters.
@@ -281,6 +357,15 @@ export default function InventoryItemsView({
                 paginatedItems.map((item) => {
                   const available = availableByItemId.get(item.item_id) || 0;
                   const isLow = available <= (item.reorder_level || 10);
+                  const approvalStatus = item.approval_status || "approved";
+                  const isActionLoading = pendingActionItemId === item.item_id;
+
+                  const statusClassName =
+                    approvalStatus === "approved"
+                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                      : approvalStatus === "rejected"
+                        ? "bg-rose-50 text-rose-700 border-rose-200"
+                        : "bg-amber-50 text-amber-700 border-amber-200";
 
                   return (
                     <tr
@@ -301,7 +386,7 @@ export default function InventoryItemsView({
                       </td>
                       <td className="px-4 py-3 text-center text-sm text-slate-700">
                         {item.unit_cost != null
-                          ? `PHP ${item.unit_cost.toFixed(2)}`
+                          ? `${item.unit_cost.toFixed(2)}`
                           : "-"}
                       </td>
                       <td className="px-4 py-3 text-center text-sm font-medium">
@@ -311,6 +396,58 @@ export default function InventoryItemsView({
                           {available}
                         </span>
                       </td>
+                      <td className="px-4 py-3 text-center text-sm">
+                        <span
+                          className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold uppercase ${statusClassName}`}
+                        >
+                          {approvalStatus.replace("_", " ")}
+                        </span>
+                      </td>
+                      {canApproveItems && (
+                        <td className="px-4 py-3 text-center text-sm">
+                          {approvalStatus === "pending" ? (
+                            <div className="inline-flex items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={isActionLoading || !onApprovalAction}
+                                onClick={async () => {
+                                  if (!onApprovalAction) return;
+                                  setPendingActionItemId(item.item_id);
+                                  try {
+                                    await onApprovalAction(
+                                      item.item_id,
+                                      "approve",
+                                    );
+                                  } finally {
+                                    setPendingActionItemId(null);
+                                  }
+                                }}
+                                className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-60"
+                              >
+                                Approve
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isActionLoading || !onApprovalAction}
+                                onClick={async () => {
+                                  if (!onApprovalAction) return;
+                                  setRejectReason("");
+                                  setRejectError("");
+                                  setRejectModalItem({
+                                    item_id: item.item_id,
+                                    item_name: item.item_name,
+                                  });
+                                }}
+                                className="rounded-md border border-rose-200 bg-rose-50 px-2 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-60"
+                              >
+                                Reject
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="text-xs text-slate-400">-</span>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   );
                 })
@@ -368,6 +505,86 @@ export default function InventoryItemsView({
           </button>
         </div>
       </div>
+
+      {rejectModalItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+          <div className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-4 shadow-lg">
+            <h3 className="text-base font-semibold text-slate-900">
+              Reject Inventory Item
+            </h3>
+            <p className="mt-1 text-sm text-slate-600">
+              Provide a rejection reason for {rejectModalItem.item_name}.
+            </p>
+
+            <div className="mt-3">
+              <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                Rejection Reason
+              </label>
+              <textarea
+                rows={4}
+                value={rejectReason}
+                onChange={(e) => {
+                  setRejectReason(e.target.value);
+                  if (rejectError) setRejectError("");
+                }}
+                placeholder="State why this item is rejected"
+                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-rose-500"
+              />
+              {rejectError && (
+                <p className="mt-2 text-xs font-medium text-rose-700">
+                  {rejectError}
+                </p>
+              )}
+            </div>
+
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (pendingActionItemId) return;
+                  setRejectModalItem(null);
+                  setRejectReason("");
+                  setRejectError("");
+                }}
+                disabled={!!pendingActionItemId}
+                className="rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  if (!onApprovalAction || !rejectModalItem) return;
+
+                  const trimmedReason = rejectReason.trim();
+                  if (!trimmedReason) {
+                    setRejectError("Rejection reason is required.");
+                    return;
+                  }
+
+                  setPendingActionItemId(rejectModalItem.item_id);
+                  try {
+                    await onApprovalAction(
+                      rejectModalItem.item_id,
+                      "reject",
+                      trimmedReason,
+                    );
+                    setRejectModalItem(null);
+                    setRejectReason("");
+                    setRejectError("");
+                  } finally {
+                    setPendingActionItemId(null);
+                  }
+                }}
+                disabled={!!pendingActionItemId}
+                className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-medium text-rose-700 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {pendingActionItemId ? "Submitting..." : "Confirm Reject"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -17,6 +17,14 @@ export type InventoryItem = {
   unit_cost: number | null;
   reorder_level: number | null;
   unit_of_measure: string | null;
+  is_active?: boolean | null;
+  created_by?: string | null;
+  created_by_role?: "doctor" | "receptionist" | "patient" | null;
+  approval_status?: "pending" | "approved" | "rejected" | null;
+  approved_by?: string | null;
+  approved_at?: string | null;
+  approval_notes?: string | null;
+  submitted_at?: string | null;
   category?: { category_name: string } | null;
 };
 

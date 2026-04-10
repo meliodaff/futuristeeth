@@ -22,6 +22,7 @@ import type {
 const INVENTORY_CACHE_TTL_MS = 60_000;
 
 type InventoryDashboardData = {
+  currentUserRole?: "doctor" | "receptionist" | "patient" | null;
   items: InventoryItem[];
   stock: StockItem[];
   suppliers: Supplier[];
@@ -31,6 +32,7 @@ type InventoryDashboardData = {
 };
 
 const EMPTY_DASHBOARD_DATA: InventoryDashboardData = {
+  currentUserRole: null,
   items: [],
   stock: [],
   suppliers: [],
@@ -87,11 +89,13 @@ const tabs: Array<{ id: Tab; label: string; icon: React.ReactNode }> = [
 type Props = {
   initialTab: Tab;
   readOnly?: boolean;
+  allowItemSubmission?: boolean;
 };
 
 export default function InventoryDashboardClient({
   initialTab,
   readOnly = false,
+  allowItemSubmission = false,
 }: Props) {
   const [activeTab, setActiveTab] = useState<Tab>(initialTab);
   const [itemsState, setItemsState] = useState<InventoryItem[]>([]);
@@ -102,6 +106,9 @@ export default function InventoryDashboardClient({
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [categories, setCategories] = useState<InventoryCategory[]>([]);
   const [locations, setLocations] = useState<InventoryLocation[]>([]);
+  const [currentUserRole, setCurrentUserRole] = useState<
+    "doctor" | "receptionist" | "patient" | null
+  >(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isCreateItemOpen, setIsCreateItemOpen] = useState(false);
@@ -152,6 +159,9 @@ export default function InventoryDashboardClient({
 
   const totalItems = itemsState.length;
   const totalSuppliers = suppliers.length;
+  const pendingItemApprovals = itemsState.filter(
+    (item) => item.approval_status === "pending",
+  ).length;
   const pendingOrders = purchaseOrdersState.filter(
     (po) => po.status === "pending" || po.status === "ordered",
   ).length;
@@ -173,6 +183,7 @@ export default function InventoryDashboardClient({
     locations.length > 0;
 
   const applyInventoryData = (data: InventoryDashboardData) => {
+    setCurrentUserRole(data.currentUserRole || null);
     setItemsState(data.items);
     setStockState(data.stock);
     setSuppliers(data.suppliers);
@@ -189,6 +200,7 @@ export default function InventoryDashboardClient({
 
     inventoryDashboardCache = {
       data: {
+        currentUserRole,
         items: itemsState,
         stock: stockState,
         suppliers,
@@ -198,6 +210,46 @@ export default function InventoryDashboardClient({
       },
       fetchedAt: Date.now(),
     };
+  };
+
+  const handleItemApproval = async (
+    itemId: string,
+    action: "approve" | "reject",
+    approvalNotes?: string,
+  ) => {
+    try {
+      const response = await fetch("/api/inventory/items/approval", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          item_id: itemId,
+          action,
+          approval_notes: approvalNotes || null,
+        }),
+      });
+
+      const payload = (await response.json()) as {
+        success?: boolean;
+        data?: InventoryItem;
+        error?: string;
+        message?: string;
+      };
+
+      if (!response.ok || !payload.success || !payload.data) {
+        toast.error(payload.error || "Failed to update item approval.");
+        return;
+      }
+
+      setItemsState((prev) =>
+        prev.map((item) =>
+          item.item_id === itemId ? { ...item, ...payload.data } : item,
+        ),
+      );
+
+      toast.success(payload.message || "Item approval updated.");
+    } catch {
+      toast.error("Failed to reach server. Please try again.");
+    }
   };
 
   const loadInventoryData = async ({
@@ -259,6 +311,7 @@ export default function InventoryDashboardClient({
   useEffect(() => {
     syncInventoryCacheFromState();
   }, [
+    currentUserRole,
     itemsState,
     stockState,
     suppliers,
@@ -316,6 +369,11 @@ export default function InventoryDashboardClient({
           valueClass="text-slate-900"
         />
         <SummaryCard
+          title="Pending Item Approvals"
+          value={String(pendingItemApprovals)}
+          valueClass="text-amber-700"
+        />
+        <SummaryCard
           title="Pending Orders"
           value={String(pendingOrders)}
           valueClass="text-blue-600"
@@ -361,7 +419,7 @@ export default function InventoryDashboardClient({
           </div>
 
           <div className="shrink-0">
-            {!readOnly && activeTab === "items" && (
+            {(!readOnly || allowItemSubmission) && activeTab === "items" && (
               <button
                 type="button"
                 onClick={() => {
@@ -393,7 +451,12 @@ export default function InventoryDashboardClient({
 
       <div>
         {activeTab === "items" && (
-          <InventoryItemsView items={itemsState} stock={stockState} />
+          <InventoryItemsView
+            items={itemsState}
+            stock={stockState}
+            canApproveItems={currentUserRole === "doctor"}
+            onApprovalAction={handleItemApproval}
+          />
         )}
         {activeTab === "stock" && (
           <StockLevelsView
@@ -812,7 +875,9 @@ export default function InventoryDashboardClient({
                     ]);
 
                     setIsCreateItemOpen(false);
-                    toast.success("Inventory item added successfully.");
+                    toast.success(
+                      payload.message || "Inventory item added successfully.",
+                    );
                     void loadInventoryData({ forceRefresh: true });
                     setItemForm({
                       item_name: "",

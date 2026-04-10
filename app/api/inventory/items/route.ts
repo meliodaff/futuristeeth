@@ -1,11 +1,64 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
+type AppRole = "doctor" | "receptionist" | "patient";
+
+async function getAuthenticatedUserAndRole(
+  supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>,
+) {
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError || !user) {
+    return { user: null, role: null, error: "Unauthorized", status: 401 };
+  }
+
+  const { data: profile, error: roleError } = await supabase
+    .from("users")
+    .select("role")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (roleError) {
+    return {
+      user: null,
+      role: null,
+      error: roleError.message,
+      status: 400,
+    };
+  }
+
+  const role = (profile?.role || null) as AppRole | null;
+
+  if (!role) {
+    return {
+      user: null,
+      role: null,
+      error: "Unable to determine user role",
+      status: 403,
+    };
+  }
+
+  return { user, role, error: null, status: 200 };
+}
+
 export async function GET(request: NextRequest) {
   try {
     const supabase = await createServerSupabaseClient();
 
-    const { data, error } = await supabase
+    const auth = await getAuthenticatedUserAndRole(supabase);
+    if (auth.error || !auth.user || !auth.role) {
+      return NextResponse.json(
+        { success: false, error: auth.error || "Unauthorized" },
+        { status: auth.status || 401 },
+      );
+    }
+
+    const { user, role } = auth;
+
+    const baseQuery = supabase
       .from("inventory_items")
       .select(
         `
@@ -14,8 +67,22 @@ export async function GET(request: NextRequest) {
         supplier:inventory_suppliers(*)
       `,
       )
-      .eq("is_active", true)
       .order("created_at", { ascending: false });
+
+    let query = baseQuery;
+
+    // Doctors can review all submissions, while receptionists can see active items plus their own submissions.
+    if (role === "doctor") {
+      query = baseQuery;
+    } else if (role === "receptionist") {
+      query = baseQuery.or(
+        `is_active.eq.true,and(created_by.eq.${user.id},approval_status.eq.pending)`,
+      );
+    } else {
+      query = baseQuery.eq("is_active", true);
+    }
+
+    const { data, error } = await query;
 
     if (error) {
       return NextResponse.json(
@@ -39,6 +106,27 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const supabase = await createServerSupabaseClient();
+
+    const auth = await getAuthenticatedUserAndRole(supabase);
+    if (auth.error || !auth.user || !auth.role) {
+      return NextResponse.json(
+        { success: false, error: auth.error || "Unauthorized" },
+        { status: auth.status || 401 },
+      );
+    }
+
+    const { user, role } = auth;
+
+    if (role !== "doctor" && role !== "receptionist") {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Only doctors and receptionists can create inventory items",
+        },
+        { status: 403 },
+      );
+    }
+
     const body = await request.json();
 
     const {
@@ -77,18 +165,35 @@ export async function POST(request: NextRequest) {
         unit_cost,
         preferred_supplier_id,
         notes,
+        created_by: user.id,
+        created_by_role: role,
+        approval_status: role === "doctor" ? "approved" : "pending",
+        is_active: role === "doctor",
+        approved_by: role === "doctor" ? user.id : null,
+        approved_at: role === "doctor" ? new Date().toISOString() : null,
       })
       .select();
 
     if (error) {
+      const isPermissionError =
+        error.message.toLowerCase().includes("row-level security") ||
+        error.message.toLowerCase().includes("permission denied");
+
       return NextResponse.json(
         { success: false, error: error.message },
-        { status: 400 },
+        { status: isPermissionError ? 403 : 400 },
       );
     }
 
+    const createdItem = data?.[0];
+    const approvalStatus = createdItem?.approval_status;
+    const message =
+      approvalStatus === "pending"
+        ? "Item submitted for doctor approval"
+        : "Item created and approved successfully";
+
     return NextResponse.json(
-      { success: true, data: data?.[0], message: "Item created successfully" },
+      { success: true, data: createdItem, message },
       { status: 201 },
     );
   } catch (error) {

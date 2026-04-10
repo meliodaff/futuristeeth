@@ -190,8 +190,9 @@
   - PK: `item_id` (uuid)
   - Display ID: `INVITEM-001`, `INVITEM-002`, etc.
   - FK: category_id → inventory_categories, preferred_supplier_id → inventory_suppliers
-  - Fields: item_name, sku, description, unit_of_measure, reorder_level (default 10), reorder_quantity (default 50), unit_cost, is_active, notes
+  - Fields: item_name, sku, description, unit_of_measure, reorder_level (default 10), reorder_quantity (default 50), unit_cost, is_active, notes, created_by, created_by_role, approval_status, approved_by, approved_at, approval_notes, submitted_at
   - Constraint: UNIQUE(sku)
+  - Notes: receptionist-created items are submitted as `pending` and require doctor confirmation before becoming active
 
 - **inventory_locations** — Storage locations within clinic
   - PK: `location_id` (uuid)
@@ -230,7 +231,7 @@
   - PK: `order_id` (uuid)
   - Display ID: `PO-001`, `PO-002`, etc.
   - FK: supplier_id → inventory_suppliers, created_by → auth.users
-  - Fields: order_date, expected_delivery_date, actual_delivery_date, status (pending|ordered|received|cancelled), total_amount, notes, created_at, updated_at
+  - Fields: order_date, expected_delivery_date, actual_delivery_date, status (pending|ordered|partially_received|received|cancelled), total_amount, notes, created_at, updated_at
 
 - **inventory_purchase_order_items** — Line items for purchase orders
   - PK: `order_item_id` (uuid)
@@ -273,6 +274,10 @@
 
 - `notification_type` — appointment_reminder, appointment_confirmed, appointment_cancelled, new_patient, prescription_due, billing_alert, report_ready, general
 - `prescription_status` — active, completed, cancelled
+
+**Inventory:**
+
+- `inventory_item_approval_status` — pending, approved, rejected
 
 ## Key Constraints
 
@@ -351,8 +356,9 @@ Each table uses a descriptive PK name:
 
 ---
 
-**Last Updated:** April 7, 2026
+**Last Updated:** April 10, 2026
 **Changes from v1.2:** Added `oral_chart_findings` and `oral_chart_history` tables for enhanced clinical tracking
 **Changes from v2.0:** Added `display_id` column to all tables with sequential auto-increment via sequences
 **Changes from v2.1:** Added 8 inventory management tables (categories, items, locations, stock, suppliers, transactions, purchase orders, purchase order items)
 **Changes from v2.2:** Expanded `medical_history` documentation to reflect full column set including boolean condition flags, enum defaults, and FK constraints
+**Changes from v2.3:** Added inventory item approval workflow documentation (`approval_status`, `approved_by`, `approved_at`, `approval_notes`, submitter metadata) and documented `partially_received` purchase-order status

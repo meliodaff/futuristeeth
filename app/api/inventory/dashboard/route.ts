@@ -16,55 +16,88 @@ export async function GET() {
       );
     }
 
-    const [itemsResult, stockResult, suppliersResult, categoriesResult, purchaseOrdersResult, locationsResult] =
-      await Promise.all([
-        supabase
-          .from("inventory_items")
-          .select(
-            `
+    const { data: profile, error: roleError } = await supabase
+      .from("users")
+      .select("role")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (roleError || !profile?.role) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: roleError?.message || "Unable to determine user role",
+        },
+        { status: roleError ? 400 : 403 },
+      );
+    }
+
+    const role = profile.role;
+    const itemsQuery = supabase
+      .from("inventory_items")
+      .select(
+        `
             *,
             category:inventory_categories(*),
             supplier:inventory_suppliers(*)
           `,
-          )
-          .eq("is_active", true)
-          .order("created_at", { ascending: false }),
-        supabase
-          .from("inventory_stock")
-          .select(
-            `
+      )
+      .order("created_at", { ascending: false });
+
+    const scopedItemsQuery =
+      role === "doctor"
+        ? itemsQuery
+        : role === "receptionist"
+          ? itemsQuery.or(
+              `is_active.eq.true,and(created_by.eq.${user.id},approval_status.eq.pending)`,
+            )
+          : itemsQuery.eq("is_active", true);
+
+    const [
+      itemsResult,
+      stockResult,
+      suppliersResult,
+      categoriesResult,
+      purchaseOrdersResult,
+      locationsResult,
+    ] = await Promise.all([
+      scopedItemsQuery,
+      supabase
+        .from("inventory_stock")
+        .select(
+          `
             *,
             item:inventory_items(*),
             location:inventory_locations(*)
           `,
-          )
-          .order("updated_at", { ascending: false }),
-        supabase
-          .from("inventory_suppliers")
-          .select("*")
-          .eq("is_active", true)
-          .order("supplier_name"),
-        supabase
-          .from("inventory_categories")
-          .select("category_id, display_id, category_name")
-          .eq("is_active", true)
-          .order("category_name", { ascending: true }),
-        supabase
-          .from("inventory_purchase_orders")
-          .select(
-            `
+        )
+        .order("updated_at", { ascending: false }),
+      supabase
+        .from("inventory_suppliers")
+        .select("*")
+        .eq("is_active", true)
+        .order("supplier_name"),
+      supabase
+        .from("inventory_categories")
+        .select("category_id, display_id, category_name")
+        .eq("is_active", true)
+        .order("category_name", { ascending: true }),
+      supabase
+        .from("inventory_purchase_orders")
+        .select(
+          `
             *,
             supplier:inventory_suppliers(*),
             items:inventory_purchase_order_items(*, item:inventory_items(item_id, item_name, display_id))
           `,
-          )
-          .order("order_date", { ascending: false }),
-        supabase
-          .from("inventory_locations")
-          .select("location_id, display_id, location_name")
-          .eq("is_active", true)
-          .order("location_name", { ascending: true }),
-      ]);
+        )
+        .order("order_date", { ascending: false }),
+      supabase
+        .from("inventory_locations")
+        .select("location_id, display_id, location_name")
+        .eq("is_active", true)
+        .order("location_name", { ascending: true }),
+    ]);
 
     const firstError =
       itemsResult.error ||
@@ -84,6 +117,7 @@ export async function GET() {
     return NextResponse.json({
       success: true,
       data: {
+        currentUserRole: role,
         items: itemsResult.data ?? [],
         stock: stockResult.data ?? [],
         suppliers: suppliersResult.data ?? [],
