@@ -29,6 +29,21 @@ type IncomingInventoryUsage = {
   notes?: string | null;
 };
 
+type IncomingPerioPayload = {
+  appointment_id?: string | number | null;
+  appointmentId?: string | number | null;
+  tooth_code?: string | number | null;
+  toothCode?: string | number | null;
+  pocket_depth_mm?: number[] | null;
+  pocketDepthMm?: number[] | null;
+  bleeding_points?: boolean[] | null;
+  bleedingPoints?: boolean[] | null;
+  recession_mm?: number[] | null;
+  recessionMm?: number[] | null;
+  furcation_grade?: number | null;
+  furcationGrade?: number | null;
+};
+
 const ALLOWED_SURFACES = new Set([
   "mesial",
   "distal",
@@ -100,14 +115,12 @@ async function recordTreatmentInventoryUsage({
   userId,
   treatmentId,
   patientId,
-  appointmentId,
   usageItems,
 }: {
   supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>;
   userId: string;
   treatmentId: string;
   patientId: string;
-  appointmentId: string;
   usageItems: IncomingInventoryUsage[];
 }) {
   let processedCount = 0;
@@ -119,7 +132,8 @@ async function recordTreatmentInventoryUsage({
 
     if (!itemId || !locationId) {
       return {
-        error: "Each inventory usage item must include item_id and location_id.",
+        error:
+          "Each inventory usage item must include item_id and location_id.",
       };
     }
 
@@ -181,19 +195,23 @@ async function recordTreatmentInventoryUsage({
 
     let qtyToDeduct = Math.abs(quantityChange);
 
-    const { data: existingBatches, error: existingBatchesError } = await supabase
-      .from("inventory_stock_batches")
-      .select("batch_id")
-      .eq("item_id", itemId)
-      .eq("location_id", locationId)
-      .gt("quantity_remaining", 0)
-      .limit(1);
+    const { data: existingBatches, error: existingBatchesError } =
+      await supabase
+        .from("inventory_stock_batches")
+        .select("batch_id")
+        .eq("item_id", itemId)
+        .eq("location_id", locationId)
+        .gt("quantity_remaining", 0)
+        .limit(1);
 
     if (existingBatchesError) {
       return { error: existingBatchesError.message };
     }
 
-    if ((!existingBatches || existingBatches.length === 0) && currentQuantity > 0) {
+    if (
+      (!existingBatches || existingBatches.length === 0) &&
+      currentQuantity > 0
+    ) {
       const { error: legacyBatchError } = await supabase
         .from("inventory_stock_batches")
         .insert({
@@ -250,7 +268,9 @@ async function recordTreatmentInventoryUsage({
     }
 
     if (qtyToDeduct > 0) {
-      return { error: "Insufficient batch quantity to fulfill treatment usage." };
+      return {
+        error: "Insufficient batch quantity to fulfill treatment usage.",
+      };
     }
 
     if (transactionData?.transaction_id && allocations.length > 0) {
@@ -377,6 +397,11 @@ export async function POST(request: NextRequest) {
     const defaultInventoryLocationId = String(
       body.inventory_location_id || body.location_id || "",
     ).trim();
+    const incomingPerioRecords: IncomingPerioPayload[] = Array.isArray(
+      body.perio_records,
+    )
+      ? body.perio_records
+      : [];
 
     if (!patient_id || !doctor_id || incomingTreatments.length === 0) {
       return NextResponse.json(
@@ -391,19 +416,22 @@ export async function POST(request: NextRequest) {
     const treatmentsToInsert = incomingTreatments.map((treatment) => {
       const teeth = Array.isArray(treatment.teeth) ? treatment.teeth : [];
       const toothCodes = teeth
-        .map((entry: any) => String(entry?.tooth || "").trim())
+        .map((entry: IncomingToothSelection) =>
+          String(entry?.tooth || "").trim(),
+        )
         .filter(Boolean);
-      const flattenedSurfaces = teeth.flatMap((entry: any) =>
-        Array.isArray(entry?.surfaces)
-          ? entry.surfaces
-              .map((surface: string) => String(surface).trim().toLowerCase())
-              .filter((surface: string) => ALLOWED_SURFACES.has(surface))
-          : [],
+      const flattenedSurfaces = teeth.flatMap(
+        (entry: IncomingToothSelection) =>
+          Array.isArray(entry?.surfaces)
+            ? entry.surfaces
+                .map((surface) => String(surface).trim().toLowerCase())
+                .filter((surface) => ALLOWED_SURFACES.has(surface))
+            : [],
       );
       const humanReadableTeeth =
         teeth.length > 0
           ? teeth
-              .map((entry: any) => {
+              .map((entry: IncomingToothSelection) => {
                 const tooth = String(entry?.tooth || "").trim();
                 if (!tooth) return "";
                 const surfaces = Array.isArray(entry?.surfaces)
@@ -584,7 +612,6 @@ export async function POST(request: NextRequest) {
         userId: user.id,
         treatmentId: insertedTreatment.treatment_id,
         patientId: insertedTreatment.patient_id,
-        appointmentId: insertedTreatment.appointment_id,
         usageItems: normalizedUsageItems,
       });
 
@@ -596,6 +623,263 @@ export async function POST(request: NextRequest) {
         treatment_id: insertedTreatment.treatment_id,
         item_count: normalizedUsageItems.length,
       });
+    }
+
+    const normalizeNumericArray = (value: unknown): number[] =>
+      Array.isArray(value)
+        ? value
+            .map((entry) => Number(entry))
+            .filter((entry) => Number.isFinite(entry))
+        : [];
+
+    const normalizeBooleanArray = (value: unknown): boolean[] =>
+      Array.isArray(value) ? value.map((entry) => Boolean(entry)) : [];
+
+    const toCanonicalToothCode = (value: unknown) => String(value ?? "").trim();
+
+    const toNumericToothCode = (value: string) => {
+      const parsed = Number.parseInt(value, 10);
+      return Number.isInteger(parsed) ? parsed : null;
+    };
+
+    const perioRequestedCount = incomingPerioRecords.length;
+    let perioCreatedCount = 0;
+    let autoCreatedToothRecords = 0;
+    const perioSkippedTeeth: string[] = [];
+
+    if (incomingPerioRecords.length > 0) {
+      const normalizedToothCodes = [
+        ...new Set(
+          incomingPerioRecords
+            .map((record) =>
+              toCanonicalToothCode(record.tooth_code ?? record.toothCode),
+            )
+            .filter(Boolean),
+        ),
+      ];
+
+      const numericToothCodes = normalizedToothCodes
+        .map((code) => toNumericToothCode(code))
+        .filter((code): code is number => code !== null);
+
+      let toothRows:
+        | {
+            tooth_record_id: string;
+            tooth_code: string | number | null;
+          }[]
+        | null = null;
+
+      if (numericToothCodes.length > 0) {
+        const { data: numericRows, error: numericLookupError } = await supabase
+          .from("tooth_records")
+          .select("tooth_record_id,tooth_code")
+          .eq("patient_id", patient_id)
+          .in("tooth_code", numericToothCodes);
+
+        if (numericLookupError) {
+          return NextResponse.json(
+            { error: numericLookupError.message },
+            { status: 400 },
+          );
+        }
+
+        toothRows =
+          (numericRows as
+            | {
+                tooth_record_id: string;
+                tooth_code: string | number | null;
+              }[]
+            | null) ?? null;
+      }
+
+      if (!toothRows || toothRows.length === 0) {
+        const { data: textRows, error: textLookupError } = await supabase
+          .from("tooth_records")
+          .select("tooth_record_id,tooth_code")
+          .eq("patient_id", patient_id)
+          .in("tooth_code", normalizedToothCodes);
+
+        if (textLookupError) {
+          return NextResponse.json(
+            { error: textLookupError.message },
+            { status: 400 },
+          );
+        }
+
+        toothRows =
+          (textRows as
+            | {
+                tooth_record_id: string;
+                tooth_code: string | number | null;
+              }[]
+            | null) ?? null;
+      }
+
+      const toothRecordMap = new Map<string, string>();
+      (toothRows ?? []).forEach((row) => {
+        const key = toCanonicalToothCode(row.tooth_code);
+        const toothRecordId = String(row.tooth_record_id || "").trim();
+        if (key && toothRecordId) {
+          toothRecordMap.set(key, toothRecordId);
+        }
+      });
+
+      const missingToothCodes = normalizedToothCodes.filter(
+        (code) => !toothRecordMap.has(code),
+      );
+
+      if (missingToothCodes.length > 0) {
+        const { data: chartRow, error: chartError } = await supabase
+          .from("oral_charts")
+          .upsert(
+            {
+              patient_id,
+              numbering_sys: "fdi",
+            },
+            { onConflict: "patient_id" },
+          )
+          .select("chart_id")
+          .single();
+
+        if (chartError) {
+          return NextResponse.json(
+            { error: chartError.message },
+            { status: 400 },
+          );
+        }
+
+        const chartId = String(chartRow?.chart_id || "").trim();
+
+        if (!chartId) {
+          return NextResponse.json(
+            { error: "Unable to resolve oral chart for perio records." },
+            { status: 400 },
+          );
+        }
+
+        const toothRowsToUpsert = missingToothCodes.map((toothCode) => {
+          const numericToothCode = toNumericToothCode(toothCode);
+
+          return {
+            chart_id: chartId,
+            patient_id,
+            tooth_code: numericToothCode ?? toothCode,
+            tooth_name: null,
+            is_primary: false,
+            status: "healthy",
+            mobility_grade: null,
+            notes: null,
+            chart_code: null,
+            chart_code_note: null,
+            last_updated_by: doctor_id,
+          };
+        });
+
+        const { data: upsertedToothRows, error: upsertToothError } =
+          await supabase
+            .from("tooth_records")
+            .upsert(toothRowsToUpsert, { onConflict: "chart_id,tooth_code" })
+            .select("tooth_record_id,tooth_code");
+
+        if (upsertToothError) {
+          return NextResponse.json(
+            { error: upsertToothError.message },
+            { status: 400 },
+          );
+        }
+
+        const createdRows =
+          (upsertedToothRows as
+            | {
+                tooth_record_id: string;
+                tooth_code: string | number | null;
+              }[]
+            | null) ?? [];
+
+        autoCreatedToothRecords += createdRows.length;
+
+        createdRows.forEach((row) => {
+          const key = toCanonicalToothCode(row.tooth_code);
+          const toothRecordId = String(row.tooth_record_id || "").trim();
+          if (key && toothRecordId) {
+            toothRecordMap.set(key, toothRecordId);
+          }
+        });
+      }
+
+      const perioRowsToInsert = incomingPerioRecords
+        .map((record) => {
+          const toothCode = String(
+            record.tooth_code ?? record.toothCode ?? "",
+          ).trim();
+          const toothRecordId = toothRecordMap.get(toothCode);
+
+          if (!toothCode || !toothRecordId) {
+            if (toothCode) {
+              perioSkippedTeeth.push(toothCode);
+            }
+            return null;
+          }
+
+          const pocketDepthMm = normalizeNumericArray(
+            record.pocket_depth_mm ?? record.pocketDepthMm,
+          );
+          const bleedingPoints = normalizeBooleanArray(
+            record.bleeding_points ?? record.bleedingPoints,
+          );
+          const recessionMm = normalizeNumericArray(
+            record.recession_mm ?? record.recessionMm,
+          );
+          const rawFurcation =
+            record.furcation_grade ?? record.furcationGrade ?? null;
+          const furcationGrade =
+            typeof rawFurcation === "number" && Number.isFinite(rawFurcation)
+              ? rawFurcation
+              : null;
+
+          if (
+            pocketDepthMm.length === 0 &&
+            bleedingPoints.length === 0 &&
+            recessionMm.length === 0 &&
+            furcationGrade === null
+          ) {
+            return null;
+          }
+
+          const appointmentId = String(
+            record.appointment_id ?? record.appointmentId ?? "",
+          ).trim();
+
+          return {
+            tooth_record_id: toothRecordId,
+            appointment_id: appointmentId || null,
+            recorded_by: doctor_id,
+            pocket_depth_mm: pocketDepthMm,
+            bleeding_points: bleedingPoints,
+            recession_mm: recessionMm,
+            furcation_grade: furcationGrade,
+          };
+        })
+        .filter(Boolean);
+
+      if (perioRowsToInsert.length > 0) {
+        const { data: insertedPerioRows, error: perioInsertError } =
+          await supabase
+            .from("perio_records")
+            .insert(perioRowsToInsert)
+            .select("perio_id");
+
+        if (perioInsertError) {
+          return NextResponse.json(
+            { error: perioInsertError.message },
+            { status: 400 },
+          );
+        }
+
+        perioCreatedCount = (
+          (insertedPerioRows as { perio_id: string }[] | null) ?? []
+        ).length;
+      }
     }
 
     const reusableBillsByAppointment = new Map<string, BillRow>();
@@ -823,6 +1107,12 @@ export async function POST(request: NextRequest) {
       message: "Treatment recorded successfully",
       data,
       completedAppointmentIds: appointmentIdsToComplete,
+      perioRecords: {
+        requested: perioRequestedCount,
+        created: perioCreatedCount,
+        autoCreatedToothRecords,
+        skippedTeeth: [...new Set(perioSkippedTeeth)],
+      },
       inventoryUsage: {
         treatmentCount: usageSummaries.length,
         itemCount: usageSummaries.reduce((sum, row) => sum + row.item_count, 0),

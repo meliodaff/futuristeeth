@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 
 type TreatmentRecordModalProps = {
@@ -79,11 +79,32 @@ type InventoryItemOption = {
   quantity_available: number;
 };
 
+type PerioEntryState = {
+  pocketDepthCsv: string;
+  bleedingCsv: string;
+  recessionCsv: string;
+  furcationGrade: string;
+};
+
 const USAGE_ALLOWED_CATEGORY_NAMES = new Set([
   "materials",
   "consumables",
   "ppe",
 ]);
+
+const BLANK_PERIO_ENTRY: PerioEntryState = {
+  pocketDepthCsv: "",
+  bleedingCsv: "",
+  recessionCsv: "",
+  furcationGrade: "",
+};
+
+const clonePerioEntry = (value: PerioEntryState): PerioEntryState => ({
+  pocketDepthCsv: value.pocketDepthCsv,
+  bleedingCsv: value.bleedingCsv,
+  recessionCsv: value.recessionCsv,
+  furcationGrade: value.furcationGrade,
+});
 
 type ProcedureCard = {
   id: string;
@@ -248,6 +269,37 @@ const parsePrice = (value: string) => {
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
+const parseCsvNumbers = (value: string) =>
+  value
+    .split(",")
+    .map((entry) => Number(entry.trim()))
+    .filter((entry) => Number.isFinite(entry));
+
+const parseCsvBooleans = (value: string): boolean[] | null => {
+  const tokens = value
+    .split(",")
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean);
+
+  const normalized: boolean[] = [];
+
+  for (const token of tokens) {
+    if (["1", "true", "yes", "y", "bleeding", "present"].includes(token)) {
+      normalized.push(true);
+      continue;
+    }
+
+    if (["0", "false", "no", "n", "none", "absent"].includes(token)) {
+      normalized.push(false);
+      continue;
+    }
+
+    return null;
+  }
+
+  return normalized;
+};
+
 const isAnteriorTooth = (tooth: string) =>
   ["1", "2", "3"].includes(tooth.charAt(1));
 
@@ -266,6 +318,13 @@ export default function TreatmentRecordModal({
   const [stockRows, setStockRows] = useState<InventoryStockRow[]>([]);
   const [inventoryLoading, setInventoryLoading] = useState(false);
   const [encounterNote, setEncounterNote] = useState("");
+  const [enablePerio, setEnablePerio] = useState(false);
+  const [perioDefaults, setPerioDefaults] =
+    useState<PerioEntryState>(BLANK_PERIO_ENTRY);
+  const [perioByTooth, setPerioByTooth] = useState<
+    Record<string, PerioEntryState>
+  >({});
+  const perioDefaultsRef = useRef(perioDefaults);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
@@ -323,6 +382,38 @@ export default function TreatmentRecordModal({
     );
     return { subtotal, grandTotal: subtotal };
   }, [cards]);
+
+  const treatedToothCodes = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          cards.flatMap((card) =>
+            card.selectedTeeth
+              .map((tooth) => String(tooth || "").trim())
+              .filter(Boolean),
+          ),
+        ),
+      ).sort((a, b) => a.localeCompare(b)),
+    [cards],
+  );
+
+  useEffect(() => {
+    perioDefaultsRef.current = perioDefaults;
+  }, [perioDefaults]);
+
+  useEffect(() => {
+    setPerioByTooth((prev) => {
+      const next: Record<string, PerioEntryState> = {};
+
+      for (const toothCode of treatedToothCodes) {
+        next[toothCode] = prev[toothCode]
+          ? clonePerioEntry(prev[toothCode])
+          : clonePerioEntry(perioDefaultsRef.current);
+      }
+
+      return next;
+    });
+  }, [treatedToothCodes]);
 
   const inventoryLocations = useMemo(() => {
     const map = new Map<string, string>();
@@ -386,9 +477,13 @@ export default function TreatmentRecordModal({
     );
   }, [inventoryLocationId, stockRows]);
 
-  const validationError = useMemo(() => {
-    return validateCards();
-  }, [cards]);
+  const validationError = validateCards();
+  const hasPerioDefaults = Boolean(
+    perioDefaults.pocketDepthCsv.trim() ||
+    perioDefaults.bleedingCsv.trim() ||
+    perioDefaults.recessionCsv.trim() ||
+    perioDefaults.furcationGrade.trim(),
+  );
 
   const canSaveAll = !saving && !validationError;
 
@@ -545,6 +640,42 @@ export default function TreatmentRecordModal({
     return null;
   }
 
+  const updatePerioForTooth = (
+    toothCode: string,
+    key: keyof PerioEntryState,
+    value: string,
+  ) => {
+    setPerioByTooth((prev) => ({
+      ...prev,
+      [toothCode]: {
+        ...(prev[toothCode] ?? clonePerioEntry(BLANK_PERIO_ENTRY)),
+        [key]: value,
+      },
+    }));
+  };
+
+  const applyPerioDefaultsToAll = () => {
+    if (treatedToothCodes.length === 0) {
+      toast.error("Select treated teeth first before applying defaults.");
+      return;
+    }
+
+    if (!hasPerioDefaults) {
+      toast.error("Enter at least one default perio value first.");
+      return;
+    }
+
+    setPerioByTooth((prev) => {
+      const next = { ...prev };
+      for (const toothCode of treatedToothCodes) {
+        next[toothCode] = clonePerioEntry(perioDefaults);
+      }
+      return next;
+    });
+
+    toast.success(`Applied defaults to ${treatedToothCodes.length} teeth.`);
+  };
+
   const buildSavePayload = () => ({
     patient_id: appointment.patient_id,
     doctor_id: appointment.doctor_id,
@@ -574,6 +705,38 @@ export default function TreatmentRecordModal({
         })),
       };
     }),
+    perio_records: enablePerio
+      ? treatedToothCodes
+          .map((toothCode) => {
+            const row = perioByTooth[toothCode] ?? BLANK_PERIO_ENTRY;
+            const pocketDepthMm = parseCsvNumbers(row.pocketDepthCsv);
+            const bleedingPoints = parseCsvBooleans(row.bleedingCsv) || [];
+            const recessionMm = parseCsvNumbers(row.recessionCsv);
+            const parsedFurcation = Number.parseInt(row.furcationGrade, 10);
+            const furcationGrade = Number.isFinite(parsedFurcation)
+              ? parsedFurcation
+              : null;
+
+            if (
+              pocketDepthMm.length === 0 &&
+              bleedingPoints.length === 0 &&
+              recessionMm.length === 0 &&
+              furcationGrade === null
+            ) {
+              return null;
+            }
+
+            return {
+              appointment_id: appointment.appointment_id,
+              tooth_code: toothCode,
+              pocket_depth_mm: pocketDepthMm,
+              bleeding_points: bleedingPoints,
+              recession_mm: recessionMm,
+              furcation_grade: furcationGrade,
+            };
+          })
+          .filter(Boolean)
+      : [],
   });
 
   const addUsageItem = (cardId: string) => {
@@ -627,6 +790,58 @@ export default function TreatmentRecordModal({
       return;
     }
 
+    if (enablePerio) {
+      if (treatedToothCodes.length === 0) {
+        const message = "Select at least one tooth to save perio records.";
+        setError(message);
+        toast.error(message);
+        return;
+      }
+
+      for (const toothCode of treatedToothCodes) {
+        const row = perioByTooth[toothCode] ?? BLANK_PERIO_ENTRY;
+        const pocketDepthMm = parseCsvNumbers(row.pocketDepthCsv);
+        const recessionMm = parseCsvNumbers(row.recessionCsv);
+        const bleedingPoints = parseCsvBooleans(row.bleedingCsv);
+
+        if (pocketDepthMm.length === 0) {
+          const message = `Tooth ${toothCode}: enter pocket depth values (comma-separated).`;
+          setError(message);
+          toast.error(message);
+          return;
+        }
+
+        if (recessionMm.length === 0) {
+          const message = `Tooth ${toothCode}: enter recession values (comma-separated).`;
+          setError(message);
+          toast.error(message);
+          return;
+        }
+
+        if (!bleedingPoints || bleedingPoints.length === 0) {
+          const message = `Tooth ${toothCode}: bleeding points must use yes/no or 1/0 values.`;
+          setError(message);
+          toast.error(message);
+          return;
+        }
+
+        const rawFurcation = row.furcationGrade.trim();
+        if (rawFurcation) {
+          const parsedFurcation = Number.parseInt(rawFurcation, 10);
+          if (
+            !Number.isFinite(parsedFurcation) ||
+            parsedFurcation < 0 ||
+            parsedFurcation > 3
+          ) {
+            const message = `Tooth ${toothCode}: furcation grade must be between 0 and 3.`;
+            setError(message);
+            toast.error(message);
+            return;
+          }
+        }
+      }
+    }
+
     setSaving(true);
     setError(null);
 
@@ -642,12 +857,43 @@ export default function TreatmentRecordModal({
         throw new Error(data.error || "Failed to record treatments");
       }
 
-      const data = await response.json();
+      const data = (await response.json()) as {
+        completedAppointmentIds?: string[];
+        perioRecords?: {
+          requested?: number;
+          created?: number;
+          skippedTeeth?: string[];
+        };
+      };
       const nextStatus =
         Array.isArray(data.completedAppointmentIds) &&
         data.completedAppointmentIds.includes(appointment.appointment_id)
           ? "completed"
           : undefined;
+
+      const perioRequested = Number(data.perioRecords?.requested || 0);
+      const perioCreated = Number(data.perioRecords?.created || 0);
+      const perioSkippedTeeth = Array.isArray(data.perioRecords?.skippedTeeth)
+        ? data.perioRecords?.skippedTeeth
+        : [];
+
+      if (enablePerio && perioRequested > 0 && perioCreated === 0) {
+        const skippedLabel =
+          perioSkippedTeeth.length > 0
+            ? ` Missing tooth records for: ${perioSkippedTeeth.join(", ")}.`
+            : "";
+        toast.error(
+          `Treatment saved, but no perio rows were inserted.${skippedLabel}`,
+        );
+      } else if (enablePerio && perioRequested > 0 && perioCreated > 0) {
+        toast.success(`Perio saved for ${perioCreated} tooth record(s).`);
+
+        if (perioSkippedTeeth.length > 0) {
+          toast.error(
+            `Some perio rows were skipped. Missing tooth records for: ${perioSkippedTeeth.join(", ")}.`,
+          );
+        }
+      }
 
       setSuccess(true);
       toast.success("Treatments recorded successfully.");
@@ -1208,6 +1454,206 @@ export default function TreatmentRecordModal({
                 </section>
               );
             })}
+          </div>
+
+          <div className="rounded-xl border border-gray-200 bg-white p-4">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                  Perio Records
+                </p>
+                <p className="mt-1 text-sm text-gray-500">
+                  Optional: capture periodontal values for treated teeth during
+                  treatment save.
+                </p>
+              </div>
+              <label className="inline-flex items-center gap-2 text-sm font-medium text-gray-700">
+                <input
+                  type="checkbox"
+                  checked={enablePerio}
+                  onChange={(event) => {
+                    const enabled = event.target.checked;
+                    setEnablePerio(enabled);
+                    if (!enabled) {
+                      setPerioDefaults(BLANK_PERIO_ENTRY);
+                      setPerioByTooth({});
+                    }
+                  }}
+                  disabled={saving}
+                  className="h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+                />
+                Save perio with treatment
+              </label>
+            </div>
+
+            {enablePerio && (
+              <div className="mt-4 space-y-3">
+                <div className="rounded-lg border border-gray-100 bg-gray-50 px-3 py-2 text-xs text-gray-600">
+                  Teeth with perio to save: {treatedToothCodes.length}. Use
+                  defaults then apply to all, or edit each tooth below.
+                </div>
+
+                <div className="rounded-lg border border-gray-200 bg-gray-50 p-3">
+                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                    Perio defaults
+                  </p>
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <input
+                      type="text"
+                      value={perioDefaults.pocketDepthCsv}
+                      onChange={(event) =>
+                        setPerioDefaults((prev) => ({
+                          ...prev,
+                          pocketDepthCsv: event.target.value,
+                        }))
+                      }
+                      className={inputCls}
+                      placeholder="Pocket depth (e.g. 3,2,3,2,3,2)"
+                      disabled={saving}
+                    />
+                    <input
+                      type="text"
+                      value={perioDefaults.bleedingCsv}
+                      onChange={(event) =>
+                        setPerioDefaults((prev) => ({
+                          ...prev,
+                          bleedingCsv: event.target.value,
+                        }))
+                      }
+                      className={inputCls}
+                      placeholder="Bleeding points (yes,no,yes,no,...)"
+                      disabled={saving}
+                    />
+                    <input
+                      type="text"
+                      value={perioDefaults.recessionCsv}
+                      onChange={(event) =>
+                        setPerioDefaults((prev) => ({
+                          ...prev,
+                          recessionCsv: event.target.value,
+                        }))
+                      }
+                      className={inputCls}
+                      placeholder="Recession (e.g. 0,1,0,0,1,0)"
+                      disabled={saving}
+                    />
+                    <input
+                      type="number"
+                      min="0"
+                      max="3"
+                      step="1"
+                      value={perioDefaults.furcationGrade}
+                      onChange={(event) =>
+                        setPerioDefaults((prev) => ({
+                          ...prev,
+                          furcationGrade: event.target.value,
+                        }))
+                      }
+                      className={inputCls}
+                      placeholder="Furcation grade (0-3, optional)"
+                      disabled={saving}
+                    />
+                  </div>
+                  <div className="mt-3 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={applyPerioDefaultsToAll}
+                      disabled={
+                        saving ||
+                        treatedToothCodes.length === 0 ||
+                        !hasPerioDefaults
+                      }
+                      className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      Apply defaults to all teeth
+                    </button>
+                  </div>
+                </div>
+
+                <div className="max-h-72 space-y-3 overflow-y-auto rounded-lg border border-gray-100 bg-white p-2">
+                  {treatedToothCodes.length === 0 && (
+                    <p className="px-2 py-1 text-xs text-gray-500">
+                      No treated teeth selected yet.
+                    </p>
+                  )}
+
+                  {treatedToothCodes.map((toothCode) => {
+                    const row = perioByTooth[toothCode] ?? BLANK_PERIO_ENTRY;
+                    return (
+                      <div
+                        key={`perio-${toothCode}`}
+                        className="rounded-lg border border-gray-200 bg-gray-50 p-3"
+                      >
+                        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                          Tooth {toothCode}
+                        </p>
+                        <div className="grid gap-3 md:grid-cols-2">
+                          <input
+                            type="text"
+                            value={row.pocketDepthCsv}
+                            onChange={(event) =>
+                              updatePerioForTooth(
+                                toothCode,
+                                "pocketDepthCsv",
+                                event.target.value,
+                              )
+                            }
+                            className={inputCls}
+                            placeholder="Pocket depth (e.g. 3,2,3,2,3,2)"
+                            disabled={saving}
+                          />
+                          <input
+                            type="text"
+                            value={row.bleedingCsv}
+                            onChange={(event) =>
+                              updatePerioForTooth(
+                                toothCode,
+                                "bleedingCsv",
+                                event.target.value,
+                              )
+                            }
+                            className={inputCls}
+                            placeholder="Bleeding points (yes,no,yes,no,...)"
+                            disabled={saving}
+                          />
+                          <input
+                            type="text"
+                            value={row.recessionCsv}
+                            onChange={(event) =>
+                              updatePerioForTooth(
+                                toothCode,
+                                "recessionCsv",
+                                event.target.value,
+                              )
+                            }
+                            className={inputCls}
+                            placeholder="Recession (e.g. 0,1,0,0,1,0)"
+                            disabled={saving}
+                          />
+                          <input
+                            type="number"
+                            min="0"
+                            max="3"
+                            step="1"
+                            value={row.furcationGrade}
+                            onChange={(event) =>
+                              updatePerioForTooth(
+                                toothCode,
+                                "furcationGrade",
+                                event.target.value,
+                              )
+                            }
+                            className={inputCls}
+                            placeholder="Furcation grade (0-3, optional)"
+                            disabled={saving}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
