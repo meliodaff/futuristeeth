@@ -45,6 +45,7 @@ export default function NextAppointmentCard({
   const [isRefreshing, startRefresh] = useTransition();
   const [isStarting, setIsStarting] = useState(false);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+  const [isRecordingTreatment, setIsRecordingTreatment] = useState(false);
   const [isCheckingTreatment, setIsCheckingTreatment] = useState(false);
   const [hasRecordedTreatment, setHasRecordedTreatment] = useState(false);
   const [showNoShowModal, setShowNoShowModal] = useState(false);
@@ -65,6 +66,7 @@ export default function NextAppointmentCard({
 
   useEffect(() => {
     setAppointmentStatus(appointment?.status || "");
+    setIsRecordingTreatment(false);
     setError(null);
     setShowNoShowModal(false);
   }, [appointment?.id, appointment?.status]);
@@ -265,10 +267,18 @@ export default function NextAppointmentCard({
   };
 
   const handleRecordTreatment = async () => {
-    if (!appointment?.id || hasRecordedTreatment) return;
+    if (!appointment?.id || hasRecordedTreatment || isRecordingTreatment)
+      return;
 
-    const result = await updateAppointmentStatus("in_progress");
-    if (!result.ok) return;
+    setIsRecordingTreatment(true);
+
+    if (appointmentStatus !== "in_progress") {
+      const result = await updateAppointmentStatus("in_progress");
+      if (!result.ok) {
+        setIsRecordingTreatment(false);
+        return;
+      }
+    }
 
     router.push(
       `/doctor/appointment?appointmentId=${appointment.id}&openTreatment=1`,
@@ -298,6 +308,8 @@ export default function NextAppointmentCard({
   const isActionableStatus = actionableStatuses.includes(appointmentStatus);
   const isPastWindow = getAppointmentWindowState().isPastWindow;
   const showPastActions = isActionableStatus && isPastWindow;
+  const canRecordWhileInProgress = appointmentStatus === "in_progress";
+  const showRecordTreatmentAction = showPastActions || canRecordWhileInProgress;
 
   return (
     <>
@@ -353,17 +365,19 @@ export default function NextAppointmentCard({
         )}
 
         {/* Actions */}
-        {showPastActions ? (
+        {showRecordTreatmentAction ? (
           <div className="space-y-2 relative z-10">
             <button
               onClick={handleRecordTreatment}
               disabled={
+                isRecordingTreatment ||
                 isUpdatingStatus ||
                 isCheckingTreatment ||
                 hasRecordedTreatment ||
                 isRefreshing
               }
               className={`px-3 py-2 rounded text-sm font-semibold flex items-center gap-1 group w-full justify-center transition-colors ${
+                isRecordingTreatment ||
                 isUpdatingStatus ||
                 isCheckingTreatment ||
                 hasRecordedTreatment ||
@@ -374,6 +388,8 @@ export default function NextAppointmentCard({
             >
               {isUpdatingStatus
                 ? "Updating..."
+                : isRecordingTreatment
+                  ? "Opening..."
                 : isCheckingTreatment
                   ? "Checking..."
                   : "Record Treatment"}
@@ -388,7 +404,7 @@ export default function NextAppointmentCard({
 
             <button
               onClick={handleMarkNoShow}
-              disabled={isUpdatingStatus || isRefreshing}
+              disabled={isRecordingTreatment || isUpdatingStatus || isRefreshing}
               className="px-3 py-2 rounded text-sm font-semibold w-full border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 transition-colors disabled:bg-gray-300 disabled:text-gray-600 disabled:cursor-not-allowed disabled:opacity-60"
             >
               Mark as No Show

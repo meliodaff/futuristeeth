@@ -625,6 +625,8 @@ export default function AppointmentDetailModal({
               onStatusUpdated(nextStatus);
             }
 
+            // Avoid auto-reopening the treatment modal while the prescription flow is active.
+            setHasRecordedTreatment(true);
             setShowTreatmentModal(false);
             setPrescriptionForm(BLANK_PRESCRIPTION_FORM);
             setPrescriptionFieldErrors({
