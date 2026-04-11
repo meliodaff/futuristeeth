@@ -381,7 +381,9 @@ export default function ReceptionistSettingsClient({
             onClick={() => togglePreference("emailNotifications")}
             className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm"
           >
-            <span className="font-medium text-slate-700">Email Notifications</span>
+            <span className="font-medium text-slate-700">
+              Email Notifications
+            </span>
             <span className="text-slate-900 font-semibold">
               {preferences.emailNotifications ? "On" : "Off"}
             </span>
@@ -392,7 +394,9 @@ export default function ReceptionistSettingsClient({
             onClick={() => togglePreference("appointmentReminders")}
             className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm"
           >
-            <span className="font-medium text-slate-700">Appointment Reminders</span>
+            <span className="font-medium text-slate-700">
+              Appointment Reminders
+            </span>
             <span className="text-slate-900 font-semibold">
               {preferences.appointmentReminders ? "On" : "Off"}
             </span>
@@ -403,7 +407,9 @@ export default function ReceptionistSettingsClient({
             onClick={() => togglePreference("compactTables")}
             className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm sm:col-span-2"
           >
-            <span className="font-medium text-slate-700">Compact Table Density</span>
+            <span className="font-medium text-slate-700">
+              Compact Table Density
+            </span>
             <span className="text-slate-900 font-semibold">
               {preferences.compactTables ? "On" : "Off"}
             </span>

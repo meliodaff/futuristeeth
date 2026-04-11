@@ -38,13 +38,16 @@ export async function PATCH(request: NextRequest) {
       typeof body.firstName === "string" ? body.firstName.trim() : undefined;
     const lastName =
       typeof body.lastName === "string" ? body.lastName.trim() : undefined;
-    const phone = typeof body.phone === "string" ? body.phone.trim() : undefined;
+    const phone =
+      typeof body.phone === "string" ? body.phone.trim() : undefined;
     const currentPassword =
       typeof body.currentPassword === "string"
         ? body.currentPassword.trim()
         : undefined;
     const newPassword =
-      typeof body.newPassword === "string" ? body.newPassword.trim() : undefined;
+      typeof body.newPassword === "string"
+        ? body.newPassword.trim()
+        : undefined;
 
     const wantsProfileUpdate =
       firstName !== undefined || lastName !== undefined || phone !== undefined;
@@ -100,7 +103,10 @@ export async function PATCH(request: NextRequest) {
 
       if (phone !== undefined && phone && !/^\d{1,11}$/.test(phone)) {
         return NextResponse.json(
-          { success: false, error: "Phone must be numeric with up to 11 digits" },
+          {
+            success: false,
+            error: "Phone must be numeric with up to 11 digits",
+          },
           { status: 400 },
         );
       }
@@ -228,9 +234,7 @@ export async function PATCH(request: NextRequest) {
       {
         success: false,
         error:
-          error instanceof Error
-            ? error.message
-            : "Failed to update settings",
+          error instanceof Error ? error.message : "Failed to update settings",
       },
       { status: 500 },
     );
