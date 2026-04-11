@@ -4,6 +4,7 @@ import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 
 type CreatePrescriptionPayload = {
   patientId?: string;
+  appointmentId?: string;
   medicationName?: string;
   dosage?: string;
   frequency?: string;
@@ -41,11 +42,14 @@ export async function POST(request: NextRequest) {
     const body = (await request.json()) as CreatePrescriptionPayload;
 
     const patientId = String(body.patientId || "").trim();
+    const appointmentId = String(body.appointmentId || "").trim();
     const medicationName = String(body.medicationName || "").trim();
     const dosage = String(body.dosage || "").trim();
     const frequency = String(body.frequency || "").trim();
     const duration = String(body.duration || "").trim();
     const instructions = String(body.instructions || "").trim();
+    const notes =
+      typeof body.notes === "string" ? body.notes.trim() || null : null;
     const status = String(body.status || "active")
       .trim()
       .toLowerCase();
@@ -151,7 +155,7 @@ export async function POST(request: NextRequest) {
       .insert({
         patient_id: patientId,
         doctor_id: doctor.doctor_id,
-        appointment_id: null,
+        appointment_id: appointmentId || null,
         medication_name: medicationName,
         generic_name: null,
         dosage,
@@ -159,11 +163,12 @@ export async function POST(request: NextRequest) {
         duration,
         quantity,
         instructions,
+        notes,
         status,
         prescribed_at: prescribedAt,
       })
       .select(
-        "prescription_id, medication_name, dosage, frequency, duration, quantity, instructions, status, prescribed_at",
+        "prescription_id, medication_name, dosage, frequency, duration, quantity, instructions, notes, status, prescribed_at",
       )
       .maybeSingle();
 
@@ -187,11 +192,9 @@ export async function POST(request: NextRequest) {
         duration: insertedRow.duration,
         quantity: insertedRow.quantity,
         instructions: insertedRow.instructions,
+        notes: insertedRow.notes,
         status: insertedRow.status,
         prescribedDate: insertedRow.prescribed_at,
-      },
-      ignoredFields: {
-        notes: body.notes ?? null,
       },
     });
   } catch (error) {
