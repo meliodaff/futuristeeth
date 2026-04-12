@@ -69,6 +69,12 @@ type MedicalHistoryFormState = {
   hasBleedingDisorder: boolean;
 };
 
+type MedicalHistoryFieldErrors = {
+  bloodType?: string;
+  smokingStatus?: string;
+  alcoholUse?: string;
+};
+
 const BLANK_MEDICAL_HISTORY_FORM: MedicalHistoryFormState = {
   bloodType: "",
   allergyNotes: "",
@@ -189,6 +195,8 @@ export default function CreatePatientAccountModal({
   const [medicalHistoryError, setMedicalHistoryError] = useState<string | null>(
     null,
   );
+  const [medicalFieldErrors, setMedicalFieldErrors] =
+    useState<MedicalHistoryFieldErrors>({});
   const normalizedPhone = form.phone.replace(/\D/g, "").slice(0, 11);
 
   const canSubmit = useMemo(
@@ -253,6 +261,7 @@ export default function CreatePatientAccountModal({
     setMedicalForm(BLANK_MEDICAL_HISTORY_FORM);
     setMedicalHistoryError(null);
     setIsSavingMedicalHistory(false);
+    setMedicalFieldErrors({});
   };
 
   const handleClose = () => {
@@ -348,6 +357,36 @@ export default function CreatePatientAccountModal({
     value: MedicalHistoryFormState[K],
   ) => {
     setMedicalForm((prev) => ({ ...prev, [key]: value }));
+
+    if (key === "bloodType" && String(value || "").trim().length > 0) {
+      setMedicalFieldErrors((prev) => ({ ...prev, bloodType: undefined }));
+    }
+
+    if (key === "smokingStatus" && String(value || "").trim().length > 0) {
+      setMedicalFieldErrors((prev) => ({ ...prev, smokingStatus: undefined }));
+    }
+
+    if (key === "alcoholUse" && String(value || "").trim().length > 0) {
+      setMedicalFieldErrors((prev) => ({ ...prev, alcoholUse: undefined }));
+    }
+  };
+
+  const validateMedicalHistoryForm = (): MedicalHistoryFieldErrors => {
+    const nextErrors: MedicalHistoryFieldErrors = {};
+
+    if (!medicalForm.bloodType.trim()) {
+      nextErrors.bloodType = "Blood type is required.";
+    }
+
+    if (!medicalForm.smokingStatus.trim()) {
+      nextErrors.smokingStatus = "Smoking status is required.";
+    }
+
+    if (!medicalForm.alcoholUse.trim()) {
+      nextErrors.alcoholUse = "Alcohol use is required.";
+    }
+
+    return nextErrors;
   };
 
   const closeFlowAfterMedicalHistory = () => {
@@ -365,11 +404,23 @@ export default function CreatePatientAccountModal({
       return;
     }
 
+    const nextErrors = validateMedicalHistoryForm();
+    setMedicalFieldErrors(nextErrors);
+
+    if (Object.keys(nextErrors).length > 0) {
+      setMedicalHistoryError("Please fix the highlighted field errors.");
+      return;
+    }
+
     setIsSavingMedicalHistory(true);
     setMedicalHistoryError(null);
 
     const result = await saveMedicalHistoryAction({
       patientId,
+      allergies: medicalForm.allergyNotes
+        .split(/[\n,]/)
+        .map((entry) => entry.trim())
+        .filter(Boolean),
       bloodType: toNullable(medicalForm.bloodType),
       allergyNotes: toNullable(medicalForm.allergyNotes),
       currentMedications: toNullable(medicalForm.currentMedications),
@@ -450,6 +501,11 @@ export default function CreatePatientAccountModal({
                   placeholder="Juan"
                   required
                 />
+                {showValidationState && missingRequired.firstName && (
+                  <p className="mt-1 text-xs text-red-600">
+                    First name is required.
+                  </p>
+                )}
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
@@ -464,6 +520,11 @@ export default function CreatePatientAccountModal({
                   placeholder="Dela Cruz"
                   required
                 />
+                {showValidationState && missingRequired.lastName && (
+                  <p className="mt-1 text-xs text-red-600">
+                    Last name is required.
+                  </p>
+                )}
               </div>
             </div>
 
@@ -480,6 +541,11 @@ export default function CreatePatientAccountModal({
                   placeholder="juan.delacruz@email.com"
                   required
                 />
+                {showValidationState && missingRequired.email && (
+                  <p className="mt-1 text-xs text-red-600">
+                    Email is required.
+                  </p>
+                )}
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
@@ -497,6 +563,11 @@ export default function CreatePatientAccountModal({
                 {showValidationState && hasInvalidPhoneLength && (
                   <p className="mt-1 text-xs text-red-600">
                     Phone number must be exactly 11 digits.
+                  </p>
+                )}
+                {showValidationState && missingRequired.phone && (
+                  <p className="mt-1 text-xs text-red-600">
+                    Phone is required.
                   </p>
                 )}
               </div>
@@ -518,6 +589,11 @@ export default function CreatePatientAccountModal({
                   }
                   required
                 />
+                {showValidationState && missingRequired.dateOfBirth && (
+                  <p className="mt-1 text-xs text-red-600">
+                    Date of birth is required.
+                  </p>
+                )}
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
@@ -691,7 +767,7 @@ export default function CreatePatientAccountModal({
                     onChange={(event) =>
                       updateMedicalField("bloodType", event.target.value)
                     }
-                    className={medicalInputClassName}
+                    className={`${medicalInputClassName} ${medicalFieldErrors.bloodType ? "!border-red-500 focus:!border-red-500" : ""}`}
                   >
                     <option value="">Select blood type</option>
                     {BLOOD_TYPE_OPTIONS.map((option) => (
@@ -700,6 +776,11 @@ export default function CreatePatientAccountModal({
                       </option>
                     ))}
                   </select>
+                  {medicalFieldErrors.bloodType && (
+                    <p className="mt-1 text-xs text-red-600">
+                      {medicalFieldErrors.bloodType}
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -710,7 +791,7 @@ export default function CreatePatientAccountModal({
                     onChange={(event) =>
                       updateMedicalField("smokingStatus", event.target.value)
                     }
-                    className={medicalInputClassName}
+                    className={`${medicalInputClassName} ${medicalFieldErrors.smokingStatus ? "!border-red-500 focus:!border-red-500" : ""}`}
                   >
                     <option value="">Select smoking status</option>
                     {SMOKING_STATUS_OPTIONS.map((option) => (
@@ -719,6 +800,11 @@ export default function CreatePatientAccountModal({
                       </option>
                     ))}
                   </select>
+                  {medicalFieldErrors.smokingStatus && (
+                    <p className="mt-1 text-xs text-red-600">
+                      {medicalFieldErrors.smokingStatus}
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -729,7 +815,7 @@ export default function CreatePatientAccountModal({
                     onChange={(event) =>
                       updateMedicalField("alcoholUse", event.target.value)
                     }
-                    className={medicalInputClassName}
+                    className={`${medicalInputClassName} ${medicalFieldErrors.alcoholUse ? "!border-red-500 focus:!border-red-500" : ""}`}
                   >
                     <option value="">Select alcohol use</option>
                     {ALCOHOL_USE_OPTIONS.map((option) => (
@@ -738,6 +824,11 @@ export default function CreatePatientAccountModal({
                       </option>
                     ))}
                   </select>
+                  {medicalFieldErrors.alcoholUse && (
+                    <p className="mt-1 text-xs text-red-600">
+                      {medicalFieldErrors.alcoholUse}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -776,7 +867,11 @@ export default function CreatePatientAccountModal({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {(
                   [
-                    ["allergyNotes", "Allergies", "List known allergies"],
+                    [
+                      "allergyNotes",
+                      "Allergies",
+                      "List known allergies (separate with commas)",
+                    ],
                     [
                       "currentMedications",
                       "Current Medications",
@@ -809,6 +904,12 @@ export default function CreatePatientAccountModal({
                       placeholder={placeholder}
                       className={medicalInputClassName}
                     />
+                    {field === "allergyNotes" && (
+                      <p className="mt-1 text-xs text-slate-500">
+                        Separate multiple allergies with commas (example:
+                        Penicillin, Latex, Dust).
+                      </p>
+                    )}
                   </div>
                 ))}
               </div>

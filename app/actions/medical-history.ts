@@ -7,7 +7,6 @@ interface MedicalHistoryInput {
   patient_id: string;
   blood_type: string;
   allergies: string[];
-  allergy_notes: string | null;
   current_medications: string | null;
   past_illnesses: string | null;
   previous_surgeries: string | null;
@@ -48,14 +47,13 @@ export async function saveMedicalHistory(input: MedicalHistoryInput) {
       const { error: updateErr } = await supabase
         .from("medical_history")
         .update({
-          blood_type: input.blood_type || null,
+          blood_type: input.blood_type || "unknown",
           allergies: input.allergies,
-          allergy_notes: input.allergy_notes?.trim() || null,
           current_medications: input.current_medications?.trim() || null,
           past_illnesses: input.past_illnesses?.trim() || null,
           previous_surgeries: input.previous_surgeries?.trim() || null,
-          smoking_status: input.smoking_status,
-          alcohol_use: input.alcohol_use,
+          smoking_status: input.smoking_status || "non_smoker",
+          alcohol_use: input.alcohol_use || "none",
           is_pregnant: input.is_pregnant,
           has_diabetes: input.has_diabetes,
           has_hypertension: input.has_hypertension,
@@ -77,14 +75,13 @@ export async function saveMedicalHistory(input: MedicalHistoryInput) {
         .insert([
           {
             patient_id: input.patient_id,
-            blood_type: input.blood_type || null,
+            blood_type: input.blood_type || "unknown",
             allergies: input.allergies,
-            allergy_notes: input.allergy_notes?.trim() || null,
             current_medications: input.current_medications?.trim() || null,
             past_illnesses: input.past_illnesses?.trim() || null,
             previous_surgeries: input.previous_surgeries?.trim() || null,
-            smoking_status: input.smoking_status,
-            alcohol_use: input.alcohol_use,
+            smoking_status: input.smoking_status || "non_smoker",
+            alcohol_use: input.alcohol_use || "none",
             is_pregnant: input.is_pregnant,
             has_diabetes: input.has_diabetes,
             has_hypertension: input.has_hypertension,
@@ -108,7 +105,8 @@ export async function saveMedicalHistory(input: MedicalHistoryInput) {
 
     return { success: true };
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Failed to save medical history";
+    const message =
+      err instanceof Error ? err.message : "Failed to save medical history";
     return { error: message };
   }
 }
@@ -129,7 +127,8 @@ export async function getMedicalHistory(patientId: string) {
 
     return { history, error: null };
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Failed to fetch medical history";
+    const message =
+      err instanceof Error ? err.message : "Failed to fetch medical history";
     return { history: null, error: message };
   }
 }
