@@ -61,6 +61,8 @@ type ProfileTabsProps = {
     medication: string;
     dosage: string;
     frequency: string;
+    duration?: string;
+    quantity?: string;
     instructions: string;
     notes: string;
     status: string;
@@ -391,7 +393,11 @@ export default function ProfileTabs({
         ) : activeTab === "prescriptions" ? (
           <PrescriptionsTab
             patientId={medicalPatientId}
-            prescriptions={prescriptions}
+            prescriptions={prescriptions.map((item) => ({
+              ...item,
+              duration: item.duration || "-",
+              quantity: item.quantity || "-",
+            }))}
           />
         ) : activeTab === "oral-chart" ? (
           <OralChartTab

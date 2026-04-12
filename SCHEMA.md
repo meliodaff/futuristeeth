@@ -110,7 +110,8 @@
   - PK: `perio_id` (uuid)
   - Display ID: `PERIO-001`, `PERIO-002`, etc.
   - FK: tooth_record_id, appointment_id, recorded_by (doctor)
-  - Fields: pocket_depth_mm[], bleeding_points[], recession_mm[], furcation_grade
+  - Fields: pocket_depth_mm (numeric[]), bleeding_points (boolean[]), recession_mm (numeric[]), furcation_grade (0-3), recorded_at, updated_at
+  - Notes: one record stores a periodontal reading set per tooth record and supports optional appointment linkage
 
 - **tooth_xrays** — X-ray images and metadata
   - PK: `xray_id` (uuid)
@@ -360,7 +361,7 @@ Each table uses a descriptive PK name:
 
 ---
 
-**Last Updated:** April 10, 2026
+**Last Updated:** April 12, 2026
 **Changes from v1.2:** Added `oral_chart_findings` and `oral_chart_history` tables for enhanced clinical tracking
 **Changes from v2.0:** Added `display_id` column to all tables with sequential auto-increment via sequences
 **Changes from v2.1:** Added 8 inventory management tables (categories, items, locations, stock, suppliers, transactions, purchase orders, purchase order items)
@@ -368,3 +369,4 @@ Each table uses a descriptive PK name:
 **Changes from v2.3:** Added inventory item approval workflow documentation (`approval_status`, `approved_by`, `approved_at`, `approval_notes`, submitter metadata) and documented `partially_received` purchase-order status
 **Changes from v2.4:** Added supplier approval workflow documentation (`approval_status`, `approved_by`, `approved_at`, `approval_notes`, submitter metadata)
 **Changes from v2.5:** Added purchase-order approval workflow documentation and enum (`inventory_purchase_order_approval_status`)
+**Changes from v2.6:** Added implemented `perio_records` table details (field types, furcation range note, timestamps, and usage notes)

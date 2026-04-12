@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase/client";
 import toast from "react-hot-toast";
 
@@ -92,6 +92,23 @@ type HistoryRow = {
   previous_data?: unknown;
   next_data?: unknown;
   changed_at?: string | null;
+};
+
+type PerioRecord = {
+  perio_id?: string | null;
+  display_id?: string | null;
+  tooth_record_id?: string | null;
+  appointment_id?: string | null;
+  recorded_by?: string | null;
+  pocket_depth_mm?: number[] | null;
+  bleeding_points?: boolean[] | null;
+  recession_mm?: number[] | null;
+  furcation_grade?: number | null;
+  recorded_at?: string | null;
+  tooth_records?: {
+    tooth_code?: number | null;
+    patient_id?: string | null;
+  } | null;
 };
 
 type SaveToothApiResponse = {
@@ -233,6 +250,21 @@ const parseNullableNumber = (value: string) => {
   const num = Number(value);
   return Number.isFinite(num) ? num : null;
 };
+
+const parseNumberArrayText = (value: string) =>
+  value
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .map((item) => Number(item))
+    .filter((num) => Number.isFinite(num));
+
+const parseBooleanArrayText = (value: string) =>
+  value
+    .split(",")
+    .map((item) => item.trim().toLowerCase())
+    .filter(Boolean)
+    .map((item) => ["1", "true", "yes", "y", "t"].includes(item));
 
 const toNullableText = (value: string) => {
   const text = value.trim();
@@ -428,6 +460,24 @@ export default function OralChartTab({
   const [historyRows, setHistoryRows] = useState<HistoryRow[]>([]);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
+  const [perioRows, setPerioRows] = useState<PerioRecord[]>([]);
+  const [isLoadingPerio, setIsLoadingPerio] = useState(false);
+  const [perioError, setPerioError] = useState<string | null>(null);
+  const [isPerioModalOpen, setIsPerioModalOpen] = useState(false);
+  const [isSavingPerio, setIsSavingPerio] = useState(false);
+  const [perioForm, setPerioForm] = useState({
+    toothRecordId: "",
+    pocketDepthMmText: "",
+    bleedingPointsText: "",
+    recessionMmText: "",
+    furcationGrade: "",
+  });
+  const [perioFieldErrors, setPerioFieldErrors] = useState({
+    toothRecordId: false,
+    pocketDepthMmText: false,
+    bleedingPointsText: false,
+    recessionMmText: false,
+  });
 
   const [chartForm, setChartForm] = useState({
     examDate: oralChart?.examDate || "",
@@ -589,6 +639,144 @@ export default function OralChartTab({
     });
 
     setIsToothModalOpen(true);
+  };
+
+  const loadPerioRecords = useCallback(async () => {
+    if (!patientId) {
+      setPerioRows([]);
+      return;
+    }
+
+    setIsLoadingPerio(true);
+    setPerioError(null);
+
+    try {
+      const response = await fetch(
+        `/api/perio-records?patientId=${encodeURIComponent(patientId)}`,
+      );
+      const result = (await response.json()) as {
+        success?: boolean;
+        data?: PerioRecord[];
+        error?: string;
+      };
+
+      if (!response.ok || !result.success) {
+        setPerioError(result.error || "Failed to load perio records.");
+        setPerioRows([]);
+        return;
+      }
+
+      setPerioRows(result.data || []);
+    } catch {
+      setPerioError("Network error while loading perio records.");
+      setPerioRows([]);
+    } finally {
+      setIsLoadingPerio(false);
+    }
+  }, [patientId]);
+
+  useEffect(() => {
+    void loadPerioRecords();
+  }, [loadPerioRecords]);
+
+  const openPerioModal = () => {
+    setPerioForm({
+      toothRecordId: "",
+      pocketDepthMmText: "",
+      bleedingPointsText: "",
+      recessionMmText: "",
+      furcationGrade: "",
+    });
+    setPerioFieldErrors({
+      toothRecordId: false,
+      pocketDepthMmText: false,
+      bleedingPointsText: false,
+      recessionMmText: false,
+    });
+    setIsPerioModalOpen(true);
+  };
+
+  const handlePerioFormChange = (
+    field: keyof typeof perioForm,
+    value: string,
+  ) => {
+    setPerioForm((prev) => ({ ...prev, [field]: value }));
+
+    if (
+      (field === "toothRecordId" ||
+        field === "pocketDepthMmText" ||
+        field === "bleedingPointsText" ||
+        field === "recessionMmText") &&
+      perioFieldErrors[field]
+    ) {
+      setPerioFieldErrors((prev) => ({ ...prev, [field]: false }));
+    }
+  };
+
+  const savePerioRecord = async () => {
+    const nextFieldErrors = {
+      toothRecordId: !perioForm.toothRecordId.trim(),
+      pocketDepthMmText: !perioForm.pocketDepthMmText.trim(),
+      bleedingPointsText: !perioForm.bleedingPointsText.trim(),
+      recessionMmText: !perioForm.recessionMmText.trim(),
+    };
+
+    if (
+      nextFieldErrors.toothRecordId ||
+      nextFieldErrors.pocketDepthMmText ||
+      nextFieldErrors.bleedingPointsText ||
+      nextFieldErrors.recessionMmText
+    ) {
+      setPerioFieldErrors(nextFieldErrors);
+      toast.error(
+        "Tooth record, pocket depth, bleeding points, and recession are required.",
+      );
+      return;
+    }
+
+    setPerioFieldErrors({
+      toothRecordId: false,
+      pocketDepthMmText: false,
+      bleedingPointsText: false,
+      recessionMmText: false,
+    });
+
+    setIsSavingPerio(true);
+
+    try {
+      const response = await fetch("/api/perio-records", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          toothRecordId: perioForm.toothRecordId,
+          pocketDepthMm: parseNumberArrayText(perioForm.pocketDepthMmText),
+          bleedingPoints: parseBooleanArrayText(perioForm.bleedingPointsText),
+          recessionMm: parseNumberArrayText(perioForm.recessionMmText),
+          furcationGrade: perioForm.furcationGrade.trim()
+            ? Number(perioForm.furcationGrade)
+            : null,
+        }),
+      });
+
+      const result = (await response.json()) as {
+        success?: boolean;
+        error?: string;
+      };
+
+      if (!response.ok || !result.success) {
+        toast.error(result.error || "Failed to save perio record.");
+        setIsSavingPerio(false);
+        return;
+      }
+
+      toast.success("Perio record saved.");
+      setIsPerioModalOpen(false);
+      await loadPerioRecords();
+    } catch {
+      toast.error("Network error while saving perio record.");
+    } finally {
+      setIsSavingPerio(false);
+    }
   };
 
   const ensureChart = async () => {
@@ -940,10 +1128,9 @@ export default function OralChartTab({
       }
 
       setIsChartModalOpen(false);
-      const successMessage =
-        historyResult.ok
-          ? "Oral chart details saved."
-          : `Oral chart details saved. History log failed: ${historyResult.errorMessage || "Unknown error"}`;
+      const successMessage = historyResult.ok
+        ? "Oral chart details saved."
+        : `Oral chart details saved. History log failed: ${historyResult.errorMessage || "Unknown error"}`;
       toast.success(successMessage);
     } catch (error) {
       toast.error(
@@ -1029,7 +1216,9 @@ export default function OralChartTab({
         }),
       });
 
-      const result = (await response.json().catch(() => ({}))) as SaveToothApiResponse;
+      const result = (await response
+        .json()
+        .catch(() => ({}))) as SaveToothApiResponse;
       if (!response.ok || !result.data) {
         throw new Error(result.error || "Failed to save tooth.");
       }
@@ -1083,10 +1272,9 @@ export default function OralChartTab({
       }
 
       setIsToothModalOpen(false);
-      const successMessage =
-        historyResult.ok
-          ? `Tooth ${toothCode} saved.`
-          : `Tooth ${toothCode} saved. History log failed: ${historyResult.errorMessage || "Unknown error"}.`;
+      const successMessage = historyResult.ok
+        ? `Tooth ${toothCode} saved.`
+        : `Tooth ${toothCode} saved. History log failed: ${historyResult.errorMessage || "Unknown error"}.`;
       toast.success(successMessage);
     } catch (error) {
       toast.error(
@@ -1235,6 +1423,103 @@ export default function OralChartTab({
                 ) : null}
               </button>
             ))}
+          </div>
+        )}
+      </div>
+
+      <div className="rounded-lg border border-slate-200 bg-white p-4">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold">
+            Perio Records
+          </p>
+          <button
+            type="button"
+            onClick={openPerioModal}
+            className="rounded-md border border-slate-300 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Add Perio Record
+          </button>
+        </div>
+
+        {isLoadingPerio ? (
+          <p className="mt-2 text-sm text-slate-600">
+            Loading perio records...
+          </p>
+        ) : perioError ? (
+          <p className="mt-2 text-sm text-amber-700">{perioError}</p>
+        ) : perioRows.length === 0 ? (
+          <p className="mt-2 text-sm text-slate-600">No perio records yet.</p>
+        ) : (
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full min-w-[760px]">
+              <thead className="border-b border-slate-200 bg-slate-50">
+                <tr>
+                  <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    ID
+                  </th>
+                  <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Tooth
+                  </th>
+                  <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Pocket Depth (mm)
+                  </th>
+                  <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Bleeding Points
+                  </th>
+                  <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Recession (mm)
+                  </th>
+                  <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Furcation
+                  </th>
+                  <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Recorded
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {perioRows.map((row) => (
+                  <tr
+                    key={String(
+                      row.perio_id || row.display_id || Math.random(),
+                    )}
+                    className="border-b border-slate-100"
+                  >
+                    <td className="px-3 py-2 text-sm text-slate-800">
+                      {row.display_id || row.perio_id || "-"}
+                    </td>
+                    <td className="px-3 py-2 text-sm text-slate-800">
+                      {typeof row.tooth_records?.tooth_code === "number"
+                        ? row.tooth_records.tooth_code
+                        : "-"}
+                    </td>
+                    <td className="px-3 py-2 text-sm text-slate-700">
+                      {Array.isArray(row.pocket_depth_mm)
+                        ? row.pocket_depth_mm.join(", ")
+                        : "-"}
+                    </td>
+                    <td className="px-3 py-2 text-sm text-slate-700">
+                      {Array.isArray(row.bleeding_points)
+                        ? row.bleeding_points
+                            .map((value) => (value ? "1" : "0"))
+                            .join(", ")
+                        : "-"}
+                    </td>
+                    <td className="px-3 py-2 text-sm text-slate-700">
+                      {Array.isArray(row.recession_mm)
+                        ? row.recession_mm.join(", ")
+                        : "-"}
+                    </td>
+                    <td className="px-3 py-2 text-sm text-slate-700">
+                      {row.furcation_grade ?? "-"}
+                    </td>
+                    <td className="px-3 py-2 text-sm text-slate-700">
+                      {formatDateTime(row.recorded_at || "")}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
       </div>
@@ -1896,6 +2181,142 @@ export default function OralChartTab({
                 disabled={isSavingTooth || !isToothFormChanged}
               >
                 {isSavingTooth ? "Saving..." : "Save Tooth"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {isPerioModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+          <div className="w-full max-w-3xl rounded-xl border border-slate-200 bg-white shadow-xl">
+            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3">
+              <h3 className="text-lg font-semibold text-slate-900">
+                Add Perio Record
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsPerioModalOpen(false)}
+                className="text-slate-500 hover:text-slate-700"
+              >
+                Close
+              </button>
+            </div>
+
+            <div className="space-y-4 p-5">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label className="text-sm text-slate-700">
+                  Tooth Record *
+                  <select
+                    value={perioForm.toothRecordId}
+                    onChange={(e) =>
+                      handlePerioFormChange("toothRecordId", e.target.value)
+                    }
+                    className={`mt-1 w-full rounded-md border px-3 py-2 text-sm ${
+                      perioFieldErrors.toothRecordId
+                        ? "border-red-400"
+                        : "border-slate-300"
+                    }`}
+                  >
+                    <option value="">Select tooth</option>
+                    {sortedTeeth
+                      .filter((item) => item.toothRecordId)
+                      .map((item) => (
+                        <option
+                          key={item.toothRecordId}
+                          value={item.toothRecordId}
+                        >
+                          Tooth {item.toothCode || "-"}
+                          {item.toothName ? ` - ${item.toothName}` : ""}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+
+                <label className="text-sm text-slate-700 sm:col-span-2">
+                  Pocket Depth (mm) comma-separated (e.g. 3,2,4)
+                  <input
+                    placeholder="e.g. 3,2,4"
+                    value={perioForm.pocketDepthMmText}
+                    onChange={(e) =>
+                      handlePerioFormChange("pocketDepthMmText", e.target.value)
+                    }
+                    className={`mt-1 w-full rounded-md border px-3 py-2 text-sm ${
+                      perioFieldErrors.pocketDepthMmText
+                        ? "border-red-400"
+                        : "border-slate-300"
+                    }`}
+                  />
+                </label>
+
+                <label className="text-sm text-slate-700 sm:col-span-2">
+                  Bleeding Points comma-separated (1/0 or true/false)
+                  <input
+                    placeholder="e.g. 1,0,1 or true,false,true"
+                    value={perioForm.bleedingPointsText}
+                    onChange={(e) =>
+                      handlePerioFormChange(
+                        "bleedingPointsText",
+                        e.target.value,
+                      )
+                    }
+                    className={`mt-1 w-full rounded-md border px-3 py-2 text-sm ${
+                      perioFieldErrors.bleedingPointsText
+                        ? "border-red-400"
+                        : "border-slate-300"
+                    }`}
+                  />
+                </label>
+
+                <label className="text-sm text-slate-700 sm:col-span-2">
+                  Recession (mm) comma-separated
+                  <input
+                    placeholder="e.g. 0,1,0"
+                    value={perioForm.recessionMmText}
+                    onChange={(e) =>
+                      handlePerioFormChange("recessionMmText", e.target.value)
+                    }
+                    className={`mt-1 w-full rounded-md border px-3 py-2 text-sm ${
+                      perioFieldErrors.recessionMmText
+                        ? "border-red-400"
+                        : "border-slate-300"
+                    }`}
+                  />
+                </label>
+
+                <label className="text-sm text-slate-700">
+                  Furcation Grade (0-3)
+                  <input
+                    type="number"
+                    min="0"
+                    max="3"
+                    placeholder="Optional"
+                    value={perioForm.furcationGrade}
+                    onChange={(e) =>
+                      handlePerioFormChange("furcationGrade", e.target.value)
+                    }
+                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 border-t border-slate-200 px-5 py-3">
+              <button
+                type="button"
+                onClick={() => setIsPerioModalOpen(false)}
+                className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700"
+                disabled={isSavingPerio}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={savePerioRecord}
+                className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-60"
+                disabled={isSavingPerio}
+              >
+                {isSavingPerio ? "Saving..." : "Save Perio Record"}
               </button>
             </div>
           </div>

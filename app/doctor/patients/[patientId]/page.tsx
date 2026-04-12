@@ -93,6 +93,8 @@ type PrescriptionRecord = {
   dosage?: string | null;
   dose?: string | null;
   frequency?: string | null;
+  duration?: string | null;
+  quantity?: number | string | null;
   instructions?: string | null;
   notes?: string | null;
   status?: string | null;
@@ -872,6 +874,11 @@ export default async function PatientProfileDetailsPage({
       normalizeMedicalValue(row.dose) ||
       "-",
     frequency: normalizeMedicalValue(row.frequency) || "-",
+    duration: normalizeMedicalValue(row.duration) || "-",
+    quantity:
+      row.quantity === null || row.quantity === undefined
+        ? "-"
+        : String(row.quantity),
     instructions: normalizeMedicalValue(row.instructions) || "-",
     notes: normalizeMedicalValue(row.notes) || "-",
     status: prettifyEnumLabel(normalizeMedicalValue(row.status)),

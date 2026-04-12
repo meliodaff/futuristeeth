@@ -1,13 +1,16 @@
 "use client";
 
+import { FaSort } from "react-icons/fa";
 import { useMemo, useState } from "react";
-import { supabase } from "@/lib/supabase/client";
+import toast from "react-hot-toast";
 
 type PrescriptionItem = {
   prescriptionId: string;
   medication: string;
   dosage: string;
   frequency: string;
+  duration: string;
+  quantity: string;
   instructions: string;
   notes: string;
   status: string;
@@ -20,26 +23,41 @@ type PrescriptionsTabProps = {
 };
 
 type PrescriptionStatusFilter = "all" | "active" | "completed" | "cancelled";
+type SortDirection = "asc" | "desc";
+type SortKey =
+  | "prescribedDate"
+  | "medication"
+  | "dosage"
+  | "frequency"
+  | "duration"
+  | "quantity"
+  | "status"
+  | "instructions"
+  | "notes";
 
 type PrescriptionFormState = {
   medication: string;
   dosage: string;
   frequency: string;
+  duration: string;
+  quantity: string;
   instructions: string;
   notes: string;
   status: string;
-  prescribedAt: string;
 };
 
 const BLANK_FORM: PrescriptionFormState = {
   medication: "",
   dosage: "",
   frequency: "",
+  duration: "",
+  quantity: "",
   instructions: "",
   notes: "",
   status: "active",
-  prescribedAt: new Date().toISOString().slice(0, 10),
 };
+
+const ROWS_PER_PAGE = 8;
 
 const formatDate = (value: string) => {
   if (!value) return "-";
@@ -79,9 +97,27 @@ export default function PrescriptionsTab({
     useState<PrescriptionStatusFilter>("all");
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [form, setForm] = useState<PrescriptionFormState>(BLANK_FORM);
+  const [fieldErrors, setFieldErrors] = useState<{
+    medication: boolean;
+    dosage: boolean;
+    frequency: boolean;
+    duration: boolean;
+    quantity: boolean;
+    instructions: boolean;
+  }>({
+    medication: false,
+    dosage: false,
+    frequency: false,
+    duration: false,
+    quantity: false,
+    instructions: false,
+  });
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
+  const [sortKey, setSortKey] = useState<SortKey>("prescribedDate");
+  const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
+  const [currentPage, setCurrentPage] = useState(1);
 
   const total = localPrescriptions.length;
   const active = localPrescriptions.filter((item) =>
@@ -106,6 +142,8 @@ export default function PrescriptionsTab({
               item.medication,
               item.dosage,
               item.frequency,
+              item.duration,
+              item.quantity,
               item.instructions,
               item.notes,
             ]
@@ -117,15 +155,91 @@ export default function PrescriptionsTab({
     });
   }, [localPrescriptions, searchTerm, statusFilter]);
 
+  const sortedPrescriptions = useMemo(() => {
+    const next = [...filteredPrescriptions];
+
+    next.sort((a, b) => {
+      const normalize = (value: string) => value.trim().toLowerCase();
+
+      if (sortKey === "prescribedDate") {
+        const dateA = new Date(a.prescribedDate).getTime();
+        const dateB = new Date(b.prescribedDate).getTime();
+        const safeA = Number.isNaN(dateA) ? 0 : dateA;
+        const safeB = Number.isNaN(dateB) ? 0 : dateB;
+        return sortDirection === "asc" ? safeA - safeB : safeB - safeA;
+      }
+
+      if (sortKey === "quantity") {
+        const qtyA = Number(a.quantity);
+        const qtyB = Number(b.quantity);
+        const safeA = Number.isNaN(qtyA) ? 0 : qtyA;
+        const safeB = Number.isNaN(qtyB) ? 0 : qtyB;
+        return sortDirection === "asc" ? safeA - safeB : safeB - safeA;
+      }
+
+      const valueA = normalize(a[sortKey]);
+      const valueB = normalize(b[sortKey]);
+      if (valueA === valueB) return 0;
+      const compare = valueA > valueB ? 1 : -1;
+      return sortDirection === "asc" ? compare : -compare;
+    });
+
+    return next;
+  }, [filteredPrescriptions, sortDirection, sortKey]);
+
+  const totalPages = Math.max(
+    1,
+    Math.ceil(sortedPrescriptions.length / ROWS_PER_PAGE),
+  );
+
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+  const safeStartIndex = (safeCurrentPage - 1) * ROWS_PER_PAGE;
+  const safeEndIndex = safeStartIndex + ROWS_PER_PAGE;
+
+  const paginatedPrescriptions = useMemo(() => {
+    const start = (safeCurrentPage - 1) * ROWS_PER_PAGE;
+    return sortedPrescriptions.slice(start, start + ROWS_PER_PAGE);
+  }, [safeCurrentPage, sortedPrescriptions]);
+
+  const handleSort = (column: SortKey) => {
+    if (sortKey === column) {
+      setSortDirection((prev) => (prev === "asc" ? "desc" : "asc"));
+      return;
+    }
+
+    setSortKey(column);
+    setSortDirection("asc");
+  };
+
   const handleFormChange = (
     field: keyof PrescriptionFormState,
     value: string,
   ) => {
     setForm((prev) => ({ ...prev, [field]: value }));
+
+    if (
+      (field === "medication" ||
+        field === "dosage" ||
+        field === "frequency" ||
+        field === "duration" ||
+        field === "quantity" ||
+        field === "instructions") &&
+      fieldErrors[field]
+    ) {
+      setFieldErrors((prev) => ({ ...prev, [field]: false }));
+    }
   };
 
   const openAddModal = () => {
     setForm(BLANK_FORM);
+    setFieldErrors({
+      medication: false,
+      dosage: false,
+      frequency: false,
+      duration: false,
+      quantity: false,
+      instructions: false,
+    });
     setSaveError(null);
     setSaveSuccess(null);
     setIsAddOpen(true);
@@ -138,90 +252,134 @@ export default function PrescriptionsTab({
 
   const savePrescription = async () => {
     if (!patientId) {
-      setSaveError("Missing patient ID. Unable to save prescription.");
+      const message = "Missing patient ID. Unable to save prescription.";
+      setSaveError(message);
+      toast.error(message);
       return;
     }
 
-    if (!form.medication.trim()) {
-      setSaveError("Medication is required.");
+    const nextFieldErrors = {
+      medication: !form.medication.trim(),
+      dosage: !form.dosage.trim(),
+      frequency: !form.frequency.trim(),
+      duration: !form.duration.trim(),
+      quantity: !form.quantity.trim(),
+      instructions: !form.instructions.trim(),
+    };
+
+    if (
+      nextFieldErrors.medication ||
+      nextFieldErrors.dosage ||
+      nextFieldErrors.frequency ||
+      nextFieldErrors.duration ||
+      nextFieldErrors.quantity ||
+      nextFieldErrors.instructions
+    ) {
+      const message =
+        "Medication, dosage, frequency, duration, quantity, and instructions are required.";
+      setFieldErrors(nextFieldErrors);
+      setSaveError(message);
+      toast.error(message);
       return;
     }
+
+    setFieldErrors({
+      medication: false,
+      dosage: false,
+      frequency: false,
+      duration: false,
+      quantity: false,
+      instructions: false,
+    });
 
     setIsSaving(true);
     setSaveError(null);
     setSaveSuccess(null);
 
-    const prescribedAtIso = form.prescribedAt
-      ? new Date(`${form.prescribedAt}T00:00:00`).toISOString()
-      : new Date().toISOString();
-
-    const basePayload = {
-      patient_id: patientId,
-      frequency: form.frequency.trim() || null,
-      instructions: form.instructions.trim() || null,
-      notes: form.notes.trim() || null,
-      status: form.status.trim() || "active",
-      prescribed_at: prescribedAtIso,
-    };
-
-    let savedId = "";
-    let saveErrorText: string | null = null;
-
-    const primaryInsert = await supabase
-      .from("prescriptions")
-      .insert({
-        ...basePayload,
-        medication_name: form.medication.trim(),
-        dosage: form.dosage.trim() || null,
-      })
-      .select("prescription_id,id")
-      .maybeSingle();
-
-    if (primaryInsert.error?.code === "42703") {
-      const fallbackInsert = await supabase
-        .from("prescriptions")
-        .insert({
-          ...basePayload,
-          medicine: form.medication.trim(),
-          dose: form.dosage.trim() || null,
-        })
-        .select("prescription_id,id")
-        .maybeSingle();
-
-      if (fallbackInsert.error) {
-        saveErrorText = fallbackInsert.error.message;
-      } else {
-        savedId = String(
-          fallbackInsert.data?.prescription_id || fallbackInsert.data?.id || "",
-        );
-      }
-    } else if (primaryInsert.error) {
-      saveErrorText = primaryInsert.error.message;
-    } else {
-      savedId = String(
-        primaryInsert.data?.prescription_id || primaryInsert.data?.id || "",
-      );
-    }
-
-    if (saveErrorText) {
-      setSaveError(saveErrorText);
+    const quantityAsNumber = Number(form.quantity.trim());
+    if (!Number.isFinite(quantityAsNumber) || quantityAsNumber <= 0) {
+      const message = "Quantity must be a valid number greater than zero.";
+      setSaveError(message);
+      setFieldErrors((prev) => ({ ...prev, quantity: true }));
       setIsSaving(false);
+      toast.error(message);
       return;
     }
 
+    let response: Response;
+
+    try {
+      response = await fetch("/api/doctor/prescriptions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          patientId,
+          medicationName: form.medication.trim(),
+          dosage: form.dosage.trim(),
+          frequency: form.frequency.trim(),
+          duration: form.duration.trim(),
+          quantity: quantityAsNumber,
+          instructions: form.instructions.trim(),
+          notes: form.notes.trim() || null,
+          status: form.status.trim() || "active",
+        }),
+      });
+    } catch {
+      const message = "Network error while saving prescription.";
+      setSaveError(message);
+      setIsSaving(false);
+      toast.error(message);
+      return;
+    }
+
+    const payload = (await response.json()) as {
+      success?: boolean;
+      error?: string;
+      prescription?: {
+        prescriptionId: string;
+        medication: string;
+        dosage: string | null;
+        frequency: string | null;
+        duration: string | null;
+        quantity: number | null;
+        instructions: string | null;
+        status: string | null;
+        prescribedDate: string;
+      };
+    };
+
+    if (!response.ok || !payload.success || !payload.prescription) {
+      const message = payload.error || "Failed to add prescription.";
+      setSaveError(message);
+      setIsSaving(false);
+      toast.error(message);
+      return;
+    }
+
+    const savedPrescription = payload.prescription;
+
     const nextItem: PrescriptionItem = {
-      prescriptionId: savedId,
-      medication: form.medication.trim(),
-      dosage: form.dosage.trim() || "-",
-      frequency: form.frequency.trim() || "-",
-      instructions: form.instructions.trim() || "-",
+      prescriptionId: savedPrescription.prescriptionId,
+      medication: savedPrescription.medication,
+      dosage: savedPrescription.dosage || "-",
+      frequency: savedPrescription.frequency || "-",
+      duration: savedPrescription.duration || "-",
+      quantity:
+        savedPrescription.quantity === null
+          ? "-"
+          : String(savedPrescription.quantity),
+      instructions: savedPrescription.instructions || "-",
       notes: form.notes.trim() || "-",
-      status: form.status.trim() || "Active",
-      prescribedDate: prescribedAtIso,
+      status: savedPrescription.status || "Active",
+      prescribedDate: savedPrescription.prescribedDate,
     };
 
     setLocalPrescriptions((prev) => [nextItem, ...prev]);
+    setCurrentPage(1);
     setSaveSuccess("Prescription added.");
+    toast.success("Prescription added.");
     setIsSaving(false);
 
     window.setTimeout(() => {
@@ -269,9 +427,12 @@ export default function PrescriptionsTab({
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <input
           type="text"
-          placeholder="Search medication, dosage, frequency, notes"
+          placeholder="Search medication, dosage, frequency, duration, quantity, notes"
           value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
+          onChange={(e) => {
+            setSearchTerm(e.target.value);
+            setCurrentPage(1);
+          }}
           className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-500 focus:outline-none"
         />
         <div className="flex gap-2 overflow-x-auto">
@@ -288,7 +449,10 @@ export default function PrescriptionsTab({
               <button
                 key={item.key}
                 type="button"
-                onClick={() => setStatusFilter(item.key)}
+                onClick={() => {
+                  setStatusFilter(item.key);
+                  setCurrentPage(1);
+                }}
                 className={`whitespace-nowrap rounded-md border px-3 py-2 text-sm transition-colors ${
                   isActive
                     ? "border-slate-900 bg-slate-900 text-white"
@@ -308,40 +472,127 @@ export default function PrescriptionsTab({
             <thead className="bg-slate-50 border-b border-slate-200">
               <tr>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Date
+                  <button
+                    type="button"
+                    onClick={() => handleSort("prescribedDate")}
+                    className="inline-flex items-center gap-1 hover:text-slate-700"
+                  >
+                    Date
+                    <FaSort
+                      className={`h-3 w-3 ${sortKey === "prescribedDate" ? "text-slate-700" : "text-slate-400"}`}
+                    />
+                  </button>
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Medication
+                  <button
+                    type="button"
+                    onClick={() => handleSort("medication")}
+                    className="inline-flex items-center gap-1 hover:text-slate-700"
+                  >
+                    Medication
+                    <FaSort
+                      className={`h-3 w-3 ${sortKey === "medication" ? "text-slate-700" : "text-slate-400"}`}
+                    />
+                  </button>
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Dosage
+                  <button
+                    type="button"
+                    onClick={() => handleSort("dosage")}
+                    className="inline-flex items-center gap-1 hover:text-slate-700"
+                  >
+                    Dosage
+                    <FaSort
+                      className={`h-3 w-3 ${sortKey === "dosage" ? "text-slate-700" : "text-slate-400"}`}
+                    />
+                  </button>
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Frequency
+                  <button
+                    type="button"
+                    onClick={() => handleSort("frequency")}
+                    className="inline-flex items-center gap-1 hover:text-slate-700"
+                  >
+                    Frequency
+                    <FaSort
+                      className={`h-3 w-3 ${sortKey === "frequency" ? "text-slate-700" : "text-slate-400"}`}
+                    />
+                  </button>
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Status
+                  <button
+                    type="button"
+                    onClick={() => handleSort("duration")}
+                    className="inline-flex items-center gap-1 hover:text-slate-700"
+                  >
+                    Duration
+                    <FaSort
+                      className={`h-3 w-3 ${sortKey === "duration" ? "text-slate-700" : "text-slate-400"}`}
+                    />
+                  </button>
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Instructions
+                  <button
+                    type="button"
+                    onClick={() => handleSort("quantity")}
+                    className="inline-flex items-center gap-1 hover:text-slate-700"
+                  >
+                    Quantity
+                    <FaSort
+                      className={`h-3 w-3 ${sortKey === "quantity" ? "text-slate-700" : "text-slate-400"}`}
+                    />
+                  </button>
                 </th>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Notes
+                  <button
+                    type="button"
+                    onClick={() => handleSort("status")}
+                    className="inline-flex items-center gap-1 hover:text-slate-700"
+                  >
+                    Status
+                    <FaSort
+                      className={`h-3 w-3 ${sortKey === "status" ? "text-slate-700" : "text-slate-400"}`}
+                    />
+                  </button>
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  <button
+                    type="button"
+                    onClick={() => handleSort("instructions")}
+                    className="inline-flex items-center gap-1 hover:text-slate-700"
+                  >
+                    Instructions
+                    <FaSort
+                      className={`h-3 w-3 ${sortKey === "instructions" ? "text-slate-700" : "text-slate-400"}`}
+                    />
+                  </button>
+                </th>
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  <button
+                    type="button"
+                    onClick={() => handleSort("notes")}
+                    className="inline-flex items-center gap-1 hover:text-slate-700"
+                  >
+                    Notes
+                    <FaSort
+                      className={`h-3 w-3 ${sortKey === "notes" ? "text-slate-700" : "text-slate-400"}`}
+                    />
+                  </button>
                 </th>
               </tr>
             </thead>
             <tbody>
-              {filteredPrescriptions.length === 0 ? (
+              {paginatedPrescriptions.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={7}
+                    colSpan={9}
                     className="px-4 py-8 text-center text-sm text-slate-600"
                   >
                     No prescriptions match your current filter.
                   </td>
                 </tr>
               ) : (
-                filteredPrescriptions.map((item) => (
+                paginatedPrescriptions.map((item) => (
                   <tr
                     key={
                       item.prescriptionId ||
@@ -360,6 +611,12 @@ export default function PrescriptionsTab({
                     </td>
                     <td className="px-4 py-3 text-sm text-slate-800">
                       {item.frequency}
+                    </td>
+                    <td className="px-4 py-3 text-sm text-slate-800">
+                      {item.duration}
+                    </td>
+                    <td className="px-4 py-3 text-sm text-slate-800">
+                      {item.quantity}
                     </td>
                     <td className="px-4 py-3 text-sm">
                       <span
@@ -385,6 +642,53 @@ export default function PrescriptionsTab({
               )}
             </tbody>
           </table>
+        </div>
+
+        <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-4 py-3">
+          <div className="text-xs text-slate-600">
+            Showing {sortedPrescriptions.length === 0 ? 0 : safeStartIndex + 1}-
+            {Math.min(safeEndIndex, sortedPrescriptions.length)} of{" "}
+            {sortedPrescriptions.length}
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setCurrentPage(1)}
+              disabled={safeCurrentPage === 1}
+              className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              First
+            </button>
+            <button
+              type="button"
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              disabled={safeCurrentPage === 1}
+              className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Previous
+            </button>
+            <div className="flex items-center gap-1">
+              <span className="text-xs text-slate-600">
+                Page {safeCurrentPage} of {totalPages}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              disabled={safeCurrentPage === totalPages}
+              className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Next
+            </button>
+            <button
+              type="button"
+              onClick={() => setCurrentPage(totalPages)}
+              disabled={safeCurrentPage === totalPages}
+              className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Last
+            </button>
+          </div>
         </div>
       </div>
 
@@ -417,9 +721,18 @@ export default function PrescriptionsTab({
                     onChange={(e) =>
                       handleFormChange("medication", e.target.value)
                     }
-                    className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-500 focus:outline-none"
+                    className={`w-full rounded-md border bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none ${
+                      fieldErrors.medication
+                        ? "border-red-400 focus:border-red-500"
+                        : "border-slate-300 focus:border-slate-500"
+                    }`}
                     placeholder="Medication name"
                   />
+                  {fieldErrors.medication ? (
+                    <p className="mt-1 text-xs text-red-600">
+                      Medication is required.
+                    </p>
+                  ) : null}
                 </div>
 
                 <div>
@@ -430,9 +743,18 @@ export default function PrescriptionsTab({
                     type="text"
                     value={form.dosage}
                     onChange={(e) => handleFormChange("dosage", e.target.value)}
-                    className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-500 focus:outline-none"
+                    className={`w-full rounded-md border bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none ${
+                      fieldErrors.dosage
+                        ? "border-red-400 focus:border-red-500"
+                        : "border-slate-300 focus:border-slate-500"
+                    }`}
                     placeholder="e.g. 500mg"
                   />
+                  {fieldErrors.dosage ? (
+                    <p className="mt-1 text-xs text-red-600">
+                      Dosage is required.
+                    </p>
+                  ) : null}
                 </div>
 
                 <div>
@@ -445,9 +767,68 @@ export default function PrescriptionsTab({
                     onChange={(e) =>
                       handleFormChange("frequency", e.target.value)
                     }
-                    className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-500 focus:outline-none"
+                    className={`w-full rounded-md border bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none ${
+                      fieldErrors.frequency
+                        ? "border-red-400 focus:border-red-500"
+                        : "border-slate-300 focus:border-slate-500"
+                    }`}
                     placeholder="e.g. Twice daily"
                   />
+                  {fieldErrors.frequency ? (
+                    <p className="mt-1 text-xs text-red-600">
+                      Frequency is required.
+                    </p>
+                  ) : null}
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Duration
+                  </label>
+                  <input
+                    type="text"
+                    value={form.duration}
+                    onChange={(e) =>
+                      handleFormChange("duration", e.target.value)
+                    }
+                    className={`w-full rounded-md border bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none ${
+                      fieldErrors.duration
+                        ? "border-red-400 focus:border-red-500"
+                        : "border-slate-300 focus:border-slate-500"
+                    }`}
+                    placeholder="e.g. 7 days"
+                  />
+                  {fieldErrors.duration ? (
+                    <p className="mt-1 text-xs text-red-600">
+                      Duration is required.
+                    </p>
+                  ) : null}
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Quantity
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    step="1"
+                    value={form.quantity}
+                    onChange={(e) =>
+                      handleFormChange("quantity", e.target.value)
+                    }
+                    className={`w-full rounded-md border bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none ${
+                      fieldErrors.quantity
+                        ? "border-red-400 focus:border-red-500"
+                        : "border-slate-300 focus:border-slate-500"
+                    }`}
+                    placeholder="e.g. 14"
+                  />
+                  {fieldErrors.quantity ? (
+                    <p className="mt-1 text-xs text-red-600">
+                      Quantity is required.
+                    </p>
+                  ) : null}
                 </div>
 
                 <div>
@@ -467,20 +848,6 @@ export default function PrescriptionsTab({
 
                 <div className="sm:col-span-2">
                   <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    Prescribed Date
-                  </label>
-                  <input
-                    type="date"
-                    value={form.prescribedAt}
-                    onChange={(e) =>
-                      handleFormChange("prescribedAt", e.target.value)
-                    }
-                    className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-500 focus:outline-none"
-                  />
-                </div>
-
-                <div className="sm:col-span-2">
-                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
                     Instructions
                   </label>
                   <textarea
@@ -489,14 +856,23 @@ export default function PrescriptionsTab({
                     onChange={(e) =>
                       handleFormChange("instructions", e.target.value)
                     }
-                    className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-500 focus:outline-none"
+                    className={`w-full rounded-md border bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none ${
+                      fieldErrors.instructions
+                        ? "border-red-400 focus:border-red-500"
+                        : "border-slate-300 focus:border-slate-500"
+                    }`}
                     placeholder="How to take this medication"
                   />
+                  {fieldErrors.instructions ? (
+                    <p className="mt-1 text-xs text-red-600">
+                      Instructions are required.
+                    </p>
+                  ) : null}
                 </div>
 
                 <div className="sm:col-span-2">
                   <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    Notes
+                    Notes (optional)
                   </label>
                   <textarea
                     rows={3}

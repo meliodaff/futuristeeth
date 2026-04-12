@@ -1,0 +1,237 @@
+import { NextRequest, NextResponse } from "next/server";
+import bcrypt from "bcryptjs";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+
+type UpdateSettingsPayload = {
+  firstName?: string;
+  lastName?: string;
+  phone?: string;
+  currentPassword?: string;
+  newPassword?: string;
+};
+
+type UserSettingsRow = {
+  user_id: string;
+  role: "doctor" | "receptionist" | "patient";
+  password_hash: string | null;
+};
+
+export async function PATCH(request: NextRequest) {
+  try {
+    const supabase = await createServerSupabaseClient();
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError || !user) {
+      return NextResponse.json(
+        { success: false, error: "Unauthorized" },
+        { status: 401 },
+      );
+    }
+
+    const body = (await request.json()) as UpdateSettingsPayload;
+
+    const firstName =
+      typeof body.firstName === "string" ? body.firstName.trim() : undefined;
+    const lastName =
+      typeof body.lastName === "string" ? body.lastName.trim() : undefined;
+    const phone = typeof body.phone === "string" ? body.phone.trim() : undefined;
+    const currentPassword =
+      typeof body.currentPassword === "string"
+        ? body.currentPassword.trim()
+        : undefined;
+    const newPassword =
+      typeof body.newPassword === "string" ? body.newPassword.trim() : undefined;
+
+    const wantsProfileUpdate =
+      firstName !== undefined || lastName !== undefined || phone !== undefined;
+    const wantsPasswordUpdate =
+      currentPassword !== undefined || newPassword !== undefined;
+
+    if (!wantsProfileUpdate && !wantsPasswordUpdate) {
+      return NextResponse.json(
+        { success: false, error: "No valid update payload provided" },
+        { status: 400 },
+      );
+    }
+
+    const adminSupabase = createAdminSupabaseClient();
+    const { data: userRow, error: userRowError } = await adminSupabase
+      .from("users")
+      .select("user_id, role, password_hash")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (userRowError) {
+      return NextResponse.json(
+        { success: false, error: userRowError.message },
+        { status: 400 },
+      );
+    }
+
+    const currentUser = userRow as UserSettingsRow | null;
+    if (!currentUser || currentUser.role !== "doctor") {
+      return NextResponse.json(
+        { success: false, error: "Only doctor accounts can use this endpoint" },
+        { status: 403 },
+      );
+    }
+
+    if (wantsProfileUpdate) {
+      if (firstName !== undefined && !firstName) {
+        return NextResponse.json(
+          { success: false, error: "First name cannot be empty" },
+          { status: 400 },
+        );
+      }
+
+      if (lastName !== undefined && !lastName) {
+        return NextResponse.json(
+          { success: false, error: "Last name cannot be empty" },
+          { status: 400 },
+        );
+      }
+
+      if (phone !== undefined && !/^\d{11}$/.test(phone)) {
+        return NextResponse.json(
+          { success: false, error: "Phone must be exactly 11 digits" },
+          { status: 400 },
+        );
+      }
+
+      const profileUpdatePayload: Record<string, unknown> = {
+        updated_at: new Date().toISOString(),
+      };
+
+      if (firstName !== undefined) {
+        profileUpdatePayload.first_name = firstName;
+      }
+      if (lastName !== undefined) {
+        profileUpdatePayload.last_name = lastName;
+      }
+      if (phone !== undefined) {
+        profileUpdatePayload.phone = phone;
+      }
+
+      const { error: profileUpdateError } = await adminSupabase
+        .from("doctors")
+        .update(profileUpdatePayload)
+        .eq("user_id", user.id);
+
+      if (profileUpdateError) {
+        return NextResponse.json(
+          { success: false, error: profileUpdateError.message },
+          { status: 400 },
+        );
+      }
+    }
+
+    if (wantsPasswordUpdate) {
+      if (!currentPassword || !newPassword) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "currentPassword and newPassword are required",
+          },
+          { status: 400 },
+        );
+      }
+
+      if (newPassword.length < 8) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "New password must be at least 8 characters long",
+          },
+          { status: 400 },
+        );
+      }
+
+      if (newPassword === currentPassword) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "New password must be different from current password",
+          },
+          { status: 400 },
+        );
+      }
+
+      if (!currentUser.password_hash) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Password verification unavailable for this account",
+          },
+          { status: 400 },
+        );
+      }
+
+      const isPasswordMatch = await bcrypt.compare(
+        currentPassword,
+        currentUser.password_hash,
+      );
+
+      if (!isPasswordMatch) {
+        return NextResponse.json(
+          { success: false, error: "Current password is incorrect" },
+          { status: 400 },
+        );
+      }
+
+      const { error: authUpdateError } = await adminSupabase.auth.admin.updateUserById(
+        user.id,
+        {
+          password: newPassword,
+        },
+      );
+
+      if (authUpdateError) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: `Failed to update auth password: ${authUpdateError.message}`,
+          },
+          { status: 400 },
+        );
+      }
+
+      const { error: hashUpdateError } = await adminSupabase
+        .from("users")
+        .update({
+          password_hash: await bcrypt.hash(newPassword, 12),
+          updated_at: new Date().toISOString(),
+        })
+        .eq("user_id", user.id);
+
+      if (hashUpdateError) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: `Password updated in auth but failed to update users table hash: ${hashUpdateError.message}`,
+          },
+          { status: 400 },
+        );
+      }
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: "Settings updated successfully",
+    });
+  } catch (error) {
+    return NextResponse.json(
+      {
+        success: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : "Failed to update settings",
+      },
+      { status: 500 },
+    );
+  }
+}
