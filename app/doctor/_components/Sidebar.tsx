@@ -10,6 +10,7 @@ import {
   FaCashRegister,
   FaPrescription,
   FaFileInvoiceDollar,
+  FaClipboardList,
 } from "react-icons/fa";
 import { IoMdPeople } from "react-icons/io";
 import {
@@ -63,6 +64,11 @@ const sidebarItems = [
     href: "/doctor/users",
     icon: <IoPerson />,
   },
+  {
+    name: "Logs",
+    href: "/doctor/logs",
+    icon: <FaClipboardList />,
+  },
 ];
 
 export default function Sidebar({ isAdminDoctor }: { isAdminDoctor: boolean }) {
@@ -72,7 +78,7 @@ export default function Sidebar({ isAdminDoctor }: { isAdminDoctor: boolean }) {
   const { isMinimized, setIsMinimized } = useSidebar();
 
   const visibleSidebarItems = sidebarItems.filter(
-    (item) => item.name !== "Users" || isAdminDoctor,
+    (item) => (item.name !== "Users" && item.name !== "Logs") || isAdminDoctor,
   );
 
   useEffect(() => {
@@ -82,6 +88,21 @@ export default function Sidebar({ isAdminDoctor }: { isAdminDoctor: boolean }) {
       document.body.classList.remove("doctor-sidebar-minimized");
     };
   }, [isMinimized]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    if (isOpen && window.innerWidth < 768) {
+      const previousOverflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+
+      return () => {
+        document.body.style.overflow = previousOverflow;
+      };
+    }
+
+    return;
+  }, [isOpen]);
 
   useEffect(() => {
     const prefetchTargets = [
@@ -168,7 +189,7 @@ export default function Sidebar({ isAdminDoctor }: { isAdminDoctor: boolean }) {
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 md:flex-none lg:flex-1 overflow-y-auto py-4 px-3">
+        <nav className="flex-1 py-4 px-3">
           <ul className="space-y-2">
             {visibleSidebarItems.map((item) => {
               const isActive =

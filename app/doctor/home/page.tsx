@@ -90,7 +90,7 @@ export default async function HomePage({
   if (authUser?.id) {
     const { data: userData } = await supabase
       .from("users")
-      .select("role")
+      .select("role, is_admin_doctor")
       .eq("user_id", authUser.id)
       .maybeSingle();
 
@@ -107,7 +107,9 @@ export default async function HomePage({
         .maybeSingle();
 
       doctorId = doctorData?.doctor_id ?? "";
-      doctorName = [doctorData?.first_name, doctorData?.last_name].filter(Boolean).join(" ");
+      doctorName = [doctorData?.first_name, doctorData?.last_name]
+        .filter(Boolean)
+        .join(" ");
     }
   }
 

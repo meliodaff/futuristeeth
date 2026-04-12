@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import toast from "react-hot-toast";
 import { IoArrowForward } from "react-icons/io5";
 import { FaClock, FaTooth } from "react-icons/fa";
 import { markAppointmentInProgress } from "@/app/actions/appointments";
@@ -263,6 +264,9 @@ export default function NextAppointmentCard({
     const result = await updateAppointmentStatus("no_show");
     if (result.ok) {
       setShowNoShowModal(false);
+      toast.success("Appointment marked as No Show.");
+    } else {
+      toast.error(error || "Failed to mark appointment as No Show.");
     }
   };
 
@@ -390,9 +394,9 @@ export default function NextAppointmentCard({
                 ? "Updating..."
                 : isRecordingTreatment
                   ? "Opening..."
-                : isCheckingTreatment
-                  ? "Checking..."
-                  : "Record Treatment"}
+                  : isCheckingTreatment
+                    ? "Checking..."
+                    : "Record Treatment"}
               <IoArrowForward className="text-xs group-hover:translate-x-0.5 transition-transform" />
             </button>
 
@@ -404,7 +408,9 @@ export default function NextAppointmentCard({
 
             <button
               onClick={handleMarkNoShow}
-              disabled={isRecordingTreatment || isUpdatingStatus || isRefreshing}
+              disabled={
+                isRecordingTreatment || isUpdatingStatus || isRefreshing
+              }
               className="px-3 py-2 rounded text-sm font-semibold w-full border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 transition-colors disabled:bg-gray-300 disabled:text-gray-600 disabled:cursor-not-allowed disabled:opacity-60"
             >
               Mark as No Show

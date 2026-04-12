@@ -1,6 +1,7 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
+import { writeAuditLog } from "@/lib/data/auditLogs";
 
 const ALLOWED_STATUSES = new Set([
   "confirmed",
@@ -56,7 +57,7 @@ export async function POST(request: NextRequest) {
     const { data: appointment, error: appointmentError } = await supabase
       .from("appointments")
       .select(
-        "appointment_id,doctor_id,appointment_date,appointment_time,status",
+        "appointment_id,doctor_id,patient_id,appointment_date,appointment_time,status",
       )
       .eq("appointment_id", appointmentId)
       .maybeSingle();
@@ -168,6 +169,29 @@ export async function POST(request: NextRequest) {
     if (updateError) {
       return NextResponse.json({ error: updateError.message }, { status: 400 });
     }
+
+    const { data: actorUser } = await supabase
+      .from("users")
+      .select("role")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    await writeAuditLog(supabase, {
+      action: "appointment_status_changed",
+      entityType: "appointment",
+      entityId: appointmentId,
+      actorUserId: user.id,
+      actorRole: actorUser?.role || null,
+      patientId: appointment.patient_id || null,
+      appointmentId,
+      severity: "info",
+      summary: `Appointment status changed to ${DB_STATUS_BY_NORMALIZED[requestedStatus]}`,
+      metadata: {
+        previousStatus: appointment.status,
+        nextStatus: DB_STATUS_BY_NORMALIZED[requestedStatus],
+        autoCancelledConflicts,
+      },
+    });
 
     revalidatePath("/doctor/home");
     revalidatePath("/doctor/appointment");

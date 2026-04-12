@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { writeAuditLog } from "@/lib/data/auditLogs";
 
 interface CreateAppointmentInput {
   patient_id: string;
@@ -118,7 +119,10 @@ export async function createPatientAppointment(
   const CLINIC_START = 10 * 60; // 10:00 AM
   const CLINIC_END = 18 * 60; // 6:00 PM
 
-  if (totalMinutes < CLINIC_START || totalMinutes + input.duration_minutes > CLINIC_END) {
+  if (
+    totalMinutes < CLINIC_START ||
+    totalMinutes + input.duration_minutes > CLINIC_END
+  ) {
     return {
       error:
         "Appointments must be between 10:00 AM and 6:00 PM. Please select a different time.",
@@ -196,7 +200,7 @@ export async function markAppointmentInProgress(appointmentId: string) {
     supabase
       .from("appointments")
       .select(
-        "appointment_date, appointment_time, duration_minutes, status, doctor_id",
+        "appointment_date, appointment_time, duration_minutes, status, doctor_id, patient_id",
       )
       .eq("appointment_id", appointmentId)
       .single(),
@@ -265,6 +269,23 @@ export async function markAppointmentInProgress(appointmentId: string) {
     return { error: updateErr.message };
   }
 
+  await writeAuditLog(supabase, {
+    action: "appointment_status_changed",
+    entityType: "appointment",
+    entityId: appointmentId,
+    actorUserId: user.id,
+    actorRole: "doctor",
+    patientId: appointment.patient_id || null,
+    appointmentId,
+    severity: "info",
+    summary: "Appointment marked as in progress",
+    metadata: {
+      previousStatus: appointment.status,
+      nextStatus: "in_progress",
+      source: "doctor_home_next_appointment",
+    },
+  });
+
   // Revalidate cache
   revalidatePath("/doctor/home");
   revalidatePath("/doctor/appointment");
@@ -289,13 +310,17 @@ export async function checkPatientMedicalHistory(patientId: string) {
 
     return { hasHistory: !!medicalHistory };
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Failed to check medical history";
+    const message =
+      err instanceof Error ? err.message : "Failed to check medical history";
     return { hasHistory: false, error: message };
   }
 }
 
 // Delete/Cancel appointment from patient side
-export async function deletePatientAppointment(appointmentId: string, patientId: string) {
+export async function deletePatientAppointment(
+  appointmentId: string,
+  patientId: string,
+) {
   const supabase = await createServerSupabaseClient();
 
   // Get current user from server-side auth
