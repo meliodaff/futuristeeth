@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { FaHome, FaCalendar, FaTooth, FaSignOutAlt } from "react-icons/fa";
 import { IoPersonOutline, IoHelpCircleOutline } from "react-icons/io5";
 import { MdChevronLeft, MdChevronRight } from "react-icons/md";
@@ -38,7 +38,6 @@ const sidebarItems = [
 export default function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
-  const [isOpen, setIsOpen] = useState(false);
   const { isMinimized, setIsMinimized } = useSidebar();
 
   useEffect(() => {
@@ -68,34 +67,58 @@ export default function Sidebar() {
 
   return (
     <>
-      {/* Toggle button for mobile */}
-      <button
-        onClick={() => setIsOpen(!isOpen)}
-        className="md:hidden fixed top-4 left-4 z-50 p-2 rounded-lg bg-white text-[#10b981] hover:bg-gray-100 shadow-lg transition-colors border border-gray-200 h-10 w-10 min-h-10 min-w-10 flex items-center justify-center"
-        aria-label="Toggle sidebar"
-      >
-        <svg
-          className="w-6 h-6"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M4 6h16M4 12h16M4 18h16"
-          />
-        </svg>
-      </button>
+      {/* Bottom Navigation Bar - Mobile */}
+      <nav className="fixed bottom-2 left-0 right-0 z-40 md:hidden px-3 sm:px-4 flex justify-center">
+        <div className="relative w-full max-w-sm">
+          {/* White Navigation Bar */}
+          <div className="bg-white rounded-2xl shadow-2xl px-6 sm:px-7 py-4 sm:py-5 flex justify-center border border-gray-100">
+            <ul className="flex items-center justify-center gap-10 sm:gap-12 w-full">
+              {sidebarItems.map((item) => {
+                const isActive =
+                  pathname === item.href || pathname.startsWith(item.href + "/");
 
-      {/* Sidebar */}
+                return (
+                  <li key={item.href} className="relative flex justify-center">
+                    {/* Navigation Link - Dark icons on white background */}
+                    <Link
+                      href={item.href}
+                      className={`
+                        relative flex items-center justify-center transition-all duration-300
+                        h-10 w-10 sm:h-11 sm:w-11
+                        ${isActive ? "text-gray-900" : "text-gray-400 hover:text-gray-600"}
+                      `}
+                      title={item.name}
+                    >
+                      <span className="text-lg sm:text-xl">
+                        {item.icon}
+                      </span>
+                    </Link>
+
+                    {/* Orange Badge - Overlap with bar */}
+                    {isActive && (
+                      <div className="absolute -top-8 left-1/2 transform -translate-x-1/2 z-30">
+                        <div className="h-16 w-16 sm:h-18 sm:w-18 bg-gradient-to-br from-[#fb923c] to-[#ea580c] rounded-full shadow-2xl flex items-center justify-center">
+                          <span className="text-white text-2xl sm:text-3xl">
+                            {item.icon}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </div>
+      </nav>
+
+      {/* Desktop Sidebar */}
+
+      {/* Desktop Sidebar */}
       <aside
-        className={`${
-          isOpen ? "translate-x-0" : "-translate-x-full"
-        } md:translate-x-0 fixed flex flex-col ${
+        className={`hidden md:flex flex-col ${
           isMinimized ? "md:w-20 lg:w-20" : "md:w-72 lg:w-80"
-        } w-60 h-screen md:h-[calc(100vh-2rem)] bg-white border-r border-gray-200 shadow-lg rounded-none md:rounded-2xl transition-all duration-300 ease-in-out z-40 md:top-4 md:left-4 lg:top-4 lg:left-4 sm:top-4 sm:left-2 overflow-y-auto sm:overflow-y-visible`}
+        } h-[calc(100vh-2rem)] bg-white border-r border-gray-200 shadow-lg rounded-2xl transition-all duration-300 ease-in-out z-40 md:top-4 md:left-4 lg:top-4 lg:left-4 overflow-y-auto fixed`}
       >
         {/* Logo & Brand */}
         <div className="p-4 sm:p-5 md:p-6 border-b border-gray-100">
@@ -139,11 +162,6 @@ export default function Sidebar() {
                 <li key={item.href}>
                   <Link
                     href={item.href}
-                    onClick={() => {
-                      if (window.innerWidth < 768) {
-                        setIsOpen(false);
-                      }
-                    }}
                     className={`
                       group flex items-center gap-3 sm:gap-4 px-2 sm:px-4 py-2 sm:py-3 rounded-xl transition-all duration-200 min-h-9 sm:min-h-10 ${
                         isMinimized ? "justify-center px-2" : ""
@@ -202,13 +220,6 @@ export default function Sidebar() {
         </div>
       </aside>
 
-      {/* Mobile overlay */}
-      {isOpen && (
-        <div
-          className="md:hidden fixed inset-0 bg-black/50 z-30"
-          onClick={() => setIsOpen(false)}
-        />
-      )}
     </>
   );
 }

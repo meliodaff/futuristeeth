@@ -61,9 +61,6 @@ export default function Header({
       <div className="px-3 sm:px-4 md:px-6 lg:px-8 py-2 sm:py-3">
         <div className="flex items-center justify-between gap-2 sm:gap-4">
           <div className="flex-1 min-w-0">
-            <p className="text-xs sm:text-sm font-semibold text-black truncate">
-              Welcome back, <span className="text-gray-600 hidden xs:inline">{patientName}</span> 👋
-            </p>
           </div>
 
           <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
@@ -85,7 +82,7 @@ export default function Header({
                 )}
               </button>
               {isNotificationOpen && (
-                <div className="absolute right-0 mt-2 w-72 sm:w-80 max-h-96 bg-white rounded-lg shadow-lg border border-gray-200 overflow-hidden z-50">
+                <div className="absolute right-0 mt-2 w-64 sm:w-72 md:w-80 max-h-96 bg-white rounded-lg shadow-lg border border-gray-200 overflow-hidden z-50 max-w-[calc(100vw-1rem)]">
                   <div className="px-3 sm:px-4 py-2 sm:py-3 border-b border-gray-200 bg-gray-50">
                     <p className="text-xs sm:text-sm font-semibold text-black">Notifications</p>
                   </div>
