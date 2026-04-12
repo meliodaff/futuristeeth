@@ -68,19 +68,19 @@ export default function Sidebar() {
   return (
     <>
       {/* Bottom Navigation Bar - Mobile */}
-      <nav className="fixed bottom-4 left-1/2 transform -translate-x-1/2 z-40 md:hidden">
-        <div className="bg-white rounded-full shadow-lg px-6 py-3 border border-gray-200">
-          <ul className="flex items-center gap-8">
+      <nav className="fixed bottom-5 left-1/2 transform -translate-x-1/2 z-40 md:hidden w-full px-4 sm:px-6 max-w-full">
+        <div className="bg-white rounded-2xl shadow-lg px-3 sm:px-5 py-2 sm:py-3 border border-gray-200 w-full">
+          <ul className="flex items-center justify-around gap-2 sm:gap-4">
             {sidebarItems.map((item) => {
               const isActive =
                 pathname === item.href || pathname.startsWith(item.href + "/");
 
               return (
-                <li key={item.href}>
+                <li key={item.href} className="flex-1 flex justify-center min-w-0">
                   <Link
                     href={item.href}
                     className={`
-                      flex flex-col items-center gap-2 transition-all duration-200
+                      flex flex-col items-center gap-1 sm:gap-1.5 transition-all duration-200 py-1 px-1 sm:px-2 rounded-lg
                       ${
                         isActive
                           ? "text-[#10b981]"
@@ -90,13 +90,13 @@ export default function Sidebar() {
                     title={item.name}
                   >
                     <span
-                      className={`text-xl transition-transform ${
+                      className={`text-lg sm:text-xl transition-transform flex-shrink-0 ${
                         isActive ? "scale-110" : "scale-100"
                       }`}
                     >
                       {item.icon}
                     </span>
-                    <span className="text-xs font-medium">{item.name}</span>
+                    <span className="text-xs font-medium text-center leading-tight whitespace-nowrap max-w-[50px] sm:max-w-none">{item.name}</span>
                   </Link>
                 </li>
               );

@@ -19,7 +19,7 @@ export default function MainContent({
     >
       {header}
       <div className="flex-1 overflow-auto w-full">
-        <div className="p-3 sm:p-4 md:p-6 lg:p-8 max-w-full pb-24 sm:pb-8 md:pb-10 lg:pb-12">{children}</div>
+        <div className="p-3 sm:p-4 md:p-6 lg:p-8 max-w-full pb-28 sm:pb-16 md:pb-10 lg:pb-12">{children}</div>
       </div>
     </main>
   );
