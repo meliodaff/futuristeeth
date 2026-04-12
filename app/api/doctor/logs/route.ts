@@ -1,0 +1,562 @@
+import { NextResponse } from "next/server";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+
+type AuditLogRow = {
+  log_id: string;
+  created_at: string;
+  actor_user_id: string | null;
+  actor_role: string | null;
+  action: string;
+  entity_type: string;
+  entity_id: string | null;
+  summary: string | null;
+  severity: "info" | "warning" | "error";
+  patient_id: string | null;
+  appointment_id: string | null;
+  metadata: Record<string, unknown> | null;
+};
+
+type UserRow = {
+  user_id: string;
+  role: string | null;
+  email: string | null;
+  display_id: string | null;
+};
+
+type DoctorRow = {
+  user_id: string;
+  display_id: string | null;
+  first_name: string | null;
+  last_name: string | null;
+};
+
+type ReceptionistRow = {
+  user_id: string;
+  first_name: string | null;
+  last_name: string | null;
+};
+
+type AppointmentDisplayRow = {
+  appointment_id: string;
+  display_id: string | null;
+};
+
+type BillDisplayRow = {
+  bill_id: string;
+  display_id: string | null;
+};
+
+type TreatmentDisplayRow = {
+  treatment_id: string;
+  display_id: string | null;
+};
+
+type PrescriptionDisplayRow = {
+  prescription_id: string;
+  display_id: string | null;
+};
+
+type ApiRow = {
+  logId: string;
+  createdAtLabel: string;
+  action: string;
+  actionLabel: string;
+  entityType: string;
+  entityLabel: string;
+  entityReference: string | null;
+  actorName: string;
+  actorRoleLabel: string;
+  actorDisplayId: string;
+  severity: "info" | "warning" | "error";
+  severityLabel: string;
+  summaryText: string;
+  metadata: Record<string, unknown>;
+  previousStatus: string | null;
+  nextStatus: string | null;
+};
+
+const PAGE_SIZE = 20;
+
+const ACTION_LABELS: Record<string, string> = {
+  appointment_created: "Appointment Created",
+  appointment_rescheduled: "Appointment Rescheduled",
+  appointment_status_changed: "Appointment Status Updated",
+  treatment_created: "Treatment Created",
+  prescription_created: "Prescription Created",
+  payment_recorded: "Payment Recorded",
+  invoice_created: "Invoice Created",
+  user_role_updated: "User Role Updated",
+};
+
+const ENTITY_LABELS: Record<string, string> = {
+  appointment: "Appointment",
+  treatment: "Treatment",
+  prescription: "Prescription",
+  bill: "Bill",
+  invoice: "Invoice",
+  user: "User",
+  dashboard: "Dashboard",
+};
+
+const ROLE_LABELS: Record<string, string> = {
+  doctor: "Doctor",
+  receptionist: "Receptionist",
+  patient: "Patient",
+  admin: "Admin",
+};
+
+const sanitizeSearchTerm = (value: string) => value.replace(/[(),]/g, " ").trim();
+
+const isUuid = (value: string) =>
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+    value,
+  );
+
+const prettifyToken = (value: string) =>
+  value
+    .replace(/[_-]+/g, " ")
+    .split(" ")
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+
+const actionLabel = (action: string) => ACTION_LABELS[action] || prettifyToken(action);
+
+const entityLabel = (entity: string) => ENTITY_LABELS[entity] || prettifyToken(entity);
+
+const roleLabel = (role?: string | null) => {
+  if (!role) return "Unknown";
+  return ROLE_LABELS[role] || prettifyToken(role);
+};
+
+const formatDateTime = (value: string) => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString("en-US", {
+    month: "short",
+    day: "2-digit",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+};
+
+const formatShortDate = (value: string) => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "2-digit",
+    year: "numeric",
+  });
+};
+
+const formatPersonName = (firstName?: string | null, lastName?: string | null) =>
+  [firstName, lastName].filter(Boolean).join(" ").trim();
+
+const formatDoctorName = (firstName?: string | null, lastName?: string | null) => {
+  const fullName = formatPersonName(firstName, lastName);
+  if (!fullName) return "Dr.";
+  if (/^dr\.?\s+/i.test(fullName)) return fullName;
+  return `Dr. ${fullName}`;
+};
+
+const readMetadataText = (metadata: Record<string, unknown> | null, key: string) => {
+  if (!metadata) return "";
+  const value = metadata[key];
+  return typeof value === "string" ? value : "";
+};
+
+const humanizeStatus = (value: string) => prettifyToken(value);
+
+const normalizeSummaryText = (text: string) => {
+  const trimmed = text.trim();
+  if (!trimmed) return "";
+
+  const inProgressNormalized = trimmed
+    .replace(/\bin_progress\b/gi, "in progress")
+    .replace(/\bno_show\b/gi, "no show")
+    .replace(/\bre_scheduled\b/gi, "rescheduled");
+
+  const statusToMatch = inProgressNormalized.match(/status changed to\s+([a-z_\s-]+)/i);
+
+  if (statusToMatch?.[1]) {
+    return `Appointment status was updated to ${humanizeStatus(statusToMatch[1].trim())}.`;
+  }
+
+  const capitalized =
+    inProgressNormalized.charAt(0).toUpperCase() + inProgressNormalized.slice(1);
+
+  return /[.!?]$/.test(capitalized) ? capitalized : `${capitalized}.`;
+};
+
+const renderSummary = (
+  log: AuditLogRow,
+  context?: { actorName?: string | null; entityReference?: string | null },
+) => {
+  const actor = context?.actorName?.trim() || "A staff member";
+  const reference = context?.entityReference?.trim() || log.entity_id || "";
+  const entityRef = reference
+    ? ` for ${entityLabel(log.entity_type).toLowerCase()} ${reference}`
+    : "";
+
+  if (log.action === "appointment_status_changed") {
+    const previousStatus = readMetadataText(log.metadata, "previousStatus");
+    const nextStatus = readMetadataText(log.metadata, "nextStatus");
+
+    if (previousStatus && nextStatus) {
+      if (
+        previousStatus.toLowerCase() === "pending" &&
+        nextStatus.toLowerCase() === "confirmed"
+      ) {
+        const appointmentDateRaw =
+          readMetadataText(log.metadata, "appointmentDate") ||
+          readMetadataText(log.metadata, "nextAppointmentDate");
+        const dateSuffix = appointmentDateRaw
+          ? ` for ${formatShortDate(appointmentDateRaw)}`
+          : "";
+        return `${actor} confirmed the appointment${entityRef}${dateSuffix}.`;
+      }
+
+      return `${actor} changed the appointment status${entityRef} from ${humanizeStatus(previousStatus)} to ${humanizeStatus(nextStatus)}.`;
+    }
+
+    return `${actor} updated an appointment status${entityRef}.`;
+  }
+
+  if (log.action === "appointment_created") {
+    return `${actor} created an appointment${entityRef}.`;
+  }
+
+  if (log.action === "appointment_rescheduled") {
+    const previousDate = readMetadataText(log.metadata, "previousAppointmentDate");
+    const previousTime = readMetadataText(log.metadata, "previousAppointmentTime");
+    const nextDate = readMetadataText(log.metadata, "nextAppointmentDate");
+    const nextTime = readMetadataText(log.metadata, "nextAppointmentTime");
+
+    if (previousDate && previousTime && nextDate && nextTime) {
+      return `${actor} rescheduled an appointment${entityRef} from ${previousDate} ${previousTime} to ${nextDate} ${nextTime}.`;
+    }
+
+    return `${actor} rescheduled an appointment${entityRef}.`;
+  }
+
+  if (log.action === "treatment_created") {
+    return `${actor} added a treatment record${entityRef}.`;
+  }
+
+  if (log.action === "prescription_created") {
+    return `${actor} created a prescription${entityRef}.`;
+  }
+
+  if (log.action === "payment_recorded") {
+    return `${actor} recorded a payment${entityRef}.`;
+  }
+
+  if (log.action === "invoice_created") {
+    return `${actor} created an invoice${entityRef}.`;
+  }
+
+  if (log.action === "user_role_updated") {
+    return `${actor} updated a user permission setting${entityRef}.`;
+  }
+
+  if (log.summary) {
+    const normalized = normalizeSummaryText(log.summary);
+    if (normalized) {
+      return normalized;
+    }
+  }
+
+  return `${actor} performed this action${entityRef}.`;
+};
+
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const q = String(searchParams.get("q") || "").trim();
+  const action = String(searchParams.get("action") || "").trim();
+  const entity = String(searchParams.get("entity") || "").trim();
+  const severity = String(searchParams.get("severity") || "").trim() as
+    | ""
+    | "info"
+    | "warning"
+    | "error";
+  const from = String(searchParams.get("from") || "").trim();
+  const to = String(searchParams.get("to") || "").trim();
+  const page = Math.max(
+    1,
+    Number.parseInt(String(searchParams.get("page") || "1"), 10) || 1,
+  );
+
+  const supabase = await createServerSupabaseClient();
+  const {
+    data: { user: authUser },
+  } = await supabase.auth.getUser();
+
+  if (!authUser?.id) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { data: currentUser } = await supabase
+    .from("users")
+    .select("role, is_admin_doctor")
+    .eq("user_id", authUser.id)
+    .maybeSingle();
+
+  const isAdminDoctor =
+    currentUser?.role === "doctor" && currentUser?.is_admin_doctor === true;
+
+  if (!isAdminDoctor) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  let logsQuery = supabase
+    .from("audit_logs")
+    .select(
+      "log_id, created_at, actor_user_id, actor_role, action, entity_type, entity_id, summary, severity, patient_id, appointment_id, metadata",
+      { count: "exact" },
+    )
+    .order("created_at", { ascending: false });
+
+  if (action) {
+    logsQuery = logsQuery.eq("action", action);
+  }
+
+  if (entity) {
+    logsQuery = logsQuery.eq("entity_type", entity);
+  }
+
+  if (severity) {
+    logsQuery = logsQuery.eq("severity", severity);
+  }
+
+  if (from) {
+    logsQuery = logsQuery.gte("created_at", `${from}T00:00:00`);
+  }
+
+  if (to) {
+    logsQuery = logsQuery.lte("created_at", `${to}T23:59:59`);
+  }
+
+  if (q) {
+    const safeQ = sanitizeSearchTerm(q);
+    if (safeQ) {
+      logsQuery = logsQuery.or(
+        `action.ilike.%${safeQ}%,entity_type.ilike.%${safeQ}%,entity_id.ilike.%${safeQ}%,summary.ilike.%${safeQ}%`,
+      );
+    }
+  }
+
+  const rangeStart = (page - 1) * PAGE_SIZE;
+  const rangeEnd = rangeStart + PAGE_SIZE - 1;
+
+  const [
+    { data: logsData, count, error },
+    { data: actionData },
+    { data: entityData },
+  ] = await Promise.all([
+    logsQuery.range(rangeStart, rangeEnd),
+    supabase.from("audit_logs").select("action").order("action", { ascending: true }),
+    supabase
+      .from("audit_logs")
+      .select("entity_type")
+      .order("entity_type", { ascending: true }),
+  ]);
+
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+
+  const logs = (logsData || []) as AuditLogRow[];
+
+  const actorUserIds = Array.from(
+    new Set(logs.map((log) => log.actor_user_id).filter(Boolean) as string[]),
+  );
+
+  const [{ data: actorUsers }, { data: doctorProfiles }, { data: receptionistProfiles }] =
+    await Promise.all([
+      actorUserIds.length > 0
+        ? supabase
+            .from("users")
+            .select("user_id, role, email, display_id")
+            .in("user_id", actorUserIds)
+        : Promise.resolve({ data: [] as UserRow[] }),
+      actorUserIds.length > 0
+        ? supabase
+            .from("doctors")
+            .select("user_id, display_id, first_name, last_name")
+            .in("user_id", actorUserIds)
+        : Promise.resolve({ data: [] as DoctorRow[] }),
+      actorUserIds.length > 0
+        ? supabase
+            .from("receptionists")
+            .select("user_id, first_name, last_name")
+            .in("user_id", actorUserIds)
+        : Promise.resolve({ data: [] as ReceptionistRow[] }),
+    ]);
+
+  const appointmentEntityIds = Array.from(
+    new Set(
+      logs
+        .filter((log) => log.entity_type === "appointment" && log.entity_id)
+        .map((log) => String(log.entity_id)),
+    ),
+  ).filter(isUuid);
+
+  const billEntityIds = Array.from(
+    new Set(
+      logs
+        .filter(
+          (log) =>
+            (log.entity_type === "bill" || log.entity_type === "invoice") &&
+            log.entity_id,
+        )
+        .map((log) => String(log.entity_id)),
+    ),
+  ).filter(isUuid);
+
+  const treatmentEntityIds = Array.from(
+    new Set(
+      logs
+        .filter((log) => log.entity_type === "treatment" && log.entity_id)
+        .map((log) => String(log.entity_id)),
+    ),
+  ).filter(isUuid);
+
+  const prescriptionEntityIds = Array.from(
+    new Set(
+      logs
+        .filter((log) => log.entity_type === "prescription" && log.entity_id)
+        .map((log) => String(log.entity_id)),
+    ),
+  ).filter(isUuid);
+
+  const [appointmentsDisplayResult, billsDisplayResult, treatmentsDisplayResult, prescriptionsDisplayResult] =
+    await Promise.all([
+      appointmentEntityIds.length > 0
+        ? supabase
+            .from("appointments")
+            .select("appointment_id, display_id")
+            .in("appointment_id", appointmentEntityIds)
+        : Promise.resolve({ data: [] as AppointmentDisplayRow[] }),
+      billEntityIds.length > 0
+        ? supabase
+            .from("bills")
+            .select("bill_id, display_id")
+            .in("bill_id", billEntityIds)
+        : Promise.resolve({ data: [] as BillDisplayRow[] }),
+      treatmentEntityIds.length > 0
+        ? supabase
+            .from("treatments")
+            .select("treatment_id, display_id")
+            .in("treatment_id", treatmentEntityIds)
+        : Promise.resolve({ data: [] as TreatmentDisplayRow[] }),
+      prescriptionEntityIds.length > 0
+        ? supabase
+            .from("prescriptions")
+            .select("prescription_id, display_id")
+            .in("prescription_id", prescriptionEntityIds)
+        : Promise.resolve({ data: [] as PrescriptionDisplayRow[] }),
+    ]);
+
+  const entityDisplayIdByKey = new Map<string, string>();
+  ((appointmentsDisplayResult.data || []) as AppointmentDisplayRow[]).forEach((row) => {
+    if (row.display_id) {
+      entityDisplayIdByKey.set(`appointment:${row.appointment_id}`, row.display_id);
+    }
+  });
+  ((billsDisplayResult.data || []) as BillDisplayRow[]).forEach((row) => {
+    if (row.display_id) {
+      entityDisplayIdByKey.set(`bill:${row.bill_id}`, row.display_id);
+      entityDisplayIdByKey.set(`invoice:${row.bill_id}`, row.display_id);
+    }
+  });
+  ((treatmentsDisplayResult.data || []) as TreatmentDisplayRow[]).forEach((row) => {
+    if (row.display_id) {
+      entityDisplayIdByKey.set(`treatment:${row.treatment_id}`, row.display_id);
+    }
+  });
+  ((prescriptionsDisplayResult.data || []) as PrescriptionDisplayRow[]).forEach((row) => {
+    if (row.display_id) {
+      entityDisplayIdByKey.set(`prescription:${row.prescription_id}`, row.display_id);
+    }
+  });
+
+  const userById = new Map(((actorUsers || []) as UserRow[]).map((row) => [row.user_id, row]));
+  const doctorByUserId = new Map(
+    ((doctorProfiles || []) as DoctorRow[]).map((row) => [row.user_id, row]),
+  );
+  const receptionistByUserId = new Map(
+    ((receptionistProfiles || []) as ReceptionistRow[]).map((row) => [row.user_id, row]),
+  );
+
+  const totalCount = count || 0;
+  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+
+  const actionOptions = Array.from(
+    new Set((actionData || []).map((item) => String(item.action || "")).filter(Boolean)),
+  ).map((value) => ({ value, label: actionLabel(value) }));
+
+  const entityOptions = Array.from(
+    new Set((entityData || []).map((item) => String(item.entity_type || "")).filter(Boolean)),
+  ).map((value) => ({ value, label: entityLabel(value) }));
+
+  const rows: ApiRow[] = logs.map((log) => {
+    const actorId = log.actor_user_id || "";
+    const baseUser = actorId ? userById.get(actorId) : null;
+    const doctor = actorId ? doctorByUserId.get(actorId) : null;
+    const receptionist = actorId ? receptionistByUserId.get(actorId) : null;
+    const actorName = doctor
+      ? formatDoctorName(doctor.first_name, doctor.last_name)
+      : receptionist
+        ? formatPersonName(receptionist.first_name, receptionist.last_name)
+        : baseUser?.email || "Unknown user";
+    const actorDisplayId = doctor?.display_id || baseUser?.display_id || "";
+
+    const entityDisplayId = log.entity_id
+      ? entityDisplayIdByKey.get(`${log.entity_type}:${log.entity_id}`)
+      : undefined;
+    const entityReference = entityDisplayId || log.entity_id || null;
+
+    return {
+      logId: log.log_id,
+      createdAtLabel: formatDateTime(log.created_at),
+      action: log.action,
+      actionLabel: actionLabel(log.action),
+      entityType: log.entity_type,
+      entityLabel: entityLabel(log.entity_type),
+      entityReference,
+      actorName,
+      actorRoleLabel: roleLabel(log.actor_role || baseUser?.role),
+      actorDisplayId,
+      severity: log.severity,
+      severityLabel: prettifyToken(log.severity),
+      summaryText: String(
+        renderSummary(log, {
+          actorName,
+          entityReference,
+        }) || "",
+      ),
+      metadata: log.metadata || {},
+      previousStatus: readMetadataText(log.metadata, "previousStatus") || null,
+      nextStatus: readMetadataText(log.metadata, "nextStatus") || null,
+    };
+  });
+
+  const summaryLabel =
+    totalCount === 0
+      ? "Showing 0 of 0"
+      : `Showing ${rangeStart + 1}-${Math.min(rangeEnd + 1, totalCount)} of ${totalCount}`;
+
+  return NextResponse.json({
+    rows,
+    totalCount,
+    totalPages,
+    safePage,
+    pageSize: PAGE_SIZE,
+    summaryLabel,
+    actionOptions,
+    entityOptions,
+  });
+}
