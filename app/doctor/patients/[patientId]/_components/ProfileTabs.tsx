@@ -20,6 +20,7 @@ type TabKey =
 type ProfileTabsProps = {
   patientId: string;
   medicalPatientId: string;
+  currentDoctorId: string;
   initialTab: string;
   patientName: string;
   birthDate: string;
@@ -172,6 +173,7 @@ function TabContentSkeleton() {
 export default function ProfileTabs({
   patientId,
   medicalPatientId,
+  currentDoctorId,
   initialTab,
   patientName,
   birthDate,
@@ -371,6 +373,8 @@ export default function ProfileTabs({
         ) : activeTab === "medical" ? (
           <MedicalHistoryTab
             patientId={medicalPatientId}
+            patientName={patientName}
+            initialDoctorId={currentDoctorId}
             bloodType={bloodType}
             allergies={allergies}
             medications={medications}

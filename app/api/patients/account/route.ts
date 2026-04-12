@@ -18,6 +18,16 @@ type CreatePatientAccountPayload = {
   password?: string;
 };
 
+type InsertedPatientRow = {
+  patient_id: string;
+  display_id: string | null;
+  first_name: string | null;
+  last_name: string | null;
+  email: string | null;
+  phone: string | null;
+  created_at: string | null;
+};
+
 const GENDER_MAP: Record<string, "male" | "female" | "other"> = {
   male: "male",
   m: "male",
@@ -70,6 +80,63 @@ function getCustomPasswordValidationError(password: string) {
   }
 
   return null;
+}
+
+async function tryInsertPatientWithFallbackColumns({
+  adminSupabase,
+  payload,
+}: {
+  adminSupabase: ReturnType<typeof createAdminSupabaseClient>;
+  payload: Record<string, unknown>;
+}) {
+  const withAllColumns = payload;
+
+  const withoutRegisteredById = { ...payload };
+  delete withoutRegisteredById.registered_by_id;
+
+  const withoutCreatedBy = { ...payload };
+  delete withoutCreatedBy.created_by;
+
+  const withoutAuditColumns = { ...payload };
+  delete withoutAuditColumns.created_by;
+  delete withoutAuditColumns.registered_by_id;
+
+  const variants = [
+    withAllColumns,
+    withoutRegisteredById,
+    withoutCreatedBy,
+    withoutAuditColumns,
+  ];
+
+  let lastError: { message: string; code?: string | null } | null = null;
+
+  for (const variant of variants) {
+    const { data, error } = await adminSupabase
+      .from("patients")
+      .insert(variant)
+      .select(
+        "patient_id, display_id, first_name, last_name, email, phone, created_at",
+      )
+      .single();
+
+    if (!error) {
+      return {
+        data: data as InsertedPatientRow,
+        error: null,
+      };
+    }
+
+    lastError = { message: error.message, code: error.code };
+
+    if (error.code !== "42703") {
+      break;
+    }
+  }
+
+  return {
+    data: null,
+    error: lastError,
+  };
 }
 
 export async function POST(request: NextRequest) {
@@ -241,11 +308,31 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { data: receptionistProfile } = await supabase
-      .from("receptionists")
-      .select("receptionist_id")
-      .eq("user_id", user.id)
-      .maybeSingle();
+    let roleSpecificRegistrarId = "";
+
+    if (currentUser?.role === "receptionist") {
+      const { data: receptionistProfile } = await supabase
+        .from("receptionists")
+        .select("receptionist_id")
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      roleSpecificRegistrarId = String(
+        receptionistProfile?.receptionist_id || "",
+      ).trim();
+    }
+
+    if (currentUser?.role === "doctor") {
+      const { data: doctorProfile } = await supabase
+        .from("doctors")
+        .select("doctor_id")
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      roleSpecificRegistrarId = String(doctorProfile?.doctor_id || "").trim();
+    }
+
+    const registrarUserId = user.id;
 
     const patientInsertPayload: Record<string, unknown> = {
       user_id: newUserId,
@@ -260,21 +347,21 @@ export async function POST(request: NextRequest) {
       province,
       zip_code: zipCode,
       facebook_link: facebookLink || "",
+      created_by: registrarUserId,
+      registered_by_id: registrarUserId,
       created_at: now,
       updated_at: now,
     };
 
-    if (receptionistProfile?.receptionist_id) {
-      patientInsertPayload.registered_by = receptionistProfile.receptionist_id;
+    if (roleSpecificRegistrarId) {
+      patientInsertPayload.registered_by = roleSpecificRegistrarId;
     }
 
-    const { data: patientData, error: patientInsertError } = await adminSupabase
-      .from("patients")
-      .insert(patientInsertPayload)
-      .select(
-        "patient_id, display_id, first_name, last_name, email, phone, created_at",
-      )
-      .single();
+    const { data: patientData, error: patientInsertError } =
+      await tryInsertPatientWithFallbackColumns({
+        adminSupabase,
+        payload: patientInsertPayload,
+      });
 
     if (patientInsertError) {
       await adminSupabase.from("users").delete().eq("user_id", newUserId);

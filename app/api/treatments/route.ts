@@ -81,6 +81,105 @@ const getClinicDatePlusDays = (days: number) => {
   return toIsoDate(baseDate);
 };
 
+const getClinicDateTimeParts = (minuteOffset = 0) => {
+  const base = new Date(Date.now() + minuteOffset * 60 * 1000);
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: CLINIC_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  }).formatToParts(base);
+
+  const year = parts.find((part) => part.type === "year")?.value || "1970";
+  const month = parts.find((part) => part.type === "month")?.value || "01";
+  const day = parts.find((part) => part.type === "day")?.value || "01";
+  const hour = parts.find((part) => part.type === "hour")?.value || "00";
+  const minute = parts.find((part) => part.type === "minute")?.value || "00";
+  const second = parts.find((part) => part.type === "second")?.value || "00";
+
+  return {
+    appointmentDate: `${year}-${month}-${day}`,
+    appointmentTime: `${hour}:${minute}:${second}`,
+  };
+};
+
+async function createWalkInAppointment({
+  supabase,
+  patientId,
+  doctorId,
+  bookedBy,
+}: {
+  supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>;
+  patientId: string;
+  doctorId: string;
+  bookedBy: string;
+}) {
+  const buildPayload = (
+    appointmentDate: string,
+    appointmentTime: string,
+    appointmentType: string,
+  ) => ({
+    patient_id: patientId,
+    doctor_id: doctorId,
+    booked_by: bookedBy,
+    appointment_date: appointmentDate,
+    appointment_time: appointmentTime,
+    duration_minutes: 30,
+    type: appointmentType,
+    status: "completed",
+    reason: "Walk-in treatment entry",
+    receptionist_notes:
+      "[WALK-IN] Auto-created from treatment record without appointment.",
+  });
+
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const { appointmentDate, appointmentTime } =
+      getClinicDateTimeParts(attempt);
+
+    let { data, error } = await supabase
+      .from("appointments")
+      .insert(buildPayload(appointmentDate, appointmentTime, "walk_in"))
+      .select("appointment_id")
+      .single();
+
+    // Some schemas constrain appointment type values; fallback safely.
+    if (error?.code === "22P02") {
+      const fallbackInsert = await supabase
+        .from("appointments")
+        .insert(buildPayload(appointmentDate, appointmentTime, "checkup"))
+        .select("appointment_id")
+        .single();
+
+      data = fallbackInsert.data;
+      error = fallbackInsert.error;
+    }
+
+    if (!error && data?.appointment_id) {
+      return {
+        appointmentId: String(data.appointment_id),
+        error: null,
+      };
+    }
+
+    if (error?.code !== "23505") {
+      return {
+        appointmentId: "",
+        error: error?.message || "Failed to create walk-in appointment.",
+      };
+    }
+  }
+
+  return {
+    appointmentId: "",
+    error:
+      "Unable to allocate a unique appointment slot for walk-in treatment. Please try again.",
+  };
+}
+
 type InsertedTreatmentRow = {
   treatment_id: string;
   appointment_id: string | null;
@@ -413,7 +512,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const treatmentsToInsert = incomingTreatments.map((treatment) => {
+    let treatmentsToInsert = incomingTreatments.map((treatment) => {
       const teeth = Array.isArray(treatment.teeth) ? treatment.teeth : [];
       const toothCodes = teeth
         .map((entry: IncomingToothSelection) =>
@@ -446,7 +545,7 @@ export async function POST(request: NextRequest) {
           : null;
 
       return {
-        appointment_id: treatment.appointment_id || null,
+        appointment_id: String(treatment.appointment_id || "").trim() || null,
         patient_id,
         doctor_id,
         treatment_name: treatment.procedure,
@@ -467,6 +566,36 @@ export async function POST(request: NextRequest) {
         performed_at: new Date().toISOString(),
       };
     });
+
+    const hasMissingAppointmentId = treatmentsToInsert.some(
+      (treatment) => !treatment.appointment_id,
+    );
+
+    if (hasMissingAppointmentId) {
+      const { appointmentId, error: walkInAppointmentError } =
+        await createWalkInAppointment({
+          supabase,
+          patientId: String(patient_id),
+          doctorId: String(doctor_id),
+          bookedBy: user.id,
+        });
+
+      if (walkInAppointmentError || !appointmentId) {
+        return NextResponse.json(
+          {
+            error:
+              walkInAppointmentError ||
+              "Failed to create walk-in appointment for treatment.",
+          },
+          { status: 400 },
+        );
+      }
+
+      treatmentsToInsert = treatmentsToInsert.map((treatment) => ({
+        ...treatment,
+        appointment_id: treatment.appointment_id || appointmentId,
+      }));
+    }
 
     const hasInvalidTreatment = treatmentsToInsert.some(
       (treatment) => !treatment.treatment_name,

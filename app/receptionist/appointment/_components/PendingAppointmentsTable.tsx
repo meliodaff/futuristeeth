@@ -43,6 +43,7 @@ type AppointmentRow = {
   has_schedule_conflict: boolean;
   conflict_count: number;
   appointment_type: string;
+  appointment_type_key: string;
   status: string;
 };
 
@@ -166,6 +167,9 @@ export default function AllAppointmentsTable({
           has_schedule_conflict: hasScheduleConflict,
           conflict_count: conflictCount,
           appointment_type: apt.typeLabel || apt.type || "—",
+          appointment_type_key: String(apt.type || "")
+            .trim()
+            .toLowerCase(),
           status: apt.status,
         } as AppointmentRow;
       });
@@ -470,7 +474,13 @@ export default function AllAppointmentsTable({
                   {appointment.doctor_name}
                 </td>
                 <td className="hidden lg:table-cell px-4 py-3 text-black whitespace-nowrap">
-                  {appointment.appointment_type}
+                  {appointment.appointment_type_key === "walk_in" ? (
+                    <span className="inline-flex items-center rounded-full bg-teal-100 px-2.5 py-0.5 text-xs font-semibold text-teal-700">
+                      WALK-IN
+                    </span>
+                  ) : (
+                    appointment.appointment_type
+                  )}
                 </td>
                 <td className="px-4 py-3 whitespace-nowrap">
                   <div className="flex items-center gap-2">

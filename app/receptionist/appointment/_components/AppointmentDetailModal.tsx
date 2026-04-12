@@ -145,6 +145,10 @@ export default function AppointmentDetailModal({
 
   const typeDisplay =
     appointment.typeLabel || formatLabel(appointment.type) || "-";
+  const isWalkIn = String(appointment.type || "").toLowerCase() === "walk_in";
+  const appointmentIdDisplay = isWalkIn
+    ? `WALK-IN • ${appointment.display_id || appointment.appointment_id}`
+    : appointment.display_id || appointment.appointment_id;
   const statusDisplay =
     getStatusStyle(currentStatus).label || formatLabel(currentStatus) || "-";
   const appointmentDate = new Date(appointment.time);
@@ -157,6 +161,7 @@ export default function AppointmentDetailModal({
   )}:${String(appointmentDate.getMinutes()).padStart(2, "0")}`;
 
   const rows = [
+    { label: "Appointment ID", value: appointmentIdDisplay || "-" },
     { label: "Doctor", value: appointment.doctor || "-" },
     ...(currentStatus === "re_scheduled"
       ? [
@@ -189,7 +194,7 @@ export default function AppointmentDetailModal({
       }),
     },
     { label: "Duration", value: appointment.duration || "-" },
-    { label: "Type", value: typeDisplay },
+    { label: "Type", value: isWalkIn ? "Walk-In" : typeDisplay },
   ];
 
   const handleStatusUpdate = async (

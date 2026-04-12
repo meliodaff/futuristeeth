@@ -38,6 +38,17 @@ type ReceptionistRecord = {
   receptionist_name?: string | null;
 };
 
+type DoctorRecord = {
+  doctor_id?: string;
+  id?: string;
+  user_id?: string;
+  first_name?: string | null;
+  middle_name?: string | null;
+  last_name?: string | null;
+  full_name?: string | null;
+  doctor_name?: string | null;
+};
+
 type MedicalHistoryRecord = {
   patient_id?: string | null;
   blood_type?: string | null;
@@ -344,7 +355,28 @@ async function loadReceptionistName(supabase: any, patient: PatientRecord) {
   for (const attempt of attempts) {
     const result = await attempt;
     if (result.data) {
-      return formatName(result.data as ReceptionistRecord);
+      return `${formatName(result.data as ReceptionistRecord)} (Receptionist)`;
+    }
+  }
+
+  const doctorAttempts = [
+    supabase
+      .from("doctors")
+      .select("*")
+      .eq("doctor_id", registeredById)
+      .maybeSingle(),
+    supabase.from("doctors").select("*").eq("id", registeredById).maybeSingle(),
+    supabase
+      .from("doctors")
+      .select("*")
+      .eq("user_id", registeredById)
+      .maybeSingle(),
+  ];
+
+  for (const attempt of doctorAttempts) {
+    const result = await attempt;
+    if (result.data) {
+      return `${formatName(result.data as DoctorRecord)} (Doctor)`;
     }
   }
 
@@ -582,17 +614,21 @@ async function loadTreatments(
   const [aptDisplayResult, doctorResult] = await Promise.all([
     supabase
       .from("appointments")
-      .select("appointment_id,display_id")
+      .select("appointment_id,display_id,type")
       .in("appointment_id", appointmentIds),
-    supabase
-      .from("doctors")
-      .select("doctor_id,first_name,last_name"),
+    supabase.from("doctors").select("doctor_id,first_name,last_name"),
   ]);
 
-  const aptDisplayMap = new Map<string, string>();
+  const aptDisplayMap = new Map<
+    string,
+    { displayId: string; appointmentType: string }
+  >();
   (aptDisplayResult.data || []).forEach((row: any) => {
-    if (row.appointment_id && row.display_id) {
-      aptDisplayMap.set(String(row.appointment_id), String(row.display_id));
+    if (row.appointment_id) {
+      aptDisplayMap.set(String(row.appointment_id), {
+        displayId: String(row.display_id || ""),
+        appointmentType: String(row.type || "").toLowerCase(),
+      });
     }
   });
 
@@ -632,7 +668,12 @@ async function loadTreatments(
     const doctorNames = doctorId ? doctorNameMap.get(doctorId) : undefined;
     return {
       ...row,
-      appointment_display_id: appointmentId ? (aptDisplayMap.get(appointmentId) ?? null) : null,
+      appointment_display_id: appointmentId
+        ? (aptDisplayMap.get(appointmentId)?.displayId ?? null)
+        : null,
+      appointment_type: appointmentId
+        ? (aptDisplayMap.get(appointmentId)?.appointmentType ?? null)
+        : null,
       doctor_first_name: doctorNames?.first ?? null,
       doctor_last_name: doctorNames?.last ?? null,
       doctor_note_text: appointmentId
@@ -810,6 +851,21 @@ export default async function PatientProfileDetailsPage({
   const { tab } = await searchParams;
 
   const supabase = await createServerSupabaseClient();
+  const {
+    data: { user: authUser },
+  } = await supabase.auth.getUser();
+
+  let currentDoctorId = "";
+  if (authUser?.id) {
+    const { data: doctorProfile } = await supabase
+      .from("doctors")
+      .select("doctor_id")
+      .eq("user_id", authUser.id)
+      .maybeSingle();
+
+    currentDoctorId = String(doctorProfile?.doctor_id || "").trim();
+  }
+
   const { data: patientData, error } = await loadPatient(supabase, patientId);
 
   const patient = (patientData as PatientRecord | null) ?? null;
@@ -927,7 +983,16 @@ export default async function PatientProfileDetailsPage({
         displayId: String(row.display_id || ""),
         treatmentId: String(row.treatment_id || row.id || ""),
         treatmentDate,
-        appointmentId: String(row.appointment_display_id || row.appointment_id || ""),
+        appointmentId: (() => {
+          const rawId = String(
+            row.appointment_display_id || row.appointment_id || "",
+          );
+          const appointmentType = String(
+            (row as any).appointment_type || "",
+          ).toLowerCase();
+          if (!rawId) return "";
+          return appointmentType === "walk_in" ? `WALK-IN • ${rawId}` : rawId;
+        })(),
         teethTreated: teethTreated || "-",
         procedure:
           prettifyEnumLabel(normalizeMedicalValue(row.treatment_name)) ||
@@ -940,7 +1005,11 @@ export default async function PatientProfileDetailsPage({
           const first = normalizeMedicalValue(row.doctor_first_name);
           const last = normalizeMedicalValue(row.doctor_last_name);
           if (first || last) return `${first} ${last}`.trim();
-          return normalizeMedicalValue(row.doctor_name) || normalizeMedicalValue(row.doctor_id) || "-";
+          return (
+            normalizeMedicalValue(row.doctor_name) ||
+            normalizeMedicalValue(row.doctor_id) ||
+            "-"
+          );
         })(),
         cost: typeof costValue === "number" ? costValue : 0,
         notes:
@@ -1064,6 +1133,7 @@ export default async function PatientProfileDetailsPage({
         <ProfileTabs
           patientId={patientId}
           medicalPatientId={patient.patient_id || patient.id || patientId}
+          currentDoctorId={currentDoctorId}
           initialTab={initialTab}
           patientName={patientName}
           birthDate={formatDate(birthDate)}
@@ -1080,19 +1150,19 @@ export default async function PatientProfileDetailsPage({
             normalizeMedicalValue(medicalHistory?.allergy_notes) ||
             normalizeMedicalValue(medicalHistory?.allergies)
           }
-          medications={
-            normalizeMedicalValue(medicalHistory?.current_medications)
-          }
-          medicalConditions={
-            normalizeMedicalValue(medicalHistory?.other_conditions)
-          }
+          medications={normalizeMedicalValue(
+            medicalHistory?.current_medications,
+          )}
+          medicalConditions={normalizeMedicalValue(
+            medicalHistory?.other_conditions,
+          )}
           smokingStatus={normalizeMedicalValue(medicalHistory?.smoking_status)}
           alcoholUse={normalizeMedicalValue(medicalHistory?.alcohol_use)}
-          medicalNotes={
-            normalizeMedicalValue(medicalHistory?.general_notes)
-          }
+          medicalNotes={normalizeMedicalValue(medicalHistory?.general_notes)}
           pastIllnesses={normalizeMedicalValue(medicalHistory?.past_illnesses)}
-          previousSurgeries={normalizeMedicalValue(medicalHistory?.previous_surgeries)}
+          previousSurgeries={normalizeMedicalValue(
+            medicalHistory?.previous_surgeries,
+          )}
           isPregnant={Boolean(medicalHistory?.is_pregnant)}
           hasDiabetes={Boolean(medicalHistory?.has_diabetes)}
           hasHypertension={Boolean(medicalHistory?.has_hypertension)}
