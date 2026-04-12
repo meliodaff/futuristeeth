@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
+import { FaSort, FaSortDown, FaSortUp } from "react-icons/fa";
 import { saveMedicalHistory as saveMedicalHistoryAction } from "@/app/actions/medicalHistory";
 import { supabase } from "@/lib/supabase/client";
 import TreatmentRecordModal from "@/app/doctor/appointment/_components/TreatmentRecordModal";
@@ -159,6 +160,15 @@ const hasText = (value?: string | null) => {
   return n !== "" && n !== "-" && n !== "n/a" && n !== "na" && n !== "none";
 };
 
+type TreatmentSortKey =
+  | "displayId"
+  | "treatmentDate"
+  | "appointmentId"
+  | "teethTreated"
+  | "procedure"
+  | "doctor"
+  | "cost";
+
 export default function MedicalHistoryTab({
   patientId,
   patientName,
@@ -251,13 +261,14 @@ export default function MedicalHistoryTab({
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [treatmentType, setTreatmentType] = useState("all");
+  const [treatmentSort, setTreatmentSort] = useState<{
+    key: TreatmentSortKey;
+    direction: "asc" | "desc";
+  }>({ key: "treatmentDate", direction: "desc" });
   const [treatmentsPage, setTreatmentsPage] = useState(1);
   const [expandedTreatmentIds, setExpandedTreatmentIds] = useState<
     Record<string, boolean>
   >({});
-  const [selectedClinicalNote, setSelectedClinicalNote] = useState<
-    string | null
-  >(null);
 
   const resolveDoctorId = async (): Promise<string> => {
     try {
@@ -359,22 +370,67 @@ export default function MedicalHistoryTab({
     });
   }, [treatments, fromDate, toDate, treatmentType]);
 
+  const sortedTreatments = useMemo(() => {
+    const next = [...filteredTreatments];
+
+    next.sort((a, b) => {
+      const direction = treatmentSort.direction === "asc" ? 1 : -1;
+
+      if (treatmentSort.key === "cost") {
+        return (a.cost - b.cost) * direction;
+      }
+
+      if (treatmentSort.key === "treatmentDate") {
+        const aTime = new Date(a.treatmentDate).getTime() || 0;
+        const bTime = new Date(b.treatmentDate).getTime() || 0;
+        return (aTime - bTime) * direction;
+      }
+
+      const aValue = String(a[treatmentSort.key] || "").toLowerCase();
+      const bValue = String(b[treatmentSort.key] || "").toLowerCase();
+      if (aValue < bValue) return -1 * direction;
+      if (aValue > bValue) return 1 * direction;
+      return 0;
+    });
+
+    return next;
+  }, [filteredTreatments, treatmentSort]);
+
   const TREATMENTS_PER_PAGE = 8;
   const totalTreatmentPages = Math.max(
     1,
-    Math.ceil(filteredTreatments.length / TREATMENTS_PER_PAGE),
+    Math.ceil(sortedTreatments.length / TREATMENTS_PER_PAGE),
   );
   const safeTreatmentsPage = Math.min(treatmentsPage, totalTreatmentPages);
   const treatmentsStartIndex = (safeTreatmentsPage - 1) * TREATMENTS_PER_PAGE;
   const treatmentsEndIndex = treatmentsStartIndex + TREATMENTS_PER_PAGE;
-  const paginatedTreatments = filteredTreatments.slice(
+  const paginatedTreatments = sortedTreatments.slice(
     treatmentsStartIndex,
     treatmentsEndIndex,
   );
 
   useEffect(() => {
     setTreatmentsPage(1);
-  }, [fromDate, toDate, treatmentType, treatments.length]);
+  }, [fromDate, toDate, treatmentType, treatments.length, treatmentSort]);
+
+  const handleTreatmentSort = (key: TreatmentSortKey) => {
+    setTreatmentSort((prev) => ({
+      key,
+      direction: prev.key === key && prev.direction === "asc" ? "desc" : "asc",
+    }));
+  };
+
+  const SortIcon = ({ column }: { column: TreatmentSortKey }) => {
+    if (treatmentSort.key !== column) {
+      return <FaSort className="h-3 w-3 text-slate-400" />;
+    }
+
+    return treatmentSort.direction === "asc" ? (
+      <FaSortUp className="h-3 w-3 text-slate-700" />
+    ) : (
+      <FaSortDown className="h-3 w-3 text-slate-700" />
+    );
+  };
 
   const openEdit = () => {
     setForm(displayData);
@@ -467,12 +523,6 @@ export default function MedicalHistoryTab({
       currency: "PHP",
       minimumFractionDigits: 2,
     }).format(value || 0);
-
-  const getClinicalPreview = (value: string) => {
-    const n = String(value || "").trim();
-    if (!n || n === "-") return "No clinical note yet";
-    return n.length <= 56 ? n : `${n.slice(0, 56)}...`;
-  };
 
   const openAddTreatment = async () => {
     if (doctorLookupLoading) {
@@ -792,8 +842,8 @@ export default function MedicalHistoryTab({
           </button>
         </div>
 
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-          <div>
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="w-full sm:w-44">
             <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
               From Date
             </label>
@@ -804,7 +854,7 @@ export default function MedicalHistoryTab({
               className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-500 focus:outline-none"
             />
           </div>
-          <div>
+          <div className="w-full sm:w-44">
             <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
               To Date
             </label>
@@ -815,7 +865,7 @@ export default function MedicalHistoryTab({
               className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-500 focus:outline-none"
             />
           </div>
-          <div>
+          <div className="w-full sm:w-52">
             <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
               Treatment Type
             </label>
@@ -839,23 +889,72 @@ export default function MedicalHistoryTab({
             <table className="w-full min-w-220">
               <thead className="bg-slate-50 border-b border-slate-200">
                 <tr>
-                  {[
-                    "Treatment ID",
-                    "Date",
-                    "Appointment ID",
-                    "Tooth/s Treated",
-                    "Procedure",
-                    "Doctor",
-                    "Cost",
-                    "Details",
-                  ].map((h) => (
-                    <th
-                      key={h}
-                      className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500"
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    <button
+                      type="button"
+                      onClick={() => handleTreatmentSort("displayId")}
+                      className="inline-flex items-center gap-1.5 hover:text-slate-700"
                     >
-                      {h}
-                    </th>
-                  ))}
+                      Treatment ID <SortIcon column="displayId" />
+                    </button>
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    <button
+                      type="button"
+                      onClick={() => handleTreatmentSort("treatmentDate")}
+                      className="inline-flex items-center gap-1.5 hover:text-slate-700"
+                    >
+                      Date <SortIcon column="treatmentDate" />
+                    </button>
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    <button
+                      type="button"
+                      onClick={() => handleTreatmentSort("appointmentId")}
+                      className="inline-flex items-center gap-1.5 hover:text-slate-700"
+                    >
+                      Appointment ID <SortIcon column="appointmentId" />
+                    </button>
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    <button
+                      type="button"
+                      onClick={() => handleTreatmentSort("teethTreated")}
+                      className="inline-flex items-center gap-1.5 hover:text-slate-700"
+                    >
+                      Tooth/s Treated <SortIcon column="teethTreated" />
+                    </button>
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    <button
+                      type="button"
+                      onClick={() => handleTreatmentSort("procedure")}
+                      className="inline-flex items-center gap-1.5 hover:text-slate-700"
+                    >
+                      Procedure <SortIcon column="procedure" />
+                    </button>
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    <button
+                      type="button"
+                      onClick={() => handleTreatmentSort("doctor")}
+                      className="inline-flex items-center gap-1.5 hover:text-slate-700"
+                    >
+                      Doctor <SortIcon column="doctor" />
+                    </button>
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    <button
+                      type="button"
+                      onClick={() => handleTreatmentSort("cost")}
+                      className="inline-flex items-center gap-1.5 hover:text-slate-700"
+                    >
+                      Cost <SortIcon column="cost" />
+                    </button>
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Details
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -901,48 +1000,24 @@ export default function MedicalHistoryTab({
                             {formatAmount(item.cost)}
                           </td>
                           <td className="px-4 py-3 text-sm">
-                            <div className="space-y-2">
-                              <p
-                                className="text-xs text-slate-600 max-w-52 truncate"
-                                title={
-                                  item.clinicalNote || "No clinical note yet"
+                            <div className="flex flex-wrap gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setExpandedTreatmentIds((prev) => ({
+                                    ...prev,
+                                    [toggleId]: !prev[toggleId],
+                                  }))
                                 }
+                                disabled={!hasExpandableDetails}
+                                className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
                               >
-                                Clinical:{" "}
-                                {getClinicalPreview(item.clinicalNote)}
-                              </p>
-                              <div className="flex flex-wrap gap-1.5">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setExpandedTreatmentIds((prev) => ({
-                                      ...prev,
-                                      [toggleId]: !prev[toggleId],
-                                    }))
-                                  }
-                                  disabled={!hasExpandableDetails}
-                                  className="rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
-                                >
-                                  {!hasExpandableDetails
-                                    ? "No Details"
-                                    : isExpanded
-                                      ? "Hide Details"
-                                      : "View Details"}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setSelectedClinicalNote(
-                                      item.clinicalNote ||
-                                        "No clinical note yet.",
-                                    )
-                                  }
-                                  disabled={!hasClinicalNote}
-                                  className="rounded-md border border-cyan-300 bg-cyan-50 px-2 py-1 text-xs text-cyan-700 hover:bg-cyan-100 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-cyan-50"
-                                >
-                                  Full Clinical Note
-                                </button>
-                              </div>
+                                {!hasExpandableDetails
+                                  ? "No Details"
+                                  : isExpanded
+                                    ? "Hide Details"
+                                    : "View Details"}
+                              </button>
                             </div>
                           </td>
                         </tr>
@@ -956,21 +1031,21 @@ export default function MedicalHistoryTab({
                                 className={`grid grid-cols-1 gap-3 ${hasTreatmentNotes && hasClinicalNote ? "md:grid-cols-2" : ""}`}
                               >
                                 {hasTreatmentNotes && (
-                                  <div className="rounded-lg border border-slate-200 bg-white p-3">
+                                  <div className="rounded-lg border border-slate-200 bg-white p-3.5 shadow-sm">
                                     <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                                      Treatment Notes
+                                      Procedure Notes
                                     </p>
-                                    <p className="mt-1.5 text-sm leading-relaxed text-slate-700 whitespace-pre-wrap">
+                                    <p className="mt-2 text-sm leading-relaxed text-slate-700 whitespace-pre-wrap">
                                       {item.notes}
                                     </p>
                                   </div>
                                 )}
                                 {hasClinicalNote && (
-                                  <div className="rounded-lg border border-cyan-200 bg-cyan-50/60 p-3">
+                                  <div className="rounded-lg border border-cyan-200 bg-cyan-50/70 p-3.5 shadow-sm">
                                     <p className="text-[11px] font-semibold uppercase tracking-wide text-cyan-700">
                                       Clinical Note
                                     </p>
-                                    <p className="mt-1.5 text-sm leading-relaxed text-slate-700 whitespace-pre-wrap">
+                                    <p className="mt-2 text-sm leading-relaxed text-slate-700 whitespace-pre-wrap">
                                       {item.clinicalNote}
                                     </p>
                                   </div>
@@ -991,9 +1066,9 @@ export default function MedicalHistoryTab({
         <div className="flex items-center justify-between border-t border-slate-200 px-2 pt-3">
           <div className="text-xs text-slate-600">
             Showing{" "}
-            {filteredTreatments.length === 0 ? 0 : treatmentsStartIndex + 1}-
-            {Math.min(treatmentsEndIndex, filteredTreatments.length)} of{" "}
-            {filteredTreatments.length}
+            {sortedTreatments.length === 0 ? 0 : treatmentsStartIndex + 1}-
+            {Math.min(treatmentsEndIndex, sortedTreatments.length)} of{" "}
+            {sortedTreatments.length}
           </div>
           <div className="flex gap-2">
             <button
@@ -1038,37 +1113,6 @@ export default function MedicalHistoryTab({
           </div>
         </div>
       </div>
-
-      {/* Clinical note modal */}
-      {selectedClinicalNote && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
-          onClick={() => setSelectedClinicalNote(null)}
-        >
-          <div
-            className="w-full max-w-xl rounded-xl border border-slate-200 bg-white shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-              <h3 className="text-base font-semibold text-slate-900">
-                Clinical Note
-              </h3>
-              <button
-                type="button"
-                onClick={() => setSelectedClinicalNote(null)}
-                className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
-              >
-                Close
-              </button>
-            </div>
-            <div className="max-h-[60vh] overflow-y-auto px-4 py-4">
-              <p className="text-sm leading-relaxed whitespace-pre-wrap text-slate-700">
-                {selectedClinicalNote}
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
 
       {showTreatmentModal && (
         <TreatmentRecordModal

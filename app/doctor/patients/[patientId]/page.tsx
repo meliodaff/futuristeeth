@@ -983,16 +983,9 @@ export default async function PatientProfileDetailsPage({
         displayId: String(row.display_id || ""),
         treatmentId: String(row.treatment_id || row.id || ""),
         treatmentDate,
-        appointmentId: (() => {
-          const rawId = String(
-            row.appointment_display_id || row.appointment_id || "",
-          );
-          const appointmentType = String(
-            (row as any).appointment_type || "",
-          ).toLowerCase();
-          if (!rawId) return "";
-          return appointmentType === "walk_in" ? `WALK-IN • ${rawId}` : rawId;
-        })(),
+        appointmentId: String(
+          row.appointment_display_id || row.appointment_id || "",
+        ),
         teethTreated: teethTreated || "-",
         procedure:
           prettifyEnumLabel(normalizeMedicalValue(row.treatment_name)) ||
