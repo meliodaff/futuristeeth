@@ -188,7 +188,7 @@ export default function AppointmentsClient({ patientId }: Props) {
       <div className="flex items-start justify-between gap-2">
         <div className="flex-1 min-w-0">
           <p className="text-xs text-gray-400 font-medium uppercase tracking-widest mb-1 line-clamp-1">{dateStr}</p>
-          <h1 className="text-xl sm:text-2xl font-bold text-gray-900">{greeting} 👋</h1>
+          <h1 className="text-xl sm:text-2xl font-bold text-gray-900">{greeting}</h1>
           <p className="text-xs sm:text-sm text-gray-500 mt-0.5">Manage your dental appointments.</p>
         </div>
         <button

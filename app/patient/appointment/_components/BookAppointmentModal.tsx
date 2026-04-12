@@ -291,8 +291,8 @@ export default function BookAppointmentModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/50 p-0 md:p-4">
-      <div className="w-full md:w-full md:max-w-md rounded-t-2xl md:rounded-xl bg-white shadow-xl max-h-[90vh] md:max-h-none overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/50 p-0 md:p-4 overflow-y-auto">
+      <div className="w-full md:w-full md:max-w-md rounded-t-2xl md:rounded-xl bg-white shadow-xl max-h-[90vh] md:max-h-screen overflow-y-auto my-auto">
         <div className="border-b border-gray-200 px-4 sm:px-6 py-3 sm:py-4 sticky top-0 bg-white">
           <h2 className="text-base sm:text-lg font-semibold text-gray-900">Book Appointment</h2>
           <p className="mt-1 text-xs sm:text-sm text-gray-500">Request an appointment with a doctor</p>

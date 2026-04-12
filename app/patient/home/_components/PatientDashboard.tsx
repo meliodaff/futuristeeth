@@ -150,8 +150,8 @@ export default function PatientDashboard({ patient }: Props) {
       <div className="flex items-start justify-between gap-2">
         <div className="flex-1 min-w-0">
           <p className="text-xs text-gray-400 font-medium uppercase tracking-widest mb-1 line-clamp-1">{dateStr}</p>
-          <h1 className="text-xl sm:text-2xl font-bold text-gray-900">{greeting} 👋</h1>
-          <p className="text-xs sm:text-sm text-gray-500 mt-0.5">Welcome back</p>
+          <h1 className="text-xl sm:text-2xl font-bold text-gray-900">Welcome back, {fullName}</h1>
+          <p className="text-xs sm:text-sm text-gray-500 mt-0.5">{greeting}</p>
         </div>
         <div className="hidden sm:flex items-center gap-2 bg-gray-900 text-white text-xs font-semibold px-3 py-2 rounded-xl">
           <FaCalendar className="text-gray-400" />
@@ -160,13 +160,14 @@ export default function PatientDashboard({ patient }: Props) {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 md:gap-6 lg:grid-cols-4">
+      <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-3 md:gap-4 lg:gap-6">
         {stats.map((stat) => (
-          <div key={stat.label} className="bg-white rounded-lg md:rounded-2xl p-4 sm:p-5 md:p-6 shadow-sm border border-gray-100 hover:shadow-md transition-shadow">
-            <div className={`w-9 h-9 md:w-10 md:h-10 rounded-lg md:rounded-xl ${stat.color} flex items-center justify-center mb-3 md:mb-4`}>
-              <stat.icon size={18} />
+          <div key={stat.label} className="bg-white rounded-lg md:rounded-2xl p-3 sm:p-4 md:p-5 lg:p-6 shadow-sm border border-gray-100 hover:shadow-md transition-shadow">
+            <div className={`w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10 rounded-lg md:rounded-xl ${stat.color} flex items-center justify-center mb-2 sm:mb-3 md:mb-4`}>
+              <stat.icon size={16} className="sm:hidden" />
+              <stat.icon size={18} className="hidden sm:block" />
             </div>
-            <p className="text-2xl md:text-3xl font-bold text-gray-800">{stat.value}</p>
+            <p className="text-lg sm:text-2xl md:text-3xl font-bold text-gray-800">{stat.value}</p>
             <p className="text-xs sm:text-sm text-gray-500 mt-1">{stat.label}</p>
           </div>
         ))}
@@ -175,9 +176,9 @@ export default function PatientDashboard({ patient }: Props) {
       {/* Tab Panel */}
       <div className="rounded-xl bg-white border border-gray-200 shadow-sm overflow-hidden">
         {/* Appointment Status Breakdown */}
-        <div className="p-4 border-b border-gray-100">
-          <h3 className="text-sm font-bold text-gray-900 mb-3">Appointments This Month</h3>
-          <div className="grid grid-cols-4 gap-3">
+        <div className="p-3 sm:p-4 md:p-5 border-b border-gray-100">
+          <h3 className="text-xs sm:text-sm font-bold text-gray-900 mb-2 sm:mb-3">Appointments This Month</h3>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
             {[
               { label: "Confirmed", value: appointments.filter(a => a.status === "confirmed").length, color: "text-green-600", dot: "bg-green-600" },
               { label: "Pending", value: appointments.filter(a => a.status === "pending").length, color: "text-blue-600", dot: "bg-blue-600" },

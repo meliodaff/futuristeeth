@@ -26,17 +26,17 @@ export default async function DentalRecordsPage() {
   const patientId = patientData.patient_id;
 
   return (
-    <div className="space-y-6 p-6">
+    <div className="space-y-4 sm:space-y-5 md:space-y-6 p-3 sm:p-4 md:p-6">
       {/* Page Header */}
       <div>
-        <h1 className="text-3xl font-bold text-gray-900">Medical History</h1>
-        <p className="text-gray-600 mt-2">
+        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Medical History</h1>
+        <p className="text-xs sm:text-sm md:text-base text-gray-600 mt-1 sm:mt-2">
           Keep your medical information up to date. This helps us provide better dental care tailored to your health needs.
         </p>
       </div>
 
       <Suspense fallback={
-        <div className="space-y-6">
+        <div className="space-y-4 sm:space-y-5 md:space-y-6">
           <div className="h-40 bg-gray-100 rounded-lg animate-pulse" />
           <div className="h-40 bg-gray-100 rounded-lg animate-pulse" />
         </div>

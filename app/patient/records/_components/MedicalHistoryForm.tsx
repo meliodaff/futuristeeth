@@ -162,7 +162,7 @@ export default function MedicalHistoryForm({ patientId }: Props) {
 
   if (loading) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-4 sm:space-y-5 md:space-y-6">
         <div className="h-40 bg-gray-100 rounded-lg animate-pulse" />
         <div className="h-40 bg-gray-100 rounded-lg animate-pulse" />
       </div>
@@ -180,11 +180,11 @@ export default function MedicalHistoryForm({ patientId }: Props) {
       {/* Form Container */}
       <div className="w-full">
         {/* Form Header */}
-        <div className="bg-blue-100 px-4 sm:px-6 md:px-8 lg:px-12 py-4 mb-6">
-          <h2 className="text-base sm:text-lg font-semibold text-blue-900">Medical History Information</h2>
+        <div className="bg-blue-100 px-3 sm:px-4 md:px-6 lg:px-8 py-3 sm:py-4 mb-4 sm:mb-6">
+          <h2 className="text-sm sm:text-base md:text-lg font-semibold text-blue-900">Medical History Information</h2>
         </div>
 
-        <div className="px-4 sm:px-6 md:px-8 lg:px-12 py-6 space-y-6">
+        <div className="px-3 sm:px-4 md:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-5 md:space-y-6">
           {/* Blood Type & Smoking Status */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
             <div>
