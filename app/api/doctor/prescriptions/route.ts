@@ -17,7 +17,7 @@ type CreatePrescriptionPayload = {
 
 type UserRow = {
   user_id: string;
-  role: "doctor" | "receptionist" | "patient";
+  role: "doctor" | "patient" | "receptionist";
 };
 
 type DoctorRow = {

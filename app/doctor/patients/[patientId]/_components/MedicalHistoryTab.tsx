@@ -57,6 +57,28 @@ type MedicalFormState = {
   hasBleedingDisorder: boolean;
 };
 
+type PrescriptionFormState = {
+  medicationName: string;
+  dosage: string;
+  frequency: string;
+  duration: string;
+  quantity: string;
+  instructions: string;
+  notes: string;
+  status: "active" | "completed" | "cancelled";
+};
+
+const BLANK_PRESCRIPTION_FORM: PrescriptionFormState = {
+  medicationName: "",
+  dosage: "",
+  frequency: "",
+  duration: "",
+  quantity: "",
+  instructions: "",
+  notes: "",
+  status: "active",
+};
+
 type MedicalFieldCardProps = {
   label: string;
   value: string;
@@ -164,6 +186,25 @@ export default function MedicalHistoryTab({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
   const [showTreatmentModal, setShowTreatmentModal] = useState(false);
+  const [showPrescriptionModal, setShowPrescriptionModal] = useState(false);
+  const [showPostTreatmentPOSModal, setShowPostTreatmentPOSModal] =
+    useState(false);
+  const [lastTreatmentAppointmentId, setLastTreatmentAppointmentId] =
+    useState("");
+  const [prescriptionForm, setPrescriptionForm] =
+    useState<PrescriptionFormState>(BLANK_PRESCRIPTION_FORM);
+  const [prescriptionFieldErrors, setPrescriptionFieldErrors] = useState({
+    medicationName: false,
+    dosage: false,
+    frequency: false,
+    duration: false,
+    quantity: false,
+    instructions: false,
+  });
+  const [prescriptionError, setPrescriptionError] = useState<string | null>(
+    null,
+  );
+  const [isSavingPrescription, setIsSavingPrescription] = useState(false);
   const [doctorId, setDoctorId] = useState(initialDoctorId);
   const [doctorLookupLoading, setDoctorLookupLoading] = useState(false);
 
@@ -210,6 +251,7 @@ export default function MedicalHistoryTab({
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [treatmentType, setTreatmentType] = useState("all");
+  const [treatmentsPage, setTreatmentsPage] = useState(1);
   const [expandedTreatmentIds, setExpandedTreatmentIds] = useState<
     Record<string, boolean>
   >({});
@@ -316,6 +358,23 @@ export default function MedicalHistoryTab({
       return fromOk && toOk && typeOk;
     });
   }, [treatments, fromDate, toDate, treatmentType]);
+
+  const TREATMENTS_PER_PAGE = 8;
+  const totalTreatmentPages = Math.max(
+    1,
+    Math.ceil(filteredTreatments.length / TREATMENTS_PER_PAGE),
+  );
+  const safeTreatmentsPage = Math.min(treatmentsPage, totalTreatmentPages);
+  const treatmentsStartIndex = (safeTreatmentsPage - 1) * TREATMENTS_PER_PAGE;
+  const treatmentsEndIndex = treatmentsStartIndex + TREATMENTS_PER_PAGE;
+  const paginatedTreatments = filteredTreatments.slice(
+    treatmentsStartIndex,
+    treatmentsEndIndex,
+  );
+
+  useEffect(() => {
+    setTreatmentsPage(1);
+  }, [fromDate, toDate, treatmentType, treatments.length]);
 
   const openEdit = () => {
     setForm(displayData);
@@ -447,9 +506,188 @@ export default function MedicalHistoryTab({
     setShowTreatmentModal(false);
   };
 
-  const handleTreatmentSaved = () => {
+  const handleTreatmentSaved = (
+    _nextStatus?: string,
+    meta?: { appointmentIds?: string[] },
+  ) => {
     setShowTreatmentModal(false);
+
+    const resolvedAppointmentId =
+      (Array.isArray(meta?.appointmentIds) &&
+        meta?.appointmentIds.find((id) => String(id || "").trim())) ||
+      "";
+
+    setLastTreatmentAppointmentId(String(resolvedAppointmentId));
+    setPrescriptionForm(BLANK_PRESCRIPTION_FORM);
+    setPrescriptionFieldErrors({
+      medicationName: false,
+      dosage: false,
+      frequency: false,
+      duration: false,
+      quantity: false,
+      instructions: false,
+    });
+    setPrescriptionError(null);
+    setShowPrescriptionModal(true);
+  };
+
+  const handleProceedToPOS = () => {
+    setShowPostTreatmentPOSModal(false);
+
+    const params = new URLSearchParams({
+      patientId,
+      customerMode: "registered",
+    });
+
+    if (lastTreatmentAppointmentId) {
+      params.set("appointmentId", lastTreatmentAppointmentId);
+    }
+
+    router.push(`/doctor/billing/pos?${params.toString()}`);
+  };
+
+  const handleSkipPOS = () => {
+    setShowPostTreatmentPOSModal(false);
     router.refresh();
+  };
+
+  const closePrescriptionModal = () => {
+    if (isSavingPrescription) return;
+    setShowPrescriptionModal(false);
+    router.refresh();
+  };
+
+  const proceedWithoutPrescription = () => {
+    setPrescriptionForm(BLANK_PRESCRIPTION_FORM);
+    setPrescriptionFieldErrors({
+      medicationName: false,
+      dosage: false,
+      frequency: false,
+      duration: false,
+      quantity: false,
+      instructions: false,
+    });
+    setPrescriptionError(null);
+    setShowPrescriptionModal(false);
+    setShowPostTreatmentPOSModal(true);
+  };
+
+  const handlePrescriptionFieldChange = (
+    field: keyof PrescriptionFormState,
+    value: string,
+  ) => {
+    setPrescriptionForm((prev) => ({ ...prev, [field]: value }));
+
+    if (
+      (field === "medicationName" ||
+        field === "dosage" ||
+        field === "frequency" ||
+        field === "duration" ||
+        field === "quantity" ||
+        field === "instructions") &&
+      prescriptionFieldErrors[field]
+    ) {
+      setPrescriptionFieldErrors((prev) => ({ ...prev, [field]: false }));
+    }
+  };
+
+  const savePrescription = async () => {
+    const medicationName = prescriptionForm.medicationName.trim();
+    const dosage = prescriptionForm.dosage.trim();
+    const frequency = prescriptionForm.frequency.trim();
+    const duration = prescriptionForm.duration.trim();
+    const instructions = prescriptionForm.instructions.trim();
+    const quantity = Number(prescriptionForm.quantity.trim());
+
+    const nextFieldErrors = {
+      medicationName: !medicationName,
+      dosage: !dosage,
+      frequency: !frequency,
+      duration: !duration,
+      quantity: !prescriptionForm.quantity.trim(),
+      instructions: !instructions,
+    };
+
+    if (
+      nextFieldErrors.medicationName ||
+      nextFieldErrors.dosage ||
+      nextFieldErrors.frequency ||
+      nextFieldErrors.duration ||
+      nextFieldErrors.quantity ||
+      nextFieldErrors.instructions
+    ) {
+      setPrescriptionFieldErrors(nextFieldErrors);
+      setPrescriptionError(
+        "Medication, dosage, frequency, duration, quantity, and instructions are required.",
+      );
+      return;
+    }
+
+    setPrescriptionFieldErrors({
+      medicationName: false,
+      dosage: false,
+      frequency: false,
+      duration: false,
+      quantity: false,
+      instructions: false,
+    });
+
+    if (!lastTreatmentAppointmentId) {
+      setPrescriptionError(
+        "Missing generated walk-in appointment ID. Please save treatment again.",
+      );
+      return;
+    }
+
+    if (!Number.isFinite(quantity) || quantity <= 0) {
+      setPrescriptionError(
+        "Quantity must be a valid number greater than zero.",
+      );
+      setPrescriptionFieldErrors((prev) => ({ ...prev, quantity: true }));
+      return;
+    }
+
+    setIsSavingPrescription(true);
+    setPrescriptionError(null);
+
+    try {
+      const response = await fetch("/api/doctor/prescriptions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          patientId,
+          appointmentId: lastTreatmentAppointmentId,
+          medicationName,
+          dosage,
+          frequency,
+          duration,
+          quantity,
+          instructions,
+          notes: prescriptionForm.notes.trim() || null,
+          status: prescriptionForm.status,
+        }),
+      });
+
+      const result = (await response.json()) as {
+        success?: boolean;
+        error?: string;
+      };
+
+      if (!response.ok || !result.success) {
+        setPrescriptionError(result.error || "Failed to save prescription.");
+        setIsSavingPrescription(false);
+        return;
+      }
+
+      setPrescriptionForm(BLANK_PRESCRIPTION_FORM);
+      setShowPrescriptionModal(false);
+      setShowPostTreatmentPOSModal(true);
+      setIsSavingPrescription(false);
+      router.refresh();
+    } catch {
+      setPrescriptionError("Network error while saving prescription.");
+      setIsSavingPrescription(false);
+    }
   };
 
   return (
@@ -631,11 +869,13 @@ export default function MedicalHistoryTab({
                     </td>
                   </tr>
                 ) : (
-                  filteredTreatments.map((item) => {
+                  paginatedTreatments.map((item) => {
                     const toggleId = item.treatmentId || item.appointmentId;
                     const isExpanded = expandedTreatmentIds[toggleId];
                     const hasTreatmentNotes = hasText(item.notes);
                     const hasClinicalNote = hasText(item.clinicalNote);
+                    const hasExpandableDetails =
+                      hasTreatmentNotes || hasClinicalNote;
                     return (
                       <Fragment key={`treatment-${toggleId}`}>
                         <tr className="border-b border-slate-100">
@@ -680,14 +920,14 @@ export default function MedicalHistoryTab({
                                       [toggleId]: !prev[toggleId],
                                     }))
                                   }
-                                  disabled={!hasTreatmentNotes}
+                                  disabled={!hasExpandableDetails}
                                   className="rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
                                 >
-                                  {!hasTreatmentNotes
-                                    ? "No Notes"
+                                  {!hasExpandableDetails
+                                    ? "No Details"
                                     : isExpanded
-                                      ? "Hide Notes"
-                                      : "View Notes"}
+                                      ? "Hide Details"
+                                      : "View Details"}
                                 </button>
                                 <button
                                   type="button"
@@ -712,23 +952,29 @@ export default function MedicalHistoryTab({
                               colSpan={8}
                               className="bg-slate-50/60 px-4 py-4"
                             >
-                              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                                <div className="rounded-lg border border-slate-200 bg-white p-3">
-                                  <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                                    Treatment Notes
-                                  </p>
-                                  <p className="mt-1.5 text-sm leading-relaxed text-slate-700 whitespace-pre-wrap">
-                                    {item.notes || "-"}
-                                  </p>
-                                </div>
-                                <div className="rounded-lg border border-cyan-200 bg-cyan-50/60 p-3">
-                                  <p className="text-[11px] font-semibold uppercase tracking-wide text-cyan-700">
-                                    Clinical Note
-                                  </p>
-                                  <p className="mt-1.5 text-sm leading-relaxed text-slate-700 whitespace-pre-wrap">
-                                    {item.clinicalNote || "-"}
-                                  </p>
-                                </div>
+                              <div
+                                className={`grid grid-cols-1 gap-3 ${hasTreatmentNotes && hasClinicalNote ? "md:grid-cols-2" : ""}`}
+                              >
+                                {hasTreatmentNotes && (
+                                  <div className="rounded-lg border border-slate-200 bg-white p-3">
+                                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                                      Treatment Notes
+                                    </p>
+                                    <p className="mt-1.5 text-sm leading-relaxed text-slate-700 whitespace-pre-wrap">
+                                      {item.notes}
+                                    </p>
+                                  </div>
+                                )}
+                                {hasClinicalNote && (
+                                  <div className="rounded-lg border border-cyan-200 bg-cyan-50/60 p-3">
+                                    <p className="text-[11px] font-semibold uppercase tracking-wide text-cyan-700">
+                                      Clinical Note
+                                    </p>
+                                    <p className="mt-1.5 text-sm leading-relaxed text-slate-700 whitespace-pre-wrap">
+                                      {item.clinicalNote}
+                                    </p>
+                                  </div>
+                                )}
                               </div>
                             </td>
                           </tr>
@@ -739,6 +985,56 @@ export default function MedicalHistoryTab({
                 )}
               </tbody>
             </table>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between border-t border-slate-200 px-2 pt-3">
+          <div className="text-xs text-slate-600">
+            Showing{" "}
+            {filteredTreatments.length === 0 ? 0 : treatmentsStartIndex + 1}-
+            {Math.min(treatmentsEndIndex, filteredTreatments.length)} of{" "}
+            {filteredTreatments.length}
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setTreatmentsPage(1)}
+              disabled={safeTreatmentsPage === 1}
+              className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              First
+            </button>
+            <button
+              type="button"
+              onClick={() => setTreatmentsPage((page) => Math.max(1, page - 1))}
+              disabled={safeTreatmentsPage === 1}
+              className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Previous
+            </button>
+            <div className="flex items-center gap-1 text-xs text-slate-600">
+              Page {safeTreatmentsPage} of {totalTreatmentPages}
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                setTreatmentsPage((page) =>
+                  Math.min(totalTreatmentPages, page + 1),
+                )
+              }
+              disabled={safeTreatmentsPage === totalTreatmentPages}
+              className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Next
+            </button>
+            <button
+              type="button"
+              onClick={() => setTreatmentsPage(totalTreatmentPages)}
+              disabled={safeTreatmentsPage === totalTreatmentPages}
+              className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Last
+            </button>
           </div>
         </div>
       </div>
@@ -791,6 +1087,204 @@ export default function MedicalHistoryTab({
           onClose={closeTreatmentModal}
           onSuccess={handleTreatmentSaved}
         />
+      )}
+
+      {showPrescriptionModal && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4"
+          onClick={closePrescriptionModal}
+        >
+          <div
+            className="w-full max-w-2xl rounded-2xl bg-white p-5 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h4 className="text-base font-bold text-gray-900">
+              Add Prescription
+            </h4>
+            <p className="mt-1 text-sm text-gray-600">
+              Add a prescription for this treated walk-in before proceeding to
+              product checkout.
+            </p>
+
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <input
+                type="text"
+                value={prescriptionForm.medicationName}
+                onChange={(event) =>
+                  handlePrescriptionFieldChange(
+                    "medicationName",
+                    event.target.value,
+                  )
+                }
+                placeholder="Medication name"
+                className={`rounded-md border px-3 py-2 text-sm focus:outline-none ${
+                  prescriptionFieldErrors.medicationName
+                    ? "border-red-400 focus:border-red-500"
+                    : "border-slate-300 focus:border-slate-500"
+                }`}
+              />
+              <input
+                type="text"
+                value={prescriptionForm.dosage}
+                onChange={(event) =>
+                  handlePrescriptionFieldChange("dosage", event.target.value)
+                }
+                placeholder="Dosage (e.g. 500mg)"
+                className={`rounded-md border px-3 py-2 text-sm focus:outline-none ${
+                  prescriptionFieldErrors.dosage
+                    ? "border-red-400 focus:border-red-500"
+                    : "border-slate-300 focus:border-slate-500"
+                }`}
+              />
+              <input
+                type="text"
+                value={prescriptionForm.frequency}
+                onChange={(event) =>
+                  handlePrescriptionFieldChange("frequency", event.target.value)
+                }
+                placeholder="Frequency"
+                className={`rounded-md border px-3 py-2 text-sm focus:outline-none ${
+                  prescriptionFieldErrors.frequency
+                    ? "border-red-400 focus:border-red-500"
+                    : "border-slate-300 focus:border-slate-500"
+                }`}
+              />
+              <input
+                type="text"
+                value={prescriptionForm.duration}
+                onChange={(event) =>
+                  handlePrescriptionFieldChange("duration", event.target.value)
+                }
+                placeholder="Duration"
+                className={`rounded-md border px-3 py-2 text-sm focus:outline-none ${
+                  prescriptionFieldErrors.duration
+                    ? "border-red-400 focus:border-red-500"
+                    : "border-slate-300 focus:border-slate-500"
+                }`}
+              />
+              <input
+                type="number"
+                min="1"
+                step="1"
+                value={prescriptionForm.quantity}
+                onChange={(event) =>
+                  handlePrescriptionFieldChange("quantity", event.target.value)
+                }
+                placeholder="Quantity"
+                className={`rounded-md border px-3 py-2 text-sm focus:outline-none ${
+                  prescriptionFieldErrors.quantity
+                    ? "border-red-400 focus:border-red-500"
+                    : "border-slate-300 focus:border-slate-500"
+                }`}
+              />
+              <select
+                value={prescriptionForm.status}
+                onChange={(event) =>
+                  setPrescriptionForm((prev) => ({
+                    ...prev,
+                    status: event.target
+                      .value as PrescriptionFormState["status"],
+                  }))
+                }
+                className="rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none"
+              >
+                <option value="active">Active</option>
+                <option value="completed">Completed</option>
+                <option value="cancelled">Cancelled</option>
+              </select>
+              <textarea
+                rows={3}
+                value={prescriptionForm.instructions}
+                onChange={(event) =>
+                  handlePrescriptionFieldChange(
+                    "instructions",
+                    event.target.value,
+                  )
+                }
+                placeholder="Instructions"
+                className={`sm:col-span-2 rounded-md border px-3 py-2 text-sm focus:outline-none ${
+                  prescriptionFieldErrors.instructions
+                    ? "border-red-400 focus:border-red-500"
+                    : "border-slate-300 focus:border-slate-500"
+                }`}
+              />
+              <textarea
+                rows={2}
+                value={prescriptionForm.notes}
+                onChange={(event) =>
+                  setPrescriptionForm((prev) => ({
+                    ...prev,
+                    notes: event.target.value,
+                  }))
+                }
+                placeholder="Notes (optional)"
+                className="sm:col-span-2 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none"
+              />
+            </div>
+
+            {prescriptionError && (
+              <div className="mt-3 rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-xs text-red-700">
+                {prescriptionError}
+              </div>
+            )}
+
+            <div className="mt-5 flex gap-3">
+              <button
+                type="button"
+                onClick={proceedWithoutPrescription}
+                disabled={isSavingPrescription}
+                className="flex-1 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50 disabled:opacity-60"
+              >
+                Skip for Now
+              </button>
+              <button
+                type="button"
+                onClick={savePrescription}
+                disabled={isSavingPrescription}
+                className="flex-1 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-60"
+              >
+                {isSavingPrescription ? "Saving..." : "Save and Continue"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showPostTreatmentPOSModal && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4"
+          onClick={(event) => event.stopPropagation()}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h4 className="text-base font-bold text-gray-900">
+              Product Checkout
+            </h4>
+            <p className="mt-2 text-sm text-gray-600">
+              Treatment recorded successfully. Does the patient need to buy any
+              clinic products now related to this Walk-In?
+            </p>
+
+            <div className="mt-5 flex gap-3">
+              <button
+                type="button"
+                onClick={handleSkipPOS}
+                className="flex-1 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50"
+              >
+                No, Finish
+              </button>
+              <button
+                type="button"
+                onClick={handleProceedToPOS}
+                className="flex-1 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700"
+              >
+                Yes, Open POS
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Edit modal */}

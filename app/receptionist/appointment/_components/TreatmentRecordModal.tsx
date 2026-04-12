@@ -13,7 +13,10 @@ type TreatmentRecordModalProps = {
     appointmentDateLabel: string;
   };
   onClose: () => void;
-  onSuccess: (nextStatus?: string) => void;
+  onSuccess: (
+    nextStatus?: string,
+    meta?: { appointmentIds?: string[] },
+  ) => void;
 };
 
 type ProcedureGroupKey = "surface" | "plain";
@@ -642,7 +645,10 @@ export default function TreatmentRecordModal({
         throw new Error(data.error || "Failed to record treatments");
       }
 
-      const data = await response.json();
+      const data = (await response.json()) as {
+        appointmentIds?: string[];
+        completedAppointmentIds?: string[];
+      };
       const nextStatus =
         Array.isArray(data.completedAppointmentIds) &&
         data.completedAppointmentIds.includes(appointment.appointment_id)
@@ -655,7 +661,11 @@ export default function TreatmentRecordModal({
 
       setTimeout(() => {
         // Parent handles full modal stack teardown (treatment + detail modal).
-        onSuccess(nextStatus);
+        onSuccess(nextStatus, {
+          appointmentIds: Array.isArray(data.appointmentIds)
+            ? data.appointmentIds
+            : undefined,
+        });
       }, 900);
     } catch (err) {
       const message = err instanceof Error ? err.message : "An error occurred";

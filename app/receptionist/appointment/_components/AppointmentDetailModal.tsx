@@ -12,6 +12,28 @@ import { supabase } from "@/lib/supabase/client";
 import RescheduleAppointmentModal from "./RescheduleAppointmentModal";
 import TreatmentRecordModal from "./TreatmentRecordModal";
 
+type PrescriptionFormState = {
+  medicationName: string;
+  dosage: string;
+  frequency: string;
+  duration: string;
+  quantity: string;
+  instructions: string;
+  notes: string;
+  status: "active" | "completed" | "cancelled";
+};
+
+const BLANK_PRESCRIPTION_FORM: PrescriptionFormState = {
+  medicationName: "",
+  dosage: "",
+  frequency: "",
+  duration: "",
+  quantity: "",
+  instructions: "",
+  notes: "",
+  status: "active",
+};
+
 type Props = {
   appointment: AppointmentView;
   autoOpenTreatment?: boolean;
@@ -42,6 +64,7 @@ export default function AppointmentDetailModal({
   const router = useRouter();
   const [showTreatmentModal, setShowTreatmentModal] = useState(false);
   const [showRescheduleModal, setShowRescheduleModal] = useState(false);
+  const [showPrescriptionModal, setShowPrescriptionModal] = useState(false);
   const [isCheckingTreatment, setIsCheckingTreatment] = useState(false);
   const [hasRecordedTreatment, setHasRecordedTreatment] = useState(false);
   const [isLoadingDoctorNote, setIsLoadingDoctorNote] = useState(false);
@@ -49,14 +72,27 @@ export default function AppointmentDetailModal({
   const [currentStatus, setCurrentStatus] = useState(appointment.status);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [statusError, setStatusError] = useState<string | null>(null);
+  const [prescriptionForm, setPrescriptionForm] =
+    useState<PrescriptionFormState>(BLANK_PRESCRIPTION_FORM);
+  const [prescriptionFieldErrors, setPrescriptionFieldErrors] = useState({
+    medicationName: false,
+    dosage: false,
+    frequency: false,
+    duration: false,
+    quantity: false,
+    instructions: false,
+  });
+  const [prescriptionError, setPrescriptionError] = useState<string | null>(
+    null,
+  );
+  const [isSavingPrescription, setIsSavingPrescription] = useState(false);
   const [showPostTreatmentPOSModal, setShowPostTreatmentPOSModal] =
     useState(false);
 
   const statusStyle = getStatusStyle(currentStatus);
   const isFutureAppointment = new Date(appointment.time).getTime() > Date.now();
   const isPastAppointment = new Date(appointment.time).getTime() < Date.now();
-  const canRecordTreatment =
-    currentStatus === "in_progress" || currentStatus === "completed";
+  const canRecordTreatment = false;
   const canRescheduleAppointment =
     currentStatus !== "completed" && !isPastAppointment;
   const canOpenTreatmentModal =
@@ -244,6 +280,137 @@ export default function AppointmentDetailModal({
     setShowPostTreatmentPOSModal(false);
   };
 
+  const closePrescriptionModal = () => {
+    if (isSavingPrescription) return;
+    setShowPrescriptionModal(false);
+  };
+
+  const proceedWithoutPrescription = () => {
+    setPrescriptionForm(BLANK_PRESCRIPTION_FORM);
+    setPrescriptionFieldErrors({
+      medicationName: false,
+      dosage: false,
+      frequency: false,
+      duration: false,
+      quantity: false,
+      instructions: false,
+    });
+    setPrescriptionError(null);
+    setShowPrescriptionModal(false);
+    setShowPostTreatmentPOSModal(true);
+  };
+
+  const handlePrescriptionFieldChange = (
+    field: keyof PrescriptionFormState,
+    value: string,
+  ) => {
+    setPrescriptionForm((prev) => ({ ...prev, [field]: value }));
+
+    if (
+      (field === "medicationName" ||
+        field === "dosage" ||
+        field === "frequency" ||
+        field === "duration" ||
+        field === "quantity" ||
+        field === "instructions") &&
+      prescriptionFieldErrors[field]
+    ) {
+      setPrescriptionFieldErrors((prev) => ({ ...prev, [field]: false }));
+    }
+  };
+
+  const savePrescription = async () => {
+    const medicationName = prescriptionForm.medicationName.trim();
+    const dosage = prescriptionForm.dosage.trim();
+    const frequency = prescriptionForm.frequency.trim();
+    const duration = prescriptionForm.duration.trim();
+    const instructions = prescriptionForm.instructions.trim();
+    const quantity = Number(prescriptionForm.quantity.trim());
+
+    const nextFieldErrors = {
+      medicationName: !medicationName,
+      dosage: !dosage,
+      frequency: !frequency,
+      duration: !duration,
+      quantity: !prescriptionForm.quantity.trim(),
+      instructions: !instructions,
+    };
+
+    if (
+      nextFieldErrors.medicationName ||
+      nextFieldErrors.dosage ||
+      nextFieldErrors.frequency ||
+      nextFieldErrors.duration ||
+      nextFieldErrors.quantity ||
+      nextFieldErrors.instructions
+    ) {
+      setPrescriptionFieldErrors(nextFieldErrors);
+      setPrescriptionError(
+        "Medication, dosage, frequency, duration, quantity, and instructions are required.",
+      );
+      return;
+    }
+
+    setPrescriptionFieldErrors({
+      medicationName: false,
+      dosage: false,
+      frequency: false,
+      duration: false,
+      quantity: false,
+      instructions: false,
+    });
+
+    if (!Number.isFinite(quantity) || quantity <= 0) {
+      setPrescriptionError(
+        "Quantity must be a valid number greater than zero.",
+      );
+      setPrescriptionFieldErrors((prev) => ({ ...prev, quantity: true }));
+      return;
+    }
+
+    setIsSavingPrescription(true);
+    setPrescriptionError(null);
+
+    try {
+      const response = await fetch("/api/doctor/prescriptions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          patientId: appointment.patient_id,
+          appointmentId: appointment.appointment_id,
+          doctorId: appointment.doctor_id,
+          medicationName,
+          dosage,
+          frequency,
+          duration,
+          quantity,
+          instructions,
+          notes: prescriptionForm.notes.trim() || null,
+          status: prescriptionForm.status,
+        }),
+      });
+
+      const result = (await response.json()) as {
+        success?: boolean;
+        error?: string;
+      };
+
+      if (!response.ok || !result.success) {
+        setPrescriptionError(result.error || "Failed to save prescription.");
+        setIsSavingPrescription(false);
+        return;
+      }
+
+      setPrescriptionForm(BLANK_PRESCRIPTION_FORM);
+      setShowPrescriptionModal(false);
+      setShowPostTreatmentPOSModal(true);
+      setIsSavingPrescription(false);
+    } catch {
+      setPrescriptionError("Network error while saving prescription.");
+      setIsSavingPrescription(false);
+    }
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4 backdrop-blur-[2px]"
@@ -400,8 +567,7 @@ export default function AppointmentDetailModal({
 
           {!canRecordTreatment && (
             <div className="rounded-lg border border-amber-100 bg-amber-50 px-3 py-2.5 text-xs text-amber-700">
-              Treatments can only be recorded when the appointment status is In
-              Progress or Completed.
+              Only doctor accounts can record treatments.
             </div>
           )}
 
@@ -432,7 +598,7 @@ export default function AppointmentDetailModal({
             }}
             disabled={!canOpenTreatmentModal}
           >
-            {isCheckingTreatment ? "Checking..." : "Record Treatment"}
+            {isCheckingTreatment ? "Checking..." : "Doctor Only"}
           </button>
         </div>
       </div>
@@ -463,10 +629,181 @@ export default function AppointmentDetailModal({
               onStatusUpdated(nextStatus);
             }
 
+            setPrescriptionForm(BLANK_PRESCRIPTION_FORM);
+            setPrescriptionFieldErrors({
+              medicationName: false,
+              dosage: false,
+              frequency: false,
+              duration: false,
+              quantity: false,
+              instructions: false,
+            });
+            setPrescriptionError(null);
             setShowTreatmentModal(false);
-            setShowPostTreatmentPOSModal(true);
+            setShowPrescriptionModal(true);
           }}
         />
+      )}
+
+      {showPrescriptionModal && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4"
+          onClick={closePrescriptionModal}
+        >
+          <div
+            className="w-full max-w-2xl rounded-2xl bg-white p-5 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h4 className="text-base font-bold text-gray-900">
+              Add Prescription
+            </h4>
+            <p className="mt-1 text-sm text-gray-600">
+              Add a prescription for this treated appointment before proceeding
+              to product checkout.
+            </p>
+
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <input
+                type="text"
+                value={prescriptionForm.medicationName}
+                onChange={(event) =>
+                  handlePrescriptionFieldChange(
+                    "medicationName",
+                    event.target.value,
+                  )
+                }
+                placeholder="Medication name"
+                className={`rounded-md border px-3 py-2 text-sm focus:outline-none ${
+                  prescriptionFieldErrors.medicationName
+                    ? "border-red-400 focus:border-red-500"
+                    : "border-slate-300 focus:border-slate-500"
+                }`}
+              />
+              <input
+                type="text"
+                value={prescriptionForm.dosage}
+                onChange={(event) =>
+                  handlePrescriptionFieldChange("dosage", event.target.value)
+                }
+                placeholder="Dosage (e.g. 500mg)"
+                className={`rounded-md border px-3 py-2 text-sm focus:outline-none ${
+                  prescriptionFieldErrors.dosage
+                    ? "border-red-400 focus:border-red-500"
+                    : "border-slate-300 focus:border-slate-500"
+                }`}
+              />
+              <input
+                type="text"
+                value={prescriptionForm.frequency}
+                onChange={(event) =>
+                  handlePrescriptionFieldChange("frequency", event.target.value)
+                }
+                placeholder="Frequency"
+                className={`rounded-md border px-3 py-2 text-sm focus:outline-none ${
+                  prescriptionFieldErrors.frequency
+                    ? "border-red-400 focus:border-red-500"
+                    : "border-slate-300 focus:border-slate-500"
+                }`}
+              />
+              <input
+                type="text"
+                value={prescriptionForm.duration}
+                onChange={(event) =>
+                  handlePrescriptionFieldChange("duration", event.target.value)
+                }
+                placeholder="Duration"
+                className={`rounded-md border px-3 py-2 text-sm focus:outline-none ${
+                  prescriptionFieldErrors.duration
+                    ? "border-red-400 focus:border-red-500"
+                    : "border-slate-300 focus:border-slate-500"
+                }`}
+              />
+              <input
+                type="number"
+                min="1"
+                step="1"
+                value={prescriptionForm.quantity}
+                onChange={(event) =>
+                  handlePrescriptionFieldChange("quantity", event.target.value)
+                }
+                placeholder="Quantity"
+                className={`rounded-md border px-3 py-2 text-sm focus:outline-none ${
+                  prescriptionFieldErrors.quantity
+                    ? "border-red-400 focus:border-red-500"
+                    : "border-slate-300 focus:border-slate-500"
+                }`}
+              />
+              <select
+                value={prescriptionForm.status}
+                onChange={(event) =>
+                  setPrescriptionForm((prev) => ({
+                    ...prev,
+                    status: event.target
+                      .value as PrescriptionFormState["status"],
+                  }))
+                }
+                className="rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none"
+              >
+                <option value="active">Active</option>
+                <option value="completed">Completed</option>
+                <option value="cancelled">Cancelled</option>
+              </select>
+              <textarea
+                rows={3}
+                value={prescriptionForm.instructions}
+                onChange={(event) =>
+                  handlePrescriptionFieldChange(
+                    "instructions",
+                    event.target.value,
+                  )
+                }
+                placeholder="Instructions"
+                className={`sm:col-span-2 rounded-md border px-3 py-2 text-sm focus:outline-none ${
+                  prescriptionFieldErrors.instructions
+                    ? "border-red-400 focus:border-red-500"
+                    : "border-slate-300 focus:border-slate-500"
+                }`}
+              />
+              <textarea
+                rows={2}
+                value={prescriptionForm.notes}
+                onChange={(event) =>
+                  setPrescriptionForm((prev) => ({
+                    ...prev,
+                    notes: event.target.value,
+                  }))
+                }
+                placeholder="Notes (optional)"
+                className="sm:col-span-2 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none"
+              />
+            </div>
+
+            {prescriptionError && (
+              <div className="mt-3 rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-xs text-red-700">
+                {prescriptionError}
+              </div>
+            )}
+
+            <div className="mt-5 flex gap-3">
+              <button
+                type="button"
+                onClick={proceedWithoutPrescription}
+                disabled={isSavingPrescription}
+                className="flex-1 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-50 disabled:opacity-60"
+              >
+                Skip for Now
+              </button>
+              <button
+                type="button"
+                onClick={savePrescription}
+                disabled={isSavingPrescription}
+                className="flex-1 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-60"
+              >
+                {isSavingPrescription ? "Saving..." : "Save and Continue"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {showPostTreatmentPOSModal && (

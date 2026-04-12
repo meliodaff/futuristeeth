@@ -466,10 +466,52 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    const { data: currentUser, error: currentUserError } = await supabase
+      .from("users")
+      .select("role")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (currentUserError) {
+      return NextResponse.json(
+        { error: currentUserError.message },
+        { status: 400 },
+      );
+    }
+
+    if (String(currentUser?.role || "") !== "doctor") {
+      return NextResponse.json(
+        { error: "Only doctor accounts can record treatments." },
+        { status: 403 },
+      );
+    }
+
+    const { data: doctorProfile, error: doctorProfileError } = await supabase
+      .from("doctors")
+      .select("doctor_id")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (doctorProfileError) {
+      return NextResponse.json(
+        { error: doctorProfileError.message },
+        { status: 400 },
+      );
+    }
+
+    const authenticatedDoctorId = String(doctorProfile?.doctor_id || "").trim();
+
+    if (!authenticatedDoctorId) {
+      return NextResponse.json(
+        { error: "Doctor profile not found for the current account." },
+        { status: 403 },
+      );
+    }
+
     const body = await request.json();
 
     const patient_id = body.patient_id;
-    const doctor_id = body.doctor_id;
+    const doctor_id = String(body.doctor_id || "").trim();
     const doctorNoteText = String(body.doctor_note_text || "").trim();
     const incomingTreatments: IncomingTreatmentPayload[] = Array.isArray(
       body.treatments,
@@ -509,6 +551,15 @@ export async function POST(request: NextRequest) {
             "Missing required fields: patient_id, doctor_id, and treatments",
         },
         { status: 400 },
+      );
+    }
+
+    if (doctor_id !== authenticatedDoctorId) {
+      return NextResponse.json(
+        {
+          error: "doctor_id does not match the authenticated doctor account.",
+        },
+        { status: 403 },
       );
     }
 
@@ -1242,6 +1293,7 @@ export async function POST(request: NextRequest) {
       success: true,
       message: "Treatment recorded successfully",
       data,
+      appointmentIds,
       completedAppointmentIds: appointmentIdsToComplete,
       perioRecords: {
         requested: perioRequestedCount,
