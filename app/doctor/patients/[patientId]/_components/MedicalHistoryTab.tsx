@@ -1063,12 +1063,11 @@ export default function MedicalHistoryTab({
           </div>
         </div>
 
-        <div className="flex items-center justify-between border-t border-slate-200 px-2 pt-3">
+        <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
           <div className="text-xs text-slate-600">
-            Showing{" "}
-            {sortedTreatments.length === 0 ? 0 : treatmentsStartIndex + 1}-
-            {Math.min(treatmentsEndIndex, sortedTreatments.length)} of{" "}
-            {sortedTreatments.length}
+            {sortedTreatments.length === 0
+              ? "Showing 0 of 0"
+              : `Showing ${treatmentsStartIndex + 1}-${Math.min(treatmentsEndIndex, sortedTreatments.length)} of ${sortedTreatments.length}`}
           </div>
           <div className="flex gap-2">
             <button
@@ -1087,8 +1086,10 @@ export default function MedicalHistoryTab({
             >
               Previous
             </button>
-            <div className="flex items-center gap-1 text-xs text-slate-600">
-              Page {safeTreatmentsPage} of {totalTreatmentPages}
+            <div className="flex items-center gap-1">
+              <span className="text-xs text-slate-600">
+                Page {safeTreatmentsPage} of {totalTreatmentPages}
+              </span>
             </div>
             <button
               type="button"

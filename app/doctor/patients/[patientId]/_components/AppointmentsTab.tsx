@@ -1,3 +1,4 @@
+import { useMemo, useState } from "react";
 import { getStatusStyle } from "@/app/doctor/appointment/types";
 
 type AppointmentItem = {
@@ -14,6 +15,8 @@ type AppointmentItem = {
 type AppointmentsTabProps = {
   appointments: AppointmentItem[];
 };
+
+const PAGE_SIZE = 10;
 
 const formatDate = (value: string) => {
   if (!value) return "-";
@@ -63,6 +66,8 @@ const statusBadgeClass = (status: string) => {
 export default function AppointmentsTab({
   appointments,
 }: AppointmentsTabProps) {
+  const [currentPage, setCurrentPage] = useState(1);
+
   const total = appointments.length;
   const upcoming = appointments.filter((item) => {
     if (!item.appointmentDate) return false;
@@ -74,6 +79,16 @@ export default function AppointmentsTab({
   const completed = appointments.filter((item) =>
     item.status.toLowerCase().includes("completed"),
   ).length;
+
+  const totalPages = Math.max(1, Math.ceil(appointments.length / PAGE_SIZE));
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+  const safeStartIndex = (safeCurrentPage - 1) * PAGE_SIZE;
+  const safeEndIndex = safeStartIndex + PAGE_SIZE;
+
+  const paginatedAppointments = useMemo(() => {
+    const start = (safeCurrentPage - 1) * PAGE_SIZE;
+    return appointments.slice(start, start + PAGE_SIZE);
+  }, [appointments, safeCurrentPage]);
 
   return (
     <div className="space-y-4">
@@ -140,7 +155,7 @@ export default function AppointmentsTab({
                   </td>
                 </tr>
               ) : (
-                appointments.map((item) => {
+                paginatedAppointments.map((item) => {
                   const notes = item.reason || item.receptionistNotes || "-";
                   const statusStyle = getStatusStyle(item.status);
 
@@ -188,6 +203,55 @@ export default function AppointmentsTab({
               )}
             </tbody>
           </table>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
+        <div className="text-xs text-slate-600">
+          {appointments.length === 0
+            ? "Showing 0 of 0"
+            : `Showing ${safeStartIndex + 1}-${Math.min(safeEndIndex, appointments.length)} of ${appointments.length}`}
+        </div>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setCurrentPage(1)}
+            disabled={safeCurrentPage === 1}
+            className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            First
+          </button>
+          <button
+            type="button"
+            onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
+            disabled={safeCurrentPage === 1}
+            className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Previous
+          </button>
+          <div className="flex items-center gap-1">
+            <span className="text-xs text-slate-600">
+              Page {safeCurrentPage} of {totalPages}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              setCurrentPage((page) => Math.min(totalPages, page + 1))
+            }
+            disabled={safeCurrentPage === totalPages}
+            className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Next
+          </button>
+          <button
+            type="button"
+            onClick={() => setCurrentPage(totalPages)}
+            disabled={safeCurrentPage === totalPages}
+            className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Last
+          </button>
         </div>
       </div>
     </div>

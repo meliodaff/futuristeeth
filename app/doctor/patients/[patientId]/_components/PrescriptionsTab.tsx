@@ -471,7 +471,7 @@ export default function PrescriptionsTab({
           <table className="w-full min-w-220">
             <thead className="bg-slate-50 border-b border-slate-200">
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">
                   <button
                     type="button"
                     onClick={() => handleSort("prescribedDate")}
@@ -483,7 +483,7 @@ export default function PrescriptionsTab({
                     />
                   </button>
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">
                   <button
                     type="button"
                     onClick={() => handleSort("medication")}
@@ -495,7 +495,7 @@ export default function PrescriptionsTab({
                     />
                   </button>
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">
                   <button
                     type="button"
                     onClick={() => handleSort("dosage")}
@@ -507,7 +507,7 @@ export default function PrescriptionsTab({
                     />
                   </button>
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">
                   <button
                     type="button"
                     onClick={() => handleSort("frequency")}
@@ -519,7 +519,7 @@ export default function PrescriptionsTab({
                     />
                   </button>
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">
                   <button
                     type="button"
                     onClick={() => handleSort("duration")}
@@ -531,7 +531,7 @@ export default function PrescriptionsTab({
                     />
                   </button>
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">
                   <button
                     type="button"
                     onClick={() => handleSort("quantity")}
@@ -543,7 +543,7 @@ export default function PrescriptionsTab({
                     />
                   </button>
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">
                   <button
                     type="button"
                     onClick={() => handleSort("status")}
@@ -555,7 +555,7 @@ export default function PrescriptionsTab({
                     />
                   </button>
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">
                   <button
                     type="button"
                     onClick={() => handleSort("instructions")}
@@ -567,7 +567,7 @@ export default function PrescriptionsTab({
                     />
                   </button>
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">
                   <button
                     type="button"
                     onClick={() => handleSort("notes")}
@@ -600,25 +600,25 @@ export default function PrescriptionsTab({
                     }
                     className="border-b border-slate-100 last:border-b-0"
                   >
-                    <td className="px-4 py-3 text-sm text-slate-800">
+                    <td className="px-4 py-3 text-center text-sm text-slate-800">
                       {formatDate(item.prescribedDate)}
                     </td>
-                    <td className="px-4 py-3 text-sm text-slate-800">
+                    <td className="px-4 py-3 text-center text-sm text-slate-800">
                       {item.medication}
                     </td>
-                    <td className="px-4 py-3 text-sm text-slate-800">
+                    <td className="px-4 py-3 text-center text-sm text-slate-800">
                       {item.dosage}
                     </td>
-                    <td className="px-4 py-3 text-sm text-slate-800">
+                    <td className="px-4 py-3 text-center text-sm text-slate-800">
                       {item.frequency}
                     </td>
-                    <td className="px-4 py-3 text-sm text-slate-800">
+                    <td className="px-4 py-3 text-center text-sm text-slate-800">
                       {item.duration}
                     </td>
-                    <td className="px-4 py-3 text-sm text-slate-800">
+                    <td className="px-4 py-3 text-center text-sm text-slate-800">
                       {item.quantity}
                     </td>
-                    <td className="px-4 py-3 text-sm">
+                    <td className="px-4 py-3 text-center text-sm">
                       <span
                         className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${statusBadgeClass(item.status)}`}
                       >
@@ -626,13 +626,13 @@ export default function PrescriptionsTab({
                       </span>
                     </td>
                     <td
-                      className="px-4 py-3 text-sm text-slate-700 max-w-65 truncate"
+                      className="px-4 py-3 text-center text-sm text-slate-700 max-w-65 truncate"
                       title={item.instructions}
                     >
                       {item.instructions || "-"}
                     </td>
                     <td
-                      className="px-4 py-3 text-sm text-slate-700 max-w-65 truncate"
+                      className="px-4 py-3 text-center text-sm text-slate-700 max-w-65 truncate"
                       title={item.notes}
                     >
                       {item.notes || "-"}
@@ -644,51 +644,52 @@ export default function PrescriptionsTab({
           </table>
         </div>
 
-        <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-4 py-3">
-          <div className="text-xs text-slate-600">
-            Showing {sortedPrescriptions.length === 0 ? 0 : safeStartIndex + 1}-
-            {Math.min(safeEndIndex, sortedPrescriptions.length)} of{" "}
-            {sortedPrescriptions.length}
+      </div>
+
+      <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
+        <div className="text-xs text-slate-600">
+          {sortedPrescriptions.length === 0
+            ? "Showing 0 of 0"
+            : `Showing ${safeStartIndex + 1}-${Math.min(safeEndIndex, sortedPrescriptions.length)} of ${sortedPrescriptions.length}`}
+        </div>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setCurrentPage(1)}
+            disabled={safeCurrentPage === 1}
+            className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            First
+          </button>
+          <button
+            type="button"
+            onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+            disabled={safeCurrentPage === 1}
+            className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Previous
+          </button>
+          <div className="flex items-center gap-1">
+            <span className="text-xs text-slate-600">
+              Page {safeCurrentPage} of {totalPages}
+            </span>
           </div>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => setCurrentPage(1)}
-              disabled={safeCurrentPage === 1}
-              className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              First
-            </button>
-            <button
-              type="button"
-              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              disabled={safeCurrentPage === 1}
-              className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              Previous
-            </button>
-            <div className="flex items-center gap-1">
-              <span className="text-xs text-slate-600">
-                Page {safeCurrentPage} of {totalPages}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-              disabled={safeCurrentPage === totalPages}
-              className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              Next
-            </button>
-            <button
-              type="button"
-              onClick={() => setCurrentPage(totalPages)}
-              disabled={safeCurrentPage === totalPages}
-              className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              Last
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+            disabled={safeCurrentPage === totalPages}
+            className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Next
+          </button>
+          <button
+            type="button"
+            onClick={() => setCurrentPage(totalPages)}
+            disabled={safeCurrentPage === totalPages}
+            className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Last
+          </button>
         </div>
       </div>
 
