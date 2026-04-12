@@ -68,48 +68,51 @@ export default function Sidebar() {
   return (
     <>
       {/* Bottom Navigation Bar - Mobile */}
-      <nav className="fixed bottom-4 left-0 right-0 z-40 md:hidden px-2 sm:px-4">
-        <div className="bg-white rounded-2xl shadow-lg px-2 sm:px-4 py-3 border border-gray-200 mx-auto w-full max-w-lg">
-          <ul className="flex items-center justify-between gap-1 sm:gap-2">
-            {sidebarItems.map((item) => {
-              const isActive =
-                pathname === item.href || pathname.startsWith(item.href + "/");
+      <nav className="fixed bottom-2 left-0 right-0 z-40 md:hidden px-3 sm:px-4 flex justify-center">
+        <div className="relative w-full max-w-sm">
+          {/* White Navigation Bar */}
+          <div className="bg-white rounded-2xl shadow-2xl px-6 sm:px-7 py-4 sm:py-5 flex justify-center border border-gray-100">
+            <ul className="flex items-center justify-center gap-10 sm:gap-12 w-full">
+              {sidebarItems.map((item) => {
+                const isActive =
+                  pathname === item.href || pathname.startsWith(item.href + "/");
 
-              return (
-                <li key={item.href} className="flex-1 flex justify-center min-w-0">
-                  <Link
-                    href={item.href}
-                    className={`
-                      relative flex items-center justify-center transition-all duration-300 ease-out
-                      h-12 w-12 rounded-full
-                      ${
-                        isActive
-                          ? "text-white"
-                          : "text-gray-500 hover:text-gray-700"
-                      }
-                    `}
-                    title={item.name}
-                  >
-                    {/* Active Indicator Circle */}
-                    {isActive && (
-                      <div className="absolute inset-0 bg-gradient-to-br from-[#fb923c] to-[#ea580c] rounded-full animate-pulse" />
-                    )}
-                    
-                    {/* Icon */}
-                    <span
-                      className={`relative z-10 text-xl sm:text-2xl transition-all duration-300 ${
-                        isActive ? "scale-100" : "scale-90"
-                      }`}
+                return (
+                  <li key={item.href} className="relative flex justify-center">
+                    {/* Navigation Link - Dark icons on white background */}
+                    <Link
+                      href={item.href}
+                      className={`
+                        relative flex items-center justify-center transition-all duration-300
+                        h-10 w-10 sm:h-11 sm:w-11
+                        ${isActive ? "text-gray-900" : "text-gray-400 hover:text-gray-600"}
+                      `}
+                      title={item.name}
                     >
-                      {item.icon}
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+                      <span className="text-lg sm:text-xl">
+                        {item.icon}
+                      </span>
+                    </Link>
+
+                    {/* Orange Badge - Overlap with bar */}
+                    {isActive && (
+                      <div className="absolute -top-8 left-1/2 transform -translate-x-1/2 z-30">
+                        <div className="h-16 w-16 sm:h-18 sm:w-18 bg-gradient-to-br from-[#fb923c] to-[#ea580c] rounded-full shadow-2xl flex items-center justify-center">
+                          <span className="text-white text-2xl sm:text-3xl">
+                            {item.icon}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         </div>
       </nav>
+
+      {/* Desktop Sidebar */}
 
       {/* Desktop Sidebar */}
       <aside
