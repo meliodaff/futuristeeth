@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import AuditLogsTableClient, {
+  type AuditLogsDisplayRow,
+} from "./_components/AuditLogsTableClient";
 
 type LogsPageSearchParams = Promise<{
   q?: string;
@@ -62,9 +65,16 @@ type TreatmentDisplayRow = {
   display_id: string | null;
 };
 
+type PrescriptionDisplayRow = {
+  prescription_id: string;
+  display_id: string | null;
+};
+
 const PAGE_SIZE = 20;
 
 const ACTION_LABELS: Record<string, string> = {
+  appointment_created: "Appointment Created",
+  appointment_rescheduled: "Appointment Rescheduled",
   appointment_status_changed: "Appointment Status Updated",
   treatment_created: "Treatment Created",
   prescription_created: "Prescription Created",
@@ -112,6 +122,16 @@ const formatDateTime = (value: string) => {
   });
 };
 
+const formatShortDate = (value: string) => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "2-digit",
+    year: "numeric",
+  });
+};
+
 const sanitizeSearchTerm = (value: string) =>
   value.replace(/[(),]/g, " ").trim();
 
@@ -137,6 +157,21 @@ const entityLabel = (entity: string) =>
 const roleLabel = (role?: string | null) => {
   if (!role) return "Unknown";
   return ROLE_LABELS[role] || prettifyToken(role);
+};
+
+const formatPersonName = (
+  firstName?: string | null,
+  lastName?: string | null,
+) => [firstName, lastName].filter(Boolean).join(" ").trim();
+
+const formatDoctorName = (
+  firstName?: string | null,
+  lastName?: string | null,
+) => {
+  const fullName = formatPersonName(firstName, lastName);
+  if (!fullName) return "Dr.";
+  if (/^dr\.?\s+/i.test(fullName)) return fullName;
+  return `Dr. ${fullName}`;
 };
 
 const readMetadataText = (
@@ -189,10 +224,46 @@ const renderSummary = (
     const nextStatus = readMetadataText(log.metadata, "nextStatus");
 
     if (previousStatus && nextStatus) {
+      if (
+        previousStatus.toLowerCase() === "pending" &&
+        nextStatus.toLowerCase() === "confirmed"
+      ) {
+        const appointmentDateRaw =
+          readMetadataText(log.metadata, "appointmentDate") ||
+          readMetadataText(log.metadata, "nextAppointmentDate");
+        const dateSuffix = appointmentDateRaw
+          ? ` for ${formatShortDate(appointmentDateRaw)}`
+          : "";
+        return `${actor} confirmed the appointment${entityRef}${dateSuffix}.`;
+      }
+
       return `${actor} changed the appointment status${entityRef} from ${humanizeStatus(previousStatus)} to ${humanizeStatus(nextStatus)}.`;
     }
 
     return `${actor} updated an appointment status${entityRef}.`;
+  }
+
+  if (log.action === "appointment_created") {
+    return `${actor} created an appointment${entityRef}.`;
+  }
+
+  if (log.action === "appointment_rescheduled") {
+    const previousDate = readMetadataText(
+      log.metadata,
+      "previousAppointmentDate",
+    );
+    const previousTime = readMetadataText(
+      log.metadata,
+      "previousAppointmentTime",
+    );
+    const nextDate = readMetadataText(log.metadata, "nextAppointmentDate");
+    const nextTime = readMetadataText(log.metadata, "nextAppointmentTime");
+
+    if (previousDate && previousTime && nextDate && nextTime) {
+      return `${actor} rescheduled an appointment${entityRef} from ${previousDate} ${previousTime} to ${nextDate} ${nextTime}.`;
+    }
+
+    return `${actor} rescheduled an appointment${entityRef}.`;
   }
 
   if (log.action === "treatment_created") {
@@ -379,10 +450,19 @@ export default async function DoctorLogsPage({
     ),
   ).filter(isUuid);
 
+  const prescriptionEntityIds = Array.from(
+    new Set(
+      logs
+        .filter((log) => log.entity_type === "prescription" && log.entity_id)
+        .map((log) => String(log.entity_id)),
+    ),
+  ).filter(isUuid);
+
   const [
     appointmentsDisplayResult,
     billsDisplayResult,
     treatmentsDisplayResult,
+    prescriptionsDisplayResult,
   ] = await Promise.all([
     appointmentEntityIds.length > 0
       ? supabase
@@ -402,6 +482,12 @@ export default async function DoctorLogsPage({
           .select("treatment_id, display_id")
           .in("treatment_id", treatmentEntityIds)
       : Promise.resolve({ data: [] as TreatmentDisplayRow[] }),
+    prescriptionEntityIds.length > 0
+      ? supabase
+          .from("prescriptions")
+          .select("prescription_id, display_id")
+          .in("prescription_id", prescriptionEntityIds)
+      : Promise.resolve({ data: [] as PrescriptionDisplayRow[] }),
   ]);
 
   const entityDisplayIdByKey = new Map<string, string>();
@@ -426,6 +512,16 @@ export default async function DoctorLogsPage({
       if (row.display_id) {
         entityDisplayIdByKey.set(
           `treatment:${row.treatment_id}`,
+          row.display_id,
+        );
+      }
+    },
+  );
+  ((prescriptionsDisplayResult.data || []) as PrescriptionDisplayRow[]).forEach(
+    (row) => {
+      if (row.display_id) {
+        entityDisplayIdByKey.set(
+          `prescription:${row.prescription_id}`,
           row.display_id,
         );
       }
@@ -479,6 +575,48 @@ export default async function DoctorLogsPage({
     totalCount === 0
       ? "Showing 0 of 0"
       : `Showing ${rangeStart + 1}-${Math.min(rangeEnd + 1, totalCount)} of ${totalCount}`;
+
+  const displayRows: AuditLogsDisplayRow[] = logs.map((log) => {
+    const actorId = log.actor_user_id || "";
+    const baseUser = actorId ? userById.get(actorId) : null;
+    const doctor = actorId ? doctorByUserId.get(actorId) : null;
+    const receptionist = actorId ? receptionistByUserId.get(actorId) : null;
+    const actorName = doctor
+      ? formatDoctorName(doctor.first_name, doctor.last_name)
+      : receptionist
+        ? formatPersonName(receptionist.first_name, receptionist.last_name)
+        : baseUser?.email || "Unknown user";
+    const actorDisplayId = doctor?.display_id || baseUser?.display_id || "";
+
+    const entityDisplayId = log.entity_id
+      ? entityDisplayIdByKey.get(`${log.entity_type}:${log.entity_id}`)
+      : undefined;
+    const entityReference = entityDisplayId || log.entity_id || null;
+
+    return {
+      logId: log.log_id,
+      createdAtLabel: formatDateTime(log.created_at),
+      action: log.action,
+      actionLabel: actionLabel(log.action),
+      entityType: log.entity_type,
+      entityLabel: entityLabel(log.entity_type),
+      entityReference,
+      actorName,
+      actorRoleLabel: roleLabel(log.actor_role || baseUser?.role),
+      actorDisplayId,
+      severity: log.severity,
+      severityLabel: prettifyToken(log.severity),
+      summaryText: String(
+        renderSummary(log, {
+          actorName,
+          entityReference,
+        }) || "",
+      ),
+      metadata: log.metadata || {},
+      previousStatus: readMetadataText(log.metadata, "previousStatus") || null,
+      nextStatus: readMetadataText(log.metadata, "nextStatus") || null,
+    };
+  });
 
   return (
     <div className="space-y-4 sm:space-y-6">
@@ -591,133 +729,7 @@ export default async function DoctorLogsPage({
           </div>
         ) : null}
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[1100px]">
-            <thead className="bg-slate-50 border-b border-slate-200">
-              <tr>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Timestamp
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Action
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Entity
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Actor
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Severity
-                </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Summary
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {logs.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={6}
-                    className="px-4 py-8 text-center text-sm text-slate-600"
-                  >
-                    No logs found for the selected filters.
-                  </td>
-                </tr>
-              ) : (
-                logs.map((log) => {
-                  const actorId = log.actor_user_id || "";
-                  const baseUser = actorId ? userById.get(actorId) : null;
-                  const doctor = actorId ? doctorByUserId.get(actorId) : null;
-                  const receptionist = actorId
-                    ? receptionistByUserId.get(actorId)
-                    : null;
-                  const actorName = doctor
-                    ? [doctor.first_name, doctor.last_name]
-                        .filter(Boolean)
-                        .join(" ")
-                    : receptionist
-                      ? [receptionist.first_name, receptionist.last_name]
-                          .filter(Boolean)
-                          .join(" ")
-                      : baseUser?.email || "Unknown user";
-                  const actorDisplayId =
-                    doctor?.display_id || baseUser?.display_id || "";
-
-                  const entityDisplayId = log.entity_id
-                    ? entityDisplayIdByKey.get(
-                        `${log.entity_type}:${log.entity_id}`,
-                      )
-                    : undefined;
-                  const entityReference =
-                    entityDisplayId || log.entity_id || null;
-
-                  return (
-                    <tr
-                      key={log.log_id}
-                      className="border-b border-slate-100 last:border-b-0"
-                    >
-                      <td className="px-4 py-3 text-sm text-slate-700 whitespace-nowrap">
-                        {formatDateTime(log.created_at)}
-                      </td>
-                      <td className="px-4 py-3 text-sm font-medium text-slate-900">
-                        {actionLabel(log.action)}
-                      </td>
-                      <td className="px-4 py-3 text-sm text-slate-700">
-                        <div className="space-y-0.5">
-                          <div>{entityLabel(log.entity_type)}</div>
-                          {entityReference ? (
-                            <div className="text-xs text-slate-500">
-                              Ref: {entityReference}
-                            </div>
-                          ) : null}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 text-sm text-slate-700">
-                        <div className="space-y-0.5">
-                          <div>{actorName}</div>
-                          <div className="text-xs text-slate-500">
-                            {roleLabel(log.actor_role || baseUser?.role)}
-                            {actorDisplayId ? ` • ${actorDisplayId}` : ""}
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 text-sm">
-                        <span
-                          className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${severityBadgeClass(log.severity)}`}
-                        >
-                          {prettifyToken(log.severity)}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-sm text-slate-700">
-                        <div className="space-y-1">
-                          <div>
-                            {renderSummary(log, {
-                              actorName,
-                              entityReference,
-                            })}
-                          </div>
-                          {log.metadata &&
-                          Object.keys(log.metadata).length > 0 ? (
-                            <details>
-                              <summary className="cursor-pointer text-xs text-slate-500 hover:text-slate-700">
-                                View metadata
-                              </summary>
-                              <pre className="mt-1 max-h-36 overflow-auto rounded bg-slate-50 p-2 text-[11px] text-slate-700">
-                                {JSON.stringify(log.metadata, null, 2)}
-                              </pre>
-                            </details>
-                          ) : null}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+        <AuditLogsTableClient rows={displayRows} />
 
         <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 m-3">
           <div className="text-xs text-slate-600">{summaryLabel}</div>

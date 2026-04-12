@@ -1,5 +1,6 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
+import { writeAuditLog } from "@/lib/data/auditLogs";
 
 const ALLOWED_PAYMENT_METHODS = new Set([
   "cash",
@@ -57,7 +58,7 @@ export async function POST(request: NextRequest) {
 
     const { data: bill, error: billError } = await supabase
       .from("bills")
-      .select("bill_id,patient_id,total_amount,amount_paid,payment_status")
+      .select("bill_id,patient_id,appointment_id,total_amount,amount_paid,payment_status")
       .eq("bill_id", billId)
       .single();
 
@@ -225,6 +226,33 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
+
+    const { data: actorUser } = await supabase
+      .from("users")
+      .select("role")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    await writeAuditLog(supabase, {
+      action: "payment_recorded",
+      entityType: "bill",
+      entityId: bill.bill_id,
+      actorUserId: user.id,
+      actorRole: actorUser?.role || null,
+      patientId: bill.patient_id || null,
+      appointmentId: (bill as { appointment_id?: string | null }).appointment_id || null,
+      severity: "info",
+      summary: "Payment recorded",
+      metadata: {
+        paymentId: insertedPayment.payment_id,
+        paymentDisplayId: insertedPayment.display_id,
+        amount,
+        paymentMethod: paymentMethod,
+        balanceAfter: updatedBill.balance,
+        paymentStatus: updatedBill.payment_status,
+        source: "pos_payment",
+      },
+    });
 
     return NextResponse.json({
       success: true,

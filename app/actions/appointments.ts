@@ -13,6 +13,7 @@ interface CreateAppointmentInput {
   type: string;
   reason: string | null;
   receptionist_notes: string | null;
+  source?: string;
 }
 
 export async function createAppointment(input: CreateAppointmentInput) {
@@ -56,24 +57,54 @@ export async function createAppointment(input: CreateAppointmentInput) {
   }
 
   // Insert appointment
-  const { error: insertErr } = await supabase.from("appointments").insert([
-    {
-      patient_id: input.patient_id.trim(),
-      doctor_id: input.doctor_id.trim(),
-      booked_by: user.id,
-      appointment_date: input.appointment_date,
-      appointment_time: appointmentTime,
-      duration_minutes: input.duration_minutes,
-      type: input.type,
-      status: "confirmed",
-      reason: input.reason?.trim() || null,
-      receptionist_notes: input.receptionist_notes?.trim() || null,
-    },
-  ]);
+  const { data: createdAppointment, error: insertErr } = await supabase
+    .from("appointments")
+    .insert([
+      {
+        patient_id: input.patient_id.trim(),
+        doctor_id: input.doctor_id.trim(),
+        booked_by: user.id,
+        appointment_date: input.appointment_date,
+        appointment_time: appointmentTime,
+        duration_minutes: input.duration_minutes,
+        type: input.type,
+        status: "confirmed",
+        reason: input.reason?.trim() || null,
+        receptionist_notes: input.receptionist_notes?.trim() || null,
+      },
+    ])
+    .select("appointment_id, patient_id")
+    .single();
 
   if (insertErr) {
     return { error: insertErr.message };
   }
+
+  const { data: actorUser } = await supabase
+    .from("users")
+    .select("role")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  await writeAuditLog(supabase, {
+    action: "appointment_created",
+    entityType: "appointment",
+    entityId: createdAppointment?.appointment_id || null,
+    actorUserId: user.id,
+    actorRole: actorUser?.role || null,
+    patientId: createdAppointment?.patient_id || input.patient_id || null,
+    appointmentId: createdAppointment?.appointment_id || null,
+    severity: "info",
+    summary: "Appointment created",
+    metadata: {
+      status: "confirmed",
+      appointmentDate: input.appointment_date,
+      appointmentTime,
+      durationMinutes: input.duration_minutes,
+      type: input.type,
+      source: input.source || "appointments_module",
+    },
+  });
 
   // Revalidate cache
   revalidatePath("/doctor/home");

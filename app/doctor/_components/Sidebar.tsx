@@ -8,7 +8,6 @@ import {
   FaCalendar,
   FaMoneyBillWave,
   FaCashRegister,
-  FaPrescription,
   FaFileInvoiceDollar,
   FaClipboardList,
 } from "react-icons/fa";
@@ -48,11 +47,6 @@ const sidebarItems = [
     name: "Inventory",
     href: "/doctor/inventory",
     icon: <IoCubeOutline />,
-  },
-  {
-    name: "Prescriptions",
-    href: "/doctor/prescription",
-    icon: <FaPrescription />,
   },
   {
     name: "Reports",

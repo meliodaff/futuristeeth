@@ -244,6 +244,7 @@ export default function AppointmentDetailModal({
       body: JSON.stringify({
         appointment_id: appointment.appointment_id,
         status: normalizedNextStatus,
+        source: "doctor_appointment_page",
       }),
     });
 

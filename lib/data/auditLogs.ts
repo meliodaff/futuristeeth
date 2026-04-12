@@ -1,4 +1,7 @@
+import "server-only";
+
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 
 export type AuditLogSeverity = "info" | "warning" | "error";
 
@@ -38,12 +41,33 @@ export async function writeAuditLog(
 
   const { error } = await supabase.from("audit_logs").insert(payload);
 
-  if (error) {
-    // Logging should never block app flows.
-    console.error("[audit_logs] failed to write log", {
-      message: error.message,
+  if (!error) return;
+
+  const shouldRetryAsAdmin =
+    process.env.SUPABASE_SECRET_KEY &&
+    (error.code === "42501" ||
+      /row-level security|permission denied/i.test(error.message));
+
+  if (shouldRetryAsAdmin) {
+    const adminSupabase = createAdminSupabaseClient();
+    const { error: adminError } = await adminSupabase
+      .from("audit_logs")
+      .insert(payload);
+
+    if (!adminError) return;
+
+    console.error("[audit_logs] failed to write log with admin fallback", {
+      message: adminError.message,
       action: input.action,
       entityType: input.entityType,
     });
+    return;
   }
+
+  // Logging should never block app flows.
+  console.error("[audit_logs] failed to write log", {
+    message: error.message,
+    action: input.action,
+    entityType: input.entityType,
+  });
 }

@@ -39,6 +39,7 @@ export async function POST(request: NextRequest) {
     const requestedStatus = String(body.status || "")
       .trim()
       .toLowerCase();
+    const source = String(body.source || "").trim() || "appointments_module";
 
     if (!appointmentId || !requestedStatus) {
       return NextResponse.json(
@@ -189,7 +190,10 @@ export async function POST(request: NextRequest) {
       metadata: {
         previousStatus: appointment.status,
         nextStatus: DB_STATUS_BY_NORMALIZED[requestedStatus],
+        appointmentDate: appointment.appointment_date,
+        appointmentTime: appointment.appointment_time,
         autoCancelledConflicts,
+        source,
       },
     });
 

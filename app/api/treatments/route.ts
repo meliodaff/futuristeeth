@@ -1,5 +1,6 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
+import { writeAuditLog } from "@/lib/data/auditLogs";
 
 type IncomingToothSelection = {
   tooth?: string | number | null;
@@ -772,6 +773,34 @@ export async function POST(request: NextRequest) {
     }
 
     const insertedTreatments = (data as InsertedTreatmentRow[] | null) ?? [];
+
+    for (let index = 0; index < insertedTreatments.length; index += 1) {
+      const insertedTreatment = insertedTreatments[index];
+      const sourceTreatment = incomingTreatments[index];
+      const selectedTeethCount = Array.isArray(sourceTreatment?.teeth)
+        ? sourceTreatment.teeth.filter((entry) =>
+            String(entry?.tooth || "").trim(),
+          ).length
+        : 0;
+
+      await writeAuditLog(supabase, {
+        action: "treatment_created",
+        entityType: "treatment",
+        entityId: insertedTreatment.treatment_id,
+        actorUserId: user.id,
+        actorRole: String(currentUser?.role || "") || null,
+        patientId: String(insertedTreatment.patient_id || patient_id || "") || null,
+        appointmentId: insertedTreatment.appointment_id || null,
+        severity: "info",
+        summary: "Treatment record created",
+        metadata: {
+          procedure: insertedTreatment.treatment_name || sourceTreatment?.procedure || null,
+          cost: Number(insertedTreatment.cost || 0),
+          selectedTeethCount,
+          source: "treatment_record_modal",
+        },
+      });
+    }
 
     const usageSummaries: TreatmentUsageSummary[] = [];
 

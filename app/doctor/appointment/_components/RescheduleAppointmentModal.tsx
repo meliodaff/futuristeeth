@@ -352,6 +352,7 @@ export default function RescheduleAppointmentModal({
       duration_minutes: form.duration_minutes,
       type: form.type,
       validate_only: true,
+      source: "doctor_appointment_page",
     };
 
     setIsCheckingAvailability(true);
@@ -453,6 +454,7 @@ export default function RescheduleAppointmentModal({
         appointment_time: form.appointment_time,
         duration_minutes: form.duration_minutes,
         type: form.type,
+        source: "doctor_appointment_page",
       }),
     });
 

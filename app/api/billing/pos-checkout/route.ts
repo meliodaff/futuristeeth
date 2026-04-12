@@ -1,5 +1,6 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
+import { writeAuditLog } from "@/lib/data/auditLogs";
 
 type CheckoutLine = {
   item_id: string;
@@ -51,6 +52,12 @@ export async function POST(request: NextRequest) {
         { status: 401 },
       );
     }
+
+    const { data: actorUser } = await supabase
+      .from("users")
+      .select("role")
+      .eq("user_id", user.id)
+      .maybeSingle();
 
     const body = await request.json();
 
@@ -345,6 +352,28 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
+
+    await writeAuditLog(supabase, {
+      action: "invoice_created",
+      entityType: "invoice",
+      entityId: finalBill.bill_id,
+      actorUserId: user.id,
+      actorRole: actorUser?.role || null,
+      patientId: patientId || null,
+      appointmentId: appointmentId || null,
+      severity: "info",
+      summary: "POS invoice created",
+      metadata: {
+        customerType,
+        lineItemsCount: lines.length,
+        subtotal,
+        discountPercent,
+        taxPercent,
+        totalAmount: finalBill.total_amount,
+        paymentStatus: finalBill.payment_status,
+        source: "pos_checkout",
+      },
+    });
 
     return NextResponse.json(
       {

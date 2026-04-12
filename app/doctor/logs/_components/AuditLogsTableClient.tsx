@@ -1,0 +1,364 @@
+"use client";
+
+import { useMemo, useState } from "react";
+
+export type AuditLogsDisplayRow = {
+  logId: string;
+  createdAtLabel: string;
+  action: string;
+  actionLabel: string;
+  entityType: string;
+  entityLabel: string;
+  entityReference: string | null;
+  actorName: string;
+  actorRoleLabel: string;
+  actorDisplayId: string;
+  severity: "info" | "warning" | "error";
+  severityLabel: string;
+  summaryText: string;
+  metadata: Record<string, unknown>;
+  previousStatus: string | null;
+  nextStatus: string | null;
+};
+
+const severityBadgeClass = (severity: string) => {
+  if (severity === "error") {
+    return "bg-red-50 text-red-700 border-red-200";
+  }
+  if (severity === "warning") {
+    return "bg-amber-50 text-amber-700 border-amber-200";
+  }
+  return "bg-blue-50 text-blue-700 border-blue-200";
+};
+
+const prettifyToken = (value: string) =>
+  value
+    .replace(/[_-]+/g, " ")
+    .split(" ")
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+
+const keyLabel = (key: string) =>
+  prettifyToken(key.replace(/([a-z])([A-Z])/g, "$1 $2"));
+
+const isIsoLikeDate = (value: string) => {
+  if (!value) return false;
+  const parsed = Date.parse(value);
+  return !Number.isNaN(parsed) && /\d{4}-\d{2}-\d{2}/.test(value);
+};
+
+const isTimeLike = (value: string) => /^\d{2}:\d{2}(:\d{2})?$/.test(value);
+
+const formatShortDate = (value: string) => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "2-digit",
+    year: "numeric",
+  });
+};
+
+const formatReadableValue = (key: string, value: unknown): string => {
+  if (value === null || value === undefined) return "Not provided";
+
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+
+  if (typeof value === "number") {
+    return new Intl.NumberFormat("en-US").format(value);
+  }
+
+  if (typeof value === "string") {
+    if (!value.trim()) return "Not provided";
+
+    const lowerKey = key.toLowerCase();
+
+    if (lowerKey.includes("status")) return prettifyToken(value);
+
+    if (lowerKey === "source") return prettifyToken(value);
+
+    if (lowerKey.includes("date") && isIsoLikeDate(value)) {
+      const date = new Date(value);
+      return date.toLocaleDateString("en-US", {
+        month: "short",
+        day: "2-digit",
+        year: "numeric",
+      });
+    }
+
+    if (lowerKey.includes("time") && isTimeLike(value)) {
+      const withSeconds = value.length === 5 ? `${value}:00` : value;
+      const date = new Date(`2000-01-01T${withSeconds}`);
+      return date.toLocaleTimeString("en-US", {
+        hour: "numeric",
+        minute: "2-digit",
+      });
+    }
+
+    if (
+      (lowerKey.endsWith("at") || lowerKey.includes("timestamp")) &&
+      isIsoLikeDate(value)
+    ) {
+      const date = new Date(value);
+      return date.toLocaleString("en-US", {
+        month: "short",
+        day: "2-digit",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      });
+    }
+
+    return value;
+  }
+
+  if (Array.isArray(value)) {
+    return value
+      .map((item) => (typeof item === "string" ? item : JSON.stringify(item)))
+      .join(", ");
+  }
+
+  if (typeof value === "object") {
+    return JSON.stringify(value);
+  }
+
+  return String(value);
+};
+
+const metadataEntries = (metadata: Record<string, unknown>) =>
+  Object.entries(metadata || {}).filter(
+    ([, value]) => value !== undefined && value !== null && value !== "",
+  );
+
+export default function AuditLogsTableClient({
+  rows,
+}: {
+  rows: AuditLogsDisplayRow[];
+}) {
+  const [selectedRow, setSelectedRow] = useState<AuditLogsDisplayRow | null>(
+    null,
+  );
+
+  const selectedMetadata = useMemo(
+    () => metadataEntries(selectedRow?.metadata || {}),
+    [selectedRow],
+  );
+
+  return (
+    <>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[1100px]">
+          <thead className="bg-slate-50 border-b border-slate-200">
+            <tr>
+              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Timestamp
+              </th>
+              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Action
+              </th>
+              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Entity
+              </th>
+              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Actor
+              </th>
+              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Severity
+              </th>
+              <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Summary
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={6}
+                  className="px-4 py-8 text-center text-sm text-slate-600"
+                >
+                  No logs found for the selected filters.
+                </td>
+              </tr>
+            ) : (
+              rows.map((row) => (
+                <tr
+                  key={row.logId}
+                  className="border-b border-slate-100 last:border-b-0 cursor-pointer hover:bg-slate-50"
+                  onClick={() => setSelectedRow(row)}
+                  title="Click to view details"
+                >
+                  <td className="px-4 py-3 text-sm text-slate-700 whitespace-nowrap">
+                    {row.createdAtLabel}
+                  </td>
+                  <td className="px-4 py-3 text-sm font-medium text-slate-900">
+                    {row.actionLabel}
+                  </td>
+                  <td className="px-4 py-3 text-sm text-slate-700">
+                    <div className="space-y-0.5">
+                      <div>{row.entityLabel}</div>
+                      {row.entityReference ? (
+                        <div className="text-xs text-slate-500">
+                          Ref: {row.entityReference}
+                        </div>
+                      ) : null}
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 text-sm text-slate-700">
+                    <div className="space-y-0.5">
+                      <div>{row.actorName}</div>
+                      <div className="text-xs text-slate-500">
+                        {row.actorRoleLabel}
+                        {row.actorDisplayId ? ` • ${row.actorDisplayId}` : ""}
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 text-sm">
+                    <span
+                      className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${severityBadgeClass(row.severity)}`}
+                    >
+                      {row.severityLabel}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-sm text-slate-700">
+                    {row.action === "appointment_status_changed" &&
+                    row.previousStatus &&
+                    row.nextStatus ? (
+                      row.previousStatus.toLowerCase() === "pending" &&
+                      row.nextStatus.toLowerCase() === "confirmed" ? (
+                        (() => {
+                          const rawDate =
+                            typeof row.metadata.appointmentDate === "string"
+                              ? row.metadata.appointmentDate
+                              : typeof row.metadata.nextAppointmentDate ===
+                                  "string"
+                                ? row.metadata.nextAppointmentDate
+                                : "";
+                          const formattedDate = rawDate
+                            ? formatShortDate(rawDate)
+                            : "";
+
+                          return (
+                            <>
+                              {row.actorName} confirmed the appointment
+                              {row.entityReference ? (
+                                <>
+                                  {" "}
+                                  <strong>{row.entityReference}</strong>
+                                </>
+                              ) : null}
+                              {formattedDate ? (
+                                <>
+                                  {" for "}
+                                  <strong>{formattedDate}</strong>
+                                </>
+                              ) : null}
+                              {" from "}
+                              <strong>
+                                {prettifyToken(row.previousStatus)}
+                              </strong>
+                              {" to "}
+                              <strong>{prettifyToken(row.nextStatus)}</strong>.
+                            </>
+                          );
+                        })()
+                      ) : (
+                        <>
+                          {row.actorName} changed the appointment status
+                          {row.entityReference ? (
+                            <>
+                              {" for appointment "}
+                              <strong>{row.entityReference}</strong>
+                            </>
+                          ) : null}
+                          {" from "}
+                          <strong>{prettifyToken(row.previousStatus)}</strong>
+                          {" to "}
+                          <strong>{prettifyToken(row.nextStatus)}</strong>.
+                        </>
+                      )
+                    ) : (
+                      row.summaryText
+                    )}
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {selectedRow ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onClick={() => setSelectedRow(null)}
+        >
+          <div
+            className="w-full max-w-2xl rounded-xl bg-white shadow-xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+              <div>
+                <h3 className="text-lg font-semibold text-slate-900">
+                  Log Details
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {selectedRow.createdAtLabel}
+                </p>
+              </div>
+              <button
+                onClick={() => setSelectedRow(null)}
+                className="rounded-md px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100"
+              >
+                Close
+              </button>
+            </div>
+
+            <div className="space-y-4 px-5 py-4 max-h-[70vh] overflow-y-auto">
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Summary
+                </p>
+                <p className="text-sm text-slate-800 mt-1">
+                  {selectedRow.summaryText}
+                </p>
+              </div>
+
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 mb-2">
+                  Metadata
+                </p>
+                {selectedMetadata.length === 0 ? (
+                  <div className="rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-600">
+                    No extra details were recorded for this action.
+                  </div>
+                ) : (
+                  <div className="rounded-lg border border-slate-200 overflow-hidden">
+                    <table className="w-full">
+                      <tbody>
+                        {selectedMetadata.map(([key, value]) => (
+                          <tr
+                            key={key}
+                            className="border-b border-slate-100 last:border-b-0"
+                          >
+                            <td className="w-1/3 px-3 py-2 text-xs font-medium text-slate-500 bg-slate-50">
+                              {keyLabel(key)}
+                            </td>
+                            <td className="px-3 py-2 text-sm text-slate-800">
+                              {formatReadableValue(key, value)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}

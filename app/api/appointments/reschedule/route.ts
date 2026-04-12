@@ -1,5 +1,6 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
+import { writeAuditLog } from "@/lib/data/auditLogs";
 
 export async function POST(request: NextRequest) {
   try {
@@ -20,6 +21,7 @@ export async function POST(request: NextRequest) {
     const type = String(body.type || "").trim();
     const durationMinutes = Number(body.duration_minutes);
     const validateOnly = Boolean(body.validate_only);
+    const source = String(body.source || "").trim() || "appointments_module";
 
     if (!appointmentId || !appointmentDate || !appointmentTime || !type) {
       return NextResponse.json(
@@ -195,6 +197,37 @@ export async function POST(request: NextRequest) {
     if (updateError) {
       return NextResponse.json({ error: updateError.message }, { status: 400 });
     }
+
+    const { data: actorUser } = await supabase
+      .from("users")
+      .select("role")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    await writeAuditLog(supabase, {
+      action: "appointment_rescheduled",
+      entityType: "appointment",
+      entityId: appointmentId,
+      actorUserId: user.id,
+      actorRole: actorUser?.role || null,
+      patientId: existingAppointment.patient_id || null,
+      appointmentId,
+      severity: "info",
+      summary: "Appointment rescheduled",
+      metadata: {
+        previousDoctorId: existingAppointment.doctor_id,
+        previousAppointmentDate: existingAppointment.appointment_date,
+        previousAppointmentTime: existingAppointment.appointment_time,
+        previousDurationMinutes: existingAppointment.duration_minutes,
+        previousType: existingAppointment.type,
+        nextDoctorId: effectiveDoctorId,
+        nextAppointmentDate: appointmentDate,
+        nextAppointmentTime: normalizedTime,
+        nextDurationMinutes: durationMinutes,
+        nextType: type,
+        source,
+      },
+    });
 
     return NextResponse.json({
       success: true,

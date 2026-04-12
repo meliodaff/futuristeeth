@@ -261,6 +261,7 @@ export default function AllAppointmentsTable({
         body: JSON.stringify({
           appointment_id: appointmentId,
           status: "confirmed",
+          source: "doctor_appointment_page",
         }),
       });
 

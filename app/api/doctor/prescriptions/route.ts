@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { writeAuditLog } from "@/lib/data/auditLogs";
 
 type CreatePrescriptionPayload = {
   patientId?: string;
@@ -53,6 +54,7 @@ export async function POST(request: NextRequest) {
     const status = String(body.status || "active")
       .trim()
       .toLowerCase();
+    const source = String((body as { source?: string }).source || "").trim();
 
     const quantityRaw = body.quantity;
     const quantity =
@@ -181,6 +183,27 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
+
+    await writeAuditLog(supabase, {
+      action: "prescription_created",
+      entityType: "prescription",
+      entityId: insertedRow.prescription_id,
+      actorUserId: user.id,
+      actorRole: currentUser.role,
+      patientId,
+      appointmentId: appointmentId || null,
+      severity: "info",
+      summary: "Prescription created",
+      metadata: {
+        medicationName,
+        dosage,
+        frequency,
+        duration,
+        quantity,
+        status,
+        source: source || "treatment_post_flow",
+      },
+    });
 
     return NextResponse.json({
       success: true,

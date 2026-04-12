@@ -176,7 +176,7 @@ export default function AppointmentCalendar({
                   border: "none",
                   borderRight:
                     i < VIEW_BUTTONS.length - 1 ? "1px solid #e5e7eb" : "none",
-                  background: currentView === view ? "#059669" : "#ffffff",
+                  background: currentView === view ? "#2563eb" : "#ffffff",
                   color: currentView === view ? "#ffffff" : "#374151",
                   cursor: "pointer",
                   transition: "background 0.15s",

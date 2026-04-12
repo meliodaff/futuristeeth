@@ -669,6 +669,7 @@ export default function AppointmentsClient({
         type: form.type,
         reason: form.reason.trim() || null,
         receptionist_notes: form.receptionist_notes.trim() || null,
+        source: "doctor_appointment_page",
       });
 
       if (result.error) {

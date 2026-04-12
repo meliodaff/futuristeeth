@@ -178,8 +178,8 @@ function AddButton({ onClick }: { onClick: () => void }) {
   return (
     <button
       onClick={onClick}
-      className="w-full flex items-center justify-center gap-2 py-3 bg-emerald-600
-                 hover:bg-emerald-700 active:bg-emerald-800 text-white text-sm
+      className="w-full flex items-center justify-center gap-2 py-3 bg-blue-600
+                 hover:bg-blue-700 active:bg-blue-800 text-white text-sm
                  font-semibold rounded-xl transition-colors"
     >
       <svg
