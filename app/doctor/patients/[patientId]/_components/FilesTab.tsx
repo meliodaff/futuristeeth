@@ -300,7 +300,7 @@ export default function FilesTab({ patientId, appointments }: FilesTabProps) {
           <button
             type="button"
             onClick={() => setIsUploadOpen(true)}
-            className="flex items-center gap-2 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-700 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 transition-colors cursor-pointer"
           >
             <IoCloudUpload className="text-base" />
             Upload File

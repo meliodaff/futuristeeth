@@ -380,7 +380,7 @@ export default function DoctorSettingsClient({
             <button
               type="submit"
               disabled={isChangingPassword}
-              className="inline-flex h-10 items-center justify-center rounded-lg bg-slate-900 px-4 text-sm font-medium text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-70"
+              className="inline-flex h-10 items-center justify-center rounded-lg bg-blue-600 px-4 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-70"
             >
               {isChangingPassword ? "Updating..." : "Update Password"}
             </button>
@@ -404,7 +404,9 @@ export default function DoctorSettingsClient({
             onClick={() => togglePreference("emailNotifications")}
             className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm"
           >
-            <span className="font-medium text-slate-700">Email Notifications</span>
+            <span className="font-medium text-slate-700">
+              Email Notifications
+            </span>
             <span className="text-slate-900 font-semibold">
               {preferences.emailNotifications ? "On" : "Off"}
             </span>
@@ -415,7 +417,9 @@ export default function DoctorSettingsClient({
             onClick={() => togglePreference("appointmentReminders")}
             className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm"
           >
-            <span className="font-medium text-slate-700">Appointment Reminders</span>
+            <span className="font-medium text-slate-700">
+              Appointment Reminders
+            </span>
             <span className="text-slate-900 font-semibold">
               {preferences.appointmentReminders ? "On" : "Off"}
             </span>
@@ -426,7 +430,9 @@ export default function DoctorSettingsClient({
             onClick={() => togglePreference("compactTables")}
             className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm sm:col-span-2"
           >
-            <span className="font-medium text-slate-700">Compact Table Density</span>
+            <span className="font-medium text-slate-700">
+              Compact Table Density
+            </span>
             <span className="text-slate-900 font-semibold">
               {preferences.compactTables ? "On" : "Off"}
             </span>

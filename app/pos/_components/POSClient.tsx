@@ -982,7 +982,7 @@ export default function POSClient({
                 type="button"
                 onClick={checkout}
                 disabled={isSubmitting || cart.length === 0}
-                className="w-full rounded-md bg-black px-3 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+                className="w-full rounded-md bg-blue-600 px-3 py-2 text-xs font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {isSubmitting ? "Processing..." : "Checkout"}
               </button>
