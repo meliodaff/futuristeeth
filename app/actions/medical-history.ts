@@ -7,6 +7,7 @@ interface MedicalHistoryInput {
   patient_id: string;
   blood_type: string;
   allergies: string[];
+  allergy_notes: string | null;
   current_medications: string | null;
   past_illnesses: string | null;
   previous_surgeries: string | null;
@@ -49,6 +50,7 @@ export async function saveMedicalHistory(input: MedicalHistoryInput) {
         .update({
           blood_type: input.blood_type || "unknown",
           allergies: input.allergies,
+          allergy_notes: input.allergy_notes?.trim() || null,
           current_medications: input.current_medications?.trim() || null,
           past_illnesses: input.past_illnesses?.trim() || null,
           previous_surgeries: input.previous_surgeries?.trim() || null,
@@ -77,6 +79,7 @@ export async function saveMedicalHistory(input: MedicalHistoryInput) {
             patient_id: input.patient_id,
             blood_type: input.blood_type || "unknown",
             allergies: input.allergies,
+            allergy_notes: input.allergy_notes?.trim() || null,
             current_medications: input.current_medications?.trim() || null,
             past_illnesses: input.past_illnesses?.trim() || null,
             previous_surgeries: input.previous_surgeries?.trim() || null,
