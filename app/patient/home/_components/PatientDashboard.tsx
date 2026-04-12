@@ -130,72 +130,62 @@ export default function PatientDashboard({ patient }: Props) {
     })
     .slice(0, 3);
 
-  const stats = [
-    { label: "Upcoming", value: upcomingCount.toString(), icon: IoCalendarOutline, color: "bg-blue-50 text-blue-600" },
-    { label: "Completed", value: completedCount.toString(), icon: IoCheckmarkCircleOutline, color: "bg-emerald-50 text-emerald-600" },
-    { label: "Records", value: appointments.length.toString(), icon: IoDocumentTextOutline, color: "bg-violet-50 text-violet-600" },
-    {
-      label: "Next Visit",
-      value: nextVisit
-        ? new Date(nextVisit.appointment_date).toLocaleDateString("en-US", { month: "short", day: "numeric" })
-        : "—",
-      icon: IoTimeOutline,
-      color: "bg-amber-50 text-amber-600",
-    },
-  ];
-
   return (
-    <div className="space-y-4 sm:space-y-5 p-3 sm:p-4 md:p-6">
-      {/* Page Header */}
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex-1 min-w-0">
-          <p className="text-xs text-gray-400 font-medium uppercase tracking-widest mb-1 line-clamp-1">{dateStr}</p>
-          <h1 className="text-xl sm:text-2xl font-bold text-gray-900">Welcome back, {fullName}</h1>
-          <p className="text-xs sm:text-sm text-gray-500 mt-0.5">{greeting}</p>
-        </div>
-        <div className="hidden sm:flex items-center gap-2 bg-gray-900 text-white text-xs font-semibold px-3 py-2 rounded-xl">
-          <FaCalendar className="text-gray-400" />
-          <span>{upcomingCount} upcoming</span>
-        </div>
+    <div className="space-y-6 p-3 sm:p-4 md:p-6 max-w-7xl mx-auto">
+      {/* Page Header - Minimal */}
+      <div>
+        <p className="text-xs text-gray-400 font-medium uppercase tracking-widest mb-1">{dateStr}</p>
+        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">{greeting}, {firstName}</h1>
       </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-3 md:gap-4 lg:gap-6">
-        {stats.map((stat) => (
-          <div key={stat.label} className="bg-white rounded-lg md:rounded-2xl p-3 sm:p-4 md:p-5 lg:p-6 shadow-sm border border-gray-100 hover:shadow-md transition-shadow">
-            <div className={`w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10 rounded-lg md:rounded-xl ${stat.color} flex items-center justify-center mb-2 sm:mb-3 md:mb-4`}>
-              <stat.icon size={16} className="sm:hidden" />
-              <stat.icon size={18} className="hidden sm:block" />
+      {/* Next Appointment - Priority Focus */}
+      {nextVisit && (
+        <div className="rounded-2xl bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-200 p-6 shadow-sm hover:shadow-md transition-shadow">
+          <p className="text-xs font-semibold text-emerald-700 uppercase tracking-wide mb-2">Your Next Appointment</p>
+          <div className="flex items-start justify-between gap-4 flex-wrap">
+            <div>
+              <div className="flex items-center gap-2 mb-3">
+                <div className="w-3 h-3 rounded-full bg-emerald-600" />
+                <h2 className="text-lg sm:text-xl font-bold text-gray-900">
+                  {(Array.isArray(nextVisit.doctors) && nextVisit.doctors[0])
+                    ? `${nextVisit.doctors[0].first_name} ${nextVisit.doctors[0].last_name}`
+                    : !Array.isArray(nextVisit.doctors) && nextVisit.doctors
+                    ? `${(nextVisit.doctors as any).first_name} ${(nextVisit.doctors as any).last_name}`
+                    : "Unassigned"}
+                </h2>
+              </div>
+              <p className="text-sm text-gray-700 mb-1">
+                📅 {new Date(nextVisit.appointment_date).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" })}
+              </p>
+              <p className="text-sm text-gray-700">🕐 {nextVisit.appointment_time}</p>
             </div>
-            <p className="text-lg sm:text-2xl md:text-3xl font-bold text-gray-800">{stat.value}</p>
-            <p className="text-xs sm:text-sm text-gray-500 mt-1">{stat.label}</p>
+            <a href="/patient/appointment" className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg transition-colors shrink-0">
+              Manage
+            </a>
           </div>
-        ))}
+        </div>
+      )}
+
+      {/* Quick Stats - Simplified to 2 key metrics */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4">
+        <div className="rounded-lg bg-white border border-gray-100 p-4 shadow-sm">
+          <div className="flex items-center gap-2 mb-2">
+            <div className="w-2 h-2 rounded-full bg-blue-600" />
+            <span className="text-xs text-gray-500 uppercase tracking-wide font-medium">Upcoming</span>
+          </div>
+          <p className="text-3xl font-bold text-gray-900">{upcomingCount}</p>
+        </div>
+        <div className="rounded-lg bg-white border border-gray-100 p-4 shadow-sm">
+          <div className="flex items-center gap-2 mb-2">
+            <div className="w-2 h-2 rounded-full bg-emerald-600" />
+            <span className="text-xs text-gray-500 uppercase tracking-wide font-medium">Completed</span>
+          </div>
+          <p className="text-3xl font-bold text-gray-900">{completedCount}</p>
+        </div>
       </div>
 
       {/* Tab Panel */}
       <div className="rounded-xl bg-white border border-gray-200 shadow-sm overflow-hidden">
-        {/* Appointment Status Breakdown */}
-        <div className="p-3 sm:p-4 md:p-5 border-b border-gray-100">
-          <h3 className="text-xs sm:text-sm font-bold text-gray-900 mb-2 sm:mb-3">Appointments This Month</h3>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
-            {[
-              { label: "Confirmed", value: appointments.filter(a => a.status === "confirmed").length, color: "text-green-600", dot: "bg-green-600" },
-              { label: "Pending", value: appointments.filter(a => a.status === "pending").length, color: "text-blue-600", dot: "bg-blue-600" },
-              { label: "Completed", value: appointments.filter(a => a.status === "completed").length, color: "text-gray-600", dot: "bg-gray-600" },
-              { label: "Cancelled", value: appointments.filter(a => a.status === "cancelled").length, color: "text-red-600", dot: "bg-red-600" },
-            ].map((status) => (
-              <div key={status.label} className="flex items-center gap-2">
-                <div className="flex items-center gap-1 flex-1 min-w-0">
-                  <div className={`w-2 h-2 rounded-full ${status.dot} shrink-0`} />
-                  <span className="text-xs text-gray-600 truncate">{status.label}</span>
-                </div>
-                <span className={`text-lg font-bold ${status.color} shrink-0`}>{status.value}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
         {/* Tab Navigation */}
         <div className="flex border-b border-gray-100">
           <button
@@ -226,21 +216,19 @@ export default function PatientDashboard({ patient }: Props) {
         <div className="p-4">
           {activeTab === "appointments" && (
             <div className="space-y-3">
-              <h2 className="text-sm font-bold text-gray-900 uppercase tracking-wider">My Appointments</h2>
               {loading ? (
-                <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-                  {[1, 2, 3].map((i) => (
-                    <div key={i} className="h-32 bg-gray-100 rounded-lg animate-pulse" />
+                <div className="space-y-3">
+                  {[1, 2].map((i) => (
+                    <div key={i} className="h-24 bg-gray-100 rounded-lg animate-pulse" />
                   ))}
                 </div>
               ) : upcomingAppointments.length > 0 ? (
-                <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+                <div className="space-y-2">
+                  <p className="text-xs text-gray-500 uppercase font-semibold tracking-wide px-1 mb-3">Upcoming Appointments</p>
                   {upcomingAppointments.map((apt) => {
                     const doctors = Array.isArray(apt.doctors) ? apt.doctors[0] : apt.doctors;
                     const doctorName = doctors ? `${doctors.first_name} ${doctors.last_name}` : "Unassigned";
                     const aptDate = new Date(apt.appointment_date);
-                    const isToday = new Date().toDateString() === aptDate.toDateString();
-                    const isTomorrow = new Date(new Date().getTime() + 86400000).toDateString() === aptDate.toDateString();
 
                     const statusColor =
                       apt.status === "confirmed"
@@ -252,30 +240,29 @@ export default function PatientDashboard({ patient }: Props) {
                         : "bg-red-50 text-red-700";
 
                     return (
-                      <div key={apt.appointment_id} className="rounded-lg border border-gray-200 p-4 hover:shadow-md transition-shadow">
-                        <div className="flex items-start justify-between mb-3">
-                          <span className={`text-xs font-semibold px-2.5 py-1 rounded-md ${statusColor}`}>
-                            {apt.status === "pending" ? "Pending Approval" : apt.status.charAt(0).toUpperCase() + apt.status.slice(1)}
-                          </span>
+                      <div key={apt.appointment_id} className="rounded-lg border border-gray-200 p-3 hover:bg-gray-50 transition-colors">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2 mb-2">
+                              <h3 className="font-semibold text-gray-900 text-sm">{doctorName}</h3>
+                              <span className={`text-xs font-semibold px-2 py-0.5 rounded ${statusColor}`}>
+                                {apt.status === "pending" ? "Pending" : apt.status.charAt(0).toUpperCase() + apt.status.slice(1)}
+                              </span>
+                            </div>
+                            <p className="text-xs text-gray-600">{aptDate.toLocaleDateString("en-US", { month: "short", day: "numeric" })} · {apt.appointment_time}</p>
+                          </div>
+                          <a href="/patient/appointment" className="text-emerald-600 hover:text-emerald-700 text-xs font-medium whitespace-nowrap">
+                            Edit →
+                          </a>
                         </div>
-                        <h3 className="font-semibold text-gray-900 mb-2">{doctorName}</h3>
-                        <p className="text-xs text-gray-600 mb-1">
-                          📅 {isToday ? "Today" : isTomorrow ? "Tomorrow" : aptDate.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
-                        </p>
-                        <p className="text-xs text-gray-600 mb-1">
-                          🕐 {apt.appointment_time}
-                        </p>
-                        <p className="text-xs text-gray-500 capitalize">
-                          {apt.type.replace(/_/g, " ")}
-                        </p>
                       </div>
                     );
                   })}
                 </div>
               ) : (
-                <div className="rounded-lg bg-gray-50 border border-gray-100 p-8 text-center text-gray-400 text-sm">
-                  <IoCalendarOutline size={32} className="mx-auto mb-3 text-gray-300" />
-                  <p>No upcoming appointments</p>
+                <div className="rounded-lg bg-gray-50 border border-gray-100 p-6 text-center text-gray-400 text-sm">
+                  <IoCalendarOutline size={28} className="mx-auto mb-2 text-gray-300" />
+                  <p className="text-gray-600">No upcoming appointments</p>
                   <a href="/patient/appointment" className="text-emerald-600 hover:text-emerald-700 font-medium text-xs mt-2 inline-block">
                     Book an appointment →
                   </a>
@@ -286,76 +273,41 @@ export default function PatientDashboard({ patient }: Props) {
 
           {activeTab === "records" && (
             <div className="space-y-3">
-              <h2 className="text-sm font-bold text-gray-900 uppercase tracking-wider">Dental Records</h2>
               {loading ? (
-                <div className="space-y-3">
-                  {[1, 2, 3].map((i) => (
-                    <div key={i} className="h-20 bg-gray-100 rounded-lg animate-pulse" />
+                <div className="space-y-2">
+                  {[1, 2].map((i) => (
+                    <div key={i} className="h-16 bg-gray-100 rounded-lg animate-pulse" />
                   ))}
                 </div>
               ) : completedCount > 0 ? (
-                <div className="space-y-3">
-                  <div className="rounded-lg border border-gray-200 p-4">
-                    <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 bg-violet-100 rounded-lg flex items-center justify-center shrink-0">
-                        <IoDocumentTextOutline size={22} className="text-violet-600" />
+                <div className="space-y-2">
+                  <p className="text-xs text-gray-500 uppercase font-semibold tracking-wide px-1 mb-3">Dental Records</p>
+                  <div className="rounded-lg border border-gray-200 p-3 bg-gradient-to-r from-violet-50 to-purple-50">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 bg-violet-100 rounded-lg flex items-center justify-center shrink-0">
+                          <IoDocumentTextOutline size={20} className="text-violet-600" />
+                        </div>
+                        <div>
+                          <h3 className="font-semibold text-gray-900 text-sm">
+                            {completedCount} {completedCount === 1 ? "Record" : "Records"}
+                          </h3>
+                          <p className="text-xs text-gray-500">From completed visits</p>
+                        </div>
                       </div>
-                      <div className="flex-1 min-w-0">
-                        <h3 className="font-semibold text-gray-900 text-sm">
-                          {completedCount} {completedCount === 1 ? "Record" : "Records"}
-                        </h3>
-                        <p className="text-xs text-gray-500 mt-0.5">From completed visits</p>
-                      </div>
-                      <a href="/patient/records" className="text-emerald-600 hover:text-emerald-700 text-xs font-medium">
-                        View all →
+                      <a href="/patient/records" className="text-violet-600 hover:text-violet-700 text-xs font-semibold whitespace-nowrap">
+                        View →
                       </a>
                     </div>
                   </div>
                 </div>
               ) : (
-                <div className="rounded-lg bg-gray-50 border border-gray-100 p-8 text-center text-gray-400 text-sm">
-                  <IoDocumentTextOutline size={32} className="mx-auto mb-3 text-gray-300" />
-                  <p>No records yet</p>
-                  <p className="text-xs mt-1">Records will appear after your first visit</p>
+                <div className="rounded-lg bg-gray-50 border border-gray-100 p-6 text-center text-gray-400 text-sm">
+                  <IoDocumentTextOutline size={28} className="mx-auto mb-2 text-gray-300" />
+                  <p className="text-gray-600">No records yet</p>
+                  <p className="text-xs text-gray-500 mt-1">Records will appear after your first visit</p>
                 </div>
               )}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Profile Card */}
-      <div className="bg-white rounded-lg md:rounded-2xl shadow-sm border border-gray-100 p-5 sm:p-6 md:p-7 hover:shadow-md transition-shadow">
-        <h2 className="font-semibold text-gray-800 text-sm mb-4">Profile Information</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div>
-            <p className="text-xs text-gray-400 mb-1">Name</p>
-            <p className="text-sm font-semibold text-gray-800">{fullName}</p>
-          </div>
-          <div>
-            <p className="text-xs text-gray-400 mb-1">Email</p>
-            <p className="text-sm font-semibold text-gray-800">{patient.email || "—"}</p>
-          </div>
-          <div>
-            <p className="text-xs text-gray-400 mb-1">Phone</p>
-            <p className="text-sm font-semibold text-gray-800">{patient.phone || "—"}</p>
-          </div>
-          <div>
-            <p className="text-xs text-gray-400 mb-1">Location</p>
-            <p className="text-sm font-semibold text-gray-800">{[patient.city, patient.province].filter(Boolean).join(", ") || "—"}</p>
-          </div>
-          {memberSince && (
-            <div>
-              <p className="text-xs text-gray-400 mb-1">Member Since</p>
-              <p className="text-sm font-semibold text-gray-800">{memberSince}</p>
-            </div>
-          )}
-          {patient.facebook_link && (
-            <div>
-              <p className="text-xs text-gray-400 mb-1">Facebook</p>
-              <a href={patient.facebook_link} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-blue-600 hover:underline flex items-center gap-1">
-                <FaFacebook size={14} /> View Profile
-              </a>
             </div>
           )}
         </div>
