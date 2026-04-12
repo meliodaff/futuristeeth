@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { FaSort, FaSortDown, FaSortUp } from "react-icons/fa";
+import CreatePatientAccountModal from "@/app/_components/patients/CreatePatientAccountModal";
 
 type PatientRow = {
   patient_id?: string;
@@ -208,7 +209,9 @@ function applyOptimisticPatientsUpdate(
   const exists = current.some((patient) => patient._id === nextPatient._id);
   if (exists) {
     return current.map((patient) =>
-      patient._id === nextPatient._id ? { ...patient, ...nextPatient } : patient,
+      patient._id === nextPatient._id
+        ? { ...patient, ...nextPatient }
+        : patient,
     );
   }
 
@@ -225,7 +228,10 @@ export function invalidatePatientsCache(cacheKey?: string) {
   }
 
   if (typeof window !== "undefined") {
-    localStorage.setItem(PATIENTS_CACHE_INVALIDATION_KEY, Date.now().toString());
+    localStorage.setItem(
+      PATIENTS_CACHE_INVALIDATION_KEY,
+      Date.now().toString(),
+    );
   }
 }
 
@@ -243,18 +249,24 @@ export function optimisticallyUpsertPatient(
 
   if (typeof window !== "undefined") {
     window.dispatchEvent(
-      new CustomEvent<PatientsOptimisticUpdate>(PATIENTS_OPTIMISTIC_UPDATE_EVENT, {
-        detail: {
-          cacheKey,
-          type: "upsert",
-          patient,
+      new CustomEvent<PatientsOptimisticUpdate>(
+        PATIENTS_OPTIMISTIC_UPDATE_EVENT,
+        {
+          detail: {
+            cacheKey,
+            type: "upsert",
+            patient,
+          },
         },
-      }),
+      ),
     );
   }
 }
 
-export function optimisticallyRemovePatient(cacheKey: string, patientId: string) {
+export function optimisticallyRemovePatient(
+  cacheKey: string,
+  patientId: string,
+) {
   const existing = patientsCache.get(cacheKey)?.data || [];
   const nextData = applyOptimisticPatientsUpdate(existing, {
     cacheKey,
@@ -265,13 +277,16 @@ export function optimisticallyRemovePatient(cacheKey: string, patientId: string)
 
   if (typeof window !== "undefined") {
     window.dispatchEvent(
-      new CustomEvent<PatientsOptimisticUpdate>(PATIENTS_OPTIMISTIC_UPDATE_EVENT, {
-        detail: {
-          cacheKey,
-          type: "remove",
-          patientId,
+      new CustomEvent<PatientsOptimisticUpdate>(
+        PATIENTS_OPTIMISTIC_UPDATE_EVENT,
+        {
+          detail: {
+            cacheKey,
+            type: "remove",
+            patientId,
+          },
         },
-      }),
+      ),
     );
   }
 }
@@ -302,6 +317,7 @@ export default function PatientsPageClient({
   const [currentPage, setCurrentPage] = useState(1);
   const [sortKey, setSortKey] = useState<SortKey>("patient_id");
   const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
+  const [showCreateAccountModal, setShowCreateAccountModal] = useState(false);
   const pageSize = 10;
 
   useEffect(() => {
@@ -494,6 +510,23 @@ export default function PatientsPageClient({
     setSortDirection(nextSortKey === "date" ? "desc" : "asc");
   };
 
+  const handleCreatedPatient = (patient: PatientRow) => {
+    const nextPatient = toPatientView(patient);
+    if (!nextPatient._id) {
+      return;
+    }
+
+    setPatients((previous) => {
+      const next = applyOptimisticPatientsUpdate(previous, {
+        cacheKey,
+        type: "upsert",
+        patient,
+      });
+      setPatientsCacheEntry(cacheKey, next);
+      return next;
+    });
+  };
+
   return (
     <div className="space-y-4 sm:space-y-6">
       <div>
@@ -513,7 +546,7 @@ export default function PatientsPageClient({
 
       <div className="space-y-3">
         <div className="rounded-lg border border-slate-200 bg-white p-3">
-          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-start">
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
             <div className="w-full sm:w-96">
               <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
                 Search Patients
@@ -525,6 +558,16 @@ export default function PatientsPageClient({
                 placeholder="Search by patient ID, name, contact, email, or date"
                 className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
               />
+            </div>
+
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setShowCreateAccountModal(true)}
+                className="rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+              >
+                Create Walk-in Account
+              </button>
             </div>
           </div>
         </div>
@@ -747,6 +790,12 @@ export default function PatientsPageClient({
           </div>
         )}
       </div>
+
+      <CreatePatientAccountModal
+        isOpen={showCreateAccountModal}
+        onClose={() => setShowCreateAccountModal(false)}
+        onCreated={handleCreatedPatient}
+      />
     </div>
   );
 }

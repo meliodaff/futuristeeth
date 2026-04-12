@@ -1,0 +1,310 @@
+import bcrypt from "bcryptjs";
+import { NextRequest, NextResponse } from "next/server";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+
+type CreatePatientAccountPayload = {
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  phone?: string;
+  dateOfBirth?: string;
+  gender?: string;
+  address?: string;
+  city?: string;
+  province?: string;
+  zipCode?: string;
+  facebookLink?: string;
+  password?: string;
+};
+
+const GENDER_MAP: Record<string, "male" | "female" | "other"> = {
+  male: "male",
+  m: "male",
+  female: "female",
+  f: "female",
+  other: "other",
+};
+
+function isValidEmail(email: string) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+function isElevenDigitPhone(value: string) {
+  return /^\d{11}$/.test(value);
+}
+
+function normalizeGender(input: string) {
+  const value = input.trim().toLowerCase();
+  return GENDER_MAP[value] ?? "other";
+}
+
+function buildDefaultPasswordFromSurname(lastName: string) {
+  const normalizedLastName = lastName
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+
+  const safeSurname = normalizedLastName || "patient";
+  const capitalizedSurname =
+    safeSurname.charAt(0).toUpperCase() + safeSurname.slice(1);
+
+  return `${capitalizedSurname}@futuristeeth`;
+}
+
+function getCustomPasswordValidationError(password: string) {
+  if (password.length < 8) {
+    return "Password must be at least 8 characters long.";
+  }
+
+  if (!/[A-Z]/.test(password)) {
+    return "Password must contain at least one uppercase letter.";
+  }
+
+  if (!/[a-z]/.test(password)) {
+    return "Password must contain at least one lowercase letter.";
+  }
+
+  if (!/[0-9]/.test(password)) {
+    return "Password must contain at least one number.";
+  }
+
+  return null;
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const supabase = await createServerSupabaseClient();
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError || !user) {
+      return NextResponse.json(
+        { success: false, error: "Unauthorized" },
+        { status: 401 },
+      );
+    }
+
+    const { data: currentUser, error: currentUserError } = await supabase
+      .from("users")
+      .select("role")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (currentUserError) {
+      return NextResponse.json(
+        { success: false, error: currentUserError.message },
+        { status: 400 },
+      );
+    }
+
+    if (!["doctor", "receptionist"].includes(String(currentUser?.role))) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Only doctors or receptionists can create patient accounts.",
+        },
+        { status: 403 },
+      );
+    }
+
+    const body = (await request.json()) as CreatePatientAccountPayload;
+
+    const firstName = String(body.firstName || "").trim();
+    const lastName = String(body.lastName || "").trim();
+    const email = String(body.email || "")
+      .trim()
+      .toLowerCase();
+    const phone = String(body.phone || "").trim();
+    const dateOfBirth = String(body.dateOfBirth || "").trim();
+    const gender = normalizeGender(String(body.gender || "other"));
+    const address = String(body.address || "").trim();
+    const city = String(body.city || "").trim();
+    const province = String(body.province || "").trim();
+    const zipCode = String(body.zipCode || "").trim();
+    const facebookLink = String(body.facebookLink || "").trim();
+    const customPassword = String(body.password || "").trim();
+    const useDefaultPassword = customPassword.length === 0;
+    const plainPassword = useDefaultPassword
+      ? buildDefaultPasswordFromSurname(lastName)
+      : customPassword;
+
+    if (!firstName || !lastName || !email || !phone || !dateOfBirth) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            "firstName, lastName, email, phone, and dateOfBirth are required.",
+        },
+        { status: 400 },
+      );
+    }
+
+    if (!isValidEmail(email)) {
+      return NextResponse.json(
+        { success: false, error: "Invalid email format." },
+        { status: 400 },
+      );
+    }
+
+    if (!isElevenDigitPhone(phone)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Phone number must be exactly 11 digits.",
+        },
+        { status: 400 },
+      );
+    }
+
+    if (useDefaultPassword && plainPassword.length < 8) {
+      return NextResponse.json(
+        { success: false, error: "Password must be at least 8 characters." },
+        { status: 400 },
+      );
+    }
+
+    if (!useDefaultPassword) {
+      const passwordValidationError =
+        getCustomPasswordValidationError(customPassword);
+
+      if (passwordValidationError) {
+        return NextResponse.json(
+          { success: false, error: passwordValidationError },
+          { status: 400 },
+        );
+      }
+    }
+
+    const adminSupabase = createAdminSupabaseClient();
+    const { data: existingUser } = await adminSupabase
+      .from("users")
+      .select("user_id")
+      .eq("email", email)
+      .maybeSingle();
+
+    if (existingUser) {
+      return NextResponse.json(
+        { success: false, error: "Email is already registered." },
+        { status: 409 },
+      );
+    }
+
+    const { data: authCreateData, error: authCreateError } =
+      await adminSupabase.auth.admin.createUser({
+        email,
+        password: plainPassword,
+        // Staff-created patient accounts should skip email verification.
+        email_confirm: true,
+        user_metadata: {
+          role: "patient",
+          first_name: firstName,
+          last_name: lastName,
+        },
+      });
+
+    if (authCreateError || !authCreateData.user) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: authCreateError?.message || "Failed to create auth account.",
+        },
+        { status: 400 },
+      );
+    }
+
+    const newUserId = authCreateData.user.id;
+    const now = new Date().toISOString();
+
+    const { error: userInsertError } = await adminSupabase
+      .from("users")
+      .insert({
+        user_id: newUserId,
+        email,
+        password_hash: await bcrypt.hash(plainPassword, 12),
+        role: "patient",
+        is_active: true,
+        created_at: now,
+        updated_at: now,
+      });
+
+    if (userInsertError) {
+      await adminSupabase.auth.admin.deleteUser(newUserId);
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Failed to create users row: ${userInsertError.message}`,
+        },
+        { status: 400 },
+      );
+    }
+
+    const { data: receptionistProfile } = await supabase
+      .from("receptionists")
+      .select("receptionist_id")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    const patientInsertPayload: Record<string, unknown> = {
+      user_id: newUserId,
+      first_name: firstName,
+      last_name: lastName,
+      email,
+      phone,
+      date_of_birth: dateOfBirth,
+      gender,
+      address,
+      city,
+      province,
+      zip_code: zipCode,
+      facebook_link: facebookLink || "",
+      created_at: now,
+      updated_at: now,
+    };
+
+    if (receptionistProfile?.receptionist_id) {
+      patientInsertPayload.registered_by = receptionistProfile.receptionist_id;
+    }
+
+    const { data: patientData, error: patientInsertError } = await adminSupabase
+      .from("patients")
+      .insert(patientInsertPayload)
+      .select(
+        "patient_id, display_id, first_name, last_name, email, phone, created_at",
+      )
+      .single();
+
+    if (patientInsertError) {
+      await adminSupabase.from("users").delete().eq("user_id", newUserId);
+      await adminSupabase.auth.admin.deleteUser(newUserId);
+
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Failed to create patient profile: ${patientInsertError.message}`,
+        },
+        { status: 400 },
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: "Patient account created successfully.",
+      patient: patientData,
+      generatedPassword: useDefaultPassword ? plainPassword : null,
+    });
+  } catch (error) {
+    return NextResponse.json(
+      {
+        success: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : "Failed to create patient account.",
+      },
+      { status: 500 },
+    );
+  }
+}

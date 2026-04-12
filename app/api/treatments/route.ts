@@ -83,7 +83,7 @@ const getClinicDatePlusDays = (days: number) => {
 
 type InsertedTreatmentRow = {
   treatment_id: string;
-  appointment_id: string;
+  appointment_id: string | null;
   patient_id: string;
   treatment_name: string | null;
   cost: number | null;
@@ -446,7 +446,7 @@ export async function POST(request: NextRequest) {
           : null;
 
       return {
-        appointment_id: treatment.appointment_id,
+        appointment_id: treatment.appointment_id || null,
         patient_id,
         doctor_id,
         treatment_name: treatment.procedure,
@@ -469,13 +469,13 @@ export async function POST(request: NextRequest) {
     });
 
     const hasInvalidTreatment = treatmentsToInsert.some(
-      (treatment) => !treatment.appointment_id || !treatment.treatment_name,
+      (treatment) => !treatment.treatment_name,
     );
 
     if (hasInvalidTreatment) {
       return NextResponse.json(
         {
-          error: "Each treatment must include appointment_id and procedure.",
+          error: "Each treatment must include a procedure.",
         },
         { status: 400 },
       );
@@ -489,20 +489,24 @@ export async function POST(request: NextRequest) {
       ),
     ];
 
-    const { data: appointmentRows, error: appointmentError } = await supabase
-      .from("appointments")
-      .select("appointment_id,status,patient_id,booked_by,appointment_date")
-      .in("appointment_id", appointmentIds);
+    let appointmentContextRows: AppointmentContextRow[] = [];
 
-    if (appointmentError) {
-      return NextResponse.json(
-        { error: appointmentError.message },
-        { status: 400 },
-      );
+    if (appointmentIds.length > 0) {
+      const { data: appointmentRows, error: appointmentError } = await supabase
+        .from("appointments")
+        .select("appointment_id,status,patient_id,booked_by,appointment_date")
+        .in("appointment_id", appointmentIds);
+
+      if (appointmentError) {
+        return NextResponse.json(
+          { error: appointmentError.message },
+          { status: 400 },
+        );
+      }
+
+      appointmentContextRows =
+        (appointmentRows as AppointmentContextRow[] | null) ?? [];
     }
-
-    const appointmentContextRows =
-      (appointmentRows as AppointmentContextRow[] | null) ?? [];
 
     const appointmentStatusMap = new Map(
       appointmentContextRows.map((row) => [
@@ -526,7 +530,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (doctorNoteText) {
+    if (doctorNoteText && appointmentIds.length > 0) {
       for (const appointmentId of appointmentIds) {
         const { data: existingNotes, error: noteLookupError } = await supabase
           .from("doctor_notes")
@@ -883,33 +887,36 @@ export async function POST(request: NextRequest) {
     }
 
     const reusableBillsByAppointment = new Map<string, BillRow>();
-    const { data: existingBills, error: existingBillsError } = await supabase
-      .from("bills")
-      .select(
-        "bill_id,appointment_id,total_amount,amount_paid,balance,payment_status,issued_at",
-      )
-      .in("appointment_id", appointmentIds)
-      .order("issued_at", { ascending: false });
 
-    if (existingBillsError) {
-      return NextResponse.json(
-        { error: existingBillsError.message },
-        { status: 400 },
-      );
+    if (appointmentIds.length > 0) {
+      const { data: existingBills, error: existingBillsError } = await supabase
+        .from("bills")
+        .select(
+          "bill_id,appointment_id,total_amount,amount_paid,balance,payment_status,issued_at",
+        )
+        .in("appointment_id", appointmentIds)
+        .order("issued_at", { ascending: false });
+
+      if (existingBillsError) {
+        return NextResponse.json(
+          { error: existingBillsError.message },
+          { status: 400 },
+        );
+      }
+
+      ((existingBills as BillRow[] | null) ?? []).forEach((row) => {
+        const appointmentId = String(row.appointment_id || "").trim();
+        const loweredStatus = String(row.payment_status || "").toLowerCase();
+
+        if (!appointmentId || !REUSABLE_BILL_STATUSES.has(loweredStatus)) {
+          return;
+        }
+
+        if (!reusableBillsByAppointment.has(appointmentId)) {
+          reusableBillsByAppointment.set(appointmentId, row);
+        }
+      });
     }
-
-    ((existingBills as BillRow[] | null) ?? []).forEach((row) => {
-      const appointmentId = String(row.appointment_id || "").trim();
-      const loweredStatus = String(row.payment_status || "").toLowerCase();
-
-      if (!appointmentId || !REUSABLE_BILL_STATUSES.has(loweredStatus)) {
-        return;
-      }
-
-      if (!reusableBillsByAppointment.has(appointmentId)) {
-        reusableBillsByAppointment.set(appointmentId, row);
-      }
-    });
 
     const appointmentContextById = new Map(
       appointmentContextRows.map((row) => [String(row.appointment_id), row]),
