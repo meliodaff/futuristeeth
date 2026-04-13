@@ -535,6 +535,7 @@ export default function InvoiceTableClient({
           payment_method: paymentMethod,
           reference_no: referenceNo.trim() || null,
           notes: paymentNotes.trim() || null,
+          source: "doctor_invoices_table",
         }),
       });
 

@@ -154,9 +154,23 @@ const formatReadableValue = (key: string, value: unknown): string => {
   return String(value);
 };
 
-const metadataEntries = (metadata: Record<string, unknown>) =>
-  Object.entries(metadata || {})
-    .filter(([, value]) => value !== undefined && value !== null && value !== "")
+const metadataEntries = (metadata: Record<string, unknown>) => {
+  const paymentDisplayId =
+    typeof metadata?.paymentDisplayId === "string"
+      ? metadata.paymentDisplayId.trim()
+      : "";
+
+  return Object.entries(metadata || {})
+    .filter(([key, value]) => {
+      if (key === "paymentDisplayId") return false;
+      return value !== undefined && value !== null && value !== "";
+    })
+    .map(([key, value]) => {
+      if (key === "paymentId" && paymentDisplayId) {
+        return [key, paymentDisplayId] as [string, unknown];
+      }
+      return [key, value] as [string, unknown];
+    })
     .sort(([leftKey], [rightKey]) => {
       const leftRank = METADATA_DISPLAY_ORDER[leftKey] ?? Number.MAX_SAFE_INTEGER;
       const rightRank = METADATA_DISPLAY_ORDER[rightKey] ?? Number.MAX_SAFE_INTEGER;
@@ -165,6 +179,7 @@ const metadataEntries = (metadata: Record<string, unknown>) =>
 
       return leftKey.localeCompare(rightKey);
     });
+};
 
 export default function AuditLogsTableClient({
   rows,

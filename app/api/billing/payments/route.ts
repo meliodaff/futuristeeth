@@ -32,6 +32,9 @@ export async function POST(request: NextRequest) {
     const paymentMethod = String(body.payment_method || "")
       .trim()
       .toLowerCase();
+    const paymentSource = String(body.source || "invoice_payment")
+      .trim()
+      .toLowerCase();
     const referenceNo = String(body.reference_no || "").trim() || null;
     const notes = String(body.notes || "").trim() || null;
 
@@ -235,14 +238,14 @@ export async function POST(request: NextRequest) {
 
     await writeAuditLog(supabase, {
       action: "payment_recorded",
-      entityType: "bill",
+      entityType: "invoice",
       entityId: bill.bill_id,
       actorUserId: user.id,
       actorRole: actorUser?.role || null,
       patientId: bill.patient_id || null,
       appointmentId: (bill as { appointment_id?: string | null }).appointment_id || null,
       severity: "info",
-      summary: "Payment recorded",
+      summary: "Invoice payment recorded",
       metadata: {
         paymentId: insertedPayment.payment_id,
         paymentDisplayId: insertedPayment.display_id,
@@ -250,7 +253,7 @@ export async function POST(request: NextRequest) {
         paymentMethod: paymentMethod,
         balanceAfter: updatedBill.balance,
         paymentStatus: updatedBill.payment_status,
-        source: "pos_payment",
+        source: paymentSource,
       },
     });
 
