@@ -78,6 +78,16 @@ const formatReadableValue = (key: string, value: unknown): string => {
 
     if (lowerKey === "source") return prettifyToken(value);
 
+    if (
+      lowerKey === "procedure" ||
+      lowerKey.endsWith("procedure") ||
+      lowerKey === "type" ||
+      lowerKey.endsWith("type")
+    ) {
+      const normalized = value.trim().toLowerCase() === "root_canall" ? "root_canal" : value;
+      return prettifyToken(normalized);
+    }
+
     if (lowerKey.includes("date") && isIsoLikeDate(value)) {
       const date = new Date(value);
       return date.toLocaleDateString("en-US", {

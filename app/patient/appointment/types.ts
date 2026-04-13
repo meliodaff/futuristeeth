@@ -121,7 +121,8 @@ export const STATUS_STYLES: Record<AppointmentStatus, StatusStyle> = {
 
 export const formatLabel = (value?: string | null): string => {
   if (!value) return "";
-  return value.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  const normalizedValue = value.trim().toLowerCase() === "root_canall" ? "root_canal" : value;
+  return normalizedValue.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 };
 
 export const getStatusStyle = (status: AppointmentStatus): StatusStyle =>

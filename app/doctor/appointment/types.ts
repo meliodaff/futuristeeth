@@ -224,7 +224,8 @@ export const getStatusStyle = (status: string): StatusStyle =>
  */
 export const formatLabel = (value?: string | null): string => {
   if (!value) return "";
-  return value.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  const normalizedValue = value.trim().toLowerCase() === "root_canall" ? "root_canal" : value;
+  return normalizedValue.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 };
 
 export const formatPatientDisplay = (
