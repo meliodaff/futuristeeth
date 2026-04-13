@@ -164,7 +164,7 @@ const services: IconItem[] = [
   },
   {
     title: "Jacket Crowns",
-    mediaSrc: "/jacket-crowns.mp4",
+    mediaSrc: "/tooth-colored-2.mp4",
     icon: (
       <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2">
         <path d="m4 8 3 2 5-5 5 5 3-2v8a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V8Z" />
@@ -173,7 +173,7 @@ const services: IconItem[] = [
   },
   {
     title: "Tooth-Colored Dental Filling",
-    mediaSrc: "/tooth-colored-2.mp4",
+    mediaSrc: "/jacket-crowns.mp4",
     icon: (
       <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2">
         <path d="m6 6 12 12" />
