@@ -69,6 +69,9 @@ type InvoiceBreakdownData = {
   }>;
   summary: {
     subtotal: number;
+    discount?: number;
+    tax?: number;
+    total?: number;
     amount_paid: number;
     balance: number;
   };
@@ -740,6 +743,21 @@ export default function InvoiceTableClient({
         <div style="border:1px solid #d1d5db;border-radius:7px;padding:8px;">
           <p style="margin:0;font-size:10px;color:#6b7280;text-transform:uppercase;">Subtotal</p>
           <p style="margin:3px 0 0;font-weight:700;font-size:13px;">${escapeHtml(formatAmount(breakdown.summary.subtotal))}</p>
+        </div>
+        <div style="border:1px solid #d1d5db;border-radius:7px;padding:8px;">
+          <p style="margin:0;font-size:10px;color:#6b7280;text-transform:uppercase;">Discount</p>
+          <p style="margin:3px 0 0;font-weight:700;font-size:13px;">${escapeHtml(formatAmount(breakdown.summary.discount || 0))}</p>
+        </div>
+        <div style="border:1px solid #d1d5db;border-radius:7px;padding:8px;">
+          <p style="margin:0;font-size:10px;color:#6b7280;text-transform:uppercase;">Tax</p>
+          <p style="margin:3px 0 0;font-weight:700;font-size:13px;">${escapeHtml(formatAmount(breakdown.summary.tax || 0))}</p>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px;">
+        <div style="border:1px solid #d1d5db;border-radius:7px;padding:8px;">
+          <p style="margin:0;font-size:10px;color:#6b7280;text-transform:uppercase;">Total</p>
+          <p style="margin:3px 0 0;font-weight:700;font-size:13px;">${escapeHtml(formatAmount(breakdown.summary.total ?? 0))}</p>
         </div>
         <div style="border:1px solid #d1d5db;border-radius:7px;padding:8px;">
           <p style="margin:0;font-size:10px;color:#6b7280;text-transform:uppercase;">Paid</p>
@@ -1441,6 +1459,41 @@ export default function InvoiceTableClient({
                                       )}
                                     </p>
                                   </div>
+                                  <div className="rounded-lg border border-gray-200 bg-white p-3">
+                                    <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                                      Discount
+                                    </p>
+                                    <p className="mt-1 text-sm font-semibold text-red-700">
+                                      {formatAmount(
+                                        breakdownData.summary.discount || 0,
+                                      )}
+                                    </p>
+                                  </div>
+                                  <div className="rounded-lg border border-gray-200 bg-white p-3">
+                                    <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                                      Tax
+                                    </p>
+                                    <p className="mt-1 text-sm font-semibold text-emerald-700">
+                                      {formatAmount(
+                                        breakdownData.summary.tax || 0,
+                                      )}
+                                    </p>
+                                  </div>
+                                  <div className="rounded-lg border border-gray-200 bg-white p-3">
+                                    <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                                      Total
+                                    </p>
+                                    <p className="mt-1 text-sm font-semibold text-black">
+                                      {formatAmount(
+                                        breakdownData.summary.total ||
+                                          breakdownData.bill.total_amount ||
+                                          0,
+                                      )}
+                                    </p>
+                                  </div>
+                                </div>
+
+                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                                   <div className="rounded-lg border border-gray-200 bg-white p-3">
                                     <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
                                       Paid

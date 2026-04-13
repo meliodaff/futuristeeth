@@ -9,7 +9,6 @@ type CheckoutLine = {
   unit_cost: number;
 };
 
-const REUSABLE_BILL_STATUSES = new Set(["unpaid", "partial"]);
 const CLINIC_TIME_ZONE = "Asia/Manila";
 
 const toIsoDate = (value: Date) => {
@@ -71,14 +70,26 @@ export async function POST(request: NextRequest) {
     const appointmentId = String(body.appointment_id || "").trim() || null;
     const walkinName = String(body.walkin_name || "").trim() || null;
     const walkinPhone = String(body.walkin_phone || "").trim() || null;
-    const subtotal = Number(body.subtotal);
     const discountPercent = Number(body.discount_percent) || 0;
     const taxPercent = Number(body.tax_percent) || 0;
     const notes = String(body.notes || "").trim() || null;
 
+    if (!["registered", "walkin"].includes(customerType)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "customer_type must be either registered or walkin.",
+        },
+        { status: 400 },
+      );
+    }
+
     if (customerType === "registered" && !patientId) {
       return NextResponse.json(
-        { success: false, error: "patient_id is required for registered customers." },
+        {
+          success: false,
+          error: "patient_id is required for registered customers.",
+        },
         { status: 400 },
       );
     }
@@ -87,7 +98,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           success: false,
-          error: "walkin_name or walkin_phone is required for walk-in customers.",
+          error:
+            "walkin_name or walkin_phone is required for walk-in customers.",
         },
         { status: 400 },
       );
@@ -100,9 +112,26 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!Number.isFinite(subtotal) || subtotal < 0) {
+    if (
+      !Number.isFinite(discountPercent) ||
+      discountPercent < 0 ||
+      discountPercent > 100
+    ) {
       return NextResponse.json(
-        { success: false, error: "Invalid subtotal." },
+        {
+          success: false,
+          error: "discount_percent must be between 0 and 100.",
+        },
+        { status: 400 },
+      );
+    }
+
+    if (!Number.isFinite(taxPercent) || taxPercent < 0 || taxPercent > 100) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "tax_percent must be between 0 and 100.",
+        },
         { status: 400 },
       );
     }
@@ -158,10 +187,15 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const discountAmount = (subtotal * discountPercent) / 100;
-    const taxableAmount = subtotal - discountAmount;
+    const computedSubtotal = lines.reduce(
+      (sum, line) => sum + Number(line.quantity) * Number(line.unit_cost),
+      0,
+    );
+    const discountAmount = (computedSubtotal * discountPercent) / 100;
+    const taxableAmount = Math.max(computedSubtotal - discountAmount, 0);
     const taxAmount = (taxableAmount * taxPercent) / 100;
-    const totalAmount = taxableAmount + taxAmount;
+    const persistedTaxAmount = taxPercent > 0 ? taxAmount : null;
+    const totalAmount = taxableAmount + (persistedTaxAmount || 0);
 
     const issuedAt = new Date();
     const nowIso = issuedAt.toISOString();
@@ -176,91 +210,51 @@ export async function POST(request: NextRequest) {
       walkinPhone,
     });
 
-    let resolvedBillId: string | null = null;
-    let resolvedBillDisplayId: string | null = null;
+    const { data: createdBill, error: billError } = await supabase
+      .from("bills")
+      .insert({
+        patient_id: patientId,
+        appointment_id: appointmentId,
+        customer_type: customerType || null,
+        walkin_name: customerType === "walkin" ? walkinName : null,
+        walkin_phone: customerType === "walkin" ? walkinPhone : null,
+        issued_by: user.id,
+        subtotal: computedSubtotal,
+        discount: discountAmount,
+        tax: persistedTaxAmount,
+        discount_reason:
+          discountPercent > 0 ? `POS discount (${discountPercent}%)` : null,
+        total_amount: totalAmount,
+        amount_paid: 0,
+        payment_status: totalAmount > 0 ? "unpaid" : "paid",
+        due_date: dueDateIso,
+        notes,
+        issued_at: nowIso,
+      })
+      .select("bill_id,display_id")
+      .single();
 
-    if (appointmentId) {
-      const { data: existingBillRows, error: existingBillError } = await supabase
-        .from("bills")
-        .select("bill_id,display_id,payment_status")
-        .eq("appointment_id", appointmentId)
-        .order("issued_at", { ascending: false })
-        .limit(5);
+    if (billError || !createdBill?.bill_id) {
+      const lowerBillErrorMessage = String(
+        billError?.message || "",
+      ).toLowerCase();
+      const patientConstraintFailure =
+        lowerBillErrorMessage.includes('null value in column "patient_id"') &&
+        lowerBillErrorMessage.includes("violates not-null constraint");
 
-      if (existingBillError) {
-        return NextResponse.json(
-          {
-            success: false,
-            error: existingBillError.message,
-          },
-          { status: 400 },
-        );
-      }
-
-      const reusableBill = (existingBillRows || []).find((row) =>
-        REUSABLE_BILL_STATUSES.has(String(row.payment_status || "").toLowerCase()),
-      );
-
-      if (reusableBill?.bill_id) {
-        resolvedBillId = String(reusableBill.bill_id);
-        resolvedBillDisplayId = String(reusableBill.display_id || "") || null;
-      }
-    }
-
-    if (!resolvedBillId) {
-      const { data: createdBill, error: billError } = await supabase
-        .from("bills")
-        .insert({
-          patient_id: patientId,
-          appointment_id: appointmentId,
-          customer_type: customerType || null,
-          walkin_name: customerType === "walkin" ? walkinName : null,
-          walkin_phone: customerType === "walkin" ? walkinPhone : null,
-          issued_by: user.id,
-          subtotal,
-          discount: discountAmount,
-          discount_reason:
-            discountPercent > 0 ? `POS discount (${discountPercent}%)` : null,
-          total_amount: totalAmount,
-          amount_paid: 0,
-          payment_status: totalAmount > 0 ? "unpaid" : "paid",
-          due_date: dueDateIso,
-          notes,
-          issued_at: nowIso,
-        })
-        .select("bill_id,display_id")
-        .single();
-
-      if (billError || !createdBill?.bill_id) {
-        const lowerBillErrorMessage = String(billError?.message || "").toLowerCase();
-        const patientConstraintFailure =
-          lowerBillErrorMessage.includes('null value in column "patient_id"') &&
-          lowerBillErrorMessage.includes("violates not-null constraint");
-
-        return NextResponse.json(
-          {
-            success: false,
-            error: patientConstraintFailure
-              ? "Walk-in billing requires bills.patient_id to be nullable. Run sql/make_bills_patient_id_nullable.sql in Supabase SQL editor."
-              : billError?.message || "Failed to create invoice.",
-          },
-          { status: 400 },
-        );
-      }
-
-      resolvedBillId = String(createdBill.bill_id);
-      resolvedBillDisplayId = String(createdBill.display_id || "") || null;
-    }
-
-    if (!resolvedBillId) {
       return NextResponse.json(
         {
           success: false,
-          error: "Failed to resolve invoice.",
+          error: patientConstraintFailure
+            ? "Walk-in billing requires bills.patient_id to be nullable. Run sql/make_bills_patient_id_nullable.sql in Supabase SQL editor."
+            : billError?.message || "Failed to create invoice.",
         },
         { status: 400 },
       );
     }
+
+    const resolvedBillId = String(createdBill.bill_id);
+    const resolvedBillDisplayId = String(createdBill.display_id || "") || null;
 
     const billItemsPayload = lines.map((line) => ({
       bill_id: resolvedBillId,
@@ -296,16 +290,23 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const recalculatedSubtotal = ((allBillItems as Array<{ quantity: number | null; unit_price: number | null }> | null) ?? []).reduce(
-      (sum, row) => sum + (Number(row.quantity) || 0) * (Number(row.unit_price) || 0),
+    const recalculatedSubtotal = (
+      (allBillItems as Array<{
+        quantity: number | null;
+        unit_price: number | null;
+      }> | null) ?? []
+    ).reduce(
+      (sum, row) =>
+        sum + (Number(row.quantity) || 0) * (Number(row.unit_price) || 0),
       0,
     );
 
-    const { data: existingBillTotals, error: existingBillTotalsError } = await supabase
-      .from("bills")
-      .select("discount,amount_paid")
-      .eq("bill_id", resolvedBillId)
-      .single();
+    const { data: existingBillTotals, error: existingBillTotalsError } =
+      await supabase
+        .from("bills")
+        .select("discount,tax,amount_paid")
+        .eq("bill_id", resolvedBillId)
+        .single();
 
     if (existingBillTotalsError) {
       return NextResponse.json(
@@ -315,8 +316,12 @@ export async function POST(request: NextRequest) {
     }
 
     const discount = Number(existingBillTotals?.discount) || 0;
+    const tax = Number(existingBillTotals?.tax) || 0;
     const amountPaid = Number(existingBillTotals?.amount_paid) || 0;
-    const recalculatedTotal = Math.max(recalculatedSubtotal - discount, 0);
+    const recalculatedTotal = Math.max(
+      recalculatedSubtotal - discount + tax,
+      0,
+    );
     const balance = Math.max(recalculatedTotal - amountPaid, 0);
     const paymentStatus =
       balance <= 0 ? "paid" : amountPaid > 0 ? "partial" : "unpaid";
@@ -325,6 +330,7 @@ export async function POST(request: NextRequest) {
       .from("bills")
       .update({
         subtotal: recalculatedSubtotal,
+        tax: tax > 0 ? tax : null,
         total_amount: recalculatedTotal,
         payment_status: paymentStatus,
       })
@@ -347,7 +353,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           success: false,
-          error: finalBillError?.message || "Failed to load invoice after checkout.",
+          error:
+            finalBillError?.message || "Failed to load invoice after checkout.",
         },
         { status: 400 },
       );
@@ -366,7 +373,8 @@ export async function POST(request: NextRequest) {
       metadata: {
         customerType,
         lineItemsCount: lines.length,
-        subtotal,
+        subtotal: computedSubtotal,
+        taxAmount: persistedTaxAmount,
         discountPercent,
         taxPercent,
         totalAmount: finalBill.total_amount,

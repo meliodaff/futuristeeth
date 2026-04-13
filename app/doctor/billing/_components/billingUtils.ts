@@ -8,7 +8,11 @@ export type BillRecord = {
   walkin_phone?: string | null;
   patient_name?: string | null;
   total_amount?: number | null;
+  subtotal?: number | null;
+  discount?: number | null;
+  tax?: number | null;
   amount_paid?: number | null;
+  balance?: number | null;
   payment_status?: string | null;
   issued_at?: string | null;
   due_date?: string | null;

@@ -165,8 +165,8 @@
   - PK: `bill_id` (uuid)
   - Display ID: `BILL-001`, `BILL-002`, etc.
   - FK: patient_id (optional), appointment_id (optional), issued_by -> users.user_id
-  - Fields: subtotal, discount, discount_reason, total_amount, amount_paid, balance, payment_status, due_date, notes, issued_at, customer_type (registered|walkin), walkin_name, walkin_phone
-  - Notes: `patient_id` and `appointment_id` are nullable to support walk-in retail invoices; bills for the same appointment can be reused when still unpaid/partial
+  - Fields: subtotal, discount, tax, discount_reason, total_amount, amount_paid, balance, payment_status, due_date, notes, issued_at, customer_type (registered|walkin), walkin_name, walkin_phone
+  - Notes: `patient_id` and `appointment_id` are nullable to support walk-in retail invoices; POS checkout creates a new bill per transaction
 
 - **bill_items** — Line items in bills (treatment-linked)
   - PK: `item_id` (uuid)

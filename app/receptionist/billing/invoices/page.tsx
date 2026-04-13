@@ -54,6 +54,9 @@ type InitialInvoiceBreakdown = {
   }>;
   summary: {
     subtotal: number;
+    discount: number;
+    tax: number;
+    total: number;
     amount_paid: number;
     balance: number;
   };
@@ -147,6 +150,25 @@ export default async function InvoiceVaultPage() {
         (sum, row) => sum + (Number(row.line_total) || 0),
         0,
       );
+      const persistedDiscount =
+        Number(invoices.find((row) => row.bill_id === billId)?.discount) || 0;
+      const persistedTotal =
+        Number(invoices.find((row) => row.bill_id === billId)?.total_amount) ||
+        0;
+      const rawPersistedTax = Number(
+        invoices.find((row) => row.bill_id === billId)?.tax,
+      );
+      const inferredTax = Math.max(
+        persistedTotal - (subtotal - persistedDiscount),
+        0,
+      );
+      const persistedTax = Number.isFinite(rawPersistedTax)
+        ? Math.max(rawPersistedTax, 0)
+        : inferredTax;
+      const resolvedTotal =
+        persistedTotal > 0
+          ? persistedTotal
+          : Math.max(subtotal - persistedDiscount + persistedTax, 0);
       const amountPaid = payments.reduce(
         (sum, row) => sum + (Number(row.amount) || 0),
         0,
@@ -157,8 +179,11 @@ export default async function InvoiceVaultPage() {
         payments,
         summary: {
           subtotal,
+          discount: persistedDiscount,
+          tax: persistedTax,
+          total: resolvedTotal,
           amount_paid: amountPaid,
-          balance: Math.max(subtotal - amountPaid, 0),
+          balance: Math.max(resolvedTotal - amountPaid, 0),
         },
       };
     }

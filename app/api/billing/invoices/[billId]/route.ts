@@ -57,9 +57,7 @@ export async function GET(
 
     const { data: bill, error: billError } = await supabase
       .from("bills")
-      .select(
-        "bill_id,display_id,patient_id,total_amount,amount_paid,balance,payment_status,issued_at,due_date,notes,patients(first_name,last_name),appointments(type)",
-      )
+      .select("*,patients(first_name,last_name),appointments(type)")
       .eq("bill_id", billId)
       .single();
 
@@ -134,8 +132,24 @@ export async function GET(
       (sum, payment) => sum + (Number(payment.amount) || 0),
       0,
     );
+    const persistedDiscount =
+      Number((bill as { discount?: number | null })?.discount) || 0;
+    const persistedTotal =
+      Number((bill as { total_amount?: number | null })?.total_amount) || 0;
+    const rawPersistedTax = Number((bill as { tax?: number | null })?.tax);
+    const inferredTax = Math.max(
+      persistedTotal - (recalculatedSubtotal - persistedDiscount),
+      0,
+    );
+    const persistedTax = Number.isFinite(rawPersistedTax)
+      ? Math.max(rawPersistedTax, 0)
+      : inferredTax;
+    const resolvedTotal =
+      persistedTotal > 0
+        ? persistedTotal
+        : Math.max(recalculatedSubtotal - persistedDiscount + persistedTax, 0);
     const recalculatedBalance = Math.max(
-      recalculatedSubtotal - recalculatedAmountPaid,
+      resolvedTotal - recalculatedAmountPaid,
       0,
     );
 
@@ -147,6 +161,9 @@ export async function GET(
         payments,
         summary: {
           subtotal: recalculatedSubtotal,
+          discount: persistedDiscount,
+          tax: persistedTax,
+          total: resolvedTotal,
           amount_paid: recalculatedAmountPaid,
           balance: recalculatedBalance,
         },
