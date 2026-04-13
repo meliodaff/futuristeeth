@@ -56,6 +56,13 @@ type PrescriptionDisplayRow = {
   display_id: string | null;
 };
 
+type PatientDisplayRow = {
+  patient_id: string;
+  display_id: string | null;
+  first_name: string | null;
+  last_name: string | null;
+};
+
 type ApiRow = {
   logId: string;
   createdAtLabel: string;
@@ -192,7 +199,13 @@ const normalizeSummaryText = (text: string) => {
 
 const renderSummary = (
   log: AuditLogRow,
-  context?: { actorName?: string | null; entityReference?: string | null },
+  context?: {
+    actorName?: string | null;
+    entityReference?: string | null;
+    patientName?: string | null;
+    patientDisplayId?: string | null;
+    patientId?: string | null;
+  },
 ) => {
   const actor = context?.actorName?.trim() || "A staff member";
   const reference = context?.entityReference?.trim() || log.entity_id || "";
@@ -242,10 +255,50 @@ const renderSummary = (
   }
 
   if (log.action === "treatment_created") {
-    return `${actor} added a treatment record${entityRef}.`;
+    const patientName = context?.patientName?.trim() || "";
+    const patientDisplayId = context?.patientDisplayId?.trim() || "";
+    const patientId = context?.patientId?.trim() || "";
+
+    if (patientName && patientDisplayId) {
+      return `${actor} created a treatment for ${patientName} (${patientDisplayId}).`;
+    }
+
+    if (patientName && patientId) {
+      return `${actor} created a treatment for ${patientName} (${patientId}).`;
+    }
+
+    if (patientName) {
+      return `${actor} created a treatment for ${patientName}.`;
+    }
+
+    if (patientDisplayId || patientId) {
+      return `${actor} created a treatment for patient ${patientDisplayId || patientId}.`;
+    }
+
+    return `${actor} created a treatment${entityRef}.`;
   }
 
   if (log.action === "prescription_created") {
+    const patientName = context?.patientName?.trim() || "";
+    const patientDisplayId = context?.patientDisplayId?.trim() || "";
+    const patientId = context?.patientId?.trim() || "";
+
+    if (patientName && patientDisplayId) {
+      return `${actor} created a prescription for ${patientName} (${patientDisplayId}).`;
+    }
+
+    if (patientName && patientId) {
+      return `${actor} created a prescription for ${patientName} (${patientId}).`;
+    }
+
+    if (patientName) {
+      return `${actor} created a prescription for ${patientName}.`;
+    }
+
+    if (patientDisplayId || patientId) {
+      return `${actor} created a prescription for patient ${patientDisplayId || patientId}.`;
+    }
+
     return `${actor} created a prescription${entityRef}.`;
   }
 
@@ -431,7 +484,17 @@ export async function GET(request: Request) {
     ),
   ).filter(isUuid);
 
-  const [appointmentsDisplayResult, billsDisplayResult, treatmentsDisplayResult, prescriptionsDisplayResult] =
+  const patientIds = Array.from(
+    new Set(logs.map((log) => log.patient_id).filter(Boolean) as string[]),
+  ).filter(isUuid);
+
+  const [
+    appointmentsDisplayResult,
+    billsDisplayResult,
+    treatmentsDisplayResult,
+    prescriptionsDisplayResult,
+    patientsDisplayResult,
+  ] =
     await Promise.all([
       appointmentEntityIds.length > 0
         ? supabase
@@ -457,6 +520,12 @@ export async function GET(request: Request) {
             .select("prescription_id, display_id")
             .in("prescription_id", prescriptionEntityIds)
         : Promise.resolve({ data: [] as PrescriptionDisplayRow[] }),
+      patientIds.length > 0
+        ? supabase
+            .from("patients")
+            .select("patient_id, display_id, first_name, last_name")
+            .in("patient_id", patientIds)
+        : Promise.resolve({ data: [] as PatientDisplayRow[] }),
     ]);
 
   const entityDisplayIdByKey = new Map<string, string>();
@@ -489,6 +558,12 @@ export async function GET(request: Request) {
   const receptionistByUserId = new Map(
     ((receptionistProfiles || []) as ReceptionistRow[]).map((row) => [row.user_id, row]),
   );
+  const patientById = new Map(
+    ((patientsDisplayResult.data || []) as PatientDisplayRow[]).map((row) => [
+      row.patient_id,
+      row,
+    ]),
+  );
 
   const totalCount = count || 0;
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
@@ -518,6 +593,11 @@ export async function GET(request: Request) {
       ? entityDisplayIdByKey.get(`${log.entity_type}:${log.entity_id}`)
       : undefined;
     const entityReference = entityDisplayId || log.entity_id || null;
+    const patient = log.patient_id ? patientById.get(log.patient_id) : null;
+    const patientName = patient
+      ? formatPersonName(patient.first_name, patient.last_name)
+      : "";
+    const patientDisplayId = patient?.display_id || null;
 
     return {
       logId: log.log_id,
@@ -536,6 +616,9 @@ export async function GET(request: Request) {
         renderSummary(log, {
           actorName,
           entityReference,
+          patientName,
+          patientDisplayId,
+          patientId: log.patient_id,
         }) || "",
       ),
       metadata: log.metadata || {},
