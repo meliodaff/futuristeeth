@@ -42,6 +42,19 @@ const prettifyToken = (value: string) =>
 const keyLabel = (key: string) =>
   prettifyToken(key.replace(/([a-z])([A-Z])/g, "$1 $2"));
 
+const METADATA_DISPLAY_ORDER: Record<string, number> = {
+  customerType: 1,
+  lineItemsCount: 2,
+  subtotal: 3,
+  discountPercent: 4,
+  discountAmount: 5,
+  taxPercent: 6,
+  taxAmount: 7,
+  totalAmount: 8,
+  paymentStatus: 9,
+  source: 10,
+};
+
 const isIsoLikeDate = (value: string) => {
   if (!value) return false;
   const parsed = Date.parse(value);
@@ -66,6 +79,11 @@ const formatReadableValue = (key: string, value: unknown): string => {
   if (typeof value === "boolean") return value ? "Yes" : "No";
 
   if (typeof value === "number") {
+    const lowerKey = key.toLowerCase();
+    if (lowerKey.endsWith("percent") || lowerKey.includes("percent")) {
+      return `${new Intl.NumberFormat("en-US").format(value)}%`;
+    }
+
     return new Intl.NumberFormat("en-US").format(value);
   }
 
@@ -137,9 +155,16 @@ const formatReadableValue = (key: string, value: unknown): string => {
 };
 
 const metadataEntries = (metadata: Record<string, unknown>) =>
-  Object.entries(metadata || {}).filter(
-    ([, value]) => value !== undefined && value !== null && value !== "",
-  );
+  Object.entries(metadata || {})
+    .filter(([, value]) => value !== undefined && value !== null && value !== "")
+    .sort(([leftKey], [rightKey]) => {
+      const leftRank = METADATA_DISPLAY_ORDER[leftKey] ?? Number.MAX_SAFE_INTEGER;
+      const rightRank = METADATA_DISPLAY_ORDER[rightKey] ?? Number.MAX_SAFE_INTEGER;
+
+      if (leftRank !== rightRank) return leftRank - rightRank;
+
+      return leftKey.localeCompare(rightKey);
+    });
 
 export default function AuditLogsTableClient({
   rows,

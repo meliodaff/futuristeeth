@@ -174,6 +174,23 @@ const readMetadataText = (metadata: Record<string, unknown> | null, key: string)
   return typeof value === "string" ? value : "";
 };
 
+const readMetadataNumber = (
+  metadata: Record<string, unknown> | null,
+  key: string,
+) => {
+  if (!metadata) return null;
+  const value = Number(metadata[key]);
+  if (!Number.isFinite(value)) return null;
+  return value;
+};
+
+const formatCurrency = (value: number) =>
+  new Intl.NumberFormat("en-PH", {
+    style: "currency",
+    currency: "PHP",
+    minimumFractionDigits: 2,
+  }).format(value);
+
 const humanizeStatus = (value: string) => prettifyToken(value);
 
 const normalizeSummaryText = (text: string) => {
@@ -303,10 +320,41 @@ const renderSummary = (
   }
 
   if (log.action === "payment_recorded") {
+    const source = readMetadataText(log.metadata, "source").toLowerCase();
+    const amount = readMetadataNumber(log.metadata, "amount");
+    const paymentMethod = readMetadataText(log.metadata, "paymentMethod");
+
+    if (source === "pos_payment") {
+      const amountText = amount !== null ? ` of ${formatCurrency(amount)}` : "";
+      const methodText = paymentMethod
+        ? ` via ${prettifyToken(paymentMethod)}`
+        : "";
+      return `${actor} recorded a POS payment${amountText}${methodText}${entityRef}.`;
+    }
+
     return `${actor} recorded a payment${entityRef}.`;
   }
 
   if (log.action === "invoice_created") {
+    const source = readMetadataText(log.metadata, "source").toLowerCase();
+    const customerType = readMetadataText(log.metadata, "customerType");
+    const lineItemsCount = readMetadataNumber(log.metadata, "lineItemsCount");
+    const totalAmount = readMetadataNumber(log.metadata, "totalAmount");
+
+    if (source === "pos_checkout") {
+      const customerText = customerType
+        ? ` for a ${prettifyToken(customerType).toLowerCase()} customer`
+        : "";
+      const lineItemsText =
+        lineItemsCount !== null
+          ? ` with ${lineItemsCount} item${lineItemsCount === 1 ? "" : "s"}`
+          : "";
+      const totalText =
+        totalAmount !== null ? ` totaling ${formatCurrency(totalAmount)}` : "";
+
+      return `${actor} created a POS invoice${customerText}${lineItemsText}${totalText}${entityRef}.`;
+    }
+
     return `${actor} created an invoice${entityRef}.`;
   }
 
