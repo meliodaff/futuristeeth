@@ -102,7 +102,8 @@ const formatReadableValue = (key: string, value: unknown): string => {
       lowerKey === "type" ||
       lowerKey.endsWith("type")
     ) {
-      const normalized = value.trim().toLowerCase() === "root_canall" ? "root_canal" : value;
+      const normalized =
+        value.trim().toLowerCase() === "root_canall" ? "root_canal" : value;
       return prettifyToken(normalized);
     }
 
@@ -154,6 +155,27 @@ const formatReadableValue = (key: string, value: unknown): string => {
   return String(value);
 };
 
+const renderSummaryWithItemBold = (row: AuditLogsDisplayRow) => {
+  const itemNameRaw =
+    typeof row.metadata?.itemName === "string" ? row.metadata.itemName : "";
+  const itemName = itemNameRaw.trim();
+
+  if (!itemName || !row.summaryText.includes(itemName)) {
+    return row.summaryText;
+  }
+
+  const [before, ...rest] = row.summaryText.split(itemName);
+  const after = rest.join(itemName);
+
+  return (
+    <>
+      {before}
+      <strong>{itemName}</strong>
+      {after}
+    </>
+  );
+};
+
 const metadataEntries = (metadata: Record<string, unknown>) => {
   const paymentDisplayId =
     typeof metadata?.paymentDisplayId === "string"
@@ -172,8 +194,10 @@ const metadataEntries = (metadata: Record<string, unknown>) => {
       return [key, value] as [string, unknown];
     })
     .sort(([leftKey], [rightKey]) => {
-      const leftRank = METADATA_DISPLAY_ORDER[leftKey] ?? Number.MAX_SAFE_INTEGER;
-      const rightRank = METADATA_DISPLAY_ORDER[rightKey] ?? Number.MAX_SAFE_INTEGER;
+      const leftRank =
+        METADATA_DISPLAY_ORDER[leftKey] ?? Number.MAX_SAFE_INTEGER;
+      const rightRank =
+        METADATA_DISPLAY_ORDER[rightKey] ?? Number.MAX_SAFE_INTEGER;
 
       if (leftRank !== rightRank) return leftRank - rightRank;
 
@@ -329,7 +353,7 @@ export default function AuditLogsTableClient({
                         </>
                       )
                     ) : (
-                      row.summaryText
+                      renderSummaryWithItemBold(row)
                     )}
                   </td>
                 </tr>
@@ -371,7 +395,7 @@ export default function AuditLogsTableClient({
                   Summary
                 </p>
                 <p className="text-sm text-slate-800 mt-1">
-                  {selectedRow.summaryText}
+                  {renderSummaryWithItemBold(selectedRow)}
                 </p>
               </div>
 
@@ -396,7 +420,13 @@ export default function AuditLogsTableClient({
                               {keyLabel(key)}
                             </td>
                             <td className="px-3 py-2 text-sm text-slate-800">
-                              {formatReadableValue(key, value)}
+                              {key === "itemName" ? (
+                                <strong>
+                                  {formatReadableValue(key, value)}
+                                </strong>
+                              ) : (
+                                formatReadableValue(key, value)
+                              )}
                             </td>
                           </tr>
                         ))}

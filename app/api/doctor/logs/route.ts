@@ -56,6 +56,11 @@ type PrescriptionDisplayRow = {
   display_id: string | null;
 };
 
+type InventoryItemDisplayRow = {
+  item_id: string;
+  display_id: string | null;
+};
+
 type PatientDisplayRow = {
   patient_id: string;
   display_id: string | null;
@@ -90,6 +95,9 @@ const ACTION_LABELS: Record<string, string> = {
   appointment_status_changed: "Appointment Status Updated",
   treatment_created: "Treatment Created",
   prescription_created: "Prescription Created",
+  inventory_item_created: "Inventory Item Created",
+  inventory_item_approved: "Inventory Item Approved",
+  inventory_item_rejected: "Inventory Item Rejected",
   payment_recorded: "Payment Recorded",
   invoice_created: "Invoice Created",
   user_role_updated: "User Role Updated",
@@ -99,6 +107,7 @@ const ENTITY_LABELS: Record<string, string> = {
   appointment: "Appointment",
   treatment: "Treatment",
   prescription: "Prescription",
+  inventory_item: "Inventory Item",
   bill: "Bill",
   invoice: "Invoice",
   user: "User",
@@ -112,7 +121,8 @@ const ROLE_LABELS: Record<string, string> = {
   admin: "Admin",
 };
 
-const sanitizeSearchTerm = (value: string) => value.replace(/[(),]/g, " ").trim();
+const sanitizeSearchTerm = (value: string) =>
+  value.replace(/[(),]/g, " ").trim();
 
 const isUuid = (value: string) =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
@@ -127,9 +137,11 @@ const prettifyToken = (value: string) =>
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(" ");
 
-const actionLabel = (action: string) => ACTION_LABELS[action] || prettifyToken(action);
+const actionLabel = (action: string) =>
+  ACTION_LABELS[action] || prettifyToken(action);
 
-const entityLabel = (entity: string) => ENTITY_LABELS[entity] || prettifyToken(entity);
+const entityLabel = (entity: string) =>
+  ENTITY_LABELS[entity] || prettifyToken(entity);
 
 const roleLabel = (role?: string | null) => {
   if (!role) return "Unknown";
@@ -158,17 +170,25 @@ const formatShortDate = (value: string) => {
   });
 };
 
-const formatPersonName = (firstName?: string | null, lastName?: string | null) =>
-  [firstName, lastName].filter(Boolean).join(" ").trim();
+const formatPersonName = (
+  firstName?: string | null,
+  lastName?: string | null,
+) => [firstName, lastName].filter(Boolean).join(" ").trim();
 
-const formatDoctorName = (firstName?: string | null, lastName?: string | null) => {
+const formatDoctorName = (
+  firstName?: string | null,
+  lastName?: string | null,
+) => {
   const fullName = formatPersonName(firstName, lastName);
   if (!fullName) return "Dr.";
   if (/^dr\.?\s+/i.test(fullName)) return fullName;
   return `Dr. ${fullName}`;
 };
 
-const readMetadataText = (metadata: Record<string, unknown> | null, key: string) => {
+const readMetadataText = (
+  metadata: Record<string, unknown> | null,
+  key: string,
+) => {
   if (!metadata) return "";
   const value = metadata[key];
   return typeof value === "string" ? value : "";
@@ -202,14 +222,17 @@ const normalizeSummaryText = (text: string) => {
     .replace(/\bno_show\b/gi, "no show")
     .replace(/\bre_scheduled\b/gi, "rescheduled");
 
-  const statusToMatch = inProgressNormalized.match(/status changed to\s+([a-z_\s-]+)/i);
+  const statusToMatch = inProgressNormalized.match(
+    /status changed to\s+([a-z_\s-]+)/i,
+  );
 
   if (statusToMatch?.[1]) {
     return `Appointment status was updated to ${humanizeStatus(statusToMatch[1].trim())}.`;
   }
 
   const capitalized =
-    inProgressNormalized.charAt(0).toUpperCase() + inProgressNormalized.slice(1);
+    inProgressNormalized.charAt(0).toUpperCase() +
+    inProgressNormalized.slice(1);
 
   return /[.!?]$/.test(capitalized) ? capitalized : `${capitalized}.`;
 };
@@ -259,8 +282,14 @@ const renderSummary = (
   }
 
   if (log.action === "appointment_rescheduled") {
-    const previousDate = readMetadataText(log.metadata, "previousAppointmentDate");
-    const previousTime = readMetadataText(log.metadata, "previousAppointmentTime");
+    const previousDate = readMetadataText(
+      log.metadata,
+      "previousAppointmentDate",
+    );
+    const previousTime = readMetadataText(
+      log.metadata,
+      "previousAppointmentTime",
+    );
     const nextDate = readMetadataText(log.metadata, "nextAppointmentDate");
     const nextTime = readMetadataText(log.metadata, "nextAppointmentTime");
 
@@ -317,6 +346,30 @@ const renderSummary = (
     }
 
     return `${actor} created a prescription${entityRef}.`;
+  }
+
+  if (log.action === "inventory_item_created") {
+    const itemName = readMetadataText(log.metadata, "itemName");
+    if (itemName) {
+      return `${actor} created inventory item ${itemName}${entityRef}.`;
+    }
+    return `${actor} created an inventory item${entityRef}.`;
+  }
+
+  if (log.action === "inventory_item_approved") {
+    const itemName = readMetadataText(log.metadata, "itemName");
+    if (itemName) {
+      return `${actor} approved inventory item ${itemName}${entityRef}.`;
+    }
+    return `${actor} approved an inventory item${entityRef}.`;
+  }
+
+  if (log.action === "inventory_item_rejected") {
+    const itemName = readMetadataText(log.metadata, "itemName");
+    if (itemName) {
+      return `${actor} rejected inventory item ${itemName}${entityRef}.`;
+    }
+    return `${actor} rejected an inventory item${entityRef}.`;
   }
 
   if (log.action === "payment_recorded") {
@@ -457,7 +510,10 @@ export async function GET(request: Request) {
     { data: entityData },
   ] = await Promise.all([
     logsQuery.range(rangeStart, rangeEnd),
-    supabase.from("audit_logs").select("action").order("action", { ascending: true }),
+    supabase
+      .from("audit_logs")
+      .select("action")
+      .order("action", { ascending: true }),
     supabase
       .from("audit_logs")
       .select("entity_type")
@@ -474,27 +530,30 @@ export async function GET(request: Request) {
     new Set(logs.map((log) => log.actor_user_id).filter(Boolean) as string[]),
   );
 
-  const [{ data: actorUsers }, { data: doctorProfiles }, { data: receptionistProfiles }] =
-    await Promise.all([
-      actorUserIds.length > 0
-        ? supabase
-            .from("users")
-            .select("user_id, role, email, display_id")
-            .in("user_id", actorUserIds)
-        : Promise.resolve({ data: [] as UserRow[] }),
-      actorUserIds.length > 0
-        ? supabase
-            .from("doctors")
-            .select("user_id, display_id, first_name, last_name")
-            .in("user_id", actorUserIds)
-        : Promise.resolve({ data: [] as DoctorRow[] }),
-      actorUserIds.length > 0
-        ? supabase
-            .from("receptionists")
-            .select("user_id, first_name, last_name")
-            .in("user_id", actorUserIds)
-        : Promise.resolve({ data: [] as ReceptionistRow[] }),
-    ]);
+  const [
+    { data: actorUsers },
+    { data: doctorProfiles },
+    { data: receptionistProfiles },
+  ] = await Promise.all([
+    actorUserIds.length > 0
+      ? supabase
+          .from("users")
+          .select("user_id, role, email, display_id")
+          .in("user_id", actorUserIds)
+      : Promise.resolve({ data: [] as UserRow[] }),
+    actorUserIds.length > 0
+      ? supabase
+          .from("doctors")
+          .select("user_id, display_id, first_name, last_name")
+          .in("user_id", actorUserIds)
+      : Promise.resolve({ data: [] as DoctorRow[] }),
+    actorUserIds.length > 0
+      ? supabase
+          .from("receptionists")
+          .select("user_id, first_name, last_name")
+          .in("user_id", actorUserIds)
+      : Promise.resolve({ data: [] as ReceptionistRow[] }),
+  ]);
 
   const appointmentEntityIds = Array.from(
     new Set(
@@ -532,6 +591,14 @@ export async function GET(request: Request) {
     ),
   ).filter(isUuid);
 
+  const inventoryItemEntityIds = Array.from(
+    new Set(
+      logs
+        .filter((log) => log.entity_type === "inventory_item" && log.entity_id)
+        .map((log) => String(log.entity_id)),
+    ),
+  ).filter(isUuid);
+
   const patientIds = Array.from(
     new Set(logs.map((log) => log.patient_id).filter(Boolean) as string[]),
   ).filter(isUuid);
@@ -541,70 +608,103 @@ export async function GET(request: Request) {
     billsDisplayResult,
     treatmentsDisplayResult,
     prescriptionsDisplayResult,
+    inventoryItemsDisplayResult,
     patientsDisplayResult,
-  ] =
-    await Promise.all([
-      appointmentEntityIds.length > 0
-        ? supabase
-            .from("appointments")
-            .select("appointment_id, display_id")
-            .in("appointment_id", appointmentEntityIds)
-        : Promise.resolve({ data: [] as AppointmentDisplayRow[] }),
-      billEntityIds.length > 0
-        ? supabase
-            .from("bills")
-            .select("bill_id, display_id")
-            .in("bill_id", billEntityIds)
-        : Promise.resolve({ data: [] as BillDisplayRow[] }),
-      treatmentEntityIds.length > 0
-        ? supabase
-            .from("treatments")
-            .select("treatment_id, display_id")
-            .in("treatment_id", treatmentEntityIds)
-        : Promise.resolve({ data: [] as TreatmentDisplayRow[] }),
-      prescriptionEntityIds.length > 0
-        ? supabase
-            .from("prescriptions")
-            .select("prescription_id, display_id")
-            .in("prescription_id", prescriptionEntityIds)
-        : Promise.resolve({ data: [] as PrescriptionDisplayRow[] }),
-      patientIds.length > 0
-        ? supabase
-            .from("patients")
-            .select("patient_id, display_id, first_name, last_name")
-            .in("patient_id", patientIds)
-        : Promise.resolve({ data: [] as PatientDisplayRow[] }),
-    ]);
+  ] = await Promise.all([
+    appointmentEntityIds.length > 0
+      ? supabase
+          .from("appointments")
+          .select("appointment_id, display_id")
+          .in("appointment_id", appointmentEntityIds)
+      : Promise.resolve({ data: [] as AppointmentDisplayRow[] }),
+    billEntityIds.length > 0
+      ? supabase
+          .from("bills")
+          .select("bill_id, display_id")
+          .in("bill_id", billEntityIds)
+      : Promise.resolve({ data: [] as BillDisplayRow[] }),
+    treatmentEntityIds.length > 0
+      ? supabase
+          .from("treatments")
+          .select("treatment_id, display_id")
+          .in("treatment_id", treatmentEntityIds)
+      : Promise.resolve({ data: [] as TreatmentDisplayRow[] }),
+    prescriptionEntityIds.length > 0
+      ? supabase
+          .from("prescriptions")
+          .select("prescription_id, display_id")
+          .in("prescription_id", prescriptionEntityIds)
+      : Promise.resolve({ data: [] as PrescriptionDisplayRow[] }),
+    inventoryItemEntityIds.length > 0
+      ? supabase
+          .from("inventory_items")
+          .select("item_id, display_id")
+          .in("item_id", inventoryItemEntityIds)
+      : Promise.resolve({ data: [] as InventoryItemDisplayRow[] }),
+    patientIds.length > 0
+      ? supabase
+          .from("patients")
+          .select("patient_id, display_id, first_name, last_name")
+          .in("patient_id", patientIds)
+      : Promise.resolve({ data: [] as PatientDisplayRow[] }),
+  ]);
 
   const entityDisplayIdByKey = new Map<string, string>();
-  ((appointmentsDisplayResult.data || []) as AppointmentDisplayRow[]).forEach((row) => {
-    if (row.display_id) {
-      entityDisplayIdByKey.set(`appointment:${row.appointment_id}`, row.display_id);
-    }
-  });
+  ((appointmentsDisplayResult.data || []) as AppointmentDisplayRow[]).forEach(
+    (row) => {
+      if (row.display_id) {
+        entityDisplayIdByKey.set(
+          `appointment:${row.appointment_id}`,
+          row.display_id,
+        );
+      }
+    },
+  );
   ((billsDisplayResult.data || []) as BillDisplayRow[]).forEach((row) => {
     if (row.display_id) {
       entityDisplayIdByKey.set(`bill:${row.bill_id}`, row.display_id);
       entityDisplayIdByKey.set(`invoice:${row.bill_id}`, row.display_id);
     }
   });
-  ((treatmentsDisplayResult.data || []) as TreatmentDisplayRow[]).forEach((row) => {
+  ((treatmentsDisplayResult.data || []) as TreatmentDisplayRow[]).forEach(
+    (row) => {
+      if (row.display_id) {
+        entityDisplayIdByKey.set(
+          `treatment:${row.treatment_id}`,
+          row.display_id,
+        );
+      }
+    },
+  );
+  ((prescriptionsDisplayResult.data || []) as PrescriptionDisplayRow[]).forEach(
+    (row) => {
+      if (row.display_id) {
+        entityDisplayIdByKey.set(
+          `prescription:${row.prescription_id}`,
+          row.display_id,
+        );
+      }
+    },
+  );
+  (
+    (inventoryItemsDisplayResult.data || []) as InventoryItemDisplayRow[]
+  ).forEach((row) => {
     if (row.display_id) {
-      entityDisplayIdByKey.set(`treatment:${row.treatment_id}`, row.display_id);
-    }
-  });
-  ((prescriptionsDisplayResult.data || []) as PrescriptionDisplayRow[]).forEach((row) => {
-    if (row.display_id) {
-      entityDisplayIdByKey.set(`prescription:${row.prescription_id}`, row.display_id);
+      entityDisplayIdByKey.set(`inventory_item:${row.item_id}`, row.display_id);
     }
   });
 
-  const userById = new Map(((actorUsers || []) as UserRow[]).map((row) => [row.user_id, row]));
+  const userById = new Map(
+    ((actorUsers || []) as UserRow[]).map((row) => [row.user_id, row]),
+  );
   const doctorByUserId = new Map(
     ((doctorProfiles || []) as DoctorRow[]).map((row) => [row.user_id, row]),
   );
   const receptionistByUserId = new Map(
-    ((receptionistProfiles || []) as ReceptionistRow[]).map((row) => [row.user_id, row]),
+    ((receptionistProfiles || []) as ReceptionistRow[]).map((row) => [
+      row.user_id,
+      row,
+    ]),
   );
   const patientById = new Map(
     ((patientsDisplayResult.data || []) as PatientDisplayRow[]).map((row) => [
@@ -618,11 +718,19 @@ export async function GET(request: Request) {
   const safePage = Math.min(page, totalPages);
 
   const actionOptions = Array.from(
-    new Set((actionData || []).map((item) => String(item.action || "")).filter(Boolean)),
+    new Set(
+      (actionData || [])
+        .map((item) => String(item.action || ""))
+        .filter(Boolean),
+    ),
   ).map((value) => ({ value, label: actionLabel(value) }));
 
   const entityOptions = Array.from(
-    new Set((entityData || []).map((item) => String(item.entity_type || "")).filter(Boolean)),
+    new Set(
+      (entityData || [])
+        .map((item) => String(item.entity_type || ""))
+        .filter(Boolean),
+    ),
   ).map((value) => ({ value, label: entityLabel(value) }));
 
   const rows: ApiRow[] = logs.map((log) => {

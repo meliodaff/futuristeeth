@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { writeAuditLog } from "@/lib/data/auditLogs";
 
 type AppRole = "doctor" | "receptionist" | "patient";
 
@@ -187,10 +188,40 @@ export async function POST(request: NextRequest) {
 
     const createdItem = data?.[0];
     const approvalStatus = createdItem?.approval_status;
+    const resolvedCategoryId = createdItem?.category_id || category_id;
+
+    const { data: categoryRow } = await supabase
+      .from("inventory_categories")
+      .select("category_name")
+      .eq("category_id", resolvedCategoryId)
+      .maybeSingle();
+
+    const categoryName =
+      String(categoryRow?.category_name || "").trim() || null;
+
     const message =
       approvalStatus === "pending"
         ? "Item submitted for doctor approval"
         : "Item created and approved successfully";
+
+    await writeAuditLog(supabase, {
+      action: "inventory_item_created",
+      entityType: "inventory_item",
+      entityId: createdItem?.item_id || null,
+      actorUserId: user.id,
+      actorRole: role,
+      severity: "info",
+      summary:
+        approvalStatus === "pending"
+          ? "Inventory item submitted for approval"
+          : "Inventory item created",
+      metadata: {
+        itemName: createdItem?.item_name || item_name,
+        itemDisplayId: createdItem?.display_id || null,
+        approvalStatus: createdItem?.approval_status || null,
+        categoryName,
+      },
+    });
 
     return NextResponse.json(
       { success: true, data: createdItem, message },
