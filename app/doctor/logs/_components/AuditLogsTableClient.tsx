@@ -155,22 +155,27 @@ const formatReadableValue = (key: string, value: unknown): string => {
   return String(value);
 };
 
-const renderSummaryWithItemBold = (row: AuditLogsDisplayRow) => {
+const renderSummaryWithEntityNameBold = (row: AuditLogsDisplayRow) => {
   const itemNameRaw =
     typeof row.metadata?.itemName === "string" ? row.metadata.itemName : "";
-  const itemName = itemNameRaw.trim();
+  const supplierNameRaw =
+    typeof row.metadata?.supplierName === "string"
+      ? row.metadata.supplierName
+      : "";
 
-  if (!itemName || !row.summaryText.includes(itemName)) {
+  const highlightedName = itemNameRaw.trim() || supplierNameRaw.trim();
+
+  if (!highlightedName || !row.summaryText.includes(highlightedName)) {
     return row.summaryText;
   }
 
-  const [before, ...rest] = row.summaryText.split(itemName);
-  const after = rest.join(itemName);
+  const [before, ...rest] = row.summaryText.split(highlightedName);
+  const after = rest.join(highlightedName);
 
   return (
     <>
       {before}
-      <strong>{itemName}</strong>
+      <strong>{highlightedName}</strong>
       {after}
     </>
   );
@@ -370,7 +375,7 @@ export default function AuditLogsTableClient({
                         </>
                       )
                     ) : (
-                      renderSummaryWithItemBold(row)
+                      renderSummaryWithEntityNameBold(row)
                     )}
                   </td>
                 </tr>
@@ -412,7 +417,7 @@ export default function AuditLogsTableClient({
                   Summary
                 </p>
                 <p className="text-sm text-slate-800 mt-1">
-                  {renderSummaryWithItemBold(selectedRow)}
+                  {renderSummaryWithEntityNameBold(selectedRow)}
                 </p>
               </div>
 

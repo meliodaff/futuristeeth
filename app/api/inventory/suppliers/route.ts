@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { writeAuditLog } from "@/lib/data/auditLogs";
 
 type AppRole = "doctor" | "receptionist" | "patient";
 
@@ -189,6 +190,27 @@ export async function POST(request: NextRequest) {
         { status: isPermissionError ? 403 : 400 },
       );
     }
+
+    await writeAuditLog(supabase, {
+      action: "inventory_supplier_created",
+      entityType: "inventory_supplier",
+      entityId: data.supplier_id,
+      actorUserId: user.id,
+      actorRole: role,
+      severity: "info",
+      summary:
+        data?.approval_status === "pending"
+          ? "Supplier submitted for approval"
+          : "Supplier created",
+      metadata: {
+        supplierName: data.supplier_name,
+        supplierDisplayId: data.display_id || null,
+        city: data.city || null,
+        paymentTerms: data.payment_terms || null,
+        approvalStatus: data.approval_status || null,
+        source: "suppliers_tab",
+      },
+    });
 
     return NextResponse.json(
       {

@@ -32,6 +32,7 @@ type DoctorRow = {
 
 type ReceptionistRow = {
   user_id: string;
+  display_id: string | null;
   first_name: string | null;
   last_name: string | null;
 };
@@ -58,6 +59,11 @@ type PrescriptionDisplayRow = {
 
 type InventoryItemDisplayRow = {
   item_id: string;
+  display_id: string | null;
+};
+
+type SupplierDisplayRow = {
+  supplier_id: string;
   display_id: string | null;
 };
 
@@ -103,6 +109,9 @@ const ACTION_LABELS: Record<string, string> = {
   inventory_item_created: "Inventory Item Created",
   inventory_item_approved: "Inventory Item Approved",
   inventory_item_rejected: "Inventory Item Rejected",
+  inventory_supplier_created: "Supplier Created",
+  inventory_supplier_approved: "Supplier Approved",
+  inventory_supplier_rejected: "Supplier Rejected",
   inventory_stock_restocked: "Stock Restocked",
   inventory_restock_requested: "Restock Requested",
   inventory_restock_request_approved: "Restock Request Approved",
@@ -117,6 +126,7 @@ const ENTITY_LABELS: Record<string, string> = {
   treatment: "Treatment",
   prescription: "Prescription",
   inventory_item: "Inventory Item",
+  inventory_supplier: "Supplier",
   bill: "Bill",
   invoice: "Invoice",
   user: "User",
@@ -387,6 +397,30 @@ const renderSummary = (
     return `${actor} rejected an inventory item${entityRef}.`;
   }
 
+  if (log.action === "inventory_supplier_created") {
+    const supplierName = readMetadataText(log.metadata, "supplierName");
+    if (supplierName) {
+      return `${actor} created supplier ${supplierName}${entityRef}.`;
+    }
+    return `${actor} created a supplier${entityRef}.`;
+  }
+
+  if (log.action === "inventory_supplier_approved") {
+    const supplierName = readMetadataText(log.metadata, "supplierName");
+    if (supplierName) {
+      return `${actor} approved supplier ${supplierName}${entityRef}.`;
+    }
+    return `${actor} approved a supplier${entityRef}.`;
+  }
+
+  if (log.action === "inventory_supplier_rejected") {
+    const supplierName = readMetadataText(log.metadata, "supplierName");
+    if (supplierName) {
+      return `${actor} rejected supplier ${supplierName}${entityRef}.`;
+    }
+    return `${actor} rejected a supplier${entityRef}.`;
+  }
+
   if (log.action === "inventory_stock_restocked") {
     const itemName = readMetadataText(log.metadata, "itemName");
     const quantityChange = readMetadataNumber(log.metadata, "quantityChange");
@@ -608,7 +642,7 @@ export async function GET(request: Request) {
     actorUserIds.length > 0
       ? supabase
           .from("receptionists")
-          .select("user_id, first_name, last_name")
+          .select("user_id, display_id, first_name, last_name")
           .in("user_id", actorUserIds)
       : Promise.resolve({ data: [] as ReceptionistRow[] }),
   ]);
@@ -657,6 +691,16 @@ export async function GET(request: Request) {
     ),
   ).filter(isUuid);
 
+  const supplierEntityIds = Array.from(
+    new Set(
+      logs
+        .filter(
+          (log) => log.entity_type === "inventory_supplier" && log.entity_id,
+        )
+        .map((log) => String(log.entity_id)),
+    ),
+  ).filter(isUuid);
+
   const restockRequestIds = Array.from(
     new Set(
       logs
@@ -678,6 +722,7 @@ export async function GET(request: Request) {
     treatmentsDisplayResult,
     prescriptionsDisplayResult,
     inventoryItemsDisplayResult,
+    suppliersDisplayResult,
     restockRequestsDisplayResult,
     patientsDisplayResult,
   ] = await Promise.all([
@@ -711,6 +756,12 @@ export async function GET(request: Request) {
           .select("item_id, display_id")
           .in("item_id", inventoryItemEntityIds)
       : Promise.resolve({ data: [] as InventoryItemDisplayRow[] }),
+    supplierEntityIds.length > 0
+      ? supabase
+          .from("inventory_suppliers")
+          .select("supplier_id, display_id")
+          .in("supplier_id", supplierEntityIds)
+      : Promise.resolve({ data: [] as SupplierDisplayRow[] }),
     restockRequestIds.length > 0
       ? supabase
           .from("inventory_restock_requests")
@@ -769,6 +820,16 @@ export async function GET(request: Request) {
       entityDisplayIdByKey.set(`inventory_item:${row.item_id}`, row.display_id);
     }
   });
+  ((suppliersDisplayResult.data || []) as SupplierDisplayRow[]).forEach(
+    (row) => {
+      if (row.display_id) {
+        entityDisplayIdByKey.set(
+          `inventory_supplier:${row.supplier_id}`,
+          row.display_id,
+        );
+      }
+    },
+  );
 
   const userById = new Map(
     ((actorUsers || []) as UserRow[]).map((row) => [row.user_id, row]),
@@ -823,7 +884,11 @@ export async function GET(request: Request) {
       : receptionist
         ? formatPersonName(receptionist.first_name, receptionist.last_name)
         : baseUser?.email || "Unknown user";
-    const actorDisplayId = doctor?.display_id || baseUser?.display_id || "";
+    const actorDisplayId =
+      doctor?.display_id ||
+      receptionist?.display_id ||
+      baseUser?.display_id ||
+      "";
 
     const entityDisplayId = log.entity_id
       ? entityDisplayIdByKey.get(`${log.entity_type}:${log.entity_id}`)
