@@ -181,6 +181,51 @@ const renderSummaryWithEntityNameBold = (row: AuditLogsDisplayRow) => {
   );
 };
 
+const statusBadgeClass = (status: string) => {
+  const normalized = status.trim().toLowerCase();
+  if (normalized === "received") {
+    return "border-emerald-200 bg-emerald-50 text-emerald-700";
+  }
+  if (normalized === "partially_received") {
+    return "border-amber-200 bg-amber-50 text-amber-700";
+  }
+  if (normalized === "cancelled" || normalized === "rejected") {
+    return "border-rose-200 bg-rose-50 text-rose-700";
+  }
+  if (normalized === "ordered" || normalized === "approved") {
+    return "border-blue-200 bg-blue-50 text-blue-700";
+  }
+  return "border-slate-200 bg-slate-50 text-slate-700";
+};
+
+const renderSummaryWithStatusHighlight = (row: AuditLogsDisplayRow) => {
+  if (
+    row.action === "purchase_order_updated" &&
+    row.previousStatus &&
+    row.nextStatus
+  ) {
+    return (
+      <>
+        {row.actorName} changed the purchase order status from{" "}
+        <span
+          className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold ${statusBadgeClass(row.previousStatus)}`}
+        >
+          {prettifyToken(row.previousStatus)}
+        </span>{" "}
+        to{" "}
+        <span
+          className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold ${statusBadgeClass(row.nextStatus)}`}
+        >
+          {prettifyToken(row.nextStatus)}
+        </span>
+        .
+      </>
+    );
+  }
+
+  return renderSummaryWithEntityNameBold(row);
+};
+
 const metadataEntries = (metadata: Record<string, unknown>) => {
   const paymentDisplayId =
     typeof metadata?.paymentDisplayId === "string"
@@ -194,12 +239,21 @@ const metadataEntries = (metadata: Record<string, unknown>) => {
     typeof metadata?.requestDisplayId === "string"
       ? metadata.requestDisplayId.trim()
       : "";
+  const supplierName =
+    typeof metadata?.supplierName === "string"
+      ? metadata.supplierName.trim()
+      : "";
+  const locationName =
+    typeof metadata?.locationName === "string"
+      ? metadata.locationName.trim()
+      : "";
 
   return Object.entries(metadata || {})
     .filter(([key, value]) => {
       if (key === "paymentDisplayId") return false;
       if (key === "transactionDisplayId") return false;
       if (key === "requestDisplayId") return false;
+      if (key === "locationId") return false;
       if (key === "locationDisplayId") return false;
       return value !== undefined && value !== null && value !== "";
     })
@@ -212,6 +266,12 @@ const metadataEntries = (metadata: Record<string, unknown>) => {
       }
       if (key === "requestId" && requestDisplayId) {
         return [key, requestDisplayId] as [string, unknown];
+      }
+      if (key === "supplierId" && supplierName) {
+        return [key, supplierName] as [string, unknown];
+      }
+      if (key === "locationId" && locationName) {
+        return [key, locationName] as [string, unknown];
       }
       return [key, value] as [string, unknown];
     })
@@ -375,7 +435,7 @@ export default function AuditLogsTableClient({
                         </>
                       )
                     ) : (
-                      renderSummaryWithEntityNameBold(row)
+                      renderSummaryWithStatusHighlight(row)
                     )}
                   </td>
                 </tr>
@@ -417,7 +477,7 @@ export default function AuditLogsTableClient({
                   Summary
                 </p>
                 <p className="text-sm text-slate-800 mt-1">
-                  {renderSummaryWithEntityNameBold(selectedRow)}
+                  {renderSummaryWithStatusHighlight(selectedRow)}
                 </p>
               </div>
 

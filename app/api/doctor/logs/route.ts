@@ -67,6 +67,11 @@ type SupplierDisplayRow = {
   display_id: string | null;
 };
 
+type PurchaseOrderDisplayRow = {
+  order_id: string;
+  display_id: string | null;
+};
+
 type RestockRequestDisplayRow = {
   request_id: string;
   display_id: string | null;
@@ -77,6 +82,11 @@ type PatientDisplayRow = {
   display_id: string | null;
   first_name: string | null;
   last_name: string | null;
+};
+
+type LocationDisplayRow = {
+  location_id: string;
+  location_name: string | null;
 };
 
 type ApiRow = {
@@ -112,6 +122,11 @@ const ACTION_LABELS: Record<string, string> = {
   inventory_supplier_created: "Supplier Created",
   inventory_supplier_approved: "Supplier Approved",
   inventory_supplier_rejected: "Supplier Rejected",
+  purchase_order_created: "Purchase Order Created",
+  purchase_order_updated: "Purchase Order Updated",
+  purchase_order_approved: "Purchase Order Approved",
+  purchase_order_rejected: "Purchase Order Rejected",
+  purchase_order_received: "Purchase Order Received",
   inventory_stock_restocked: "Stock Restocked",
   inventory_restock_requested: "Restock Requested",
   inventory_restock_request_approved: "Restock Request Approved",
@@ -127,6 +142,7 @@ const ENTITY_LABELS: Record<string, string> = {
   prescription: "Prescription",
   inventory_item: "Inventory Item",
   inventory_supplier: "Supplier",
+  purchase_order: "Purchase Order",
   bill: "Bill",
   invoice: "Invoice",
   user: "User",
@@ -421,6 +437,31 @@ const renderSummary = (
     return `${actor} rejected a supplier${entityRef}.`;
   }
 
+  if (log.action === "purchase_order_created") {
+    return `${actor} created a purchase order${entityRef}.`;
+  }
+
+  if (log.action === "purchase_order_updated") {
+    const previousStatus = readMetadataText(log.metadata, "previousStatus");
+    const nextStatus = readMetadataText(log.metadata, "nextStatus");
+    if (previousStatus && nextStatus) {
+      return `${actor} updated purchase order status${entityRef} from ${humanizeStatus(previousStatus)} to ${humanizeStatus(nextStatus)}.`;
+    }
+    return `${actor} updated a purchase order${entityRef}.`;
+  }
+
+  if (log.action === "purchase_order_approved") {
+    return `${actor} approved a purchase order${entityRef}.`;
+  }
+
+  if (log.action === "purchase_order_rejected") {
+    return `${actor} rejected a purchase order${entityRef}.`;
+  }
+
+  if (log.action === "purchase_order_received") {
+    return `${actor} marked a purchase order as received${entityRef}.`;
+  }
+
   if (log.action === "inventory_stock_restocked") {
     const itemName = readMetadataText(log.metadata, "itemName");
     const quantityChange = readMetadataNumber(log.metadata, "quantityChange");
@@ -701,12 +742,31 @@ export async function GET(request: Request) {
     ),
   ).filter(isUuid);
 
+  const purchaseOrderEntityIds = Array.from(
+    new Set(
+      logs
+        .filter((log) => log.entity_type === "purchase_order" && log.entity_id)
+        .map((log) => String(log.entity_id)),
+    ),
+  ).filter(isUuid);
+
   const restockRequestIds = Array.from(
     new Set(
       logs
         .map((log) => {
           const metadata = (log.metadata || {}) as Record<string, unknown>;
           return String(metadata.requestId || "").trim();
+        })
+        .filter((value) => isUuid(value)),
+    ),
+  );
+
+  const locationIds = Array.from(
+    new Set(
+      logs
+        .map((log) => {
+          const metadata = (log.metadata || {}) as Record<string, unknown>;
+          return String(metadata.locationId || "").trim();
         })
         .filter((value) => isUuid(value)),
     ),
@@ -723,7 +783,9 @@ export async function GET(request: Request) {
     prescriptionsDisplayResult,
     inventoryItemsDisplayResult,
     suppliersDisplayResult,
+    purchaseOrdersDisplayResult,
     restockRequestsDisplayResult,
+    locationsDisplayResult,
     patientsDisplayResult,
   ] = await Promise.all([
     appointmentEntityIds.length > 0
@@ -762,12 +824,24 @@ export async function GET(request: Request) {
           .select("supplier_id, display_id")
           .in("supplier_id", supplierEntityIds)
       : Promise.resolve({ data: [] as SupplierDisplayRow[] }),
+    purchaseOrderEntityIds.length > 0
+      ? supabase
+          .from("inventory_purchase_orders")
+          .select("order_id, display_id")
+          .in("order_id", purchaseOrderEntityIds)
+      : Promise.resolve({ data: [] as PurchaseOrderDisplayRow[] }),
     restockRequestIds.length > 0
       ? supabase
           .from("inventory_restock_requests")
           .select("request_id, display_id")
           .in("request_id", restockRequestIds)
       : Promise.resolve({ data: [] as RestockRequestDisplayRow[] }),
+    locationIds.length > 0
+      ? supabase
+          .from("inventory_locations")
+          .select("location_id, location_name")
+          .in("location_id", locationIds)
+      : Promise.resolve({ data: [] as LocationDisplayRow[] }),
     patientIds.length > 0
       ? supabase
           .from("patients")
@@ -830,6 +904,13 @@ export async function GET(request: Request) {
       }
     },
   );
+  ((purchaseOrdersDisplayResult.data || []) as PurchaseOrderDisplayRow[]).forEach(
+    (row) => {
+      if (row.display_id) {
+        entityDisplayIdByKey.set(`purchase_order:${row.order_id}`, row.display_id);
+      }
+    },
+  );
 
   const userById = new Map(
     ((actorUsers || []) as UserRow[]).map((row) => [row.user_id, row]),
@@ -853,6 +934,11 @@ export async function GET(request: Request) {
     ((restockRequestsDisplayResult.data || []) as RestockRequestDisplayRow[])
       .filter((row) => Boolean(row.request_id))
       .map((row) => [row.request_id, row.display_id || ""]),
+  );
+  const locationNameById = new Map(
+    ((locationsDisplayResult.data || []) as LocationDisplayRow[])
+      .filter((row) => Boolean(row.location_id))
+      .map((row) => [row.location_id, row.location_name || ""]),
   );
   const totalCount = count || 0;
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
@@ -916,6 +1002,15 @@ export async function GET(request: Request) {
         if (generatedDisplayId) {
           metadata.requestDisplayId = generatedDisplayId;
         }
+      }
+    }
+
+    const locationIdFromMetadata = String(metadata.locationId || "").trim();
+    const locationNameFromMetadata = String(metadata.locationName || "").trim();
+    if (!locationNameFromMetadata && locationIdFromMetadata) {
+      const lookedUpLocationName = locationNameById.get(locationIdFromMetadata) || "";
+      if (lookedUpLocationName) {
+        metadata.locationName = lookedUpLocationName;
       }
     }
 

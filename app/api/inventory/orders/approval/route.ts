@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { writeAuditLog } from "@/lib/data/auditLogs";
 
 type AppRole = "doctor" | "receptionist" | "patient";
 type ApprovalAction = "approve" | "reject";
@@ -135,6 +136,27 @@ export async function PATCH(request: NextRequest) {
         { status: 404 },
       );
     }
+
+    await writeAuditLog(supabase, {
+      action: isApprove
+        ? "purchase_order_approved"
+        : "purchase_order_rejected",
+      entityType: "purchase_order",
+      entityId: data.order_id,
+      actorUserId: user.id,
+      actorRole: role,
+      severity: isApprove ? "info" : "warning",
+      summary: isApprove ? "Purchase order approved" : "Purchase order rejected",
+      metadata: {
+        orderDisplayId: data.display_id || null,
+        supplierName: data.supplier?.supplier_name || null,
+        supplierDisplayId: data.supplier?.display_id || null,
+        approvalStatus: data.approval_status || null,
+        status: data.status || null,
+        approvalNotes: approvalNotes,
+        source: "purchase_orders_tab",
+      },
+    });
 
     return NextResponse.json({
       success: true,

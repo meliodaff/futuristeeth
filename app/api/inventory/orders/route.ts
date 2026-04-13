@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { InventoryPurchaseOrderItem } from "@/lib/types/inventory";
+import { writeAuditLog } from "@/lib/data/auditLogs";
 
 type AppRole = "doctor" | "receptionist" | "patient";
 
@@ -228,6 +229,35 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
+
+    const { data: supplierRow } = await supabase
+      .from("inventory_suppliers")
+      .select("supplier_name,display_id")
+      .eq("supplier_id", supplier_id)
+      .maybeSingle();
+
+    await writeAuditLog(supabase, {
+      action: "purchase_order_created",
+      entityType: "purchase_order",
+      entityId: orderId || null,
+      actorUserId: user.id,
+      actorRole: role,
+      severity: "info",
+      summary:
+        poData?.[0]?.approval_status === "pending"
+          ? "Purchase order submitted for approval"
+          : "Purchase order created",
+      metadata: {
+        orderDisplayId: poData?.[0]?.display_id || null,
+        supplierName: supplierRow?.supplier_name || null,
+        supplierDisplayId: supplierRow?.display_id || null,
+        totalAmount,
+        itemsCount: orderItems.length,
+        approvalStatus: poData?.[0]?.approval_status || null,
+        expectedDeliveryDate: expected_delivery_date,
+        source: "purchase_orders_tab",
+      },
+    });
 
     return NextResponse.json(
       {
@@ -581,6 +611,26 @@ export async function PUT(request: NextRequest) {
       );
     }
 
+    await writeAuditLog(supabase, {
+      action: "purchase_order_updated",
+      entityType: "purchase_order",
+      entityId: order_id,
+      actorUserId: auth.user.id,
+      actorRole: auth.role,
+      severity: "info",
+      summary: "Purchase order updated",
+      metadata: {
+        orderDisplayId: updatedOrder.display_id || existingOrder.display_id || null,
+        previousStatus: existingOrder.status,
+        nextStatus: updatedOrder.status,
+        supplierName: updatedOrder.supplier?.supplier_name || null,
+        supplierDisplayId: updatedOrder.supplier?.display_id || null,
+        itemsCount: hasItemsUpdate ? normalizedItems.length : null,
+        totalAmount: updatedOrder.total_amount,
+        source: "purchase_orders_tab",
+      },
+    });
+
     return NextResponse.json(
       {
         success: true,
@@ -929,6 +979,32 @@ export async function PATCH(request: NextRequest) {
         { status: 400 },
       );
     }
+
+    const { data: locationRow } = await supabase
+      .from("inventory_locations")
+      .select("location_name,display_id")
+      .eq("location_id", location_id)
+      .maybeSingle();
+
+    await writeAuditLog(supabase, {
+      action: "purchase_order_received",
+      entityType: "purchase_order",
+      entityId: order_id,
+      actorUserId: user.id,
+      actorRole: auth.role,
+      severity: "info",
+      summary: "Purchase order received",
+      metadata: {
+        orderDisplayId: poData.display_id || null,
+        locationId: location_id,
+        locationName: locationRow?.location_name || null,
+        locationDisplayId: locationRow?.display_id || null,
+        receivedLines: receivedItemsMap.size,
+        transactionCount: transactionResults.length,
+        nextStatus,
+        source: "purchase_orders_tab",
+      },
+    });
 
     return NextResponse.json(
       {
