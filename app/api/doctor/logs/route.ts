@@ -77,6 +77,11 @@ type RestockRequestDisplayRow = {
   display_id: string | null;
 };
 
+type UserEntityDisplayRow = {
+  user_id: string;
+  display_id: string | null;
+};
+
 type PatientDisplayRow = {
   patient_id: string;
   display_id: string | null;
@@ -133,6 +138,10 @@ const ACTION_LABELS: Record<string, string> = {
   inventory_restock_request_rejected: "Restock Request Rejected",
   payment_recorded: "Payment Recorded",
   invoice_created: "Invoice Created",
+  staff_account_created: "Staff Account Created",
+  staff_account_updated: "Staff Account Updated",
+  staff_account_status_updated: "Staff Account Status Updated",
+  doctor_admin_access_updated: "Doctor Admin Access Updated",
   user_role_updated: "User Role Updated",
 };
 
@@ -245,6 +254,16 @@ const readMetadataNumber = (
   return value;
 };
 
+const readMetadataBoolean = (
+  metadata: Record<string, unknown> | null,
+  key: string,
+) => {
+  if (!metadata) return null;
+  const value = metadata[key];
+  if (typeof value !== "boolean") return null;
+  return value;
+};
+
 const formatCurrency = (value: number) =>
   new Intl.NumberFormat("en-PH", {
     style: "currency",
@@ -292,6 +311,16 @@ const renderSummary = (
   const reference = context?.entityReference?.trim() || log.entity_id || "";
   const entityRef = reference
     ? ` for ${entityLabel(log.entity_type).toLowerCase()} ${reference}`
+    : "";
+  const targetRole = readMetadataText(log.metadata, "targetRole").toLowerCase();
+  const targetStaffDisplayId =
+    (targetRole === "doctor"
+      ? readMetadataText(log.metadata, "doctorDisplayId")
+      : targetRole === "receptionist"
+        ? readMetadataText(log.metadata, "receptionistDisplayId")
+        : "") || readMetadataText(log.metadata, "targetStaffDisplayId");
+  const targetStaffRef = targetStaffDisplayId
+    ? ` (${targetStaffDisplayId})`
     : "";
 
   if (log.action === "appointment_status_changed") {
@@ -544,6 +573,54 @@ const renderSummary = (
     return `${actor} created an invoice${entityRef}.`;
   }
 
+  if (log.action === "staff_account_created") {
+    const targetName = readMetadataText(log.metadata, "targetName");
+    const roleText = targetRole
+      ? `${prettifyToken(targetRole).toLowerCase()} `
+      : "";
+    const nameText = targetName ? `for ${targetName}${targetStaffRef}` : "";
+    return `${actor} created a ${roleText}staff account ${nameText}.`
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  if (log.action === "staff_account_updated") {
+    const targetName = readMetadataText(log.metadata, "targetName");
+    if (targetName) {
+      return `${actor} updated staff account details for ${targetName}${targetStaffRef}.`;
+    }
+    return `${actor} updated staff account details.`;
+  }
+
+  if (log.action === "staff_account_status_updated") {
+    const targetName = readMetadataText(log.metadata, "targetName");
+    const nextIsActive = readMetadataBoolean(log.metadata, "nextIsActive");
+    const statusText =
+      nextIsActive === null ? "updated" : nextIsActive ? "enabled" : "disabled";
+    if (targetName) {
+      return `${actor} ${statusText} the staff account for ${targetName}${targetStaffRef}.`;
+    }
+    return `${actor} ${statusText} a staff account.`;
+  }
+
+  if (log.action === "doctor_admin_access_updated") {
+    const targetName = readMetadataText(log.metadata, "targetName");
+    const nextIsAdminDoctor = readMetadataBoolean(
+      log.metadata,
+      "nextIsAdminDoctor",
+    );
+    const statusText =
+      nextIsAdminDoctor === null
+        ? "updated"
+        : nextIsAdminDoctor
+          ? "granted"
+          : "removed";
+    if (targetName) {
+      return `${actor} ${statusText} doctor admin access for ${targetName}${targetStaffRef}.`;
+    }
+    return `${actor} ${statusText} doctor admin access.`;
+  }
+
   if (log.action === "user_role_updated") {
     return `${actor} updated a user permission setting${entityRef}.`;
   }
@@ -750,6 +827,14 @@ export async function GET(request: Request) {
     ),
   ).filter(isUuid);
 
+  const userEntityIds = Array.from(
+    new Set(
+      logs
+        .filter((log) => log.entity_type === "user" && log.entity_id)
+        .map((log) => String(log.entity_id)),
+    ),
+  ).filter(isUuid);
+
   const restockRequestIds = Array.from(
     new Set(
       logs
@@ -784,6 +869,7 @@ export async function GET(request: Request) {
     inventoryItemsDisplayResult,
     suppliersDisplayResult,
     purchaseOrdersDisplayResult,
+    userEntitiesDisplayResult,
     restockRequestsDisplayResult,
     locationsDisplayResult,
     patientsDisplayResult,
@@ -830,6 +916,12 @@ export async function GET(request: Request) {
           .select("order_id, display_id")
           .in("order_id", purchaseOrderEntityIds)
       : Promise.resolve({ data: [] as PurchaseOrderDisplayRow[] }),
+    userEntityIds.length > 0
+      ? supabase
+          .from("users")
+          .select("user_id, display_id")
+          .in("user_id", userEntityIds)
+      : Promise.resolve({ data: [] as UserEntityDisplayRow[] }),
     restockRequestIds.length > 0
       ? supabase
           .from("inventory_restock_requests")
@@ -904,10 +996,20 @@ export async function GET(request: Request) {
       }
     },
   );
-  ((purchaseOrdersDisplayResult.data || []) as PurchaseOrderDisplayRow[]).forEach(
+  (
+    (purchaseOrdersDisplayResult.data || []) as PurchaseOrderDisplayRow[]
+  ).forEach((row) => {
+    if (row.display_id) {
+      entityDisplayIdByKey.set(
+        `purchase_order:${row.order_id}`,
+        row.display_id,
+      );
+    }
+  });
+  ((userEntitiesDisplayResult.data || []) as UserEntityDisplayRow[]).forEach(
     (row) => {
       if (row.display_id) {
-        entityDisplayIdByKey.set(`purchase_order:${row.order_id}`, row.display_id);
+        entityDisplayIdByKey.set(`user:${row.user_id}`, row.display_id);
       }
     },
   );
@@ -1008,7 +1110,8 @@ export async function GET(request: Request) {
     const locationIdFromMetadata = String(metadata.locationId || "").trim();
     const locationNameFromMetadata = String(metadata.locationName || "").trim();
     if (!locationNameFromMetadata && locationIdFromMetadata) {
-      const lookedUpLocationName = locationNameById.get(locationIdFromMetadata) || "";
+      const lookedUpLocationName =
+        locationNameById.get(locationIdFromMetadata) || "";
       if (lookedUpLocationName) {
         metadata.locationName = lookedUpLocationName;
       }

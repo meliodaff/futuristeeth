@@ -43,6 +43,11 @@ const keyLabel = (key: string) =>
   prettifyToken(key.replace(/([a-z])([A-Z])/g, "$1 $2"));
 
 const METADATA_DISPLAY_ORDER: Record<string, number> = {
+  targetName: 1,
+  targetRole: 2,
+  doctorDisplayId: 3,
+  receptionistDisplayId: 3,
+  targetEmail: 4,
   customerType: 1,
   lineItemsCount: 2,
   subtotal: 3,
@@ -143,6 +148,14 @@ const formatReadableValue = (key: string, value: unknown): string => {
   }
 
   if (Array.isArray(value)) {
+    if (key === "changedFields") {
+      return value
+        .map((item) =>
+          typeof item === "string" ? keyLabel(item) : JSON.stringify(item),
+        )
+        .join(", ");
+    }
+
     return value
       .map((item) => (typeof item === "string" ? item : JSON.stringify(item)))
       .join(", ");
@@ -162,8 +175,11 @@ const renderSummaryWithEntityNameBold = (row: AuditLogsDisplayRow) => {
     typeof row.metadata?.supplierName === "string"
       ? row.metadata.supplierName
       : "";
+  const targetNameRaw =
+    typeof row.metadata?.targetName === "string" ? row.metadata.targetName : "";
 
-  const highlightedName = itemNameRaw.trim() || supplierNameRaw.trim();
+  const highlightedName =
+    targetNameRaw.trim() || itemNameRaw.trim() || supplierNameRaw.trim();
 
   if (!highlightedName || !row.summaryText.includes(highlightedName)) {
     return row.summaryText;
@@ -247,12 +263,39 @@ const metadataEntries = (metadata: Record<string, unknown>) => {
     typeof metadata?.locationName === "string"
       ? metadata.locationName.trim()
       : "";
+  const targetRole =
+    typeof metadata?.targetRole === "string" ? metadata.targetRole.trim() : "";
+  const targetUserDisplayId =
+    typeof metadata?.targetUserDisplayId === "string"
+      ? metadata.targetUserDisplayId.trim()
+      : "";
+  const doctorDisplayId =
+    typeof metadata?.doctorDisplayId === "string"
+      ? metadata.doctorDisplayId.trim()
+      : "";
+  const receptionistDisplayId =
+    typeof metadata?.receptionistDisplayId === "string"
+      ? metadata.receptionistDisplayId.trim()
+      : "";
+  const targetStaffDisplayId =
+    typeof metadata?.targetStaffDisplayId === "string"
+      ? metadata.targetStaffDisplayId.trim()
+      : "";
+  const selectedStaffDisplayId =
+    targetRole === "doctor"
+      ? doctorDisplayId || targetStaffDisplayId || targetUserDisplayId
+      : targetRole === "receptionist"
+        ? receptionistDisplayId || targetStaffDisplayId || targetUserDisplayId
+        : targetStaffDisplayId || targetUserDisplayId;
 
-  return Object.entries(metadata || {})
+  const entries = Object.entries(metadata || {})
     .filter(([key, value]) => {
       if (key === "paymentDisplayId") return false;
       if (key === "transactionDisplayId") return false;
       if (key === "requestDisplayId") return false;
+      if (key === "targetUserId") return false;
+      if (key === "targetUserDisplayId") return false;
+      if (key === "targetStaffDisplayId") return false;
       if (key === "locationId") return false;
       if (key === "locationDisplayId") return false;
       return value !== undefined && value !== null && value !== "";
@@ -274,17 +317,31 @@ const metadataEntries = (metadata: Record<string, unknown>) => {
         return [key, locationName] as [string, unknown];
       }
       return [key, value] as [string, unknown];
-    })
-    .sort(([leftKey], [rightKey]) => {
-      const leftRank =
-        METADATA_DISPLAY_ORDER[leftKey] ?? Number.MAX_SAFE_INTEGER;
-      const rightRank =
-        METADATA_DISPLAY_ORDER[rightKey] ?? Number.MAX_SAFE_INTEGER;
-
-      if (leftRank !== rightRank) return leftRank - rightRank;
-
-      return leftKey.localeCompare(rightKey);
     });
+
+  const hasDoctorDisplayId = entries.some(([key]) => key === "doctorDisplayId");
+  const hasReceptionistDisplayId = entries.some(
+    ([key]) => key === "receptionistDisplayId",
+  );
+
+  if (selectedStaffDisplayId) {
+    if (targetRole === "doctor" && !hasDoctorDisplayId) {
+      entries.push(["doctorDisplayId", selectedStaffDisplayId]);
+    }
+    if (targetRole === "receptionist" && !hasReceptionistDisplayId) {
+      entries.push(["receptionistDisplayId", selectedStaffDisplayId]);
+    }
+  }
+
+  return entries.sort(([leftKey], [rightKey]) => {
+    const leftRank = METADATA_DISPLAY_ORDER[leftKey] ?? Number.MAX_SAFE_INTEGER;
+    const rightRank =
+      METADATA_DISPLAY_ORDER[rightKey] ?? Number.MAX_SAFE_INTEGER;
+
+    if (leftRank !== rightRank) return leftRank - rightRank;
+
+    return leftKey.localeCompare(rightKey);
+  });
 };
 
 export default function AuditLogsTableClient({

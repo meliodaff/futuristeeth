@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { writeAuditLog } from "@/lib/data/auditLogs";
 
 type StaffRole = "doctor" | "receptionist";
 
@@ -237,7 +238,7 @@ export async function POST(request: NextRequest) {
     const newUserId = authCreateData.user.id;
     const now = new Date().toISOString();
 
-    const { error: userInsertError } = await adminSupabase
+    const { data: insertedUser, error: userInsertError } = await adminSupabase
       .from("users")
       .insert({
         user_id: newUserId,
@@ -248,7 +249,9 @@ export async function POST(request: NextRequest) {
         is_admin_doctor: false,
         created_at: now,
         updated_at: now,
-      });
+      })
+      .select("display_id")
+      .single();
 
     if (userInsertError) {
       await adminSupabase.auth.admin.deleteUser(newUserId);
@@ -261,23 +264,28 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    let targetStaffDisplayId = "";
+
     if (role === "doctor") {
-      const { error: doctorInsertError } = await adminSupabase
-        .from("doctors")
-        .insert({
-          user_id: newUserId,
-          first_name: firstName,
-          last_name: lastName,
-          phone,
-          specialization,
-          license_number: licenseNumber,
-          schedule_start: `${scheduleStart}:00`,
-          schedule_end: `${scheduleEnd}:00`,
-          slot_duration: 30,
-          available_days: availableDays,
-          created_at: now,
-          updated_at: now,
-        });
+      const { data: insertedDoctor, error: doctorInsertError } =
+        await adminSupabase
+          .from("doctors")
+          .insert({
+            user_id: newUserId,
+            first_name: firstName,
+            last_name: lastName,
+            phone,
+            specialization,
+            license_number: licenseNumber,
+            schedule_start: `${scheduleStart}:00`,
+            schedule_end: `${scheduleEnd}:00`,
+            slot_duration: 30,
+            available_days: availableDays,
+            created_at: now,
+            updated_at: now,
+          })
+          .select("display_id")
+          .single();
 
       if (doctorInsertError) {
         await adminSupabase.from("users").delete().eq("user_id", newUserId);
@@ -290,18 +298,23 @@ export async function POST(request: NextRequest) {
           { status: 400 },
         );
       }
+
+      targetStaffDisplayId = String(insertedDoctor?.display_id || "").trim();
     } else {
-      const { error: receptionistInsertError } = await adminSupabase
-        .from("receptionists")
-        .insert({
-          user_id: newUserId,
-          first_name: firstName,
-          last_name: lastName,
-          phone: phone || null,
-          hire_date: hireDate || null,
-          created_at: now,
-          updated_at: now,
-        });
+      const { data: insertedReceptionist, error: receptionistInsertError } =
+        await adminSupabase
+          .from("receptionists")
+          .insert({
+            user_id: newUserId,
+            first_name: firstName,
+            last_name: lastName,
+            phone: phone || null,
+            hire_date: hireDate || null,
+            created_at: now,
+            updated_at: now,
+          })
+          .select("display_id")
+          .single();
 
       if (receptionistInsertError) {
         await adminSupabase.from("users").delete().eq("user_id", newUserId);
@@ -314,7 +327,34 @@ export async function POST(request: NextRequest) {
           { status: 400 },
         );
       }
+
+      targetStaffDisplayId = String(
+        insertedReceptionist?.display_id || "",
+      ).trim();
     }
+
+    await writeAuditLog(supabase, {
+      action: "staff_account_created",
+      entityType: "user",
+      entityId: newUserId,
+      summary: `${role} account created for ${firstName} ${lastName}`,
+      actorUserId: user.id,
+      actorRole: currentUser?.role || null,
+      metadata: {
+        targetUserId: newUserId,
+        targetUserDisplayId: insertedUser?.display_id || null,
+        targetStaffDisplayId: targetStaffDisplayId || null,
+        doctorDisplayId:
+          role === "doctor" ? targetStaffDisplayId || null : null,
+        receptionistDisplayId:
+          role === "receptionist" ? targetStaffDisplayId || null : null,
+        targetRole: role,
+        targetFirstName: firstName,
+        targetLastName: lastName,
+        targetName: `${firstName} ${lastName}`.trim(),
+        targetEmail: email,
+      },
+    });
 
     return NextResponse.json({
       success: true,

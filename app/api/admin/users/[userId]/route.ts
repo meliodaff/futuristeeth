@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { writeAuditLog } from "@/lib/data/auditLogs";
 
 type UpdateUserPayload = {
   firstName?: string;
@@ -95,7 +96,7 @@ export async function PATCH(
     const adminSupabase = createAdminSupabaseClient();
     const { data: targetUser, error: targetUserError } = await adminSupabase
       .from("users")
-      .select("user_id, role")
+      .select("user_id, role, email, is_active, is_admin_doctor, display_id")
       .eq("user_id", userId)
       .maybeSingle();
 
@@ -126,6 +127,14 @@ export async function PATCH(
         { status: 400 },
       );
     }
+
+    const profileTable =
+      targetUser.role === "doctor" ? "doctors" : "receptionists";
+    const { data: existingProfile } = await adminSupabase
+      .from(profileTable)
+      .select("first_name, last_name, display_id")
+      .eq("user_id", userId)
+      .maybeSingle();
 
     const usersUpdatePayload: Record<string, unknown> = {
       updated_at: new Date().toISOString(),
@@ -169,8 +178,6 @@ export async function PATCH(
     }
 
     if (firstName !== undefined || lastName !== undefined) {
-      const profileTable =
-        targetUser.role === "doctor" ? "doctors" : "receptionists";
       const profileUpdatePayload: Record<string, unknown> = {
         updated_at: new Date().toISOString(),
       };
@@ -193,6 +200,106 @@ export async function PATCH(
           { status: 400 },
         );
       }
+    }
+
+    const previousFirstName = String(existingProfile?.first_name || "").trim();
+    const previousLastName = String(existingProfile?.last_name || "").trim();
+    const previousName = [previousFirstName, previousLastName]
+      .filter(Boolean)
+      .join(" ")
+      .trim();
+    const nextFirstName = firstName ?? previousFirstName;
+    const nextLastName = lastName ?? previousLastName;
+    const nextName = [nextFirstName, nextLastName]
+      .filter(Boolean)
+      .join(" ")
+      .trim();
+    const previousEmail = String(targetUser.email || "")
+      .trim()
+      .toLowerCase();
+    const nextEmail = email ?? previousEmail;
+    const firstNameChanged = nextFirstName !== previousFirstName;
+    const lastNameChanged = nextLastName !== previousLastName;
+    const emailChanged = nextEmail !== previousEmail;
+    const targetDisplayId = String(
+      existingProfile?.display_id || targetUser.display_id || "",
+    ).trim();
+
+    const commonMetadata = {
+      targetUserId: userId,
+      targetUserDisplayId: targetDisplayId || null,
+      targetStaffDisplayId: targetDisplayId || null,
+      doctorDisplayId:
+        targetUser.role === "doctor" ? targetDisplayId || null : null,
+      receptionistDisplayId:
+        targetUser.role === "receptionist" ? targetDisplayId || null : null,
+      targetRole: targetUser.role,
+      targetName: nextName || previousName || null,
+      targetEmail: nextEmail || null,
+    };
+
+    if (hasNameEmailUpdate) {
+      const changedFields = [
+        firstNameChanged ? "firstName" : null,
+        lastNameChanged ? "lastName" : null,
+        emailChanged ? "email" : null,
+      ].filter(Boolean);
+
+      if (changedFields.length > 0) {
+        await writeAuditLog(supabase, {
+          action: "staff_account_updated",
+          entityType: "user",
+          entityId: userId,
+          summary: `Updated staff account details for ${nextName || previousName || "a staff member"}`,
+          actorUserId: user.id,
+          actorRole: currentUser?.role || null,
+          metadata: {
+            ...commonMetadata,
+            changedFields,
+            previousFirstName: previousFirstName || null,
+            nextFirstName: nextFirstName || null,
+            previousLastName: previousLastName || null,
+            nextLastName: nextLastName || null,
+            previousEmail: previousEmail || null,
+            nextEmail: nextEmail || null,
+          },
+        });
+      }
+    }
+
+    if (hasStatusUpdate) {
+      const nextIsActive = Boolean(isActive);
+      await writeAuditLog(supabase, {
+        action: "staff_account_status_updated",
+        entityType: "user",
+        entityId: userId,
+        summary: `${nextIsActive ? "Enabled" : "Disabled"} staff account for ${nextName || previousName || "a staff member"}`,
+        severity: nextIsActive ? "info" : "warning",
+        actorUserId: user.id,
+        actorRole: currentUser?.role || null,
+        metadata: {
+          ...commonMetadata,
+          previousIsActive: targetUser.is_active,
+          nextIsActive,
+        },
+      });
+    }
+
+    if (hasAdminUpdate) {
+      const nextIsAdminDoctor = Boolean(isAdminDoctor);
+      await writeAuditLog(supabase, {
+        action: "doctor_admin_access_updated",
+        entityType: "user",
+        entityId: userId,
+        summary: `${nextIsAdminDoctor ? "Granted" : "Removed"} admin access for ${nextName || previousName || "a doctor"}`,
+        actorUserId: user.id,
+        actorRole: currentUser?.role || null,
+        metadata: {
+          ...commonMetadata,
+          previousIsAdminDoctor: targetUser.is_admin_doctor,
+          nextIsAdminDoctor,
+        },
+      });
     }
 
     return NextResponse.json({
