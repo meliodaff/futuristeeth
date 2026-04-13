@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { writeAuditLog } from "@/lib/data/auditLogs";
 
 type AppRole = "doctor" | "receptionist" | "patient";
 
@@ -199,6 +200,29 @@ export async function POST(request: NextRequest) {
         { status: isPermissionError ? 403 : 400 },
       );
     }
+
+    await writeAuditLog(supabase, {
+      action: "inventory_restock_requested",
+      entityType: "inventory_item",
+      entityId: data.item_id,
+      actorUserId: user.id,
+      actorRole: role,
+      severity: "info",
+      summary: "Restock request submitted",
+      metadata: {
+        requestId: data.request_id,
+        requestDisplayId: data.display_id || null,
+        itemName: data.item?.item_name || null,
+        itemDisplayId: data.item?.display_id || null,
+        locationName: data.location?.location_name || null,
+        locationDisplayId: data.location?.display_id || null,
+        quantityRequested: data.quantity_requested,
+        lotNumber: data.lot_number,
+        expiryDate: data.expiry_date,
+        notes: data.notes,
+        source: "stock_levels_tab",
+      },
+    });
 
     return NextResponse.json(
       {

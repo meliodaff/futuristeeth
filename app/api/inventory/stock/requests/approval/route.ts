@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { writeAuditLog } from "@/lib/data/auditLogs";
 
 type AppRole = "doctor" | "receptionist" | "patient";
 type ApprovalAction = "approve" | "reject";
@@ -145,7 +146,7 @@ export async function PATCH(request: NextRequest) {
           quantity_change: quantityRequested,
           quantity_before: currentQuantity,
           quantity_after: newQuantity,
-          reference_type: "manual_adjustment",
+          reference_type: "restock_request_approval",
           reference_id: existingRequest.request_id,
           lot_number: existingRequest.lot_number,
           expiry_date: existingRequest.expiry_date,
@@ -259,6 +260,32 @@ export async function PATCH(request: NextRequest) {
         { status: 400 },
       );
     }
+
+    await writeAuditLog(supabase, {
+      action: isApprove
+        ? "inventory_restock_request_approved"
+        : "inventory_restock_request_rejected",
+      entityType: "inventory_item",
+      entityId: data.item_id,
+      actorUserId: user.id,
+      actorRole: role,
+      severity: isApprove ? "info" : "warning",
+      summary: isApprove
+        ? "Restock request approved"
+        : "Restock request rejected",
+      metadata: {
+        requestId: data.request_id,
+        requestDisplayId: data.display_id || null,
+        itemName: data.item?.item_name || null,
+        itemDisplayId: data.item?.display_id || null,
+        locationName: data.location?.location_name || null,
+        locationDisplayId: data.location?.display_id || null,
+        quantityRequested: data.quantity_requested,
+        approvalNotes: approvalNotes,
+        status: data.status,
+        source: "stock_levels_tab",
+      },
+    });
 
     return NextResponse.json({
       success: true,

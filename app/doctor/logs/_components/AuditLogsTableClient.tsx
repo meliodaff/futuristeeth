@@ -181,15 +181,32 @@ const metadataEntries = (metadata: Record<string, unknown>) => {
     typeof metadata?.paymentDisplayId === "string"
       ? metadata.paymentDisplayId.trim()
       : "";
+  const transactionDisplayId =
+    typeof metadata?.transactionDisplayId === "string"
+      ? metadata.transactionDisplayId.trim()
+      : "";
+  const requestDisplayId =
+    typeof metadata?.requestDisplayId === "string"
+      ? metadata.requestDisplayId.trim()
+      : "";
 
   return Object.entries(metadata || {})
     .filter(([key, value]) => {
       if (key === "paymentDisplayId") return false;
+      if (key === "transactionDisplayId") return false;
+      if (key === "requestDisplayId") return false;
+      if (key === "locationDisplayId") return false;
       return value !== undefined && value !== null && value !== "";
     })
     .map(([key, value]) => {
       if (key === "paymentId" && paymentDisplayId) {
         return [key, paymentDisplayId] as [string, unknown];
+      }
+      if (key === "transactionId" && transactionDisplayId) {
+        return [key, transactionDisplayId] as [string, unknown];
+      }
+      if (key === "requestId" && requestDisplayId) {
+        return [key, requestDisplayId] as [string, unknown];
       }
       return [key, value] as [string, unknown];
     })

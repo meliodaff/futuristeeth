@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { writeAuditLog } from "@/lib/data/auditLogs";
 
 export async function GET(request: NextRequest) {
   try {
@@ -64,6 +65,12 @@ export async function POST(request: NextRequest) {
         { status: 401 },
       );
     }
+
+    const { data: actorUser } = await supabase
+      .from("users")
+      .select("role")
+      .eq("user_id", user.id)
+      .maybeSingle();
 
     const body = await request.json();
     const {
@@ -405,6 +412,47 @@ export async function POST(request: NextRequest) {
           );
         }
       }
+    }
+
+    if (reference_type === "stock_levels_direct_restock") {
+      const [{ data: itemRow }, { data: locationRow }] = await Promise.all([
+        supabase
+          .from("inventory_items")
+          .select("item_name,display_id")
+          .eq("item_id", item_id)
+          .maybeSingle(),
+        supabase
+          .from("inventory_locations")
+          .select("location_name,display_id")
+          .eq("location_id", location_id)
+          .maybeSingle(),
+      ]);
+
+      await writeAuditLog(supabase, {
+        action: "inventory_stock_restocked",
+        entityType: "inventory_item",
+        entityId: item_id,
+        actorUserId: user.id,
+        actorRole: actorUser?.role || null,
+        severity: "info",
+        summary: "Stock level restocked",
+        metadata: {
+          transactionId: transactionData?.[0]?.transaction_id || null,
+          transactionDisplayId: transactionData?.[0]?.display_id || null,
+          itemName: itemRow?.item_name || null,
+          itemDisplayId: itemRow?.display_id || null,
+          locationName: locationRow?.location_name || null,
+          locationDisplayId: locationRow?.display_id || null,
+          quantityChange: quantity_change,
+          quantityBefore:
+            quantity_before !== undefined ? quantity_before : currentQuantity,
+          quantityAfter:
+            quantity_after !== undefined ? quantity_after : newQuantity,
+          lotNumber: lot_number || null,
+          expiryDate: expiry_date || null,
+          source: "stock_levels_tab",
+        },
+      });
     }
 
     return NextResponse.json(

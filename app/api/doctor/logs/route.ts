@@ -61,6 +61,11 @@ type InventoryItemDisplayRow = {
   display_id: string | null;
 };
 
+type RestockRequestDisplayRow = {
+  request_id: string;
+  display_id: string | null;
+};
+
 type PatientDisplayRow = {
   patient_id: string;
   display_id: string | null;
@@ -98,6 +103,10 @@ const ACTION_LABELS: Record<string, string> = {
   inventory_item_created: "Inventory Item Created",
   inventory_item_approved: "Inventory Item Approved",
   inventory_item_rejected: "Inventory Item Rejected",
+  inventory_stock_restocked: "Stock Restocked",
+  inventory_restock_requested: "Restock Requested",
+  inventory_restock_request_approved: "Restock Request Approved",
+  inventory_restock_request_rejected: "Restock Request Rejected",
   payment_recorded: "Payment Recorded",
   invoice_created: "Invoice Created",
   user_role_updated: "User Role Updated",
@@ -128,6 +137,12 @@ const isUuid = (value: string) =>
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
     value,
   );
+
+const toRequestDisplayId = (requestId: string) => {
+  const cleaned = String(requestId || "").trim();
+  if (!isUuid(cleaned)) return "";
+  return `REQ-${cleaned.slice(0, 8).toUpperCase()}`;
+};
 
 const prettifyToken = (value: string) =>
   value
@@ -372,6 +387,49 @@ const renderSummary = (
     return `${actor} rejected an inventory item${entityRef}.`;
   }
 
+  if (log.action === "inventory_stock_restocked") {
+    const itemName = readMetadataText(log.metadata, "itemName");
+    const quantityChange = readMetadataNumber(log.metadata, "quantityChange");
+    const locationName = readMetadataText(log.metadata, "locationName");
+
+    const itemText = itemName ? ` ${itemName}` : "";
+    const qtyText =
+      quantityChange !== null
+        ? ` by ${Math.abs(quantityChange)} unit${Math.abs(quantityChange) === 1 ? "" : "s"}`
+        : "";
+    const locationText = locationName ? ` at ${locationName}` : "";
+
+    return `${actor} restocked inventory item${itemText}${qtyText}${locationText}${entityRef}.`;
+  }
+
+  if (log.action === "inventory_restock_requested") {
+    const itemName = readMetadataText(log.metadata, "itemName");
+    const quantityRequested = readMetadataNumber(
+      log.metadata,
+      "quantityRequested",
+    );
+
+    const itemText = itemName ? ` for ${itemName}` : "";
+    const qtyText =
+      quantityRequested !== null
+        ? ` (${quantityRequested} unit${quantityRequested === 1 ? "" : "s"})`
+        : "";
+
+    return `${actor} submitted a restock request${itemText}${qtyText}${entityRef}.`;
+  }
+
+  if (log.action === "inventory_restock_request_approved") {
+    const itemName = readMetadataText(log.metadata, "itemName");
+    const itemText = itemName ? ` for ${itemName}` : "";
+    return `${actor} approved a restock request${itemText}${entityRef}.`;
+  }
+
+  if (log.action === "inventory_restock_request_rejected") {
+    const itemName = readMetadataText(log.metadata, "itemName");
+    const itemText = itemName ? ` for ${itemName}` : "";
+    return `${actor} rejected a restock request${itemText}${entityRef}.`;
+  }
+
   if (log.action === "payment_recorded") {
     const source = readMetadataText(log.metadata, "source").toLowerCase();
     const amount = readMetadataNumber(log.metadata, "amount");
@@ -599,6 +657,17 @@ export async function GET(request: Request) {
     ),
   ).filter(isUuid);
 
+  const restockRequestIds = Array.from(
+    new Set(
+      logs
+        .map((log) => {
+          const metadata = (log.metadata || {}) as Record<string, unknown>;
+          return String(metadata.requestId || "").trim();
+        })
+        .filter((value) => isUuid(value)),
+    ),
+  );
+
   const patientIds = Array.from(
     new Set(logs.map((log) => log.patient_id).filter(Boolean) as string[]),
   ).filter(isUuid);
@@ -609,6 +678,7 @@ export async function GET(request: Request) {
     treatmentsDisplayResult,
     prescriptionsDisplayResult,
     inventoryItemsDisplayResult,
+    restockRequestsDisplayResult,
     patientsDisplayResult,
   ] = await Promise.all([
     appointmentEntityIds.length > 0
@@ -641,6 +711,12 @@ export async function GET(request: Request) {
           .select("item_id, display_id")
           .in("item_id", inventoryItemEntityIds)
       : Promise.resolve({ data: [] as InventoryItemDisplayRow[] }),
+    restockRequestIds.length > 0
+      ? supabase
+          .from("inventory_restock_requests")
+          .select("request_id, display_id")
+          .in("request_id", restockRequestIds)
+      : Promise.resolve({ data: [] as RestockRequestDisplayRow[] }),
     patientIds.length > 0
       ? supabase
           .from("patients")
@@ -712,7 +788,11 @@ export async function GET(request: Request) {
       row,
     ]),
   );
-
+  const restockRequestDisplayIdById = new Map(
+    ((restockRequestsDisplayResult.data || []) as RestockRequestDisplayRow[])
+      .filter((row) => Boolean(row.request_id))
+      .map((row) => [row.request_id, row.display_id || ""]),
+  );
   const totalCount = count || 0;
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -755,6 +835,25 @@ export async function GET(request: Request) {
       : "";
     const patientDisplayId = patient?.display_id || null;
 
+    const metadata = { ...(log.metadata || {}) } as Record<string, unknown>;
+    const requestIdFromMetadata = String(metadata.requestId || "").trim();
+    const requestDisplayIdFromMetadata = String(
+      metadata.requestDisplayId || "",
+    ).trim();
+
+    if (!requestDisplayIdFromMetadata && requestIdFromMetadata) {
+      const lookedUpDisplayId =
+        restockRequestDisplayIdById.get(requestIdFromMetadata) || "";
+      if (lookedUpDisplayId) {
+        metadata.requestDisplayId = lookedUpDisplayId;
+      } else {
+        const generatedDisplayId = toRequestDisplayId(requestIdFromMetadata);
+        if (generatedDisplayId) {
+          metadata.requestDisplayId = generatedDisplayId;
+        }
+      }
+    }
+
     return {
       logId: log.log_id,
       createdAtLabel: formatDateTime(log.created_at),
@@ -777,7 +876,7 @@ export async function GET(request: Request) {
           patientId: log.patient_id,
         }) || "",
       ),
-      metadata: log.metadata || {},
+      metadata,
       previousStatus: readMetadataText(log.metadata, "previousStatus") || null,
       nextStatus: readMetadataText(log.metadata, "nextStatus") || null,
     };

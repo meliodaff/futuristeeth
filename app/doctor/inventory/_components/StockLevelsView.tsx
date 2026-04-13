@@ -390,7 +390,69 @@ export default function StockLevelsView({
             </button>
           </div>
 
-          {filteredAndSortedRequests.length === 0 ? (
+          {requestsLoading ? (
+            <div className="overflow-hidden rounded-md border border-slate-200">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-180">
+                  <thead className="border-b border-slate-200 bg-slate-50">
+                    <tr>
+                      <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                        Requested
+                      </th>
+                      <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                        Item
+                      </th>
+                      <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                        Location
+                      </th>
+                      <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                        Qty
+                      </th>
+                      <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                        Status
+                      </th>
+                      <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+                        Details
+                      </th>
+                      <th className="px-3 py-2 text-right text-xs font-semibold uppercase tracking-wide text-slate-600">
+                        Action
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {Array.from({ length: 3 }).map((_, index) => (
+                      <tr
+                        key={`restock-skeleton-${index}`}
+                        className="border-b border-slate-100 last:border-b-0"
+                      >
+                        <td className="px-3 py-2">
+                          <div className="h-4 w-28 animate-pulse rounded bg-slate-200" />
+                        </td>
+                        <td className="px-3 py-2">
+                          <div className="h-4 w-36 animate-pulse rounded bg-slate-200" />
+                        </td>
+                        <td className="px-3 py-2">
+                          <div className="h-4 w-32 animate-pulse rounded bg-slate-200" />
+                        </td>
+                        <td className="px-3 py-2">
+                          <div className="h-4 w-12 animate-pulse rounded bg-slate-200" />
+                        </td>
+                        <td className="px-3 py-2">
+                          <div className="h-5 w-20 animate-pulse rounded-full bg-slate-200" />
+                        </td>
+                        <td className="px-3 py-2">
+                          <div className="h-4 w-48 animate-pulse rounded bg-slate-200" />
+                        </td>
+                        <td className="px-3 py-2">
+                          <div className="ml-auto h-7 w-24 animate-pulse rounded bg-slate-200" />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : filteredAndSortedRequests.length === 0 ? (
             <p className="text-sm text-slate-600">No restock requests found.</p>
           ) : (
             <div className="overflow-hidden rounded-md border border-slate-200">
@@ -978,7 +1040,7 @@ export default function StockLevelsView({
                               notes:
                                 restockNotes ||
                                 "Manual restock from inventory screen",
-                              reference_type: "manual_adjustment",
+                              reference_type: "stock_levels_direct_restock",
                             }
                           : {
                               stock_id: selectedStock.stock_id,
