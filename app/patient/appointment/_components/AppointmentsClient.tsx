@@ -3,7 +3,11 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { supabase } from "../../../../lib/supabase/client";
-import { createPatientAppointment, deletePatientAppointment, checkPatientMedicalHistory } from "@/app/actions/appointments";
+import {
+  createPatientAppointment,
+  deletePatientAppointment,
+  checkPatientMedicalHistory,
+} from "@/app/actions/appointments";
 import {
   PatientAppointmentView,
   BookAppointmentForm,
@@ -12,21 +16,38 @@ import {
 } from "../types";
 import BookAppointmentModal from "./BookAppointmentModal";
 
+import {
+  IoCalendarOutline,
+  IoCheckmarkCircleOutline,
+  IoSparklesOutline,
+  IoTimeOutline,
+  IoDocumentTextOutline,
+  IoCloseOutline,
+  IoAddOutline,
+  IoWarningOutline,
+  IoPersonCircleOutline,
+} from "react-icons/io5";
+
 interface Props {
   patientId: string;
 }
 
 export default function AppointmentsClient({ patientId }: Props) {
-  const [appointments, setAppointments] = useState<PatientAppointmentView[]>([]);
+  const [appointments, setAppointments] = useState<PatientAppointmentView[]>(
+    [],
+  );
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState(false);
-  const [activeTab, setActiveTab] = useState<"all" | "upcoming" | "completed">("all");
+  const [activeTab, setActiveTab] = useState<"all" | "upcoming" | "completed">(
+    "all",
+  );
   const [deleting, setDeleting] = useState<string | null>(null);
   const [hasMedicalHistory, setHasMedicalHistory] = useState(true);
+  const [medicalHistoryLoading, setMedicalHistoryLoading] = useState(true);
 
   // Load appointments
   useEffect(() => {
@@ -35,8 +56,22 @@ export default function AppointmentsClient({ patientId }: Props) {
   }, [patientId]);
 
   const checkMedicalHistory = async () => {
-    const result = await checkPatientMedicalHistory(patientId);
-    setHasMedicalHistory(result.hasHistory);
+    setMedicalHistoryLoading(true);
+    try {
+      const result = await checkPatientMedicalHistory(patientId);
+      setHasMedicalHistory(result.hasHistory);
+    } catch {
+      // Fail open to avoid blocking page interactions on transient checks.
+      setHasMedicalHistory(true);
+    } finally {
+      setMedicalHistoryLoading(false);
+    }
+  };
+
+  const openBookingModal = () => {
+    setSaveError(null);
+    setSaveSuccess(false);
+    setIsModalOpen(true);
   };
 
   const loadAppointments = async () => {
@@ -67,7 +102,8 @@ export default function AppointmentsClient({ patientId }: Props) {
         .order("appointment_date", { ascending: false });
 
       if (error) {
-        const errorMessage = error.message || "Failed to load appointments. Please try again.";
+        const errorMessage =
+          error.message || "Failed to load appointments. Please try again.";
         console.error("Error loading appointments:", error);
         setLoadError(errorMessage);
         toast.error(errorMessage);
@@ -77,7 +113,10 @@ export default function AppointmentsClient({ patientId }: Props) {
         setLoadError(null);
       }
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : "An unexpected error occurred while loading appointments.";
+      const errorMessage =
+        err instanceof Error
+          ? err.message
+          : "An unexpected error occurred while loading appointments.";
       console.error("Exception loading appointments:", err);
       setLoadError(errorMessage);
       toast.error(errorMessage);
@@ -93,7 +132,9 @@ export default function AppointmentsClient({ patientId }: Props) {
 
     // Check medical history before booking
     if (!hasMedicalHistory) {
-      setSaveError("Please complete your medical history first before booking an appointment.");
+      setSaveError(
+        "Please complete your medical history first before booking an appointment.",
+      );
       toast.error("Medical history required to book an appointment");
       setSaving(false);
       return;
@@ -116,13 +157,16 @@ export default function AppointmentsClient({ patientId }: Props) {
       } else {
         setSaveSuccess(true);
         toast.success("Appointment request submitted!");
-        setIsModalOpen(false);
         await loadAppointments();
-        // Reset success message after 3 seconds
-        setTimeout(() => setSaveSuccess(false), 3000);
+        // Keep the modal open briefly so the user can see the success state.
+        setTimeout(() => {
+          setSaveSuccess(false);
+          setIsModalOpen(false);
+        }, 1200);
       }
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to book appointment";
+      const message =
+        err instanceof Error ? err.message : "Failed to book appointment";
       setSaveError(message);
       toast.error(message);
     } finally {
@@ -146,7 +190,8 @@ export default function AppointmentsClient({ patientId }: Props) {
         await loadAppointments();
       }
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to cancel appointment";
+      const message =
+        err instanceof Error ? err.message : "Failed to cancel appointment";
       toast.error(message);
     } finally {
       setDeleting(null);
@@ -154,7 +199,12 @@ export default function AppointmentsClient({ patientId }: Props) {
   };
 
   const now = new Date();
-  const greeting = now.getHours() < 12 ? "Good morning" : now.getHours() < 18 ? "Good afternoon" : "Good evening";
+  const greeting =
+    now.getHours() < 12
+      ? "Good morning"
+      : now.getHours() < 18
+        ? "Good afternoon"
+        : "Good evening";
   const dateStr = now.toLocaleDateString("en-PH", {
     weekday: "long",
     year: "numeric",
@@ -172,229 +222,374 @@ export default function AppointmentsClient({ patientId }: Props) {
     return aptDate >= today && !["cancelled", "no_show"].includes(apt.status);
   });
 
-  const completedAppts = appointments.filter((apt) => apt.status === "completed");
+  const completedAppts = appointments.filter(
+    (apt) => apt.status === "completed",
+  );
   const pendingAppts = appointments.filter((apt) => apt.status === "pending");
 
   const filteredAppointments =
     activeTab === "upcoming"
       ? upcomingAppts
       : activeTab === "completed"
-      ? completedAppts
-      : appointments;
+        ? completedAppts
+        : appointments;
 
   return (
-    <div className="space-y-4 sm:space-y-5 p-3 sm:p-4 md:p-6">
-      {/* Page Header */}
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex-1 min-w-0">
-          <p className="text-xs text-gray-400 font-medium uppercase tracking-widest mb-1 line-clamp-1">{dateStr}</p>
-          <h1 className="text-xl sm:text-2xl font-bold text-gray-900">{greeting}</h1>
-          <p className="text-xs sm:text-sm text-gray-500 mt-0.5">Manage your dental appointments.</p>
-        </div>
-        <button
-          onClick={() => setIsModalOpen(true)}
-          disabled={!hasMedicalHistory}
-          className="hidden sm:flex items-center gap-2 bg-gray-900 text-white text-xs font-semibold px-3 py-2 rounded-xl hover:bg-gray-800 disabled:bg-gray-400 disabled:cursor-not-allowed transition whitespace-nowrap"
-        >
-          <span>+ Book</span>
-        </button>
-      </div>
+    <div className="relative min-h-screen bg-[linear-gradient(160deg,#fffdf3_0%,#f8fbfb_35%,#edf5f5_100%)] p-4 sm:p-6 lg:p-8 font-['Sora',_'Nunito_Sans',_sans-serif]">
+      <div className="pointer-events-none absolute -left-24 -top-24 h-64 w-64 rounded-full bg-[#ffcd08]/25 blur-3xl" />
+      <div className="pointer-events-none absolute -right-20 top-24 h-56 w-56 rounded-full bg-[#045458]/20 blur-3xl" />
 
-      {!hasMedicalHistory && (
-        <div className="rounded-lg border-l-4 border-yellow-500 bg-yellow-50 p-3 sm:p-4 md:p-6">
-          <div className="flex items-start gap-2 sm:gap-3">
-            <div className="text-lg sm:text-xl shrink-0">⚠️</div>
-            <div className="flex-1 min-w-0">
-              <h3 className="text-xs sm:text-sm font-semibold text-yellow-900">Medical History Required</h3>
-              <p className="text-xs text-yellow-700 mt-1">
-                Please complete your medical history before booking an appointment.
+      <div className="relative mx-auto max-w-5xl space-y-6 sm:space-y-8">
+        {/* Page Header */}
+        <div className="flex items-start justify-between gap-3 mb-6">
+          <div className="flex-1 min-w-0">
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#045458]/70 mb-1">
+              {dateStr}
+            </p>
+            <h1 className="text-2xl sm:text-3xl font-black text-slate-800 tracking-tight">
+              {greeting}
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-500 mt-1">
+              Manage your dental appointments.
+            </p>
+          </div>
+          <button
+            onClick={openBookingModal}
+            disabled={!hasMedicalHistory || medicalHistoryLoading}
+            className="hidden sm:flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#045458] to-[#0a6b70] px-4 py-2.5 text-xs font-bold tracking-wide text-white shadow-md transition-all hover:scale-105 hover:shadow-lg disabled:pointer-events-none disabled:opacity-50"
+          >
+            <IoAddOutline className="text-sm" />
+            <span>Book Appointment</span>
+          </button>
+        </div>
+
+        {medicalHistoryLoading && (
+          <div className="flex animate-pulse items-center gap-3 rounded-2xl border border-[#c8dbdd]/80 bg-white/90 p-4 shadow-sm">
+            <div className="h-5 w-5 rounded-full bg-slate-200" />
+            <div className="h-4 w-48 rounded bg-slate-200" />
+          </div>
+        )}
+
+        {!medicalHistoryLoading && !hasMedicalHistory && (
+          <div className="rounded-2xl border-l-4 border-amber-400 bg-gradient-to-r from-amber-50 to-white p-4 shadow-sm sm:p-5">
+            <div className="flex items-start gap-3">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-600">
+                <IoWarningOutline className="text-lg" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <h3 className="text-sm font-bold text-amber-900">
+                  Action Required: Medical History
+                </h3>
+                <p className="mt-1 text-xs text-amber-700 sm:text-sm">
+                  Please complete your medical history profile before scheduling
+                  a new appointment.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Stats */}
+        <div className="grid grid-cols-3 gap-3 sm:gap-4 md:gap-5">
+          <div className="rounded-3xl border border-[#c8dbdd]/60 bg-white/80 p-4 shadow-[0_8px_30px_-20px_rgba(4,84,88,0.2)] backdrop-blur-md sm:p-5">
+            <div className="mb-2">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 sm:text-xs">
+                All Visits
               </p>
             </div>
+            <p className="text-2xl font-black text-slate-800 sm:text-3xl">
+              {appointments.length}
+            </p>
+          </div>
+
+          <div className="rounded-3xl border border-[#c8dbdd]/60 bg-white/80 p-4 shadow-[0_8px_30px_-20px_rgba(4,84,88,0.2)] backdrop-blur-md sm:p-5">
+            <div className="mb-2">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 sm:text-xs">
+                Upcoming
+              </p>
+            </div>
+            <p className="text-2xl font-black text-[#045458] sm:text-3xl">
+              {upcomingAppts.length}
+            </p>
+          </div>
+
+          <div className="rounded-3xl border border-[#c8dbdd]/60 bg-white/80 p-4 shadow-[0_8px_30px_-20px_rgba(4,84,88,0.2)] backdrop-blur-md sm:p-5">
+            <div className="mb-2">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 sm:text-xs">
+                Completed
+              </p>
+            </div>
+            <p className="text-2xl font-black text-emerald-600 sm:text-3xl">
+              {completedAppts.length}
+            </p>
           </div>
         </div>
-      )}
 
-      {/* Stats */}
-      <div className="grid grid-cols-3 gap-3 sm:gap-4 md:gap-6">
-        <div className="bg-white rounded-lg md:rounded-2xl p-4 sm:p-5 md:p-6 shadow-sm border border-gray-100">
-          <p className="text-xs text-gray-400 mb-1">Total</p>
-          <p className="text-2xl md:text-3xl font-bold text-gray-800">{appointments.length}</p>
-        </div>
-        <div className="bg-white rounded-lg md:rounded-2xl p-4 sm:p-5 md:p-6 shadow-sm border border-gray-100">
-          <p className="text-xs text-gray-400 mb-1">Upcoming</p>
-          <p className="text-2xl md:text-3xl font-bold text-cyan-600">{upcomingAppts.length}</p>
-        </div>
-        <div className="bg-white rounded-lg md:rounded-2xl p-4 sm:p-5 md:p-6 shadow-sm border border-gray-100">
-          <p className="text-xs text-gray-400 mb-1">Completed</p>
-          <p className="text-2xl md:text-3xl font-bold text-green-600">{completedAppts.length}</p>
-        </div>
-      </div>
-
-      {loadError && (
-        <div className="rounded-lg border-l-4 border-red-500 bg-red-50 p-4 sm:p-6">
-          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 sm:gap-4">
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 mb-2">
-                <div className="text-lg sm:text-2xl">⚠️</div>
-                <h3 className="text-sm sm:text-base font-semibold text-red-900">Failed to Load Appointments</h3>
+        {loadError && (
+          <div className="rounded-2xl border-l-4 border-rose-400 bg-rose-50 p-4 shadow-sm sm:p-6">
+            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 sm:gap-4">
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 mb-2">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-rose-100 text-rose-600">
+                    <IoWarningOutline className="text-lg" />
+                  </div>
+                  <h3 className="text-sm font-bold text-rose-900 sm:text-base">
+                    Failed to Load Appointments
+                  </h3>
+                </div>
+                <p className="text-xs text-rose-700 sm:text-sm mb-3">
+                  {loadError}
+                </p>
               </div>
-              <p className="text-xs sm:text-sm text-red-700 mb-3">{loadError}</p>
+              <button
+                onClick={loadAppointments}
+                className="flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-6 py-2.5 text-xs font-bold tracking-wide text-white transition-all hover:bg-rose-700"
+              >
+                🔄 Retry
+              </button>
             </div>
+          </div>
+        )}
+
+        {/* Tab Panel */}
+        <div className="rounded-3xl border border-[#c8dbdd]/70 bg-white/85 shadow-[0_18px_40px_-35px_rgba(4,84,88,0.5)] backdrop-blur overflow-hidden">
+          {/* Tab Navigation */}
+          <div className="flex border-b border-[#c8dbdd]/60 px-2 pt-2">
             <button
-              onClick={loadAppointments}
-              className="px-4 py-2 sm:px-6 sm:py-2.5 text-sm font-medium bg-red-600 text-white rounded-lg hover:bg-red-700 transition whitespace-nowrap h-fit"
+              onClick={() => setActiveTab("all")}
+              className={`relative flex flex-1 items-center justify-center gap-2 px-3 py-3 text-xs sm:text-sm font-bold transition-all ${
+                activeTab === "all"
+                  ? "text-[#045458]"
+                  : "text-slate-400 hover:text-slate-600 hover:bg-slate-50/50 rounded-t-xl"
+              }`}
             >
-              🔄 Retry
+              <IoCalendarOutline />
+              <span>All</span>
+              {activeTab === "all" && (
+                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#045458] rounded-t-full shadow-[0_-2px_10px_rgba(4,84,88,0.8)]" />
+              )}
+            </button>
+            <button
+              onClick={() => setActiveTab("upcoming")}
+              className={`relative flex flex-1 items-center justify-center gap-2 px-3 py-3 text-xs sm:text-sm font-bold transition-all ${
+                activeTab === "upcoming"
+                  ? "text-[#045458]"
+                  : "text-slate-400 hover:text-slate-600 hover:bg-slate-50/50 rounded-t-xl"
+              }`}
+            >
+              <IoSparklesOutline />
+              <span className="hidden sm:inline">Upcoming</span>
+              <span className="sm:hidden">{upcomingAppts.length}</span>
+              {activeTab === "upcoming" && (
+                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#045458] rounded-t-full shadow-[0_-2px_10px_rgba(4,84,88,0.8)]" />
+              )}
+            </button>
+            <button
+              onClick={() => setActiveTab("completed")}
+              className={`relative flex flex-1 items-center justify-center gap-2 px-3 py-3 text-xs sm:text-sm font-bold transition-all ${
+                activeTab === "completed"
+                  ? "text-[#045458]"
+                  : "text-slate-400 hover:text-slate-600 hover:bg-slate-50/50 rounded-t-xl"
+              }`}
+            >
+              <IoCheckmarkCircleOutline />
+              <span className="hidden sm:inline">Completed</span>
+              <span className="sm:hidden">{completedAppts.length}</span>
+              {activeTab === "completed" && (
+                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#045458] rounded-t-full shadow-[0_-2px_10px_rgba(4,84,88,0.8)]" />
+              )}
             </button>
           </div>
-        </div>
-      )}
 
-      {/* Tab Panel */}
-      <div className="rounded-lg sm:rounded-xl bg-white border border-gray-200 shadow-sm overflow-hidden">
-        {/* Tab Navigation */}
-        <div className="flex border-b border-gray-100">
-          <button
-            onClick={() => setActiveTab("all")}
-            className={`flex flex-1 items-center justify-center gap-2 px-2 sm:px-4 py-3 sm:py-3.5 text-xs sm:text-sm font-medium transition-all ${
-              activeTab === "all"
-                ? "border-b-2 border-gray-900 text-gray-900 bg-gray-50"
-                : "text-gray-400 hover:text-gray-700 hover:bg-gray-50"
-            }`}
-          >
-            <span>All</span>
-          </button>
-          <button
-            onClick={() => setActiveTab("upcoming")}
-            className={`flex flex-1 items-center justify-center gap-2 px-2 sm:px-4 py-3 sm:py-3.5 text-xs sm:text-sm font-medium transition-all ${
-              activeTab === "upcoming"
-                ? "border-b-2 border-gray-900 text-gray-900 bg-gray-50"
-                : "text-gray-400 hover:text-gray-700 hover:bg-gray-50"
-            }`}
-          >
-            <span className="hidden sm:inline">Upcoming</span>
-            <span className="sm:hidden">{upcomingAppts.length}</span>
-          </button>
-          <button
-            onClick={() => setActiveTab("completed")}
-            className={`flex flex-1 items-center justify-center gap-2 px-2 sm:px-4 py-3 sm:py-3.5 text-xs sm:text-sm font-medium transition-all ${
-              activeTab === "completed"
-                ? "border-b-2 border-gray-900 text-gray-900 bg-gray-50"
-                : "text-gray-400 hover:text-gray-700 hover:bg-gray-50"
-            }`}
-          >
-            <span className="hidden sm:inline">Completed</span>
-            <span className="sm:hidden">{completedAppts.length}</span>
-          </button>
-        </div>
+          {/* Tab Content */}
+          <div className="p-4 sm:p-5">
+            {loading ? (
+              <div className="grid gap-3 sm:gap-4 grid-cols-1 sm:grid-cols-2 md:grid-cols-3">
+                {[1, 2, 3].map((i) => (
+                  <div
+                    key={i}
+                    className="h-40 sm:h-44 bg-slate-100 rounded-2xl animate-pulse ring-1 ring-slate-200/50"
+                  />
+                ))}
+              </div>
+            ) : filteredAppointments.length === 0 ? (
+              <div className="rounded-3xl border border-dashed border-[#c8dbdd] bg-white/50 p-8 sm:p-12 text-center flex flex-col items-center justify-center min-h-[250px]">
+                <div className="w-16 h-16 rounded-full bg-[#f3f8f8] flex items-center justify-center text-[#9ebabc] mb-4">
+                  <IoCalendarOutline size={28} />
+                </div>
+                <h3 className="text-sm font-bold text-slate-700 mb-1">
+                  No {activeTab !== "all" ? activeTab : ""} appointments
+                </h3>
+                <p className="text-xs text-slate-500 max-w-[250px]">
+                  {activeTab === "upcoming"
+                    ? "You don't have any upcoming visits scheduled."
+                    : "We couldn't find any appointments matching this view."}
+                </p>
 
-        {/* Tab Content */}
-        <div className="p-3 sm:p-4">
-          {loading ? (
-            <div className="grid gap-2 sm:gap-3 grid-cols-1 sm:grid-cols-2 md:grid-cols-3">
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="h-36 sm:h-40 bg-gray-100 rounded-lg animate-pulse" />
-              ))}
-            </div>
-          ) : filteredAppointments.length === 0 ? (
-            <div className="rounded-lg bg-gray-50 border border-gray-100 p-4 sm:p-8 text-center text-gray-400 text-xs sm:text-sm">
-              <p>No {activeTab !== "all" ? activeTab : ""} appointments</p>
-              {activeTab === "upcoming" && (
-                <button
-                  onClick={() => setIsModalOpen(true)}
-                  className="text-cyan-600 hover:text-cyan-700 font-medium text-xs mt-2 inline-block"
-                >
-                  Book an appointment →
-                </button>
-              )}
-            </div>
-          ) : (
-            <div className="grid gap-2 sm:gap-3 grid-cols-1 sm:grid-cols-2 md:grid-cols-3">
-              {filteredAppointments.map((apt) => {
-                const statusColor =
-                  apt.status === "confirmed"
-                    ? "bg-green-50 text-green-700"
-                    : apt.status === "pending"
-                    ? "bg-blue-50 text-blue-700"
-                    : apt.status === "completed"
-                    ? "bg-gray-50 text-gray-700"
-                    : "bg-red-50 text-red-700";
+                {activeTab === "upcoming" && (
+                  <button
+                    onClick={openBookingModal}
+                    className="mt-4 flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-xs font-bold text-[#045458] shadow-sm ring-1 ring-[#c8dbdd] hover:bg-slate-50 transition"
+                  >
+                    <IoAddOutline />
+                    <span>Book an Appointment</span>
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="grid gap-4 sm:gap-5 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
+                {filteredAppointments.map((apt) => {
+                  let statusClasses =
+                    "bg-slate-100 text-slate-700 ring-slate-200";
 
-                const aptDate = new Date(apt.appointment_date);
-                const isToday = new Date().toDateString() === aptDate.toDateString();
-                const isTomorrow = new Date(new Date().getTime() + 86400000).toDateString() === aptDate.toDateString();
+                  if (apt.status === "confirmed") {
+                    statusClasses =
+                      "bg-[#d6e6e7] text-[#045458] ring-[#8eb6b8]";
+                  } else if (apt.status === "pending") {
+                    statusClasses =
+                      "bg-[#fff3bf] text-[#8a6a00] ring-[#ffdf6b]";
+                  } else if (apt.status === "completed") {
+                    statusClasses =
+                      "bg-slate-100 text-slate-600 ring-slate-200";
+                  } else {
+                    statusClasses = "bg-rose-100 text-rose-700 ring-rose-200";
+                  }
 
-                return (
-                  <div key={apt.appointment_id} className="rounded-lg border border-gray-200 p-3 sm:p-4 hover:shadow-md transition-shadow">
-                    <div className="flex items-start justify-between mb-2 gap-2">
-                      <h3 className="font-semibold text-xs sm:text-sm text-gray-900 truncate flex-1 line-clamp-2">{apt.doctor}</h3>
-                      <span className={`text-xs font-semibold px-2 py-1 rounded-md whitespace-nowrap shrink-0 ${statusColor}`}>
-                        {apt.statusLabel}
-                      </span>
-                    </div>
-                    <p className="text-xs text-gray-600 mb-1">
-                      📅 {isToday ? "Today" : isTomorrow ? "Tomorrow" : aptDate.toLocaleDateString("en-US", { month: "short", day: "numeric" })}
-                    </p>
-                    <p className="text-xs text-gray-600 mb-1">
-                      🕐 {apt.appointment_time} ({apt.duration})
-                    </p>
-                    <p className="text-xs text-gray-500">
-                      {apt.typeLabel}
-                    </p>
-                    {apt.reason && (
-                      <div className="mt-2 sm:mt-3 pt-2 sm:pt-3 border-t border-gray-100">
-                        <p className="text-xs text-gray-500">
-                          <span className="font-medium">Reason:</span> {apt.reason}
-                        </p>
-                      </div>
-                    )}
-                    {["pending", "confirmed"].includes(apt.status) && (
-                      <div className="mt-2 sm:mt-3 pt-2 sm:pt-3 border-t border-gray-100">
-                        <button
-                          onClick={() => handleDeleteAppointment(apt.appointment_id)}
-                          disabled={deleting === apt.appointment_id}
-                          className="text-xs font-medium text-red-600 hover:text-red-700 disabled:text-gray-400 disabled:cursor-not-allowed transition"
+                  const aptDate = new Date(apt.appointment_date);
+                  const isToday =
+                    new Date().toDateString() === aptDate.toDateString();
+                  const isTomorrow =
+                    new Date(new Date().getTime() + 86400000).toDateString() ===
+                    aptDate.toDateString();
+
+                  return (
+                    <div
+                      key={apt.appointment_id}
+                      className="group relative flex flex-col rounded-[1.25rem] border border-[#c8dbdd]/80 bg-white/70 p-4 shadow-sm backdrop-blur-sm transition-all hover:-translate-y-1 hover:shadow-[0_12px_30px_-15px_rgba(4,84,88,0.3)] hover:border-[#a0c5c8] sm:p-5"
+                    >
+                      <div className="mb-3 flex items-start justify-between gap-3">
+                        <div className="flex-1 overflow-hidden">
+                          <div className="flex items-center gap-1.5 mb-1 text-[10px] sm:text-xs font-bold uppercase tracking-widest text-[#045458]/70">
+                            <IoPersonCircleOutline className="text-sm shrink-0" />
+                            <span className="truncate">{apt.doctor}</span>
+                          </div>
+                          <h3 className="text-sm sm:text-base font-black text-slate-900 leading-tight">
+                            {apt.typeLabel}
+                          </h3>
+                        </div>
+                        <span
+                          className={`text-[10px] font-bold px-2.5 py-1 rounded-full ring-1 ring-inset uppercase tracking-widest shrink-0 shadow-sm ${statusClasses}`}
                         >
-                          {deleting === apt.appointment_id ? "Cancelling..." : "Cancel"}
-                        </button>
+                          {apt.statusLabel}
+                        </span>
                       </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+
+                      <div className="grid grid-cols-2 gap-2 mb-4 bg-slate-50/50 rounded-xl p-2.5 ring-1 ring-slate-100 mt-auto">
+                        <div className="flex items-center gap-2">
+                          <div className="w-7 h-7 shrink-0 rounded-lg bg-white flex items-center justify-center text-slate-400 shadow-sm ring-1 ring-slate-100">
+                            <IoCalendarOutline />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-[10px] font-bold uppercase text-slate-400">
+                              Date
+                            </p>
+                            <p className="text-xs font-semibold text-slate-700 truncate">
+                              {isToday
+                                ? "Today"
+                                : isTomorrow
+                                  ? "Tomorrow"
+                                  : aptDate.toLocaleDateString("en-US", {
+                                      month: "short",
+                                      day: "numeric",
+                                    })}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <div className="w-7 h-7 shrink-0 rounded-lg bg-white flex items-center justify-center text-slate-400 shadow-sm ring-1 ring-slate-100">
+                            <IoTimeOutline />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-[10px] font-bold uppercase text-slate-400">
+                              Time
+                            </p>
+                            <p className="text-xs font-semibold text-slate-700 truncate">
+                              {apt.appointment_time}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+
+                      {apt.reason && (
+                        <div className="mb-4">
+                          <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">
+                            <IoDocumentTextOutline className="text-sm shrink-0" />
+                            <span>Notes</span>
+                          </div>
+                          <p className="text-xs text-slate-600 leading-relaxed line-clamp-2 p-2.5 bg-white rounded-xl shadow-sm ring-1 ring-slate-100">
+                            {apt.reason}
+                          </p>
+                        </div>
+                      )}
+
+                      {["pending", "confirmed"].includes(apt.status) && (
+                        <div className="pt-3 mt-auto border-t border-slate-100/80">
+                          <button
+                            onClick={() =>
+                              handleDeleteAppointment(apt.appointment_id)
+                            }
+                            disabled={deleting === apt.appointment_id}
+                            className="flex items-center justify-center w-full gap-2 rounded-xl bg-white px-3 py-2 text-xs font-bold text-rose-600 shadow-sm ring-1 ring-rose-200 transition-all hover:bg-rose-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            <IoCloseOutline className="text-sm" />
+                            <span>
+                              {deleting === apt.appointment_id
+                                ? "Cancelling..."
+                                : "Cancel Appointment"}
+                            </span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Mobile Book Button */}
+        <div className="sm:hidden pt-4 pb-8">
+          <button
+            onClick={openBookingModal}
+            disabled={!hasMedicalHistory || medicalHistoryLoading}
+            className="flex w-full items-center justify-center gap-2 rounded-[1.25rem] bg-gradient-to-r from-[#045458] to-[#0a6b70] p-4 text-sm font-bold tracking-wide text-white shadow-lg transition-transform active:scale-95 disabled:pointer-events-none disabled:opacity-50"
+          >
+            <IoAddOutline className="text-lg" />
+            <span>Book Appointment</span>
+          </button>
+          {!medicalHistoryLoading && !hasMedicalHistory && (
+            <p className="mt-3 text-center text-xs font-medium text-rose-500">
+              Complete your profile first to book
+            </p>
           )}
         </div>
-      </div>
 
-      {/* Mobile Book Button */}
-      <div className="sm:hidden">
-        <button
-          onClick={() => setIsModalOpen(true)}
-          disabled={!hasMedicalHistory}
-          className="w-full px-4 py-3 bg-gray-900 text-white text-sm font-semibold rounded-xl hover:bg-gray-800 disabled:bg-gray-400 disabled:cursor-not-allowed transition"
-        >
-          + Book Appointment
-        </button>
-        {!hasMedicalHistory && (
-          <p className="text-xs text-red-600 mt-2 text-center">Complete your medical history first to book an appointment</p>
-        )}
+        {/* Modal */}
+        <BookAppointmentModal
+          patientId={patientId}
+          isOpen={isModalOpen}
+          onClose={() => {
+            setIsModalOpen(false);
+            setSaveError(null);
+            setSaveSuccess(false);
+          }}
+          onSave={handleBookAppointment}
+          saving={saving}
+          saveError={saveError}
+          saveSuccess={saveSuccess}
+        />
       </div>
-
-      {/* Modal */}
-      <BookAppointmentModal
-        patientId={patientId}
-        isOpen={isModalOpen}
-        onClose={() => {
-          setIsModalOpen(false);
-          setSaveError(null);
-          setSaveSuccess(false);
-        }}
-        onSave={handleBookAppointment}
-        saving={saving}
-        saveError={saveError}
-        saveSuccess={saveSuccess}
-      />
     </div>
   );
 }
