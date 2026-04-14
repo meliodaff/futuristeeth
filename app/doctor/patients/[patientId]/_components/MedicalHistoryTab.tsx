@@ -735,10 +735,14 @@ export default function MedicalHistoryTab({
       };
 
       if (!response.ok || !result.success) {
-        setPrescriptionError(result.error || "Failed to save prescription.");
+        const message = result.error || "Failed to save prescription.";
+        setPrescriptionError(message);
+        toast.error(message);
         setIsSavingPrescription(false);
         return;
       }
+
+      toast.success("Prescription saved successfully.");
 
       setPrescriptionForm(BLANK_PRESCRIPTION_FORM);
       setShowPrescriptionModal(false);
@@ -746,7 +750,9 @@ export default function MedicalHistoryTab({
       setIsSavingPrescription(false);
       router.refresh();
     } catch {
-      setPrescriptionError("Network error while saving prescription.");
+      const message = "Network error while saving prescription.";
+      setPrescriptionError(message);
+      toast.error(message);
       setIsSavingPrescription(false);
     }
   };
