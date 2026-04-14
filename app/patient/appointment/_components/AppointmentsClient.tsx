@@ -41,8 +41,8 @@ export default function AppointmentsClient({ patientId }: Props) {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState(false);
-  const [activeTab, setActiveTab] = useState<"all" | "upcoming" | "completed">(
-    "all",
+  const [activeTab, setActiveTab] = useState<"upcoming" | "completed">(
+    "upcoming",
   );
   const [deleting, setDeleting] = useState<string | null>(null);
   const [hasMedicalHistory, setHasMedicalHistory] = useState(true);
@@ -197,19 +197,30 @@ export default function AppointmentsClient({ patientId }: Props) {
     }
   };
 
-  const now = new Date();
-  const greeting =
-    now.getHours() < 12
-      ? "Good morning"
-      : now.getHours() < 18
-        ? "Good afternoon"
-        : "Good evening";
-  const dateStr = now.toLocaleDateString("en-PH", {
-    weekday: "long",
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
+  // Hydration-safe: move date/time rendering to state after mount
+  const [now, setNow] = useState<Date | null>(null);
+  const [greeting, setGreeting] = useState("");
+  const [dateStr, setDateStr] = useState("");
+
+  useEffect(() => {
+    const date = new Date();
+    setNow(date);
+    setGreeting(
+      date.getHours() < 12
+        ? "Good morning"
+        : date.getHours() < 18
+          ? "Good afternoon"
+          : "Good evening",
+    );
+    setDateStr(
+      date.toLocaleDateString("en-PH", {
+        weekday: "long",
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+      }),
+    );
+  }, []);
 
   // Calculate stats using full date-time so same-day past appointments are not treated as upcoming.
   const toAppointmentDateTime = (date: string, time: string) => {
@@ -221,15 +232,18 @@ export default function AppointmentsClient({ patientId }: Props) {
   const isUpcomingStatus = (status: string) =>
     !["cancelled", "no_show", "completed"].includes(status);
 
-  const upcomingAppts = appointments.filter((apt) => {
-    const aptDateTime = toAppointmentDateTime(
-      apt.appointment_date,
-      apt.appointment_time,
-    );
-    return (
-      aptDateTime.getTime() >= now.getTime() && isUpcomingStatus(apt.status)
-    );
-  });
+  // Only compute time-based values after mount (when now is set)
+  const upcomingAppts = now
+    ? appointments.filter((apt) => {
+        const aptDateTime = toAppointmentDateTime(
+          apt.appointment_date,
+          apt.appointment_time,
+        );
+        return (
+          aptDateTime.getTime() >= now.getTime() && isUpcomingStatus(apt.status)
+        );
+      })
+    : [];
 
   const completedAppts = appointments.filter(
     (apt) => apt.status === "completed",
@@ -239,26 +253,39 @@ export default function AppointmentsClient({ patientId }: Props) {
     ["cancelled", "no_show"].includes(apt.status),
   );
 
-  const nextVisit = [...upcomingAppts].sort(
-    (a, b) =>
-      toAppointmentDateTime(a.appointment_date, a.appointment_time).getTime() -
-      toAppointmentDateTime(b.appointment_date, b.appointment_time).getTime(),
-  )[0];
+  const nextVisit = now
+    ? [...upcomingAppts].sort(
+        (a, b) =>
+          toAppointmentDateTime(
+            a.appointment_date,
+            a.appointment_time,
+          ).getTime() -
+          toAppointmentDateTime(
+            b.appointment_date,
+            b.appointment_time,
+          ).getTime(),
+      )[0]
+    : undefined;
 
-  const nextVisitDateLabel = nextVisit
-    ? new Date(nextVisit.appointment_date).toLocaleDateString("en-PH", {
-        weekday: "short",
-        month: "short",
-        day: "numeric",
-      })
-    : null;
+  const [nextVisitDateLabel, setNextVisitDateLabel] = useState<string | null>(
+    null,
+  );
+  useEffect(() => {
+    if (nextVisit) {
+      setNextVisitDateLabel(
+        new Date(nextVisit.appointment_date).toLocaleDateString("en-PH", {
+          weekday: "short",
+          month: "short",
+          day: "numeric",
+        }),
+      );
+    } else {
+      setNextVisitDateLabel(null);
+    }
+  }, [nextVisit]);
 
   const filteredAppointments =
-    activeTab === "upcoming"
-      ? upcomingAppts
-      : activeTab === "completed"
-        ? completedAppts
-        : appointments;
+    activeTab === "upcoming" ? upcomingAppts : completedAppts;
 
   return (
     <div className="relative min-h-screen bg-[linear-gradient(160deg,#fffdf3_0%,#f8fbfb_35%,#edf5f5_100%)] p-4 sm:p-6 lg:p-8 font-['Sora',_'Nunito_Sans',_sans-serif]">
@@ -270,13 +297,17 @@ export default function AppointmentsClient({ patientId }: Props) {
         <div className="flex items-start justify-between gap-3 mb-6">
           <div className="flex-1 min-w-0">
             <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#045458]/70 mb-1">
-              {dateStr}
+              {dateStr || (
+                <span className="inline-block w-32 h-3 bg-slate-100 rounded animate-pulse" />
+              )}
             </p>
             <h1 className="text-2xl sm:text-3xl font-black text-slate-800 tracking-tight">
-              {greeting}
+              {greeting || (
+                <span className="inline-block w-28 h-6 bg-slate-100 rounded animate-pulse" />
+              )}
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 mt-1">
-              {nextVisit
+              {now && nextVisit
                 ? `Your next visit is on ${nextVisitDateLabel} at ${nextVisit.appointment_time}.`
                 : "Manage your dental appointments."}
             </p>
@@ -407,20 +438,6 @@ export default function AppointmentsClient({ patientId }: Props) {
           </div>
         )}
 
-        {!loading && appointments.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-600">
-            <span className="rounded-full bg-[#fff3bf] px-2.5 py-1 text-[#8a6a00] ring-1 ring-[#ffdf6b]">
-              Pending: waiting confirmation
-            </span>
-            <span className="rounded-full bg-[#d6e6e7] px-2.5 py-1 text-[#045458] ring-1 ring-[#8eb6b8]">
-              Confirmed: ready for your visit
-            </span>
-            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600 ring-1 ring-slate-200">
-              Completed: visit already done
-            </span>
-          </div>
-        )}
-
         {loadError && (
           <div className="rounded-2xl border-l-4 border-rose-400 bg-rose-50 p-4 shadow-sm sm:p-6">
             <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 sm:gap-4">
@@ -447,24 +464,29 @@ export default function AppointmentsClient({ patientId }: Props) {
           </div>
         )}
 
+        {/* First Visit Callout */}
+        {appointments.length === 0 && !loading && (
+          <div className="rounded-3xl border-2 border-dashed border-[#c8dbdd] bg-white/70 p-8 text-center flex flex-col items-center justify-center mb-6">
+            <IoCalendarOutline size={40} className="text-[#045458] mb-3" />
+            <h2 className="text-lg font-black text-slate-800 mb-2">
+              No appointments yet?
+            </h2>
+            <p className="text-sm text-slate-600 mb-4">
+              Book your first dental visit to get started on your care journey.
+            </p>
+            <button
+              onClick={openBookingModal}
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#045458] to-[#0a6b70] px-5 py-2.5 text-sm font-bold text-white shadow-md hover:scale-105 hover:shadow-lg transition-all"
+            >
+              <IoAddOutline /> Book Your First Appointment
+            </button>
+          </div>
+        )}
+
         {/* Tab Panel */}
         <div className="rounded-3xl border border-[#c8dbdd]/70 bg-white/85 shadow-[0_18px_40px_-35px_rgba(4,84,88,0.5)] backdrop-blur overflow-hidden">
           {/* Tab Navigation */}
           <div className="flex border-b border-[#c8dbdd]/60 px-2 pt-2">
-            <button
-              onClick={() => setActiveTab("all")}
-              className={`relative flex flex-1 items-center justify-center gap-2 px-3 py-3 text-xs sm:text-sm font-bold transition-all ${
-                activeTab === "all"
-                  ? "text-[#045458]"
-                  : "text-slate-400 hover:text-slate-600 hover:bg-slate-50/50 rounded-t-xl"
-              }`}
-            >
-              <IoCalendarOutline />
-              <span>All</span>
-              {activeTab === "all" && (
-                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#045458] rounded-t-full shadow-[0_-2px_10px_rgba(4,84,88,0.8)]" />
-              )}
-            </button>
             <button
               onClick={() => setActiveTab("upcoming")}
               className={`relative flex flex-1 items-center justify-center gap-2 px-3 py-3 text-xs sm:text-sm font-bold transition-all ${
@@ -504,8 +526,31 @@ export default function AppointmentsClient({ patientId }: Props) {
                 {[1, 2, 3].map((i) => (
                   <div
                     key={i}
-                    className="h-40 sm:h-44 bg-slate-100 rounded-2xl animate-pulse ring-1 ring-slate-200/50"
-                  />
+                    className="rounded-[1.25rem] border border-[#c8dbdd]/80 bg-white/70 p-4 sm:p-5 shadow-sm backdrop-blur-sm animate-pulse flex flex-col gap-4"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-2">
+                        <div className="w-7 h-7 rounded-full bg-slate-200" />
+                        <div>
+                          <div className="h-3 w-20 bg-slate-200 rounded mb-1" />
+                          <div className="h-4 w-28 bg-slate-200 rounded" />
+                        </div>
+                      </div>
+                      <div className="h-5 w-16 bg-slate-200 rounded-full" />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 bg-slate-50/50 rounded-xl p-2.5 ring-1 ring-slate-100">
+                      <div>
+                        <div className="h-3 w-10 bg-slate-200 rounded mb-1" />
+                        <div className="h-4 w-16 bg-slate-200 rounded" />
+                      </div>
+                      <div>
+                        <div className="h-3 w-10 bg-slate-200 rounded mb-1" />
+                        <div className="h-4 w-12 bg-slate-200 rounded" />
+                      </div>
+                    </div>
+                    <div className="h-4 w-32 bg-slate-200 rounded mt-2" />
+                    <div className="h-9 w-full bg-slate-200 rounded-xl mt-auto" />
+                  </div>
                 ))}
               </div>
             ) : filteredAppointments.length === 0 ? (
@@ -514,13 +559,77 @@ export default function AppointmentsClient({ patientId }: Props) {
                   <IoCalendarOutline size={28} />
                 </div>
                 <h3 className="text-sm font-bold text-slate-700 mb-1">
-                  No {activeTab !== "all" ? activeTab : ""} appointments
+                  {appointments.length === 0
+                    ? "No appointments yet"
+                    : `No ${activeTab} appointments`}
                 </h3>
                 <p className="text-xs text-slate-500 max-w-[250px]">
-                  {activeTab === "upcoming"
-                    ? "You don't have any upcoming visits scheduled."
-                    : "We couldn't find any appointments matching this view."}
+                  {appointments.length === 0
+                    ? "Book your first appointment to see it here."
+                    : activeTab === "upcoming"
+                      ? "You don't have any upcoming visits scheduled."
+                      : "We couldn't find any appointments matching this view."}
                 </p>
+                {/* Recent Activity Section */}
+                {!loading && appointments.length > 0 && (
+                  <div className="mt-8">
+                    <h3 className="text-xs font-bold uppercase tracking-widest text-slate-500 mb-2">
+                      Recent Activity
+                    </h3>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {appointments
+                        .filter((a) =>
+                          ["completed", "cancelled", "no_show"].includes(
+                            a.status,
+                          ),
+                        )
+                        .sort(
+                          (a, b) =>
+                            new Date(
+                              `${b.appointment_date}T${b.appointment_time}`,
+                            ).getTime() -
+                            new Date(
+                              `${a.appointment_date}T${a.appointment_time}`,
+                            ).getTime(),
+                        )
+                        .slice(0, 2)
+                        .map((a) => (
+                          <div
+                            key={a.appointment_id}
+                            className="rounded-xl border border-slate-100 bg-white p-4 flex flex-col gap-1 shadow-sm"
+                          >
+                            <div className="flex items-center gap-2 mb-1">
+                              <IoCalendarOutline className="text-slate-400" />
+                              <span className="text-xs font-bold text-slate-700">
+                                {a.appointment_date} {a.appointment_time}
+                              </span>
+                              <span className="ml-auto text-[11px] font-bold uppercase px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">
+                                {a.statusLabel}
+                              </span>
+                            </div>
+                            <div className="text-xs text-slate-600">
+                              {a.typeLabel} with {a.doctor}
+                            </div>
+                            {a.reason && (
+                              <div className="text-xs text-slate-400 italic">
+                                “{a.reason}”
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Support Link */}
+                <div className="mt-8 text-center">
+                  <a
+                    href="/patient/support"
+                    className="inline-block text-xs font-semibold text-[#045458] underline underline-offset-2 hover:text-[#0a6b70]"
+                  >
+                    Need help? Contact our support team
+                  </a>
+                </div>
 
                 {activeTab === "upcoming" && (
                   <button
@@ -551,12 +660,16 @@ export default function AppointmentsClient({ patientId }: Props) {
                     statusClasses = "bg-rose-100 text-rose-700 ring-rose-200";
                   }
 
-                  const aptDate = new Date(apt.appointment_date);
-                  const isToday =
-                    new Date().toDateString() === aptDate.toDateString();
-                  const isTomorrow =
-                    new Date(new Date().getTime() + 86400000).toDateString() ===
-                    aptDate.toDateString();
+                  // Hydration-safe: only compute isToday/isTomorrow after mount
+                  let isToday = false;
+                  let isTomorrow = false;
+                  if (now) {
+                    const aptDate = new Date(apt.appointment_date);
+                    isToday = now.toDateString() === aptDate.toDateString();
+                    isTomorrow =
+                      new Date(now.getTime() + 86400000).toDateString() ===
+                      aptDate.toDateString();
+                  }
 
                   return (
                     <div
@@ -664,11 +777,6 @@ export default function AppointmentsClient({ patientId }: Props) {
             <IoAddOutline className="text-lg" />
             <span>Book Appointment</span>
           </button>
-          {!medicalHistoryLoading && !hasMedicalHistory && (
-            <p className="mt-3 text-center text-xs font-medium text-rose-500">
-              Complete your profile first to book
-            </p>
-          )}
         </div>
 
         {/* Modal */}
