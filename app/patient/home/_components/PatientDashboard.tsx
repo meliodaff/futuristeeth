@@ -117,33 +117,36 @@ export default function PatientDashboard({ patient }: Props) {
   }, [patient.patient_id]);
 
   // Calculate stats
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  const now = new Date();
+
+  const toAppointmentDateTime = (apt: AppointmentData) => {
+    const time = (apt.appointment_time || "00:00:00").padEnd(8, "0");
+    return new Date(`${apt.appointment_date}T${time}`);
+  };
+
+  const isActiveUpcomingStatus = (status: string) => {
+    const normalizedStatus = status.toLowerCase();
+    return !["cancelled", "completed", "no_show"].includes(normalizedStatus);
+  };
 
   const upcomingCount = appointments.filter((apt) => {
-    const aptDate = new Date(apt.appointment_date);
-    aptDate.setHours(0, 0, 0, 0);
-    return (
-      aptDate >= today &&
-      !["cancelled", "completed", "no_show"].includes(apt.status)
-    );
+    const aptDateTime = toAppointmentDateTime(apt);
+    return aptDateTime >= now && isActiveUpcomingStatus(apt.status);
   }).length;
 
   const completedCount = appointments.filter(
-    (apt) => apt.status === "completed",
+    (apt) => apt.status.toLowerCase() === "completed",
   ).length;
 
   const nextVisit = appointments.find((apt) => {
-    const aptDate = new Date(apt.appointment_date);
-    aptDate.setHours(0, 0, 0, 0);
-    return aptDate >= today && !["cancelled", "no_show"].includes(apt.status);
+    const aptDateTime = toAppointmentDateTime(apt);
+    return aptDateTime >= now && isActiveUpcomingStatus(apt.status);
   });
 
   const upcomingAppointments = appointments
     .filter((apt) => {
-      const aptDate = new Date(apt.appointment_date);
-      aptDate.setHours(0, 0, 0, 0);
-      return aptDate >= today && !["cancelled", "no_show"].includes(apt.status);
+      const aptDateTime = toAppointmentDateTime(apt);
+      return aptDateTime >= now && isActiveUpcomingStatus(apt.status);
     })
     .slice(0, 3);
 
@@ -151,7 +154,13 @@ export default function PatientDashboard({ patient }: Props) {
     const doctor = Array.isArray(appointment.doctors)
       ? appointment.doctors[0]
       : appointment.doctors;
-    return doctor ? `${doctor.first_name} ${doctor.last_name}` : "Dental Team";
+
+    if (!doctor) return "Dental Team";
+
+    const fullName = `${doctor.first_name} ${doctor.last_name}`.trim();
+    if (!fullName) return "Dental Team";
+
+    return /^dr\.?\s+/i.test(fullName) ? fullName : `Dr. ${fullName}`;
   };
 
   const getStatusStyles = (status: string) => {
