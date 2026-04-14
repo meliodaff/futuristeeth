@@ -68,40 +68,47 @@ export default function Sidebar() {
   return (
     <>
       {/* Bottom Navigation Bar - Mobile */}
-      <nav className="fixed bottom-2 left-0 right-0 z-40 md:hidden px-3 sm:px-4 flex justify-center">
+      <nav className="fixed bottom-4 left-0 right-0 z-40 md:hidden px-3 sm:px-4 flex justify-center pb-safe">
         <div className="relative w-full max-w-sm">
           {/* White Navigation Bar */}
-          <div className="bg-white rounded-2xl shadow-2xl px-6 sm:px-7 py-4 sm:py-5 flex justify-center border border-gray-100">
-            <ul className="flex items-center justify-center gap-10 sm:gap-12 w-full">
+          <div className="bg-white/95 backdrop-blur-xl rounded-[2rem] shadow-[0_20px_40px_-15px_rgba(4,84,88,0.25)] px-6 sm:px-7 py-3 flex justify-center border border-[#d6e6e7] mt-6">
+            <ul className="flex items-center justify-between w-full relative">
               {sidebarItems.map((item) => {
                 const isActive =
-                  pathname === item.href || pathname.startsWith(item.href + "/");
+                  pathname === item.href ||
+                  pathname.startsWith(item.href + "/");
 
                 return (
-                  <li key={item.href} className="relative flex justify-center">
-                    {/* Navigation Link - Dark icons on white background */}
+                  <li
+                    key={item.href}
+                    className="relative z-10 flex justify-center w-16"
+                  >
                     <Link
                       href={item.href}
                       className={`
-                        relative flex items-center justify-center transition-all duration-300
-                        h-10 w-10 sm:h-11 sm:w-11
-                        ${isActive ? "text-gray-900" : "text-gray-400 hover:text-gray-600"}
+                        relative flex flex-col items-center justify-center transition-all duration-500 ease-out
+                        ${isActive ? "-translate-y-8" : "hover:-translate-y-1"}
+                        h-12 w-12 sm:h-14 sm:w-14
+                        ${isActive ? "text-[#045458]" : "text-[#7aa1a3] hover:text-[#045458]"}
                       `}
                       title={item.name}
                     >
-                      <span className="text-lg sm:text-xl">
+                      <span className="text-xl sm:text-2xl relative z-10">
                         {item.icon}
+                      </span>
+
+                      {/* Optional label for inactive states, purely visual polish */}
+                      <span
+                        className={`text-[10px] font-bold mt-1 transition-all duration-300 absolute -bottom-4 bg-white/0 ${isActive ? "opacity-100 text-[#045458]" : "opacity-0 translate-y-2 pointer-events-none"}`}
+                      >
+                        {item.name}
                       </span>
                     </Link>
 
-                    {/* Orange Badge - Overlap with bar */}
+                    {/* Floating active badge circle */}
                     {isActive && (
-                      <div className="absolute -top-8 left-1/2 transform -translate-x-1/2 z-30">
-                        <div className="h-16 w-16 sm:h-18 sm:w-18 bg-gradient-to-br from-[#fb923c] to-[#ea580c] rounded-full shadow-2xl flex items-center justify-center">
-                          <span className="text-white text-2xl sm:text-3xl">
-                            {item.icon}
-                          </span>
-                        </div>
+                      <div className="absolute -top-[2.25rem] left-1/2 transform -translate-x-1/2 -z-10 pointer-events-none">
+                        <div className="h-[3.25rem] w-[3.25rem] bg-gradient-to-br from-[#ffcd08] to-[#e6b800] rounded-full shadow-[0_10px_25px_-5px_rgba(255,205,8,0.6)] flex items-center justify-center ring-4 ring-white/50 backdrop-blur-md" />
                       </div>
                     )}
                   </li>
@@ -219,7 +226,6 @@ export default function Sidebar() {
           </a>
         </div>
       </aside>
-
     </>
   );
 }

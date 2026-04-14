@@ -4,11 +4,13 @@ import { useEffect, useState } from "react";
 import {
   IoCalendarOutline,
   IoDocumentTextOutline,
-  IoTimeOutline,
   IoCheckmarkCircleOutline,
   IoChevronForwardOutline,
+  IoPulseOutline,
+  IoSparklesOutline,
+  IoPersonCircleOutline,
 } from "react-icons/io5";
-import { FaFacebook, FaCalendar, FaClock, FaFileInvoice } from "react-icons/fa";
+import { FaCalendar, FaClock, FaFileInvoice } from "react-icons/fa";
 import { supabase } from "@/lib/supabase/client";
 
 export interface Patient {
@@ -30,13 +32,16 @@ interface AppointmentData {
   appointment_time: string;
   status: string;
   type: string;
-  doctors: {
-    first_name: string;
-    last_name: string;
-  } | {
-    first_name: string;
-    last_name: string;
-  }[] | null;
+  doctors:
+    | {
+        first_name: string;
+        last_name: string;
+      }
+    | {
+        first_name: string;
+        last_name: string;
+      }[]
+    | null;
 }
 
 interface Props {
@@ -46,7 +51,9 @@ interface Props {
 export default function PatientDashboard({ patient }: Props) {
   const [appointments, setAppointments] = useState<AppointmentData[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<"appointments" | "records">("appointments");
+  const [activeTab, setActiveTab] = useState<"appointments" | "records">(
+    "appointments",
+  );
 
   const firstName = patient?.first_name || "Patient";
   const lastName = patient?.last_name || "";
@@ -59,10 +66,13 @@ export default function PatientDashboard({ patient }: Props) {
       year: "numeric",
       month: "long",
     });
-  } catch { memberSince = ""; }
+  } catch {
+    memberSince = "";
+  }
 
   const hour = new Date().getHours();
-  const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  const greeting =
+    hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 
   const dateStr = new Date().toLocaleDateString("en-PH", {
     weekday: "long",
@@ -77,7 +87,8 @@ export default function PatientDashboard({ patient }: Props) {
       try {
         const { data } = await supabase
           .from("appointments")
-          .select(`
+          .select(
+            `
             appointment_id,
             appointment_date,
             appointment_time,
@@ -87,7 +98,8 @@ export default function PatientDashboard({ patient }: Props) {
               first_name,
               last_name
             )
-          `)
+          `,
+          )
           .eq("patient_id", patient.patient_id)
           .order("appointment_date", { ascending: true });
 
@@ -111,10 +123,15 @@ export default function PatientDashboard({ patient }: Props) {
   const upcomingCount = appointments.filter((apt) => {
     const aptDate = new Date(apt.appointment_date);
     aptDate.setHours(0, 0, 0, 0);
-    return aptDate >= today && !["cancelled", "completed", "no_show"].includes(apt.status);
+    return (
+      aptDate >= today &&
+      !["cancelled", "completed", "no_show"].includes(apt.status)
+    );
   }).length;
 
-  const completedCount = appointments.filter((apt) => apt.status === "completed").length;
+  const completedCount = appointments.filter(
+    (apt) => apt.status === "completed",
+  ).length;
 
   const nextVisit = appointments.find((apt) => {
     const aptDate = new Date(apt.appointment_date);
@@ -130,187 +147,337 @@ export default function PatientDashboard({ patient }: Props) {
     })
     .slice(0, 3);
 
-  return (
-    <div className="space-y-6 p-3 sm:p-4 md:p-6 max-w-7xl mx-auto">
-      {/* Page Header - Minimal */}
-      <div>
-        <p className="text-xs text-gray-400 font-medium uppercase tracking-widest mb-1">{dateStr}</p>
-        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">{greeting}, {firstName}</h1>
-      </div>
+  const getDoctorName = (appointment: AppointmentData) => {
+    const doctor = Array.isArray(appointment.doctors)
+      ? appointment.doctors[0]
+      : appointment.doctors;
+    return doctor ? `${doctor.first_name} ${doctor.last_name}` : "Dental Team";
+  };
 
-      {/* Next Appointment - Priority Focus */}
-      {nextVisit && (
-        <div className="rounded-2xl bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-200 p-6 shadow-sm hover:shadow-md transition-shadow">
-          <p className="text-xs font-semibold text-emerald-700 uppercase tracking-wide mb-2">Your Next Appointment</p>
-          <div className="flex items-start justify-between gap-4 flex-wrap">
-            <div>
-              <div className="flex items-center gap-2 mb-3">
-                <div className="w-3 h-3 rounded-full bg-emerald-600" />
-                <h2 className="text-lg sm:text-xl font-bold text-gray-900">
-                  {(Array.isArray(nextVisit.doctors) && nextVisit.doctors[0])
-                    ? `${nextVisit.doctors[0].first_name} ${nextVisit.doctors[0].last_name}`
-                    : !Array.isArray(nextVisit.doctors) && nextVisit.doctors
-                    ? `${(nextVisit.doctors as any).first_name} ${(nextVisit.doctors as any).last_name}`
-                    : "Unassigned"}
-                </h2>
+  const getStatusStyles = (status: string) => {
+    if (status === "confirmed")
+      return "bg-[#d6e6e7] text-[#045458] ring-[#8eb6b8]";
+    if (status === "pending")
+      return "bg-[#fff3bf] text-[#8a6a00] ring-[#ffdf6b]";
+    if (status === "completed")
+      return "bg-slate-200 text-slate-700 ring-slate-300";
+    return "bg-rose-100 text-rose-700 ring-rose-200";
+  };
+
+  const formatStatus = (status: string) => {
+    if (status === "no_show") return "No Show";
+    return status.charAt(0).toUpperCase() + status.slice(1);
+  };
+
+  return (
+    <div className="relative min-h-screen overflow-hidden bg-[linear-gradient(160deg,#fffdf3_0%,#f8fbfb_35%,#edf5f5_100%)] px-3 pb-28 pt-4 sm:px-6 sm:pt-6">
+      <div className="pointer-events-none absolute -left-24 -top-24 h-64 w-64 rounded-full bg-[#ffcd08]/25 blur-3xl" />
+      <div className="pointer-events-none absolute -right-20 top-24 h-56 w-56 rounded-full bg-[#045458]/20 blur-3xl" />
+
+      <div className="relative mx-auto w-full max-w-md space-y-4 font-['Sora',_'Nunito_Sans',_sans-serif]">
+        <section className="rounded-[2rem] border border-white/70 bg-white/70 p-3 shadow-[0_18px_45px_-30px_rgba(4,84,88,0.45)] backdrop-blur-xl">
+          <div className="rounded-[1.5rem] bg-gradient-to-br from-[#045458] via-[#0a6b70] to-[#0b7f85] p-4 text-white">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/80">
+                  {dateStr}
+                </p>
+                <h1 className="mt-2 text-2xl font-black leading-tight">
+                  {greeting}, {firstName}
+                </h1>
+                <p className="mt-1 text-sm text-white/85">
+                  Your dental care dashboard is ready.
+                </p>
               </div>
-              <p className="text-sm text-gray-700 mb-1">
-                📅 {new Date(nextVisit.appointment_date).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" })}
-              </p>
-              <p className="text-sm text-gray-700">🕐 {nextVisit.appointment_time}</p>
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/20 text-lg font-bold ring-1 ring-white/50 backdrop-blur-sm">
+                {initial}
+              </div>
             </div>
-            <a href="/patient/appointment" className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg transition-colors shrink-0">
-              Manage
+
+            <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
+              <div className="rounded-xl bg-white/18 px-3 py-2.5 ring-1 ring-white/25">
+                <p className="text-[10px] uppercase tracking-wide text-white/70">
+                  Member Since
+                </p>
+                <p className="mt-1 font-semibold text-white">
+                  {memberSince || "Recently"}
+                </p>
+              </div>
+              <div className="rounded-xl bg-white/18 px-3 py-2.5 ring-1 ring-white/25">
+                <p className="text-[10px] uppercase tracking-wide text-white/70">
+                  Profile
+                </p>
+                <p className="mt-1 truncate font-semibold text-white">
+                  {fullName}
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="rounded-3xl border border-[#b6d0d2]/70 bg-white/85 p-3 shadow-[0_18px_40px_-35px_rgba(4,84,88,0.5)] backdrop-blur">
+          <div className="mb-2 flex items-center justify-between px-1">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
+              Quick Access
+            </p>
+            <IoSparklesOutline className="text-[#0a6b70]" />
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            <a
+              href="/patient/appointment"
+              className="group rounded-2xl bg-[#edf6f6] px-2 py-3 text-center ring-1 ring-[#c8dbdd] transition-all duration-300 hover:-translate-y-0.5"
+            >
+              <div className="mx-auto flex h-9 w-9 items-center justify-center rounded-xl bg-[#d6e6e7] text-[#045458]">
+                <FaCalendar size={15} />
+              </div>
+              <p className="mt-2 text-xs font-semibold text-slate-800">Book</p>
+            </a>
+            <a
+              href="/patient/records"
+              className="group rounded-2xl bg-[#fff8dd] px-2 py-3 text-center ring-1 ring-[#ffe9a0] transition-all duration-300 hover:-translate-y-0.5"
+            >
+              <div className="mx-auto flex h-9 w-9 items-center justify-center rounded-xl bg-[#ffefae] text-[#8a6a00]">
+                <IoDocumentTextOutline size={16} />
+              </div>
+              <p className="mt-2 text-xs font-semibold text-slate-800">
+                Records
+              </p>
+            </a>
+            <a
+              href="/patient/profile"
+              className="group rounded-2xl bg-[#edf6f6] px-2 py-3 text-center ring-1 ring-[#c8dbdd] transition-all duration-300 hover:-translate-y-0.5"
+            >
+              <div className="mx-auto flex h-9 w-9 items-center justify-center rounded-xl bg-[#d6e6e7] text-[#045458]">
+                <IoPersonCircleOutline size={17} />
+              </div>
+              <p className="mt-2 text-xs font-semibold text-slate-800">
+                Profile
+              </p>
             </a>
           </div>
-        </div>
-      )}
+        </section>
 
-      {/* Quick Stats - Simplified to 2 key metrics */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-4">
-        <div className="rounded-lg bg-white border border-gray-100 p-4 shadow-sm">
-          <div className="flex items-center gap-2 mb-2">
-            <div className="w-2 h-2 rounded-full bg-blue-600" />
-            <span className="text-xs text-gray-500 uppercase tracking-wide font-medium">Upcoming</span>
+        <section className="grid grid-cols-2 gap-3">
+          <div className="rounded-2xl border border-[#c8dbdd]/80 bg-white/90 p-4 shadow-sm backdrop-blur-sm">
+            <p className="text-[11px] uppercase tracking-wider text-slate-500">
+              Upcoming
+            </p>
+            <p className="mt-2 text-3xl font-black leading-none text-slate-900">
+              {upcomingCount}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">Visits ahead</p>
           </div>
-          <p className="text-3xl font-bold text-gray-900">{upcomingCount}</p>
-        </div>
-        <div className="rounded-lg bg-white border border-gray-100 p-4 shadow-sm">
-          <div className="flex items-center gap-2 mb-2">
-            <div className="w-2 h-2 rounded-full bg-emerald-600" />
-            <span className="text-xs text-gray-500 uppercase tracking-wide font-medium">Completed</span>
+          <div className="rounded-2xl border border-[#ffe9a0]/80 bg-white/90 p-4 shadow-sm backdrop-blur-sm">
+            <p className="text-[11px] uppercase tracking-wider text-slate-500">
+              Completed
+            </p>
+            <p className="mt-2 text-3xl font-black leading-none text-slate-900">
+              {completedCount}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">Finished care</p>
           </div>
-          <p className="text-3xl font-bold text-gray-900">{completedCount}</p>
-        </div>
-      </div>
+        </section>
 
-      {/* Tab Panel */}
-      <div className="rounded-xl bg-white border border-gray-200 shadow-sm overflow-hidden">
-        {/* Tab Navigation */}
-        <div className="flex border-b border-gray-100">
-          <button
-            onClick={() => setActiveTab("appointments")}
-            className={`flex flex-1 items-center justify-center gap-2 px-4 py-3.5 text-sm font-medium transition-all ${
-              activeTab === "appointments"
-                ? "border-b-2 border-gray-900 text-gray-900 bg-gray-50"
-                : "text-gray-400 hover:text-gray-700 hover:bg-gray-50"
-            }`}
-          >
-            <FaClock className="text-base" />
-            <span className="hidden sm:inline">Appointments</span>
-          </button>
-          <button
-            onClick={() => setActiveTab("records")}
-            className={`flex flex-1 items-center justify-center gap-2 px-4 py-3.5 text-sm font-medium transition-all ${
-              activeTab === "records"
-                ? "border-b-2 border-gray-900 text-gray-900 bg-gray-50"
-                : "text-gray-400 hover:text-gray-700 hover:bg-gray-50"
-            }`}
-          >
-            <FaFileInvoice className="text-base" />
-            <span className="hidden sm:inline">Records</span>
-          </button>
-        </div>
+        {nextVisit ? (
+          <section className="overflow-hidden rounded-3xl border border-[#c8dbdd]/90 bg-white/90 p-4 shadow-[0_16px_35px_-30px_rgba(4,84,88,0.45)] backdrop-blur-sm">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#045458]">
+                Next Visit
+              </p>
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#d6e6e7] px-2.5 py-1 text-[11px] font-semibold text-[#045458]">
+                <IoCheckmarkCircleOutline />
+                Scheduled
+              </span>
+            </div>
+            <h2 className="text-lg font-bold text-slate-900">
+              {getDoctorName(nextVisit)}
+            </h2>
+            <div className="mt-3 grid gap-2 text-xs text-slate-700 sm:grid-cols-2">
+              <span className="inline-flex items-center gap-1 rounded-xl bg-slate-100 px-2.5 py-2 font-medium">
+                <IoCalendarOutline />
+                {new Date(nextVisit.appointment_date).toLocaleDateString(
+                  "en-US",
+                  {
+                    weekday: "short",
+                    month: "short",
+                    day: "numeric",
+                    year: "numeric",
+                  },
+                )}
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-xl bg-slate-100 px-2.5 py-2 font-medium">
+                <FaClock size={11} />
+                {nextVisit.appointment_time}
+              </span>
+            </div>
+          </section>
+        ) : (
+          <section className="rounded-3xl border border-dashed border-slate-300 bg-white/85 p-5 text-center shadow-sm backdrop-blur-sm">
+            <IoCalendarOutline size={30} className="mx-auto text-slate-400" />
+            <p className="mt-2 text-sm font-semibold text-slate-800">
+              No upcoming appointment yet
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              Pick a time that works for you in just a few taps.
+            </p>
+            <a
+              href="/patient/appointment"
+              className="mt-4 inline-flex items-center gap-1 rounded-full bg-[#045458] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#0a6b70]"
+            >
+              Book now
+              <IoChevronForwardOutline />
+            </a>
+          </section>
+        )}
 
-        {/* Tab Content */}
-        <div className="p-4">
-          {activeTab === "appointments" && (
-            <div className="space-y-3">
-              {loading ? (
-                <div className="space-y-3">
-                  {[1, 2].map((i) => (
-                    <div key={i} className="h-24 bg-gray-100 rounded-lg animate-pulse" />
-                  ))}
-                </div>
-              ) : upcomingAppointments.length > 0 ? (
-                <div className="space-y-2">
-                  <p className="text-xs text-gray-500 uppercase font-semibold tracking-wide px-1 mb-3">Upcoming Appointments</p>
-                  {upcomingAppointments.map((apt) => {
-                    const doctors = Array.isArray(apt.doctors) ? apt.doctors[0] : apt.doctors;
-                    const doctorName = doctors ? `${doctors.first_name} ${doctors.last_name}` : "Unassigned";
+        <section className="rounded-3xl border border-white/75 bg-white/90 p-2 shadow-[0_20px_50px_-36px_rgba(15,23,42,0.45)] backdrop-blur-sm">
+          <div className="grid grid-cols-2 gap-1 rounded-2xl bg-[#eaf2f2] p-1">
+            <button
+              onClick={() => setActiveTab("appointments")}
+              className={`inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold transition-all ${
+                activeTab === "appointments"
+                  ? "bg-white text-[#045458] shadow-sm"
+                  : "text-slate-500"
+              }`}
+            >
+              <IoPulseOutline className="text-sm" />
+              Schedule
+            </button>
+            <button
+              onClick={() => setActiveTab("records")}
+              className={`inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold transition-all ${
+                activeTab === "records"
+                  ? "bg-white text-[#045458] shadow-sm"
+                  : "text-slate-500"
+              }`}
+            >
+              <FaFileInvoice className="text-sm" />
+              Records
+            </button>
+          </div>
+
+          <div className="p-2 pt-3 sm:p-3 sm:pt-4">
+            {activeTab === "appointments" && (
+              <div className="space-y-3">
+                {loading ? (
+                  <div className="space-y-3">
+                    {[1, 2].map((i) => (
+                      <div
+                        key={i}
+                        className="h-24 animate-pulse rounded-2xl bg-slate-100"
+                      />
+                    ))}
+                  </div>
+                ) : upcomingAppointments.length > 0 ? (
+                  upcomingAppointments.map((apt) => {
                     const aptDate = new Date(apt.appointment_date);
 
-                    const statusColor =
-                      apt.status === "confirmed"
-                        ? "bg-green-50 text-green-700"
-                        : apt.status === "pending"
-                        ? "bg-blue-50 text-blue-700"
-                        : apt.status === "completed"
-                        ? "bg-gray-50 text-gray-700"
-                        : "bg-red-50 text-red-700";
-
                     return (
-                      <div key={apt.appointment_id} className="rounded-lg border border-gray-200 p-3 hover:bg-gray-50 transition-colors">
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2 mb-2">
-                              <h3 className="font-semibold text-gray-900 text-sm">{doctorName}</h3>
-                              <span className={`text-xs font-semibold px-2 py-0.5 rounded ${statusColor}`}>
-                                {apt.status === "pending" ? "Pending" : apt.status.charAt(0).toUpperCase() + apt.status.slice(1)}
-                              </span>
-                            </div>
-                            <p className="text-xs text-gray-600">{aptDate.toLocaleDateString("en-US", { month: "short", day: "numeric" })} · {apt.appointment_time}</p>
+                      <a
+                        key={apt.appointment_id}
+                        href="/patient/appointment"
+                        className="block rounded-2xl border border-slate-200/90 bg-white p-3 transition-all hover:bg-slate-50"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-slate-900">
+                              {getDoctorName(apt)}
+                            </p>
+                            <p className="mt-1 text-xs text-slate-500">
+                              {aptDate.toLocaleDateString("en-US", {
+                                month: "short",
+                                day: "numeric",
+                                weekday: "short",
+                              })}
+                              {" · "}
+                              {apt.appointment_time}
+                            </p>
                           </div>
-                          <a href="/patient/appointment" className="text-emerald-600 hover:text-emerald-700 text-xs font-medium whitespace-nowrap">
-                            Edit →
-                          </a>
+                          <span
+                            className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${getStatusStyles(apt.status)}`}
+                          >
+                            {formatStatus(apt.status)}
+                          </span>
                         </div>
-                      </div>
+                      </a>
                     );
-                  })}
-                </div>
-              ) : (
-                <div className="rounded-lg bg-gray-50 border border-gray-100 p-6 text-center text-gray-400 text-sm">
-                  <IoCalendarOutline size={28} className="mx-auto mb-2 text-gray-300" />
-                  <p className="text-gray-600">No upcoming appointments</p>
-                  <a href="/patient/appointment" className="text-emerald-600 hover:text-emerald-700 font-medium text-xs mt-2 inline-block">
-                    Book an appointment →
-                  </a>
-                </div>
-              )}
-            </div>
-          )}
+                  })
+                ) : (
+                  <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-5 text-center">
+                    <IoCalendarOutline
+                      size={28}
+                      className="mx-auto text-slate-400"
+                    />
+                    <p className="mt-2 text-sm font-semibold text-slate-700">
+                      No upcoming appointments
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Tap below to book your next visit.
+                    </p>
+                    <a
+                      href="/patient/appointment"
+                      className="mt-4 inline-flex items-center gap-1 rounded-full bg-[#045458] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#0a6b70]"
+                    >
+                      Book appointment
+                      <IoChevronForwardOutline />
+                    </a>
+                  </div>
+                )}
+              </div>
+            )}
 
-          {activeTab === "records" && (
-            <div className="space-y-3">
-              {loading ? (
-                <div className="space-y-2">
-                  {[1, 2].map((i) => (
-                    <div key={i} className="h-16 bg-gray-100 rounded-lg animate-pulse" />
-                  ))}
-                </div>
-              ) : completedCount > 0 ? (
-                <div className="space-y-2">
-                  <p className="text-xs text-gray-500 uppercase font-semibold tracking-wide px-1 mb-3">Dental Records</p>
-                  <div className="rounded-lg border border-gray-200 p-3 bg-gradient-to-r from-violet-50 to-purple-50">
-                    <div className="flex items-center justify-between">
+            {activeTab === "records" && (
+              <div className="space-y-3">
+                {loading ? (
+                  <div className="space-y-3">
+                    {[1, 2].map((i) => (
+                      <div
+                        key={i}
+                        className="h-20 animate-pulse rounded-2xl bg-slate-100"
+                      />
+                    ))}
+                  </div>
+                ) : completedCount > 0 ? (
+                  <a
+                    href="/patient/records"
+                    className="block rounded-2xl border border-[#ffe29a] bg-gradient-to-r from-[#fff8df] to-[#fff1c2] p-4 transition-all hover:shadow-sm"
+                  >
+                    <div className="flex items-center justify-between gap-3">
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 bg-violet-100 rounded-lg flex items-center justify-center shrink-0">
-                          <IoDocumentTextOutline size={20} className="text-violet-600" />
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#ffefae] text-[#8a6a00]">
+                          <IoDocumentTextOutline size={20} />
                         </div>
                         <div>
-                          <h3 className="font-semibold text-gray-900 text-sm">
-                            {completedCount} {completedCount === 1 ? "Record" : "Records"}
-                          </h3>
-                          <p className="text-xs text-gray-500">From completed visits</p>
+                          <p className="text-sm font-semibold text-slate-900">
+                            {completedCount}{" "}
+                            {completedCount === 1 ? "record" : "records"}
+                          </p>
+                          <p className="text-xs text-slate-500">
+                            From your completed visits
+                          </p>
                         </div>
                       </div>
-                      <a href="/patient/records" className="text-violet-600 hover:text-violet-700 text-xs font-semibold whitespace-nowrap">
-                        View →
-                      </a>
+                      <IoChevronForwardOutline className="text-[#8a6a00]" />
                     </div>
+                  </a>
+                ) : (
+                  <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-5 text-center">
+                    <IoDocumentTextOutline
+                      size={28}
+                      className="mx-auto text-slate-400"
+                    />
+                    <p className="mt-2 text-sm font-semibold text-slate-700">
+                      No records yet
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Records will appear after your first treatment.
+                    </p>
                   </div>
-                </div>
-              ) : (
-                <div className="rounded-lg bg-gray-50 border border-gray-100 p-6 text-center text-gray-400 text-sm">
-                  <IoDocumentTextOutline size={28} className="mx-auto mb-2 text-gray-300" />
-                  <p className="text-gray-600">No records yet</p>
-                  <p className="text-xs text-gray-500 mt-1">Records will appear after your first visit</p>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
+                )}
+              </div>
+            )}
+          </div>
+        </section>
       </div>
     </div>
   );
