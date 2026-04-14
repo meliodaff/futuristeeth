@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   IoCalendarOutline,
   IoDocumentTextOutline,
@@ -12,6 +13,136 @@ import {
 } from "react-icons/io5";
 import { FaCalendar, FaClock, FaFileInvoice } from "react-icons/fa";
 import { supabase } from "@/lib/supabase/client";
+import PatientHomeSkeleton from "./PatientHomeSkeleton";
+
+const PATIENT_HOME_CACHE_TTL_MS = 60_000;
+const PATIENT_HOME_CACHE_INVALIDATED_KEY = "patient-home-cache-invalidated";
+const PATIENT_HOME_OPTIMISTIC_UPDATE_EVENT = "patient-home-optimistic-update";
+
+let patientHomeAppointmentsCache: Record<
+  string,
+  {
+    data: AppointmentData[];
+    fetchedAt: number;
+  }
+> = {};
+
+let patientHomeAppointmentsInFlight: Record<
+  string,
+  Promise<AppointmentData[]>
+> = {};
+
+type PatientHomeOptimisticUpdatePayload = {
+  patientId: string;
+  appointmentId: string;
+  newStatus: string;
+};
+
+function mergePatientHomeAppointmentsCache(
+  patientId: string,
+  appointments: AppointmentData[],
+) {
+  patientHomeAppointmentsCache[patientId] = {
+    data: appointments,
+    fetchedAt: Date.now(),
+  };
+}
+
+function isPatientHomeCacheInvalidatedAfter(fetchedAt: number) {
+  if (typeof window === "undefined") {
+    return false;
+  }
+
+  const raw = localStorage.getItem(PATIENT_HOME_CACHE_INVALIDATED_KEY);
+  const ts = raw ? Number(raw) : 0;
+  return Number.isFinite(ts) && ts > fetchedAt;
+}
+
+function patchPatientHomeAppointmentsStatus(
+  appointments: AppointmentData[],
+  appointmentId: string,
+  newStatus: string,
+) {
+  const normalizedStatus = newStatus.trim().toLowerCase();
+  return appointments.map((appointment) =>
+    appointment.appointment_id === appointmentId
+      ? { ...appointment, status: normalizedStatus }
+      : appointment,
+  );
+}
+
+export function invalidatePatientHomeCache(patientId?: string) {
+  if (patientId) {
+    delete patientHomeAppointmentsCache[patientId];
+    delete patientHomeAppointmentsInFlight[patientId];
+  } else {
+    patientHomeAppointmentsCache = {};
+    patientHomeAppointmentsInFlight = {};
+  }
+
+  if (typeof window !== "undefined") {
+    localStorage.setItem(
+      PATIENT_HOME_CACHE_INVALIDATED_KEY,
+      Date.now().toString(),
+    );
+  }
+}
+
+export function optimisticallyUpdatePatientHomeAppointmentStatus(
+  patientId: string,
+  appointmentId: string,
+  newStatus: string,
+) {
+  const existing = patientHomeAppointmentsCache[patientId];
+  if (existing) {
+    const nextAppointments = patchPatientHomeAppointmentsStatus(
+      existing.data,
+      appointmentId,
+      newStatus,
+    );
+
+    mergePatientHomeAppointmentsCache(patientId, nextAppointments);
+  }
+
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(
+      new CustomEvent<PatientHomeOptimisticUpdatePayload>(
+        PATIENT_HOME_OPTIMISTIC_UPDATE_EVENT,
+        {
+          detail: {
+            patientId,
+            appointmentId,
+            newStatus,
+          },
+        },
+      ),
+    );
+  }
+}
+
+async function fetchPatientHomeAppointments(
+  patientId: string,
+): Promise<AppointmentData[]> {
+  const { data } = await supabase
+    .from("appointments")
+    .select(
+      `
+      appointment_id,
+      appointment_date,
+      appointment_time,
+      status,
+      type,
+      doctors (
+        first_name,
+        last_name
+      )
+    `,
+    )
+    .eq("patient_id", patientId)
+    .order("appointment_date", { ascending: true });
+
+  return (data as AppointmentData[]) || [];
+}
 
 export interface Patient {
   patient_id: string;
@@ -51,9 +182,11 @@ interface Props {
 export default function PatientDashboard({ patient }: Props) {
   const [appointments, setAppointments] = useState<AppointmentData[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"appointments" | "records">(
     "appointments",
   );
+  const hasLoadedAppointmentsRef = useRef(false);
 
   const firstName = patient?.first_name || "Patient";
   const lastName = patient?.last_name || "";
@@ -81,40 +214,130 @@ export default function PatientDashboard({ patient }: Props) {
     day: "numeric",
   });
 
-  // Fetch appointments
-  useEffect(() => {
-    const fetchAppointments = async () => {
-      try {
-        const { data } = await supabase
-          .from("appointments")
-          .select(
-            `
-            appointment_id,
-            appointment_date,
-            appointment_time,
-            status,
-            type,
-            doctors (
-              first_name,
-              last_name
-            )
-          `,
-          )
-          .eq("patient_id", patient.patient_id)
-          .order("appointment_date", { ascending: true });
+  const applyAppointments = useCallback(
+    (nextAppointments: AppointmentData[]) => {
+      hasLoadedAppointmentsRef.current = true;
+      setAppointments(nextAppointments);
+    },
+    [],
+  );
 
-        setAppointments((data as AppointmentData[]) || []);
+  const loadAppointments = useCallback(
+    async ({ forceRefresh = false }: { forceRefresh?: boolean } = {}) => {
+      const patientId = patient.patient_id;
+      if (!patientId) {
+        setLoading(false);
+        return;
+      }
+
+      const nowTs = Date.now();
+      const cacheEntry = patientHomeAppointmentsCache[patientId];
+      const hasFreshCache =
+        !forceRefresh &&
+        cacheEntry &&
+        nowTs - cacheEntry.fetchedAt < PATIENT_HOME_CACHE_TTL_MS &&
+        !isPatientHomeCacheInvalidatedAfter(cacheEntry.fetchedAt);
+
+      if (hasFreshCache && cacheEntry) {
+        applyAppointments(cacheEntry.data);
+        setLoadError(null);
+        setLoading(false);
+        return;
+      }
+
+      const shouldShowLoading = !hasLoadedAppointmentsRef.current;
+      if (shouldShowLoading) {
+        setLoading(true);
+      }
+
+      setLoadError(null);
+
+      try {
+        if (!patientHomeAppointmentsInFlight[patientId]) {
+          patientHomeAppointmentsInFlight[patientId] =
+            fetchPatientHomeAppointments(patientId);
+        }
+
+        const freshAppointments =
+          await patientHomeAppointmentsInFlight[patientId];
+        mergePatientHomeAppointmentsCache(patientId, freshAppointments);
+        applyAppointments(freshAppointments);
       } catch (err) {
         console.error("Error fetching appointments:", err);
+        setLoadError("Failed to refresh appointment data.");
       } finally {
-        setLoading(false);
+        delete patientHomeAppointmentsInFlight[patientId];
+        if (shouldShowLoading) {
+          setLoading(false);
+        }
       }
+    },
+    [applyAppointments, patient.patient_id],
+  );
+
+  useEffect(() => {
+    if (!patient.patient_id) {
+      setLoading(false);
+      return;
+    }
+
+    const existing = patientHomeAppointmentsCache[patient.patient_id];
+    if (existing) {
+      applyAppointments(existing.data);
+      setLoading(false);
+    }
+
+    void loadAppointments();
+  }, [applyAppointments, loadAppointments, patient.patient_id]);
+
+  useEffect(() => {
+    const handleStorageChange = (event: StorageEvent) => {
+      if (event.key !== PATIENT_HOME_CACHE_INVALIDATED_KEY) {
+        return;
+      }
+
+      if (patient.patient_id) {
+        delete patientHomeAppointmentsCache[patient.patient_id];
+      }
+      void loadAppointments({ forceRefresh: true });
     };
 
-    if (patient.patient_id) {
-      fetchAppointments();
-    }
-  }, [patient.patient_id]);
+    const handleOptimisticUpdate = (event: Event) => {
+      const customEvent =
+        event as CustomEvent<PatientHomeOptimisticUpdatePayload>;
+      if (
+        !customEvent.detail ||
+        customEvent.detail.patientId !== patient.patient_id
+      ) {
+        return;
+      }
+
+      setAppointments((previous) => {
+        const nextAppointments = patchPatientHomeAppointmentsStatus(
+          previous,
+          customEvent.detail.appointmentId,
+          customEvent.detail.newStatus,
+        );
+
+        mergePatientHomeAppointmentsCache(patient.patient_id, nextAppointments);
+        return nextAppointments;
+      });
+    };
+
+    window.addEventListener("storage", handleStorageChange);
+    window.addEventListener(
+      PATIENT_HOME_OPTIMISTIC_UPDATE_EVENT,
+      handleOptimisticUpdate,
+    );
+
+    return () => {
+      window.removeEventListener("storage", handleStorageChange);
+      window.removeEventListener(
+        PATIENT_HOME_OPTIMISTIC_UPDATE_EVENT,
+        handleOptimisticUpdate,
+      );
+    };
+  }, [loadAppointments, patient.patient_id]);
 
   // Calculate stats
   const now = new Date();
@@ -178,6 +401,10 @@ export default function PatientDashboard({ patient }: Props) {
     return status.charAt(0).toUpperCase() + status.slice(1);
   };
 
+  if (loading && !hasLoadedAppointmentsRef.current) {
+    return <PatientHomeSkeleton />;
+  }
+
   return (
     <div className="relative min-h-screen overflow-hidden bg-[linear-gradient(160deg,#fffdf3_0%,#f8fbfb_35%,#edf5f5_100%)] px-3 pb-28 pt-4 sm:px-6 sm:pt-6">
       <div className="pointer-events-none absolute -left-24 -top-24 h-64 w-64 rounded-full bg-[#ffcd08]/25 blur-3xl" />
@@ -232,7 +459,7 @@ export default function PatientDashboard({ patient }: Props) {
             <IoSparklesOutline className="text-[#0a6b70]" />
           </div>
           <div className="grid grid-cols-3 gap-2">
-            <a
+            <Link
               href="/patient/appointment"
               className="group rounded-2xl bg-[#edf6f6] px-2 py-3 text-center ring-1 ring-[#c8dbdd] transition-all duration-300 hover:-translate-y-0.5"
             >
@@ -240,8 +467,8 @@ export default function PatientDashboard({ patient }: Props) {
                 <FaCalendar size={15} />
               </div>
               <p className="mt-2 text-xs font-semibold text-slate-800">Book</p>
-            </a>
-            <a
+            </Link>
+            <Link
               href="/patient/records"
               className="group rounded-2xl bg-[#fff8dd] px-2 py-3 text-center ring-1 ring-[#ffe9a0] transition-all duration-300 hover:-translate-y-0.5"
             >
@@ -251,8 +478,8 @@ export default function PatientDashboard({ patient }: Props) {
               <p className="mt-2 text-xs font-semibold text-slate-800">
                 Records
               </p>
-            </a>
-            <a
+            </Link>
+            <Link
               href="/patient/profile"
               className="group rounded-2xl bg-[#edf6f6] px-2 py-3 text-center ring-1 ring-[#c8dbdd] transition-all duration-300 hover:-translate-y-0.5"
             >
@@ -262,9 +489,15 @@ export default function PatientDashboard({ patient }: Props) {
               <p className="mt-2 text-xs font-semibold text-slate-800">
                 Profile
               </p>
-            </a>
+            </Link>
           </div>
         </section>
+
+        {loadError && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            {loadError}
+          </div>
+        )}
 
         <section className="grid grid-cols-2 gap-3">
           <div className="rounded-2xl border border-[#c8dbdd]/80 bg-white/90 p-4 shadow-sm backdrop-blur-sm">
@@ -329,13 +562,13 @@ export default function PatientDashboard({ patient }: Props) {
             <p className="mt-1 text-xs text-slate-500">
               Pick a time that works for you in just a few taps.
             </p>
-            <a
+            <Link
               href="/patient/appointment"
               className="mt-4 inline-flex items-center gap-1 rounded-full bg-[#045458] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#0a6b70]"
             >
               Book now
               <IoChevronForwardOutline />
-            </a>
+            </Link>
           </section>
         )}
 
@@ -382,7 +615,7 @@ export default function PatientDashboard({ patient }: Props) {
                     const aptDate = new Date(apt.appointment_date);
 
                     return (
-                      <a
+                      <Link
                         key={apt.appointment_id}
                         href="/patient/appointment"
                         className="block rounded-2xl border border-slate-200/90 bg-white p-3 transition-all hover:bg-slate-50"
@@ -408,7 +641,7 @@ export default function PatientDashboard({ patient }: Props) {
                             {formatStatus(apt.status)}
                           </span>
                         </div>
-                      </a>
+                      </Link>
                     );
                   })
                 ) : (
@@ -423,13 +656,13 @@ export default function PatientDashboard({ patient }: Props) {
                     <p className="mt-1 text-xs text-slate-500">
                       Tap below to book your next visit.
                     </p>
-                    <a
+                    <Link
                       href="/patient/appointment"
                       className="mt-4 inline-flex items-center gap-1 rounded-full bg-[#045458] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#0a6b70]"
                     >
                       Book appointment
                       <IoChevronForwardOutline />
-                    </a>
+                    </Link>
                   </div>
                 )}
               </div>
@@ -447,7 +680,7 @@ export default function PatientDashboard({ patient }: Props) {
                     ))}
                   </div>
                 ) : completedCount > 0 ? (
-                  <a
+                  <Link
                     href="/patient/records"
                     className="block rounded-2xl border border-[#ffe29a] bg-gradient-to-r from-[#fff8df] to-[#fff1c2] p-4 transition-all hover:shadow-sm"
                   >
@@ -468,7 +701,7 @@ export default function PatientDashboard({ patient }: Props) {
                       </div>
                       <IoChevronForwardOutline className="text-[#8a6a00]" />
                     </div>
-                  </a>
+                  </Link>
                 ) : (
                   <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-5 text-center">
                     <IoDocumentTextOutline

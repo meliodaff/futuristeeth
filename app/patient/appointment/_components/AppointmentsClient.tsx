@@ -9,6 +9,10 @@ import {
   checkPatientMedicalHistory,
 } from "@/app/actions/appointments";
 import {
+  invalidatePatientHomeCache,
+  optimisticallyUpdatePatientHomeAppointmentStatus,
+} from "@/app/patient/home/_components/PatientDashboard";
+import {
   PatientAppointmentView,
   BookAppointmentForm,
   toViewAppointment,
@@ -154,6 +158,7 @@ export default function AppointmentsClient({ patientId }: Props) {
         setSaveError(result.error);
         toast.error(result.error);
       } else {
+        invalidatePatientHomeCache(patientId);
         setSaveSuccess(true);
         toast.success("Appointment request submitted!");
         await loadAppointments();
@@ -185,6 +190,12 @@ export default function AppointmentsClient({ patientId }: Props) {
       if (result.error) {
         toast.error(result.error);
       } else {
+        optimisticallyUpdatePatientHomeAppointmentStatus(
+          patientId,
+          appointmentId,
+          "cancelled",
+        );
+        invalidatePatientHomeCache(patientId);
         toast.success("Appointment cancelled successfully");
         await loadAppointments();
       }

@@ -40,6 +40,10 @@ export default function Sidebar() {
   const router = useRouter();
   const { isMinimized, setIsMinimized } = useSidebar();
 
+  const prefetchRoute = (href: string) => {
+    router.prefetch(href);
+  };
+
   const activeIndex = sidebarItems.findIndex(
     (item) => pathname === item.href || pathname.startsWith(item.href + "/"),
   );
@@ -117,6 +121,11 @@ export default function Sidebar() {
                 >
                   <Link
                     href={item.href}
+                    prefetch
+                    scroll={false}
+                    onMouseEnter={() => prefetchRoute(item.href)}
+                    onTouchStart={() => prefetchRoute(item.href)}
+                    onFocus={() => prefetchRoute(item.href)}
                     className="flex flex-col items-center justify-center w-full h-full outline-none group"
                     title={item.name}
                   >
@@ -196,6 +205,11 @@ export default function Sidebar() {
                 <li key={item.href}>
                   <Link
                     href={item.href}
+                    prefetch
+                    scroll={false}
+                    onMouseEnter={() => prefetchRoute(item.href)}
+                    onTouchStart={() => prefetchRoute(item.href)}
+                    onFocus={() => prefetchRoute(item.href)}
                     className={`
                       group flex items-center gap-3 sm:gap-4 px-2 sm:px-4 py-2 sm:py-3 rounded-xl transition-all duration-200 min-h-9 sm:min-h-10 ${
                         isMinimized ? "justify-center px-2" : ""
