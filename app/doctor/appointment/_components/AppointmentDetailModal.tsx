@@ -9,6 +9,7 @@ import {
   getStatusStyle,
 } from "../types";
 import { supabase } from "@/lib/supabase/client";
+import toast from "react-hot-toast";
 import RescheduleAppointmentModal from "./RescheduleAppointmentModal";
 import TreatmentRecordModal from "./TreatmentRecordModal";
 
@@ -33,6 +34,10 @@ const BLANK_PRESCRIPTION_FORM: PrescriptionFormState = {
   notes: "",
   status: "active",
 };
+
+const PRESCRIPTION_PLACEHOLDER_MODE = false;
+const PRESCRIPTION_PLACEHOLDER_TOAST =
+  "Prescription creation from treatment flow is currently unavailable.";
 
 type Props = {
   appointment: AppointmentView;
@@ -317,6 +322,13 @@ export default function AppointmentDetailModal({
   };
 
   const savePrescription = async () => {
+    if (PRESCRIPTION_PLACEHOLDER_MODE) {
+      toast(PRESCRIPTION_PLACEHOLDER_TOAST);
+      setShowPrescriptionModal(false);
+      setShowPostTreatmentPOSModal(true);
+      return;
+    }
+
     const medicationName = prescriptionForm.medicationName.trim();
     const dosage = prescriptionForm.dosage.trim();
     const frequency = prescriptionForm.frequency.trim();
@@ -657,11 +669,15 @@ export default function AppointmentDetailModal({
               Add Prescription
             </h4>
             <p className="mt-1 text-sm text-gray-600">
-              Add a prescription for this treated appointment before proceeding
-              to product checkout.
+              {PRESCRIPTION_PLACEHOLDER_MODE
+                ? "Prescription creation is currently a placeholder in this flow."
+                : "Add a prescription for this treated appointment before proceeding to product checkout."}
             </p>
 
-            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <fieldset
+              disabled={PRESCRIPTION_PLACEHOLDER_MODE}
+              className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 [color-scheme:light]"
+            >
               <input
                 type="text"
                 value={prescriptionForm.medicationName}
@@ -671,12 +687,12 @@ export default function AppointmentDetailModal({
                     event.target.value,
                   )
                 }
-                placeholder="Medication name"
+                placeholder="Medication name (e.g. Amoxicillin)"
                 className={`rounded-md border px-3 py-2 text-sm focus:outline-none ${
                   prescriptionFieldErrors.medicationName
                     ? "border-red-400 focus:border-red-500"
                     : "border-slate-300 focus:border-slate-500"
-                }`}
+                } bg-white text-slate-800 placeholder:text-slate-500 disabled:opacity-100 disabled:text-slate-600 disabled:placeholder:text-slate-400 [color-scheme:light]`}
               />
               <input
                 type="text"
@@ -689,7 +705,7 @@ export default function AppointmentDetailModal({
                   prescriptionFieldErrors.dosage
                     ? "border-red-400 focus:border-red-500"
                     : "border-slate-300 focus:border-slate-500"
-                }`}
+                } bg-white text-slate-800 placeholder:text-slate-500 disabled:opacity-100 disabled:text-slate-600 disabled:placeholder:text-slate-400 [color-scheme:light]`}
               />
               <input
                 type="text"
@@ -697,12 +713,12 @@ export default function AppointmentDetailModal({
                 onChange={(event) =>
                   handlePrescriptionFieldChange("frequency", event.target.value)
                 }
-                placeholder="Frequency"
+                placeholder="Frequency (e.g. 3x a day)"
                 className={`rounded-md border px-3 py-2 text-sm focus:outline-none ${
                   prescriptionFieldErrors.frequency
                     ? "border-red-400 focus:border-red-500"
                     : "border-slate-300 focus:border-slate-500"
-                }`}
+                } bg-white text-slate-800 placeholder:text-slate-500 disabled:opacity-100 disabled:text-slate-600 disabled:placeholder:text-slate-400 [color-scheme:light]`}
               />
               <input
                 type="text"
@@ -710,12 +726,12 @@ export default function AppointmentDetailModal({
                 onChange={(event) =>
                   handlePrescriptionFieldChange("duration", event.target.value)
                 }
-                placeholder="Duration"
+                placeholder="Duration (e.g. 7 days)"
                 className={`rounded-md border px-3 py-2 text-sm focus:outline-none ${
                   prescriptionFieldErrors.duration
                     ? "border-red-400 focus:border-red-500"
                     : "border-slate-300 focus:border-slate-500"
-                }`}
+                } bg-white text-slate-800 placeholder:text-slate-500 disabled:opacity-100 disabled:text-slate-600 disabled:placeholder:text-slate-400 [color-scheme:light]`}
               />
               <input
                 type="number"
@@ -725,12 +741,12 @@ export default function AppointmentDetailModal({
                 onChange={(event) =>
                   handlePrescriptionFieldChange("quantity", event.target.value)
                 }
-                placeholder="Quantity"
+                placeholder="Quantity (e.g. 21)"
                 className={`rounded-md border px-3 py-2 text-sm focus:outline-none ${
                   prescriptionFieldErrors.quantity
                     ? "border-red-400 focus:border-red-500"
                     : "border-slate-300 focus:border-slate-500"
-                }`}
+                } bg-white text-slate-800 placeholder:text-slate-500 disabled:opacity-100 disabled:text-slate-600 disabled:placeholder:text-slate-400 [color-scheme:light]`}
               />
               <select
                 value={prescriptionForm.status}
@@ -741,7 +757,7 @@ export default function AppointmentDetailModal({
                       .value as PrescriptionFormState["status"],
                   }))
                 }
-                className="rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none"
+                className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-500 focus:border-slate-500 focus:outline-none disabled:opacity-100 disabled:text-slate-600 [color-scheme:light]"
               >
                 <option value="active">Active</option>
                 <option value="completed">Completed</option>
@@ -756,12 +772,12 @@ export default function AppointmentDetailModal({
                     event.target.value,
                   )
                 }
-                placeholder="Instructions"
+                placeholder="Instructions (e.g. Take after meals)"
                 className={`sm:col-span-2 rounded-md border px-3 py-2 text-sm focus:outline-none ${
                   prescriptionFieldErrors.instructions
                     ? "border-red-400 focus:border-red-500"
                     : "border-slate-300 focus:border-slate-500"
-                }`}
+                } bg-white text-slate-800 placeholder:text-slate-500 disabled:opacity-100 disabled:text-slate-600 disabled:placeholder:text-slate-400 [color-scheme:light]`}
               />
               <textarea
                 rows={2}
@@ -772,10 +788,10 @@ export default function AppointmentDetailModal({
                     notes: event.target.value,
                   }))
                 }
-                placeholder="Notes (optional)"
-                className="sm:col-span-2 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none"
+                placeholder="Notes (optional, e.g. Avoid alcohol)"
+                className="sm:col-span-2 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-500 focus:border-slate-500 focus:outline-none disabled:opacity-100 disabled:text-slate-600 disabled:placeholder:text-slate-400 [color-scheme:light]"
               />
-            </div>
+            </fieldset>
 
             {prescriptionError && (
               <div className="mt-3 rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-xs text-red-700">
@@ -798,7 +814,11 @@ export default function AppointmentDetailModal({
                 disabled={isSavingPrescription}
                 className="flex-1 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:opacity-60"
               >
-                {isSavingPrescription ? "Saving..." : "Save and Continue"}
+                {isSavingPrescription
+                  ? "Saving..."
+                  : PRESCRIPTION_PLACEHOLDER_MODE
+                    ? "Save and Continue"
+                    : "Save and Continue"}
               </button>
             </div>
           </div>

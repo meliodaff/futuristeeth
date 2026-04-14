@@ -9,6 +9,8 @@ type CheckoutLine = {
   unit_cost: number;
 };
 
+const REUSABLE_BILL_STATUSES = new Set(["unpaid", "partial"]);
+
 const CLINIC_TIME_ZONE = "Asia/Manila";
 
 const toIsoDate = (value: Date) => {
@@ -210,51 +212,85 @@ export async function POST(request: NextRequest) {
       walkinPhone,
     });
 
-    const { data: createdBill, error: billError } = await supabase
-      .from("bills")
-      .insert({
-        patient_id: patientId,
-        appointment_id: appointmentId,
-        customer_type: customerType || null,
-        walkin_name: customerType === "walkin" ? walkinName : null,
-        walkin_phone: customerType === "walkin" ? walkinPhone : null,
-        issued_by: user.id,
-        subtotal: computedSubtotal,
-        discount: discountAmount,
-        tax: persistedTaxAmount,
-        discount_reason:
-          discountPercent > 0 ? `POS discount (${discountPercent}%)` : null,
-        total_amount: totalAmount,
-        amount_paid: 0,
-        payment_status: totalAmount > 0 ? "unpaid" : "paid",
-        due_date: dueDateIso,
-        notes,
-        issued_at: nowIso,
-      })
-      .select("bill_id,display_id")
-      .single();
+    let createdNewBill = false;
+    let resolvedBillId = "";
+    let resolvedBillDisplayId: string | null = null;
 
-    if (billError || !createdBill?.bill_id) {
-      const lowerBillErrorMessage = String(
-        billError?.message || "",
-      ).toLowerCase();
-      const patientConstraintFailure =
-        lowerBillErrorMessage.includes('null value in column "patient_id"') &&
-        lowerBillErrorMessage.includes("violates not-null constraint");
+    if (appointmentId) {
+      const { data: existingAppointmentBills, error: existingBillsError } =
+        await supabase
+          .from("bills")
+          .select("bill_id,display_id,payment_status,issued_at")
+          .eq("appointment_id", appointmentId)
+          .order("issued_at", { ascending: false });
 
-      return NextResponse.json(
-        {
-          success: false,
-          error: patientConstraintFailure
-            ? "Walk-in billing requires bills.patient_id to be nullable. Run sql/make_bills_patient_id_nullable.sql in Supabase SQL editor."
-            : billError?.message || "Failed to create invoice.",
-        },
-        { status: 400 },
+      if (existingBillsError) {
+        return NextResponse.json(
+          { success: false, error: existingBillsError.message },
+          { status: 400 },
+        );
+      }
+
+      const reusableBill = (existingAppointmentBills || []).find((bill) =>
+        REUSABLE_BILL_STATUSES.has(
+          String(bill.payment_status || "").toLowerCase(),
+        ),
       );
+
+      if (reusableBill?.bill_id) {
+        resolvedBillId = String(reusableBill.bill_id);
+        resolvedBillDisplayId = String(reusableBill.display_id || "") || null;
+      }
     }
 
-    const resolvedBillId = String(createdBill.bill_id);
-    const resolvedBillDisplayId = String(createdBill.display_id || "") || null;
+    if (!resolvedBillId) {
+      const { data: createdBill, error: billError } = await supabase
+        .from("bills")
+        .insert({
+          patient_id: patientId,
+          appointment_id: appointmentId,
+          customer_type: customerType || null,
+          walkin_name: customerType === "walkin" ? walkinName : null,
+          walkin_phone: customerType === "walkin" ? walkinPhone : null,
+          issued_by: user.id,
+          subtotal: computedSubtotal,
+          discount: discountAmount,
+          tax: persistedTaxAmount,
+          discount_reason:
+            discountPercent > 0 ? `POS discount (${discountPercent}%)` : null,
+          total_amount: totalAmount,
+          amount_paid: 0,
+          payment_status: totalAmount > 0 ? "unpaid" : "paid",
+          due_date: dueDateIso,
+          notes,
+          issued_at: nowIso,
+        })
+        .select("bill_id,display_id")
+        .single();
+
+      if (billError || !createdBill?.bill_id) {
+        const lowerBillErrorMessage = String(
+          billError?.message || "",
+        ).toLowerCase();
+        const patientConstraintFailure =
+          lowerBillErrorMessage.includes('null value in column "patient_id"') &&
+          lowerBillErrorMessage.includes("violates not-null constraint");
+
+        return NextResponse.json(
+          {
+            success: false,
+            error: patientConstraintFailure
+              ? "Walk-in billing requires bills.patient_id to be nullable. Run sql/make_bills_patient_id_nullable.sql in Supabase SQL editor."
+              : billError?.message || "Failed to create invoice.",
+          },
+          { status: 400 },
+        );
+      }
+
+      createdNewBill = true;
+      resolvedBillId = String(createdBill.bill_id);
+      resolvedBillDisplayId = String(createdBill.display_id || "") || null;
+    }
 
     const billItemsPayload = lines.map((line) => ({
       bill_id: resolvedBillId,
@@ -361,7 +397,7 @@ export async function POST(request: NextRequest) {
     }
 
     await writeAuditLog(supabase, {
-      action: "invoice_created",
+      action: createdNewBill ? "invoice_created" : "invoice_updated",
       entityType: "invoice",
       entityId: finalBill.bill_id,
       actorUserId: user.id,
@@ -369,8 +405,11 @@ export async function POST(request: NextRequest) {
       patientId: patientId || null,
       appointmentId: appointmentId || null,
       severity: "info",
-      summary: "POS invoice created",
+      summary: createdNewBill
+        ? "POS invoice created"
+        : "POS items added to existing appointment invoice",
       metadata: {
+        mergedIntoExistingInvoice: !createdNewBill,
         customerType,
         lineItemsCount: lines.length,
         subtotal: computedSubtotal,
@@ -394,7 +433,7 @@ export async function POST(request: NextRequest) {
           payment_status: finalBill.payment_status,
         },
       },
-      { status: 201 },
+      { status: createdNewBill ? 201 : 200 },
     );
   } catch (error) {
     return NextResponse.json(
