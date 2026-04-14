@@ -647,6 +647,8 @@ export default function AppointmentsClient({ patientId }: Props) {
                   let statusClasses =
                     "bg-slate-100 text-slate-700 ring-slate-200";
 
+                  const aptDate = new Date(apt.appointment_date);
+
                   if (apt.status === "confirmed") {
                     statusClasses =
                       "bg-[#d6e6e7] text-[#045458] ring-[#8eb6b8]";
@@ -664,7 +666,6 @@ export default function AppointmentsClient({ patientId }: Props) {
                   let isToday = false;
                   let isTomorrow = false;
                   if (now) {
-                    const aptDate = new Date(apt.appointment_date);
                     isToday = now.toDateString() === aptDate.toDateString();
                     isTomorrow =
                       new Date(now.getTime() + 86400000).toDateString() ===
