@@ -40,6 +40,12 @@ export default function Sidebar() {
   const router = useRouter();
   const { isMinimized, setIsMinimized } = useSidebar();
 
+  const activeIndex = sidebarItems.findIndex(
+    (item) => pathname === item.href || pathname.startsWith(item.href + "/"),
+  );
+  const safeIndex = activeIndex >= 0 ? activeIndex : 0;
+  const pageBgColor = "text-white";
+
   useEffect(() => {
     document.body.classList.toggle("patient-sidebar-minimized", isMinimized);
     return () => {
@@ -68,54 +74,75 @@ export default function Sidebar() {
   return (
     <>
       {/* Bottom Navigation Bar - Mobile */}
-      <nav className="fixed bottom-4 left-0 right-0 z-40 md:hidden px-3 sm:px-4 flex justify-center pb-safe">
-        <div className="relative w-full max-w-sm">
-          {/* White Navigation Bar */}
-          <div className="bg-white/95 backdrop-blur-xl rounded-[2rem] shadow-[0_20px_40px_-15px_rgba(4,84,88,0.25)] px-6 sm:px-7 py-3 flex justify-center border border-[#d6e6e7] mt-6">
-            <ul className="flex items-center justify-between w-full relative">
-              {sidebarItems.map((item) => {
-                const isActive =
-                  pathname === item.href ||
-                  pathname.startsWith(item.href + "/");
+      <nav className="fixed bottom-4 left-0 right-0 z-40 md:hidden px-4 flex justify-center pb-safe tracking-wide font-['Nunito_Sans',_sans-serif]">
+        <div className="relative w-full max-w-[400px] h-[72px] bg-[#045458] rounded-[2rem] shadow-[0_15px_30px_-10px_rgba(4,84,88,0.5)] bg-clip-padding mt-6 sm:mt-0">
+          {/* Animated Background Cutout (The Notch) covering the navbar edge seamlessly */}
+          <div className="absolute top-0 left-0 w-full h-[72px] pointer-events-none">
+            <div
+              className="absolute top-0 h-full transition-transform duration-[600ms] cubic-bezier(0.4, 0, 0.2, 1) flex justify-center will-change-transform"
+              style={{
+                width: `${100 / sidebarItems.length}%`,
+                transform: `translateX(${safeIndex * 100}%)`,
+              }}
+            >
+              {/* SVG Curve overlapping the navbar container exactly drawing the curved notch */}
+              <div
+                className={`absolute -top-[24px] w-[130px] h-[70px] ${pageBgColor}`}
+              >
+                <svg
+                  width="130"
+                  height="70"
+                  viewBox="0 0 130 70"
+                  fill="none"
+                  className="w-full h-full overflow-visible"
+                >
+                  <path
+                    d="M-5 23 L0 23 C18 23 22 28 26 36 C32 58 48 70 65 70 C82 70 98 58 104 36 C108 28 112 23 130 23 L135 23 Z"
+                    fill="currentColor"
+                  />
+                </svg>
+              </div>
+            </div>
+          </div>
 
-                return (
-                  <li
-                    key={item.href}
-                    className="relative z-10 flex justify-center w-16"
+          {/* Nav Items Container */}
+          <ul className="flex items-center justify-between w-full h-full relative z-10 px-0 m-0">
+            {sidebarItems.map((item, index) => {
+              const isActive = index === safeIndex;
+
+              return (
+                <li
+                  key={item.href}
+                  className="relative flex-1 flex justify-center h-full"
+                >
+                  <Link
+                    href={item.href}
+                    className="flex flex-col items-center justify-center w-full h-full outline-none group"
+                    title={item.name}
                   >
-                    <Link
-                      href={item.href}
+                    <div
                       className={`
-                        relative flex flex-col items-center justify-center transition-all duration-500 ease-out
-                        ${isActive ? "-translate-y-8" : "hover:-translate-y-1"}
-                        h-12 w-12 sm:h-14 sm:w-14
-                        ${isActive ? "text-[#045458]" : "text-[#7aa1a3] hover:text-[#045458]"}
-                      `}
-                      title={item.name}
+                      flex items-center justify-center transition-all duration-[600ms] z-10 will-change-transform ease-[cubic-bezier(0.4,0,0.2,1)]
+                      ${
+                        isActive
+                          ? "bg-gradient-to-br from-[#ffcd08] to-[#e6b800] text-[#045458] w-[52px] h-[52px] rounded-full shadow-[0_8px_15px_-3px_rgba(255,205,8,0.5)] -translate-y-[32px]"
+                          : "text-[#7aa1a3] group-hover:text-white bg-transparent w-[32px] h-[32px] translate-y-0"
+                      }
+                    `}
                     >
-                      <span className="text-xl sm:text-2xl relative z-10">
+                      <span
+                        className={`${isActive ? "text-[22px]" : "text-[20px]"} transition-all duration-[600ms] ease-out`}
+                      >
                         {item.icon}
                       </span>
+                    </div>
 
-                      {/* Optional label for inactive states, purely visual polish */}
-                      <span
-                        className={`text-[10px] font-bold mt-1 transition-all duration-300 absolute -bottom-4 bg-white/0 ${isActive ? "opacity-100 text-[#045458]" : "opacity-0 translate-y-2 pointer-events-none"}`}
-                      >
-                        {item.name}
-                      </span>
-                    </Link>
-
-                    {/* Floating active badge circle */}
-                    {isActive && (
-                      <div className="absolute -top-[2.25rem] left-1/2 transform -translate-x-1/2 -z-10 pointer-events-none">
-                        <div className="h-[3.25rem] w-[3.25rem] bg-gradient-to-br from-[#ffcd08] to-[#e6b800] rounded-full shadow-[0_10px_25px_-5px_rgba(255,205,8,0.6)] flex items-center justify-center ring-4 ring-white/50 backdrop-blur-md" />
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
+                    <span className="sr-only">{item.name}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
         </div>
       </nav>
 
