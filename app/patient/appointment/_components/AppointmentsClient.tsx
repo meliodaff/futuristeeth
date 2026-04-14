@@ -11,7 +11,6 @@ import {
 import {
   PatientAppointmentView,
   BookAppointmentForm,
-  getStatusStyle,
   toViewAppointment,
 } from "../types";
 import BookAppointmentModal from "./BookAppointmentModal";
@@ -212,20 +211,47 @@ export default function AppointmentsClient({ patientId }: Props) {
     day: "numeric",
   });
 
-  // Calculate stats
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  // Calculate stats using full date-time so same-day past appointments are not treated as upcoming.
+  const toAppointmentDateTime = (date: string, time: string) => {
+    const normalizedTime =
+      (time || "00:00:00").length === 5 ? `${time}:00` : time || "00:00:00";
+    return new Date(`${date}T${normalizedTime}`);
+  };
+
+  const isUpcomingStatus = (status: string) =>
+    !["cancelled", "no_show", "completed"].includes(status);
 
   const upcomingAppts = appointments.filter((apt) => {
-    const aptDate = new Date(apt.appointment_date);
-    aptDate.setHours(0, 0, 0, 0);
-    return aptDate >= today && !["cancelled", "no_show"].includes(apt.status);
+    const aptDateTime = toAppointmentDateTime(
+      apt.appointment_date,
+      apt.appointment_time,
+    );
+    return (
+      aptDateTime.getTime() >= now.getTime() && isUpcomingStatus(apt.status)
+    );
   });
 
   const completedAppts = appointments.filter(
     (apt) => apt.status === "completed",
   );
   const pendingAppts = appointments.filter((apt) => apt.status === "pending");
+  const cancelledAppts = appointments.filter((apt) =>
+    ["cancelled", "no_show"].includes(apt.status),
+  );
+
+  const nextVisit = [...upcomingAppts].sort(
+    (a, b) =>
+      toAppointmentDateTime(a.appointment_date, a.appointment_time).getTime() -
+      toAppointmentDateTime(b.appointment_date, b.appointment_time).getTime(),
+  )[0];
+
+  const nextVisitDateLabel = nextVisit
+    ? new Date(nextVisit.appointment_date).toLocaleDateString("en-PH", {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+      })
+    : null;
 
   const filteredAppointments =
     activeTab === "upcoming"
@@ -250,7 +276,9 @@ export default function AppointmentsClient({ patientId }: Props) {
               {greeting}
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 mt-1">
-              Manage your dental appointments.
+              {nextVisit
+                ? `Your next visit is on ${nextVisitDateLabel} at ${nextVisit.appointment_time}.`
+                : "Manage your dental appointments."}
             </p>
           </div>
           <button
@@ -300,6 +328,7 @@ export default function AppointmentsClient({ patientId }: Props) {
             <p className="text-2xl font-black text-slate-800 sm:text-3xl">
               {appointments.length}
             </p>
+            <p className="mt-1 text-[11px] text-slate-500">Lifetime records</p>
           </div>
 
           <div className="rounded-3xl border border-[#c8dbdd]/60 bg-white/80 p-4 shadow-[0_8px_30px_-20px_rgba(4,84,88,0.2)] backdrop-blur-md sm:p-5">
@@ -310,6 +339,9 @@ export default function AppointmentsClient({ patientId }: Props) {
             </div>
             <p className="text-2xl font-black text-[#045458] sm:text-3xl">
               {upcomingAppts.length}
+            </p>
+            <p className="mt-1 text-[11px] text-slate-500">
+              {pendingAppts.length} waiting approval
             </p>
           </div>
 
@@ -322,8 +354,72 @@ export default function AppointmentsClient({ patientId }: Props) {
             <p className="text-2xl font-black text-emerald-600 sm:text-3xl">
               {completedAppts.length}
             </p>
+            <p className="mt-1 text-[11px] text-slate-500">
+              {cancelledAppts.length} cancelled or missed
+            </p>
           </div>
         </div>
+
+        {!loading && (
+          <div className="rounded-3xl border border-[#c8dbdd]/70 bg-white/85 p-4 shadow-[0_18px_40px_-35px_rgba(4,84,88,0.45)] backdrop-blur sm:p-5">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#045458]/70">
+                  Next Visit
+                </p>
+                {nextVisit ? (
+                  <>
+                    <h3 className="mt-1 text-base font-black text-slate-800 sm:text-lg">
+                      {nextVisit.typeLabel} with {nextVisit.doctor}
+                    </h3>
+                    <p className="text-xs text-slate-600 sm:text-sm">
+                      {nextVisitDateLabel} at {nextVisit.appointment_time} •{" "}
+                      {nextVisit.duration}
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <h3 className="mt-1 text-base font-black text-slate-800 sm:text-lg">
+                      No upcoming visits yet
+                    </h3>
+                    <p className="text-xs text-slate-600 sm:text-sm">
+                      Book your next checkup to stay on track with your dental
+                      care plan.
+                    </p>
+                  </>
+                )}
+              </div>
+              {nextVisit ? (
+                <span className="inline-flex w-fit items-center rounded-full bg-[#d6e6e7] px-3 py-1 text-[11px] font-bold text-[#045458] ring-1 ring-[#8eb6b8]">
+                  {nextVisit.statusLabel}
+                </span>
+              ) : (
+                <button
+                  onClick={openBookingModal}
+                  disabled={!hasMedicalHistory || medicalHistoryLoading}
+                  className="inline-flex w-fit items-center gap-2 rounded-xl bg-white px-3 py-2 text-xs font-bold text-[#045458] ring-1 ring-[#c8dbdd] transition hover:bg-slate-50 disabled:pointer-events-none disabled:opacity-50"
+                >
+                  <IoAddOutline className="text-sm" />
+                  Book now
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {!loading && appointments.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-600">
+            <span className="rounded-full bg-[#fff3bf] px-2.5 py-1 text-[#8a6a00] ring-1 ring-[#ffdf6b]">
+              Pending: waiting confirmation
+            </span>
+            <span className="rounded-full bg-[#d6e6e7] px-2.5 py-1 text-[#045458] ring-1 ring-[#8eb6b8]">
+              Confirmed: ready for your visit
+            </span>
+            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600 ring-1 ring-slate-200">
+              Completed: visit already done
+            </span>
+          </div>
+        )}
 
         {loadError && (
           <div className="rounded-2xl border-l-4 border-rose-400 bg-rose-50 p-4 shadow-sm sm:p-6">
