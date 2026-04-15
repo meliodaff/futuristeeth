@@ -225,27 +225,10 @@ export default function AppointmentsClient({ patientId }: Props) {
 
   // Hydration-safe: move date/time rendering to state after mount
   const [now, setNow] = useState<Date | null>(null);
-  const [greeting, setGreeting] = useState("");
-  const [dateStr, setDateStr] = useState("");
 
   useEffect(() => {
     const date = new Date();
     setNow(date);
-    setGreeting(
-      date.getHours() < 12
-        ? "Good morning"
-        : date.getHours() < 18
-          ? "Good afternoon"
-          : "Good evening",
-    );
-    setDateStr(
-      date.toLocaleDateString("en-PH", {
-        weekday: "long",
-        year: "numeric",
-        month: "long",
-        day: "numeric",
-      }),
-    );
   }, []);
 
   // Calculate stats using full date-time so same-day past appointments are not treated as upcoming.
@@ -320,19 +303,15 @@ export default function AppointmentsClient({ patientId }: Props) {
 
       <div className="relative mx-auto max-w-5xl space-y-6 sm:space-y-8">
         {/* Page Header */}
-        <div className="flex items-start justify-between gap-3 mb-6">
+        <div className="mb-6 flex items-start justify-between gap-3">
           <div className="flex-1 min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#045458]/70 mb-1">
-              {dateStr || (
-                <span className="inline-block w-32 h-3 bg-slate-100 rounded animate-pulse" />
-              )}
+            <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.18em] text-[#045458]/70">
+              Patient Appointments
             </p>
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-800 tracking-tight">
-              {greeting || (
-                <span className="inline-block w-28 h-6 bg-slate-100 rounded animate-pulse" />
-              )}
+            <h1 className="text-2xl font-black tracking-tight text-slate-800 sm:text-3xl">
+              Appointments
             </h1>
-            <p className="text-xs sm:text-sm text-slate-500 mt-1">
+            <p className="mt-1 text-xs text-slate-500 sm:text-sm md:text-base">
               {now && nextVisit
                 ? `Your next visit is on ${nextVisitDateLabel} at ${nextVisit.appointment_time}.`
                 : "Manage your dental appointments."}
