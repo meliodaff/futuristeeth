@@ -43,6 +43,7 @@ interface EnrichedAppointment {
   patients: Array<{
     first_name: string;
     last_name: string;
+    phone?: string | null;
     facebook_link?: string | null;
   }>;
   receptionists?: {
@@ -96,6 +97,7 @@ const fetchAppointmentsFromSupabase = async (): Promise<AppointmentView[]> => {
         patients (
           first_name,
           last_name,
+          phone,
           facebook_link
         )
       `,
@@ -282,6 +284,7 @@ const fetchPendingAppointmentsFromSupabase = async (): Promise<
         patients (
           first_name,
           last_name,
+          phone,
           facebook_link
         )
       `,

@@ -39,6 +39,7 @@ type AppointmentRow = {
   time: string;
   doctor_name: string;
   patient_name: string;
+  patient_phone: string;
   facebook_link: string;
   has_schedule_conflict: boolean;
   conflict_count: number;
@@ -171,6 +172,7 @@ export default function AllAppointmentsTable({
           time: timeStr,
           doctor_name: apt.doctor || "Unassigned",
           patient_name: apt.patient || "Unknown Patient",
+          patient_phone: String(apt.patientPhone || "").trim(),
           facebook_link: normalizeFacebookUrl(apt.facebookLink),
           has_schedule_conflict: hasScheduleConflict,
           conflict_count: conflictCount,
@@ -211,6 +213,8 @@ export default function AllAppointmentsTable({
           apt.time,
           apt.doctor_name,
           apt.patient_name,
+          apt.patient_phone,
+          apt.facebook_link,
           apt.appointment_type,
           apt.reason,
           apt.status,
@@ -432,6 +436,12 @@ export default function AllAppointmentsTable({
                   Doctor <SortIcon column="doctor_name" />
                 </button>
               </th>
+              <th className="px-4 py-3 text-center whitespace-nowrap">
+                <span className="font-semibold text-black">Phone</span>
+              </th>
+              <th className="px-4 py-3 text-center whitespace-nowrap">
+                <span className="font-semibold text-black">Facebook Link</span>
+              </th>
               <th className="hidden lg:table-cell px-4 py-3 text-center whitespace-nowrap">
                 <button
                   onClick={() => handleSort("appointment_type")}
@@ -493,6 +503,23 @@ export default function AllAppointmentsTable({
                 </td>
                 <td className="hidden md:table-cell px-4 py-3 text-center text-black whitespace-nowrap">
                   {appointment.doctor_name}
+                </td>
+                <td className="px-4 py-3 text-center text-black whitespace-nowrap">
+                  {appointment.patient_phone || "—"}
+                </td>
+                <td className="px-4 py-3 text-center text-black whitespace-nowrap">
+                  {appointment.facebook_link ? (
+                    <a
+                      href={appointment.facebook_link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-blue-700 hover:text-blue-800 underline"
+                    >
+                      Open Link
+                    </a>
+                  ) : (
+                    "—"
+                  )}
                 </td>
                 <td className="hidden lg:table-cell px-4 py-3 text-center text-black whitespace-nowrap">
                   {appointment.appointment_type}
