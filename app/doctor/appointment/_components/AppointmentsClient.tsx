@@ -31,6 +31,9 @@ interface EnrichedAppointment {
   patient_id: string;
   doctor_id: string;
   booked_by: string | null;
+  cancelled_by: string | null;
+  cancelled_at: string | null;
+  cancellation_reason: string | null;
   rescheduled_by: string | null;
   rescheduled_at: string | null;
   appointment_date: string;
@@ -41,6 +44,7 @@ interface EnrichedAppointment {
   reason: string | null;
   receptionist_notes: string | null;
   patients: Array<{
+    user_id?: string | null;
     first_name: string;
     last_name: string;
     phone?: string | null;
@@ -57,6 +61,7 @@ interface EnrichedAppointment {
     first_name: string;
     last_name: string;
   } | null;
+  cancelledBy?: string;
   rescheduledBy?: string;
 }
 
@@ -85,6 +90,9 @@ const fetchAppointmentsFromSupabase = async (): Promise<AppointmentView[]> => {
         patient_id,
         doctor_id,
         booked_by,
+        cancelled_by,
+        cancelled_at,
+        cancellation_reason,
         rescheduled_by,
         rescheduled_at,
         appointment_date,
@@ -95,6 +103,7 @@ const fetchAppointmentsFromSupabase = async (): Promise<AppointmentView[]> => {
         reason,
         receptionist_notes,
         patients (
+          user_id,
           first_name,
           last_name,
           phone,
@@ -141,6 +150,14 @@ const fetchAppointmentsFromSupabase = async (): Promise<AppointmentView[]> => {
     ),
   ];
 
+  const cancelledByIds = [
+    ...new Set(
+      data
+        .filter((apt) => apt.cancelled_by && !apt.cancelledBy)
+        .map((apt) => apt.cancelled_by),
+    ),
+  ];
+
   const receptionistIds = [
     ...new Set(
       data
@@ -156,6 +173,9 @@ const fetchAppointmentsFromSupabase = async (): Promise<AppointmentView[]> => {
     doctors,
     rescheduledDoctors,
     rescheduledReceptionists,
+    cancelledDoctors,
+    cancelledReceptionists,
+    cancelledUsers,
     legacyReceptionists,
   ] = await Promise.all([
     bookedByIds.length > 0
@@ -191,6 +211,27 @@ const fetchAppointmentsFromSupabase = async (): Promise<AppointmentView[]> => {
           .from("receptionists")
           .select("user_id, first_name, last_name")
           .in("user_id", rescheduledByIds)
+          .then((res) => res.data)
+      : Promise.resolve([]),
+    cancelledByIds.length > 0
+      ? supabase
+          .from("doctors")
+          .select("user_id, first_name, last_name")
+          .in("user_id", cancelledByIds)
+          .then((res) => res.data)
+      : Promise.resolve([]),
+    cancelledByIds.length > 0
+      ? supabase
+          .from("receptionists")
+          .select("user_id, first_name, last_name")
+          .in("user_id", cancelledByIds)
+          .then((res) => res.data)
+      : Promise.resolve([]),
+    cancelledByIds.length > 0
+      ? supabase
+          .from("users")
+          .select("user_id, role")
+          .in("user_id", cancelledByIds)
           .then((res) => res.data)
       : Promise.resolve([]),
     receptionistIds.length > 0
@@ -257,6 +298,44 @@ const fetchAppointmentsFromSupabase = async (): Promise<AppointmentView[]> => {
     }
   });
 
+  const cancelledByMap = new Map();
+  (cancelledDoctors || []).forEach((d) => cancelledByMap.set(d.user_id, d));
+  (cancelledReceptionists || []).forEach((r) =>
+    cancelledByMap.set(r.user_id, r),
+  );
+  const cancelledRoleMap = new Map();
+  (cancelledUsers || []).forEach((u: any) => {
+    if (!u?.user_id) return;
+    cancelledRoleMap.set(String(u.user_id), String(u.role || "").trim());
+  });
+  data.forEach((apt) => {
+    if (!apt.cancelled_by) return;
+
+    const patient = Array.isArray(apt.patients)
+      ? apt.patients[0]
+      : apt.patients;
+    if (patient?.user_id && patient.user_id === apt.cancelled_by) {
+      const patientName =
+        `${patient.first_name ?? ""} ${patient.last_name ?? ""}`.trim();
+      apt.cancelledBy = patientName ? `${patientName} (Patient)` : "Patient";
+      return;
+    }
+
+    if (cancelledByMap.has(apt.cancelled_by)) {
+      const person = cancelledByMap.get(apt.cancelled_by);
+      apt.cancelledBy = `${person.first_name} ${person.last_name}`.trim();
+      return;
+    }
+
+    const fallbackRole = cancelledRoleMap.get(String(apt.cancelled_by));
+    if (fallbackRole) {
+      apt.cancelledBy = `${fallbackRole.replace(/_/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase())} User`;
+      return;
+    }
+
+    apt.cancelledBy = "User";
+  });
+
   return data.map(toViewAppointment);
 };
 
@@ -272,6 +351,9 @@ const fetchPendingAppointmentsFromSupabase = async (): Promise<
         patient_id,
         doctor_id,
         booked_by,
+        cancelled_by,
+        cancelled_at,
+        cancellation_reason,
         rescheduled_by,
         rescheduled_at,
         appointment_date,
@@ -282,6 +364,7 @@ const fetchPendingAppointmentsFromSupabase = async (): Promise<
         reason,
         receptionist_notes,
         patients (
+          user_id,
           first_name,
           last_name,
           phone,
@@ -328,6 +411,14 @@ const fetchPendingAppointmentsFromSupabase = async (): Promise<
     ),
   ];
 
+  const cancelledByIds = [
+    ...new Set(
+      data
+        .filter((apt) => apt.cancelled_by && !apt.cancelledBy)
+        .map((apt) => apt.cancelled_by),
+    ),
+  ];
+
   const receptionistIds = [
     ...new Set(
       data
@@ -343,6 +434,9 @@ const fetchPendingAppointmentsFromSupabase = async (): Promise<
     doctors,
     rescheduledDoctors,
     rescheduledReceptionists,
+    cancelledDoctors,
+    cancelledReceptionists,
+    cancelledUsers,
     legacyReceptionists,
   ] = await Promise.all([
     bookedByIds.length > 0
@@ -378,6 +472,27 @@ const fetchPendingAppointmentsFromSupabase = async (): Promise<
           .from("receptionists")
           .select("user_id, first_name, last_name")
           .in("user_id", rescheduledByIds)
+          .then((res) => res.data)
+      : Promise.resolve([]),
+    cancelledByIds.length > 0
+      ? supabase
+          .from("doctors")
+          .select("user_id, first_name, last_name")
+          .in("user_id", cancelledByIds)
+          .then((res) => res.data)
+      : Promise.resolve([]),
+    cancelledByIds.length > 0
+      ? supabase
+          .from("receptionists")
+          .select("user_id, first_name, last_name")
+          .in("user_id", cancelledByIds)
+          .then((res) => res.data)
+      : Promise.resolve([]),
+    cancelledByIds.length > 0
+      ? supabase
+          .from("users")
+          .select("user_id, role")
+          .in("user_id", cancelledByIds)
           .then((res) => res.data)
       : Promise.resolve([]),
     receptionistIds.length > 0
@@ -442,6 +557,44 @@ const fetchPendingAppointmentsFromSupabase = async (): Promise<
       const person = reschedulerMap.get(apt.rescheduled_by);
       apt.rescheduledBy = `${person.first_name} ${person.last_name}`.trim();
     }
+  });
+
+  const cancelledByMap = new Map();
+  (cancelledDoctors || []).forEach((d) => cancelledByMap.set(d.user_id, d));
+  (cancelledReceptionists || []).forEach((r) =>
+    cancelledByMap.set(r.user_id, r),
+  );
+  const cancelledRoleMap = new Map();
+  (cancelledUsers || []).forEach((u: any) => {
+    if (!u?.user_id) return;
+    cancelledRoleMap.set(String(u.user_id), String(u.role || "").trim());
+  });
+  data.forEach((apt) => {
+    if (!apt.cancelled_by) return;
+
+    const patient = Array.isArray(apt.patients)
+      ? apt.patients[0]
+      : apt.patients;
+    if (patient?.user_id && patient.user_id === apt.cancelled_by) {
+      const patientName =
+        `${patient.first_name ?? ""} ${patient.last_name ?? ""}`.trim();
+      apt.cancelledBy = patientName ? `${patientName} (Patient)` : "Patient";
+      return;
+    }
+
+    if (cancelledByMap.has(apt.cancelled_by)) {
+      const person = cancelledByMap.get(apt.cancelled_by);
+      apt.cancelledBy = `${person.first_name} ${person.last_name}`.trim();
+      return;
+    }
+
+    const fallbackRole = cancelledRoleMap.get(String(apt.cancelled_by));
+    if (fallbackRole) {
+      apt.cancelledBy = `${fallbackRole.replace(/_/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase())} User`;
+      return;
+    }
+
+    apt.cancelledBy = "User";
   });
 
   return data.map(toViewAppointment);

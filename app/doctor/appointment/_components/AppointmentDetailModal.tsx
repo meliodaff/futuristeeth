@@ -66,6 +66,17 @@ export default function AppointmentDetailModal({
   onStatusUpdated,
   onRescheduled,
 }: Props) {
+  const isLikelyUuid = (value: string) =>
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      value.trim(),
+    );
+
+  const sanitizeCancelledBy = (value: string | null | undefined) => {
+    const normalized = String(value || "").trim();
+    if (!normalized) return null;
+    return isLikelyUuid(normalized) ? "User" : normalized;
+  };
+
   const router = useRouter();
   const [showTreatmentModal, setShowTreatmentModal] = useState(false);
   const [showRescheduleModal, setShowRescheduleModal] = useState(false);
@@ -98,6 +109,15 @@ export default function AppointmentDetailModal({
   const [isSavingPrescription, setIsSavingPrescription] = useState(false);
   const [showPostTreatmentPOSModal, setShowPostTreatmentPOSModal] =
     useState(false);
+  const [cancelledByDisplay, setCancelledByDisplay] = useState<string | null>(
+    sanitizeCancelledBy(appointment.cancelledBy),
+  );
+  const [cancelledAtDisplay, setCancelledAtDisplay] = useState<string | null>(
+    appointment.cancelledAt || null,
+  );
+  const [cancellationReasonDisplay, setCancellationReasonDisplay] = useState<
+    string | null
+  >(appointment.cancellationReason || null);
 
   const statusStyle = getStatusStyle(currentStatus);
   const isFutureAppointment = new Date(appointment.time).getTime() > Date.now();
@@ -205,6 +225,18 @@ export default function AppointmentDetailModal({
 
   const rows = [
     { label: "Doctor", value: appointment.doctor || "-" },
+    ...(currentStatus === "cancelled"
+      ? [
+          {
+            label: "Cancelled By",
+            value: cancelledByDisplay || "-",
+          },
+          {
+            label: "Cancelled At",
+            value: cancelledAtDisplay || "-",
+          },
+        ]
+      : []),
     ...(currentStatus === "re_scheduled"
       ? [
           {
@@ -283,6 +315,10 @@ export default function AppointmentDetailModal({
     setCurrentStatus(normalizedNextStatus);
     onStatusUpdated(normalizedNextStatus);
     if (normalizedNextStatus === "cancelled") {
+      const normalizedReason = String(cancellationReason || "").trim();
+      setCancelledByDisplay("You");
+      setCancelledAtDisplay(new Date().toLocaleString());
+      setCancellationReasonDisplay(normalizedReason || null);
       setShowCancelReasonModal(false);
       setCancelReasonInput("");
       setCancelReasonError(null);
@@ -507,6 +543,18 @@ export default function AppointmentDetailModal({
           <div className="border-t border-gray-100" />
 
           <div>
+            {currentStatus === "cancelled" && (
+              <div className="mb-3">
+                <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide">
+                  Cancellation Reason
+                </p>
+                <p className="text-sm leading-relaxed text-gray-700">
+                  {cancellationReasonDisplay ||
+                    "No cancellation reason provided."}
+                </p>
+              </div>
+            )}
+
             <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide">
               Update Status
             </p>

@@ -16,6 +16,10 @@ export type AppointmentRecord = {
   patient_id: string;
   doctor_id: string;
   booked_by?: string | null;
+  cancelled_by?: string | null;
+  cancelledBy?: string;
+  cancelled_at?: string | null;
+  cancellation_reason?: string | null;
   rescheduled_by?: string | null;
   rescheduledBy?: string; // Enriched field added by client
   rescheduled_at?: string | null;
@@ -30,12 +34,14 @@ export type AppointmentRecord = {
     | {
         first_name: string;
         last_name: string;
+        user_id?: string | null;
         phone?: string | null;
         facebook_link?: string | null;
       }
     | {
         first_name: any;
         last_name: any;
+        user_id?: any;
         phone?: any;
         facebook_link?: any;
       }[]
@@ -62,6 +68,9 @@ export type AppointmentView = {
   doctor_id: string;
   doctor: string;
   receptionist: string;
+  cancelledBy?: string;
+  cancelledAt?: string;
+  cancellationReason?: string;
   rescheduledBy?: string;
   rescheduledAt?: string;
   time: string;
@@ -250,6 +259,7 @@ const extractPatient = (patients: AppointmentRecord["patients"]) => {
     return {
       first_name: null,
       last_name: null,
+      user_id: null,
       phone: null,
       facebook_link: null,
     };
@@ -258,6 +268,7 @@ const extractPatient = (patients: AppointmentRecord["patients"]) => {
     return {
       first_name: p?.first_name ?? null,
       last_name: p?.last_name ?? null,
+      user_id: p?.user_id ?? null,
       phone: p?.phone ?? null,
       facebook_link: p?.facebook_link ?? null,
     };
@@ -265,6 +276,7 @@ const extractPatient = (patients: AppointmentRecord["patients"]) => {
   return {
     first_name: patients.first_name,
     last_name: patients.last_name,
+    user_id: patients.user_id ?? null,
     phone: patients.phone ?? null,
     facebook_link: patients.facebook_link ?? null,
   };
@@ -312,6 +324,9 @@ export const toViewAppointment = (r: AppointmentRecord): AppointmentView => {
   const rescheduledAtDate = r.rescheduled_at
     ? new Date(r.rescheduled_at).toLocaleString()
     : undefined;
+  const cancelledAtDate = r.cancelled_at
+    ? new Date(r.cancelled_at).toLocaleString()
+    : undefined;
 
   return {
     display_id: r.display_id,
@@ -325,6 +340,9 @@ export const toViewAppointment = (r: AppointmentRecord): AppointmentView => {
     doctor_id: r.doctor_id,
     doctor: doctorName,
     receptionist: getBookedByName(r),
+    cancelledBy: r.cancelledBy,
+    cancelledAt: cancelledAtDate,
+    cancellationReason: r.cancellation_reason ?? undefined,
     rescheduledBy: r.rescheduledBy,
     rescheduledAt: rescheduledAtDate,
     time: new Date(`${r.appointment_date}T${r.appointment_time}`).toISOString(),
