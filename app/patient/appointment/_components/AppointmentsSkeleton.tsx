@@ -2,7 +2,7 @@
 
 export default function AppointmentsSkeleton() {
   return (
-    <div className="relative min-h-screen bg-[linear-gradient(160deg,#fffdf3_0%,#f8fbfb_35%,#edf5f5_100%)] p-4 sm:p-6 lg:p-8 font-['Sora',_'Nunito_Sans',_sans-serif]">
+    <div className="relative min-h-screen overflow-x-hidden bg-[linear-gradient(160deg,#fffdf3_0%,#f8fbfb_35%,#edf5f5_100%)] p-4 sm:p-6 lg:p-8 font-['Sora',_'Nunito_Sans',_sans-serif]">
       <div className="relative mx-auto max-w-5xl space-y-6 sm:space-y-8 animate-pulse">
         <div className="flex items-start justify-between gap-3 mb-6">
           <div className="flex-1 min-w-0 space-y-2">
