@@ -1,4 +1,11 @@
-export type AppointmentStatus = "pending" | "confirmed" | "cancelled" | "in_progress" | "completed" | "no_show";
+export type AppointmentStatus =
+  | "pending"
+  | "confirmed"
+  | "cancelled"
+  | "in_progress"
+  | "completed"
+  | "no_show"
+  | "re_scheduled";
 
 export type PatientAppointmentRecord = {
   display_id: string;
@@ -12,13 +19,19 @@ export type PatientAppointmentRecord = {
   type: string;
   status: AppointmentStatus;
   reason?: string | null;
-  doctors?: {
-    first_name: string;
-    last_name: string;
-  } | {
-    first_name: string;
-    last_name: string;
-  }[] | null;
+  cancelled_by?: string | null;
+  cancelled_at?: string | null;
+  cancellation_reason?: string | null;
+  doctors?:
+    | {
+        first_name: string;
+        last_name: string;
+      }
+    | {
+        first_name: string;
+        last_name: string;
+      }[]
+    | null;
 };
 
 export type PatientAppointmentView = {
@@ -36,6 +49,10 @@ export type PatientAppointmentView = {
   status: AppointmentStatus;
   statusLabel: string;
   reason?: string | null;
+  cancelledByUserId?: string | null;
+  cancelledByLabel?: string | null;
+  cancelledAt?: string | null;
+  cancellationReason?: string | null;
 };
 
 export type BookAppointmentForm = {
@@ -117,12 +134,21 @@ export const STATUS_STYLES: Record<AppointmentStatus, StatusStyle> = {
     dot: "bg-gray-400",
     label: "No Show",
   },
+  re_scheduled: {
+    bg: "bg-cyan-50",
+    text: "text-cyan-700",
+    dot: "bg-cyan-500",
+    label: "Rescheduled",
+  },
 };
 
 export const formatLabel = (value?: string | null): string => {
   if (!value) return "";
-  const normalizedValue = value.trim().toLowerCase() === "root_canall" ? "root_canal" : value;
-  return normalizedValue.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  const normalizedValue =
+    value.trim().toLowerCase() === "root_canall" ? "root_canal" : value;
+  return normalizedValue
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase());
 };
 
 export const getStatusStyle = (status: AppointmentStatus): StatusStyle =>
@@ -133,7 +159,9 @@ export const getStatusStyle = (status: AppointmentStatus): StatusStyle =>
     label: status ?? "Unknown",
   };
 
-export const toViewAppointment = (r: PatientAppointmentRecord): PatientAppointmentView => {
+export const toViewAppointment = (
+  r: PatientAppointmentRecord,
+): PatientAppointmentView => {
   const doctorData = Array.isArray(r.doctors) ? r.doctors[0] : r.doctors;
   const doctorName = doctorData
     ? `${doctorData.first_name} ${doctorData.last_name}`.trim()
@@ -154,5 +182,9 @@ export const toViewAppointment = (r: PatientAppointmentRecord): PatientAppointme
     status: r.status,
     statusLabel: getStatusStyle(r.status).label,
     reason: r.reason,
+    cancelledByUserId: r.cancelled_by || null,
+    cancelledByLabel: null,
+    cancelledAt: r.cancelled_at || null,
+    cancellationReason: r.cancellation_reason || null,
   };
 };

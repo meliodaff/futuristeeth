@@ -69,6 +69,69 @@ const formatAppointmentStatusLabel = (status: string, statusLabel: string) => {
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 };
 
+const toTitleCase = (value: string) =>
+  value
+    .replace(/[_-]+/g, " ")
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+
+const withRoleSuffix = (name: string, role: string) => {
+  const normalizedName = String(name || "").trim();
+  const normalizedRole = String(role || "").trim();
+  if (!normalizedRole) return normalizedName || "User";
+  if (!normalizedName) return toTitleCase(normalizedRole);
+  return `${normalizedName} (${toTitleCase(normalizedRole)})`;
+};
+
+const getRecentActivityStatusClasses = (
+  status: string,
+  statusLabel: string,
+) => {
+  const normalizedStatus = String(status || "")
+    .trim()
+    .toLowerCase();
+  const normalizedLabel = String(statusLabel || "")
+    .trim()
+    .toLowerCase();
+
+  if (normalizedStatus === "completed") {
+    return "bg-emerald-100 text-emerald-700 ring-emerald-200";
+  }
+
+  if (normalizedStatus === "cancelled") {
+    return "bg-rose-100 text-rose-700 ring-rose-200";
+  }
+
+  if (normalizedStatus === "no_show") {
+    return "bg-slate-200 text-slate-700 ring-slate-300";
+  }
+
+  if (
+    normalizedStatus === "re_scheduled" ||
+    normalizedStatus === "rescheduled" ||
+    normalizedLabel.includes("re sched") ||
+    normalizedLabel.includes("resched")
+  ) {
+    return "bg-cyan-100 text-cyan-700 ring-cyan-200";
+  }
+
+  return "bg-slate-100 text-slate-600 ring-slate-200";
+};
+
+type NamedUserRow = {
+  user_id: string | null;
+  first_name: string | null;
+  last_name: string | null;
+};
+
+type PatientUserRow = NamedUserRow & {
+  patient_id: string | null;
+};
+
+type RoleUserRow = {
+  user_id: string | null;
+  role: string | null;
+};
+
 export default function AppointmentsClient({ patientId }: Props) {
   const searchParams = useSearchParams();
   const [appointments, setAppointments] = useState<PatientAppointmentView[]>(
@@ -161,6 +224,9 @@ export default function AppointmentsClient({ patientId }: Props) {
           type,
           status,
           reason,
+          cancelled_by,
+          cancelled_at,
+          cancellation_reason,
           doctors (
             first_name,
             last_name
@@ -178,6 +244,126 @@ export default function AppointmentsClient({ patientId }: Props) {
         toast.error(errorMessage);
       } else {
         const viewAppointments = (data ?? []).map(toViewAppointment);
+
+        const cancelledByIds = Array.from(
+          new Set(
+            viewAppointments
+              .map((apt) => apt.cancelledByUserId)
+              .filter((id): id is string => Boolean(id)),
+          ),
+        );
+
+        if (cancelledByIds.length > 0) {
+          const [
+            doctorsByUser,
+            receptionistsByUser,
+            patientsByUser,
+            usersById,
+          ] = await Promise.all([
+            supabase
+              .from("doctors")
+              .select("user_id, first_name, last_name")
+              .in("user_id", cancelledByIds)
+              .then((res) => res.data || []),
+            supabase
+              .from("receptionists")
+              .select("user_id, first_name, last_name")
+              .in("user_id", cancelledByIds)
+              .then((res) => res.data || []),
+            supabase
+              .from("patients")
+              .select("user_id, patient_id, first_name, last_name")
+              .in("user_id", cancelledByIds)
+              .then((res) => res.data || []),
+            supabase
+              .from("users")
+              .select("user_id, role")
+              .in("user_id", cancelledByIds)
+              .then((res) => res.data || []),
+          ]);
+
+          const doctorByUserId = new Map(
+            (doctorsByUser as NamedUserRow[]).map((d) => [
+              String(d.user_id),
+              d,
+            ]),
+          );
+          const receptionistByUserId = new Map(
+            (receptionistsByUser as NamedUserRow[]).map((r) => [
+              String(r.user_id),
+              r,
+            ]),
+          );
+          const patientByUserId = new Map(
+            (patientsByUser as PatientUserRow[]).map((p) => [
+              String(p.user_id),
+              p,
+            ]),
+          );
+          const userRoleByUserId = new Map(
+            (usersById as RoleUserRow[]).map((u) => [
+              String(u.user_id),
+              String(u.role || ""),
+            ]),
+          );
+
+          for (const apt of viewAppointments) {
+            const actorId = apt.cancelledByUserId;
+            if (!actorId) continue;
+
+            if (doctorByUserId.has(actorId)) {
+              const doctor = doctorByUserId.get(actorId);
+              if (!doctor) {
+                apt.cancelledByLabel = "Doctor";
+                continue;
+              }
+              const doctorName =
+                `${doctor.first_name || ""} ${doctor.last_name || ""}`.trim() ||
+                "Doctor";
+              apt.cancelledByLabel = withRoleSuffix(doctorName, "doctor");
+              continue;
+            }
+
+            if (receptionistByUserId.has(actorId)) {
+              const receptionist = receptionistByUserId.get(actorId);
+              if (!receptionist) {
+                apt.cancelledByLabel = "Receptionist";
+                continue;
+              }
+              const receptionistName =
+                `${receptionist.first_name || ""} ${receptionist.last_name || ""}`.trim() ||
+                "Receptionist";
+              apt.cancelledByLabel = withRoleSuffix(
+                receptionistName,
+                "receptionist",
+              );
+              continue;
+            }
+
+            if (patientByUserId.has(actorId)) {
+              const patient = patientByUserId.get(actorId);
+              if (!patient) {
+                apt.cancelledByLabel = "Patient";
+                continue;
+              }
+              if (String(patient.patient_id || "") === String(patientId)) {
+                apt.cancelledByLabel = "You (Patient)";
+              } else {
+                const patientName =
+                  `${patient.first_name || ""} ${patient.last_name || ""}`.trim() ||
+                  "Patient";
+                apt.cancelledByLabel = withRoleSuffix(patientName, "patient");
+              }
+              continue;
+            }
+
+            const fallbackRole = userRoleByUserId.get(actorId);
+            apt.cancelledByLabel = fallbackRole
+              ? toTitleCase(fallbackRole)
+              : "User";
+          }
+        }
+
         setAppointments(viewAppointments);
         setLoadError(null);
       }
@@ -440,6 +626,13 @@ export default function AppointmentsClient({ patientId }: Props) {
 
   const filteredAppointments =
     activeTab === "upcoming" ? upcomingAppts : paginatedCompletedAppts;
+
+  const showCancellationDetails = (status: string) => {
+    const normalizedStatus = String(status || "")
+      .trim()
+      .toLowerCase();
+    return normalizedStatus === "cancelled" || normalizedStatus === "no_show";
+  };
 
   return (
     <MobilePageShell
@@ -735,81 +928,6 @@ export default function AppointmentsClient({ patientId }: Props) {
                       ? "You don't have any upcoming visits scheduled."
                       : "We couldn't find any appointments matching this view."}
                 </p>
-                {/* Recent Activity Section */}
-                {!loading && appointments.length > 0 && (
-                  <div className="mt-8">
-                    <h3 className="text-xs font-bold uppercase tracking-widest text-slate-500 mb-2">
-                      Recent Activity
-                    </h3>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      {paginatedRecentActivities.map((a) => (
-                        <div
-                          key={a.appointment_id}
-                          className="rounded-xl border border-slate-100 bg-white p-4 flex flex-col gap-1 shadow-sm"
-                        >
-                          <div className="flex items-center gap-2 mb-1">
-                            <IoCalendarOutline className="text-slate-400" />
-                            <span className="text-xs font-bold text-slate-700">
-                              {a.appointment_date} {a.appointment_time}
-                            </span>
-                            <span className="ml-auto text-[11px] font-bold uppercase px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">
-                              {formatAppointmentStatusLabel(
-                                String(a.status),
-                                a.statusLabel,
-                              )}
-                            </span>
-                          </div>
-                          <div className="text-xs text-slate-600">
-                            {a.typeLabel} with {a.doctor}
-                          </div>
-                          {a.reason && (
-                            <div className="text-xs text-slate-400 italic">
-                              “{a.reason}”
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-
-                    {recentActivities.length > recentActivityPageSize && (
-                      <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-white/80 px-3 py-2 text-xs text-slate-600">
-                        <p>
-                          Page {safeRecentActivityPage} of{" "}
-                          {totalRecentActivityPages}
-                        </p>
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setRecentActivityPage((page) =>
-                                Math.max(1, page - 1),
-                              )
-                            }
-                            disabled={safeRecentActivityPage === 1}
-                            className="rounded-lg bg-slate-100 px-2.5 py-1 font-semibold text-slate-700 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-50"
-                          >
-                            Previous
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setRecentActivityPage((page) =>
-                                Math.min(totalRecentActivityPages, page + 1),
-                              )
-                            }
-                            disabled={
-                              safeRecentActivityPage ===
-                              totalRecentActivityPages
-                            }
-                            className="rounded-lg bg-slate-100 px-2.5 py-1 font-semibold text-slate-700 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-50"
-                          >
-                            Next
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
 
                 {/* Support Link */}
                 <div className="mt-8 text-center">
@@ -936,6 +1054,22 @@ export default function AppointmentsClient({ patientId }: Props) {
                           </div>
                         )}
 
+                        {showCancellationDetails(apt.status) && (
+                          <div className="mb-4 rounded-xl border border-rose-100 bg-rose-50/70 p-2.5">
+                            <p className="text-[11px] text-rose-800">
+                              <span className="font-semibold">
+                                Cancelled by:
+                              </span>{" "}
+                              {apt.cancelledByLabel || "User"}
+                            </p>
+                            <p className="mt-1 text-[11px] text-rose-800">
+                              <span className="font-semibold">Reason:</span>{" "}
+                              {apt.cancellationReason ||
+                                "No cancellation reason provided."}
+                            </p>
+                          </div>
+                        )}
+
                         {["pending", "confirmed", "re_scheduled"].includes(
                           apt.status,
                         ) && (
@@ -991,6 +1125,96 @@ export default function AppointmentsClient({ patientId }: Props) {
                       </div>
                     </div>
                   )}
+              </div>
+            )}
+
+            {!loading && appointments.length > 0 && (
+              <div className="mt-8 border-t border-[#c8dbdd]/50 pt-6">
+                <h3 className="text-xs font-bold uppercase tracking-widest text-slate-500 mb-2">
+                  Recent Activity
+                </h3>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {paginatedRecentActivities.map((a) => (
+                    <div
+                      key={a.appointment_id}
+                      className="rounded-xl border border-slate-100 bg-white p-4 flex flex-col gap-1 shadow-sm"
+                    >
+                      <div className="flex items-center gap-2 mb-1">
+                        <IoCalendarOutline className="text-slate-400" />
+                        <span className="text-xs font-bold text-slate-700">
+                          {a.appointment_date} {a.appointment_time}
+                        </span>
+                        <span
+                          className={`ml-auto text-[11px] font-bold uppercase px-2 py-0.5 rounded-full ring-1 ring-inset ${getRecentActivityStatusClasses(
+                            String(a.status),
+                            a.statusLabel,
+                          )}`}
+                        >
+                          {formatAppointmentStatusLabel(
+                            String(a.status),
+                            a.statusLabel,
+                          )}
+                        </span>
+                      </div>
+                      <div className="text-xs text-slate-600">
+                        {a.typeLabel} with {a.doctor}
+                      </div>
+                      {a.reason && (
+                        <div className="text-xs text-slate-400 italic">
+                          “{a.reason}”
+                        </div>
+                      )}
+                      {showCancellationDetails(a.status) && (
+                        <div className="mt-1 space-y-1 rounded-lg border border-rose-100 bg-rose-50/70 px-2.5 py-2 text-[11px] text-rose-800">
+                          <p>
+                            <span className="font-semibold">Cancelled by:</span>{" "}
+                            {a.cancelledByLabel || "User"}
+                          </p>
+                          <p>
+                            <span className="font-semibold">Reason:</span>{" "}
+                            {a.cancellationReason ||
+                              "No cancellation reason provided."}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                {recentActivities.length > recentActivityPageSize && (
+                  <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-white/80 px-3 py-2 text-xs text-slate-600">
+                    <p>
+                      Page {safeRecentActivityPage} of{" "}
+                      {totalRecentActivityPages}
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRecentActivityPage((page) => Math.max(1, page - 1))
+                        }
+                        disabled={safeRecentActivityPage === 1}
+                        className="rounded-lg bg-slate-100 px-2.5 py-1 font-semibold text-slate-700 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        Previous
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRecentActivityPage((page) =>
+                            Math.min(totalRecentActivityPages, page + 1),
+                          )
+                        }
+                        disabled={
+                          safeRecentActivityPage === totalRecentActivityPages
+                        }
+                        className="rounded-lg bg-slate-100 px-2.5 py-1 font-semibold text-slate-700 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        Next
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
