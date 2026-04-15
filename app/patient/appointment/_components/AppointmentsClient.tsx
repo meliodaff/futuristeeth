@@ -3,6 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
+import { flushSync } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import toast from "react-hot-toast";
 import { supabase } from "../../../../lib/supabase/client";
@@ -374,7 +375,9 @@ export default function AppointmentsClient({ patientId }: Props) {
   };
 
   const handleBookAppointment = async (form: BookAppointmentForm) => {
-    setIsBookingTransitionVisible(true);
+    flushSync(() => {
+      setIsBookingTransitionVisible(true);
+    });
     setSaving(true);
     setSaveError(null);
     setSaveSuccess(false);
@@ -415,6 +418,14 @@ export default function AppointmentsClient({ patientId }: Props) {
         setSaveSuccess(false);
         setIsModalOpen(false);
         await loadAppointments();
+
+        // Ensure refreshed content has painted behind the transition first.
+        await new Promise<void>((resolve) => {
+          window.requestAnimationFrame(() => {
+            window.requestAnimationFrame(() => resolve());
+          });
+        });
+
         await new Promise<void>((resolve) => {
           window.setTimeout(() => resolve(), 2000);
         });
