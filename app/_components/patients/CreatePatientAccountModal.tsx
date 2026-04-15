@@ -439,10 +439,12 @@ export default function CreatePatientAccountModal({
 
     if (result.error) {
       setMedicalHistoryError(result.error);
+      toast.error(result.error);
       setIsSavingMedicalHistory(false);
       return;
     }
 
+    toast.success("Medical history saved successfully.");
     setIsSavingMedicalHistory(false);
     closeFlowAfterMedicalHistory();
   };

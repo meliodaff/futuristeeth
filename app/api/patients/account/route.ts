@@ -94,19 +94,10 @@ async function tryInsertPatientWithFallbackColumns({
   const withoutRegisteredById = { ...payload };
   delete withoutRegisteredById.registered_by_id;
 
-  const withoutCreatedBy = { ...payload };
-  delete withoutCreatedBy.created_by;
+  const withoutRegisteredBy = { ...payload };
+  delete withoutRegisteredBy.registered_by;
 
-  const withoutAuditColumns = { ...payload };
-  delete withoutAuditColumns.created_by;
-  delete withoutAuditColumns.registered_by_id;
-
-  const variants = [
-    withAllColumns,
-    withoutRegisteredById,
-    withoutCreatedBy,
-    withoutAuditColumns,
-  ];
+  const variants = [withAllColumns, withoutRegisteredById, withoutRegisteredBy];
 
   let lastError: { message: string; code?: string | null } | null = null;
 
@@ -128,7 +119,7 @@ async function tryInsertPatientWithFallbackColumns({
 
     lastError = { message: error.message, code: error.code };
 
-    if (error.code !== "42703") {
+    if (error.code !== "42703" && error.code !== "PGRST204") {
       break;
     }
   }
@@ -308,30 +299,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    let roleSpecificRegistrarId = "";
-
-    if (currentUser?.role === "receptionist") {
-      const { data: receptionistProfile } = await supabase
-        .from("receptionists")
-        .select("receptionist_id")
-        .eq("user_id", user.id)
-        .maybeSingle();
-
-      roleSpecificRegistrarId = String(
-        receptionistProfile?.receptionist_id || "",
-      ).trim();
-    }
-
-    if (currentUser?.role === "doctor") {
-      const { data: doctorProfile } = await supabase
-        .from("doctors")
-        .select("doctor_id")
-        .eq("user_id", user.id)
-        .maybeSingle();
-
-      roleSpecificRegistrarId = String(doctorProfile?.doctor_id || "").trim();
-    }
-
     const registrarUserId = user.id;
 
     const patientInsertPayload: Record<string, unknown> = {
@@ -347,15 +314,11 @@ export async function POST(request: NextRequest) {
       province,
       zip_code: zipCode,
       facebook_link: facebookLink || "",
-      created_by: registrarUserId,
+      registered_by: registrarUserId,
       registered_by_id: registrarUserId,
       created_at: now,
       updated_at: now,
     };
-
-    if (roleSpecificRegistrarId) {
-      patientInsertPayload.registered_by = roleSpecificRegistrarId;
-    }
 
     const { data: patientData, error: patientInsertError } =
       await tryInsertPatientWithFallbackColumns({

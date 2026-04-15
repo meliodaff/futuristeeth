@@ -25,7 +25,7 @@
 - **patients** — Patient demographics and emergency contact info
   - PK: `patient_id` (uuid)
   - Display ID: `PAT-001`, `PAT-002`, etc.
-  - FK: user_id → users, registered_by (receptionist), assigned_doctor_id
+  - FK: user_id → users, registered_by → users.user_id, assigned_doctor_id
   - Fields: first*name, last_name, date_of_birth, gender, phone, email, address, city, province, zip_code, emergency_contact*\*, profile_photo_url, facebook_link
 
 - **password_reset_tokens** — Password reset token management
