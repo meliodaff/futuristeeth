@@ -24,6 +24,7 @@ import {
 } from "../types";
 import BookAppointmentModal from "./BookAppointmentModal";
 import MobilePageShell from "../../records/_components/MobilePageShell";
+import LogoPageTransition from "../../records/_components/LogoPageTransition";
 
 import {
   IoCalendarOutline,
@@ -44,6 +45,8 @@ interface Props {
 const COMPLETED_PAGE_SIZE = 6;
 const MOBILE_RECENT_ACTIVITY_PAGE_SIZE = 2;
 const DESKTOP_RECENT_ACTIVITY_PAGE_SIZE = 4;
+const APPOINTMENTS_POST_SETUP_TRANSITION_KEY =
+  "futuristeeth-appointments-post-setup-transition";
 
 const formatAppointmentStatusLabel = (status: string, statusLabel: string) => {
   const normalizedStatus = String(status || "")
@@ -1439,6 +1442,12 @@ export default function AppointmentsClient({ patientId }: Props) {
             </div>,
             document.body,
           )}
+
+        <LogoPageTransition
+          storageKey={APPOINTMENTS_POST_SETUP_TRANSITION_KEY}
+          durationMs={2000}
+          label="Preparing your appointments..."
+        />
 
         {cancelTarget && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-3 backdrop-blur-[2px] sm:p-4">

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useRef } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import {
   saveMedicalHistory,
   getMedicalHistory,
@@ -62,6 +62,8 @@ const MAX_TEXT_LENGTH = 5000;
 const FIRST_TIME_TRANSITION_MS = 5000;
 const PATIENT_RECORDS_ROUTE = "/patient/records";
 const PATIENT_APPOINTMENTS_ROUTE = "/patient/appointment";
+const APPOINTMENTS_POST_SETUP_TRANSITION_KEY =
+  "futuristeeth-appointments-post-setup-transition";
 const MEDICAL_HISTORY_SAVING_KEY = "futuristeeth-medical-history-saving";
 const MEDICAL_HISTORY_SAVING_EVENT =
   "futuristeeth-medical-history-saving-change";
@@ -74,7 +76,6 @@ interface Props {
 
 export default function MedicalHistoryForm({ patientId }: Props) {
   const router = useRouter();
-  const pathname = usePathname();
   const bloodTypeRef = useRef<HTMLSelectElement>(null);
   const smokingStatusRef = useRef<HTMLSelectElement>(null);
   const alcoholUseRef = useRef<HTMLSelectElement>(null);
@@ -213,10 +214,11 @@ export default function MedicalHistoryForm({ patientId }: Props) {
       if (isFirstTimeSetup) {
         router.prefetch(PATIENT_APPOINTMENTS_ROUTE);
 
-        // Keep the transition visible for at least 5 seconds before route change.
-        setTimeout(() => {
-          router.push(PATIENT_APPOINTMENTS_ROUTE);
-        }, FIRST_TIME_TRANSITION_MS + 200);
+        if (typeof window !== "undefined") {
+          sessionStorage.setItem(APPOINTMENTS_POST_SETUP_TRANSITION_KEY, "1");
+        }
+
+        router.push(PATIENT_APPOINTMENTS_ROUTE);
       } else {
         router.refresh();
       }
@@ -227,7 +229,7 @@ export default function MedicalHistoryForm({ patientId }: Props) {
       setSaveStatus("idle");
       setShowImmediateTransition(false);
     }
-  }, [form, patientId, router, isFirstTimeSetup, pathname]);
+  }, [form, patientId, router, isFirstTimeSetup]);
 
   useEffect(() => {
     loadMedicalHistory();
