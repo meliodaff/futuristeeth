@@ -54,6 +54,7 @@ const HEALTH_CONDITIONS: Array<{
 
 const MAX_TEXT_LENGTH = 5000;
 const FIRST_TIME_TRANSITION_MS = 5000;
+const PATIENT_RECORDS_ROUTE = "/patient/records";
 const TRIGGER_RECORDS_REVEAL_STORAGE_KEY =
   "futuristeeth-trigger-records-reveal";
 
@@ -195,12 +196,14 @@ export default function MedicalHistoryForm({ patientId }: Props) {
       }, 2000);
 
       if (isFirstTimeSetup) {
+        router.prefetch(PATIENT_RECORDS_ROUTE);
+
         // Keep the transition visible for at least 5 seconds before route change.
         setTimeout(() => {
-          if (pathname === "/patient/records") {
+          if (pathname === PATIENT_RECORDS_ROUTE) {
             router.refresh();
           } else {
-            router.push("/patient/records");
+            router.push(PATIENT_RECORDS_ROUTE);
           }
         }, FIRST_TIME_TRANSITION_MS + 200);
       } else {
@@ -218,6 +221,11 @@ export default function MedicalHistoryForm({ patientId }: Props) {
   useEffect(() => {
     loadMedicalHistory();
   }, [loadMedicalHistory]);
+
+  useEffect(() => {
+    // Warm destination route to reduce wait after transition.
+    router.prefetch(PATIENT_RECORDS_ROUTE);
+  }, [router]);
 
   const toggleAllergy = (allergy: string) => {
     setForm((prev) => ({
