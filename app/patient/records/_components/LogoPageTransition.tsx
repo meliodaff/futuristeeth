@@ -50,6 +50,16 @@ export default function LogoPageTransition({
     return () => window.clearTimeout(timer);
   }, [durationMs, forceOnMount, mounted, storageKey]);
 
+  useEffect(() => {
+    if (!mounted) return;
+
+    document.body.classList.toggle("logo-transition-active", show);
+
+    return () => {
+      document.body.classList.remove("logo-transition-active");
+    };
+  }, [mounted, show]);
+
   if (!mounted || !show) return null;
 
   return createPortal(

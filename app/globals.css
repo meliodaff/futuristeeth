@@ -230,6 +230,12 @@ body {
   display: none !important;
 }
 
+body.logo-transition-active,
+body.patient-booking-transition-active {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .mobile-page-enter,
   .mobile-page-enter-from-right,

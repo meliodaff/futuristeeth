@@ -56,6 +56,7 @@ const labelCls =
   "mb-1.5 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500";
 
 const normalizeDay = (value: string) => value.trim().toLowerCase();
+const MODAL_TRANSITION_MS = 420;
 
 // Clinic hours: 10am to 6pm
 const CLINIC_START = 10 * 60; // 600 minutes (10:00 AM)
@@ -93,6 +94,27 @@ export default function BookAppointmentModal({
   saveError,
   saveSuccess,
 }: Props) {
+  const [shouldRender, setShouldRender] = useState(isOpen);
+  const [isVisible, setIsVisible] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      setShouldRender(true);
+      const frame = window.requestAnimationFrame(() => {
+        setIsVisible(true);
+      });
+
+      return () => window.cancelAnimationFrame(frame);
+    }
+
+    setIsVisible(false);
+    const timer = window.setTimeout(() => {
+      setShouldRender(false);
+    }, MODAL_TRANSITION_MS);
+
+    return () => window.clearTimeout(timer);
+  }, [isOpen]);
+
   const [form, setForm] = useState<BookAppointmentForm>({
     doctor_id: "",
     appointment_date: "",
@@ -374,11 +396,23 @@ export default function BookAppointmentModal({
     }
   }, [availableTimeOptions, form.appointment_time]);
 
-  if (!isOpen) return null;
+  if (!shouldRender) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-slate-900/45 p-3 backdrop-blur-[2px] md:items-center md:p-4">
-      <div className="mb-1 w-full max-w-[32rem] rounded-3xl bg-[linear-gradient(180deg,#ffffff_0%,#f9fcfc_100%)] shadow-[0_18px_44px_-18px_rgba(2,38,40,0.45)] max-h-[92vh] overflow-y-auto md:mb-0 md:max-w-lg">
+    <div
+      className={`fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-3 transition-all duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] md:p-4 ${
+        isVisible
+          ? "bg-slate-900/45 opacity-100 backdrop-blur-[2px]"
+          : "bg-slate-900/0 opacity-0 backdrop-blur-0"
+      }`}
+    >
+      <div
+        className={`w-full max-w-[32rem] rounded-3xl bg-[linear-gradient(180deg,#ffffff_0%,#f9fcfc_100%)] shadow-[0_18px_44px_-18px_rgba(2,38,40,0.45)] max-h-[92vh] overflow-y-auto transition-all duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] md:max-w-lg ${
+          isVisible
+            ? "translate-y-0 scale-100 opacity-100"
+            : "translate-y-3 scale-[0.98] opacity-0"
+        }`}
+      >
         <div className="sticky top-0 z-10 border-b border-slate-100 bg-white/90 px-5 py-4 backdrop-blur md:px-6 md:rounded-t-3xl">
           <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-slate-200 md:hidden" />
           <div className="flex items-start justify-between gap-3">
