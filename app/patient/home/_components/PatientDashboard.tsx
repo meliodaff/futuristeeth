@@ -774,7 +774,7 @@ export default function PatientDashboard({ patient }: Props) {
                   </div>
                 ) : completedCount > 0 ? (
                   <Link
-                    href="/patient/records"
+                    href="/patient/records/treatment-records"
                     className="block rounded-2xl border border-[#ffe29a] bg-gradient-to-r from-[#fff8df] to-[#fff1c2] p-4 transition-all hover:shadow-sm"
                   >
                     <div className="flex items-center justify-between gap-3">
