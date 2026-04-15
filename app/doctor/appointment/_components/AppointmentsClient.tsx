@@ -287,7 +287,7 @@ const fetchPendingAppointmentsFromSupabase = async (): Promise<
       `,
     )
     .eq("status", "pending")
-    .order("appointment_date", { ascending: true })
+    .order("appointment_date", { ascending: false })
     .order("appointment_time", { ascending: true });
 
   const data = rawData as EnrichedAppointment[] | null;

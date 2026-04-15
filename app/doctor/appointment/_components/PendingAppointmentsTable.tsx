@@ -87,7 +87,7 @@ export default function AllAppointmentsTable({
     direction: "asc" | "desc";
   }>({
     key: "date",
-    direction: "asc",
+    direction: "desc",
   });
 
   const [currentPage, setCurrentPage] = useState(1);
@@ -210,6 +210,19 @@ export default function AllAppointmentsTable({
         return haystack.includes(keyword);
       })
       .sort((a, b) => {
+        if (sortConfig.key === "date") {
+          const aTime = new Date(a.dateValue).getTime();
+          const bTime = new Date(b.dateValue).getTime();
+
+          if (aTime < bTime) {
+            return sortConfig.direction === "asc" ? -1 : 1;
+          }
+          if (aTime > bTime) {
+            return sortConfig.direction === "asc" ? 1 : -1;
+          }
+          return 0;
+        }
+
         const aValue = String(a[sortConfig.key] ?? "");
         const bValue = String(b[sortConfig.key] ?? "");
 
