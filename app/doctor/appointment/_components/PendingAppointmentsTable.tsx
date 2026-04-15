@@ -43,6 +43,7 @@ type AppointmentRow = {
   has_schedule_conflict: boolean;
   conflict_count: number;
   appointment_type: string;
+  reason: string;
   status: string;
 };
 
@@ -76,6 +77,14 @@ export default function AllAppointmentsTable({
     display_id: string;
     patient_name: string;
     conflict_count: number;
+  } | null>(null);
+  const [reasonModalTarget, setReasonModalTarget] = useState<{
+    display_id: string;
+    patient_name: string;
+    appointment_type: string;
+    date: string;
+    time: string;
+    reason: string;
   } | null>(null);
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -166,6 +175,7 @@ export default function AllAppointmentsTable({
           has_schedule_conflict: hasScheduleConflict,
           conflict_count: conflictCount,
           appointment_type: apt.typeLabel || apt.type || "—",
+          reason: String(apt.reason ?? apt.notes ?? "").trim(),
           status: apt.status,
         } as AppointmentRow;
       });
@@ -202,6 +212,7 @@ export default function AllAppointmentsTable({
           apt.doctor_name,
           apt.patient_name,
           apt.appointment_type,
+          apt.reason,
           apt.status,
         ]
           .join(" ")
@@ -381,58 +392,61 @@ export default function AllAppointmentsTable({
         <table className="w-full text-sm">
           <thead>
             <tr className="bg-slate-50 border-b border-slate-200">
-              <th className="px-4 py-3 text-left whitespace-nowrap">
+              <th className="px-4 py-3 text-center whitespace-nowrap">
                 <button
                   onClick={() => handleSort("display_id")}
-                  className="flex items-center gap-2 hover:text-black font-semibold text-black"
+                  className="mx-auto flex items-center gap-2 hover:text-black font-semibold text-black"
                 >
                   Apt ID <SortIcon column="display_id" />
                 </button>
               </th>
-              <th className="px-4 py-3 text-left whitespace-nowrap">
+              <th className="px-4 py-3 text-center whitespace-nowrap">
                 <button
                   onClick={() => handleSort("date")}
-                  className="flex items-center gap-2 hover:text-black font-semibold text-black"
+                  className="mx-auto flex items-center gap-2 hover:text-black font-semibold text-black"
                 >
                   Date <SortIcon column="date" />
                 </button>
               </th>
-              <th className="px-4 py-3 text-left whitespace-nowrap">
+              <th className="px-4 py-3 text-center whitespace-nowrap">
                 <button
                   onClick={() => handleSort("time")}
-                  className="flex items-center gap-2 hover:text-black font-semibold text-black"
+                  className="mx-auto flex items-center gap-2 hover:text-black font-semibold text-black"
                 >
                   Time <SortIcon column="time" />
                 </button>
               </th>
-              <th className="px-4 py-3 text-left whitespace-nowrap">
+              <th className="px-4 py-3 text-center whitespace-nowrap">
                 <button
                   onClick={() => handleSort("patient_name")}
-                  className="flex items-center gap-2 hover:text-black font-semibold text-black"
+                  className="mx-auto flex items-center gap-2 hover:text-black font-semibold text-black"
                 >
                   Patient Name <SortIcon column="patient_name" />
                 </button>
               </th>
-              <th className="hidden md:table-cell px-4 py-3 text-left whitespace-nowrap">
+              <th className="hidden md:table-cell px-4 py-3 text-center whitespace-nowrap">
                 <button
                   onClick={() => handleSort("doctor_name")}
-                  className="flex items-center gap-2 hover:text-black font-semibold text-black"
+                  className="mx-auto flex items-center gap-2 hover:text-black font-semibold text-black"
                 >
                   Doctor <SortIcon column="doctor_name" />
                 </button>
               </th>
-              <th className="hidden lg:table-cell px-4 py-3 text-left whitespace-nowrap">
+              <th className="hidden lg:table-cell px-4 py-3 text-center whitespace-nowrap">
                 <button
                   onClick={() => handleSort("appointment_type")}
-                  className="flex items-center gap-2 hover:text-black font-semibold text-black"
+                  className="mx-auto flex items-center gap-2 hover:text-black font-semibold text-black"
                 >
                   Type <SortIcon column="appointment_type" />
                 </button>
               </th>
-              <th className="px-4 py-3 text-left whitespace-nowrap">
+              <th className="px-4 py-3 text-center whitespace-nowrap">
+                <span className="font-semibold text-black">Reason</span>
+              </th>
+              <th className="px-4 py-3 text-center whitespace-nowrap">
                 <button
                   onClick={() => handleSort("status")}
-                  className="flex items-center gap-2 hover:text-black font-semibold text-black"
+                  className="mx-auto flex items-center gap-2 hover:text-black font-semibold text-black"
                 >
                   Status <SortIcon column="status" />
                 </button>
@@ -448,7 +462,7 @@ export default function AllAppointmentsTable({
                 key={appointment.id}
                 className="border-b border-slate-100 hover:bg-slate-50 transition-colors"
               >
-                <td className="px-4 py-3 font-semibold whitespace-nowrap">
+                <td className="px-4 py-3 text-center font-semibold whitespace-nowrap">
                   <button
                     onClick={() => openAppointment(appointment.id)}
                     className="text-blue-700 hover:text-blue-900 hover:underline font-semibold"
@@ -456,13 +470,13 @@ export default function AllAppointmentsTable({
                     {appointment.display_id}
                   </button>
                 </td>
-                <td className="px-4 py-3 text-black whitespace-nowrap">
+                <td className="px-4 py-3 text-center text-black whitespace-nowrap">
                   {appointment.date}
                 </td>
-                <td className="px-4 py-3 text-black font-medium whitespace-nowrap">
+                <td className="px-4 py-3 text-center text-black font-medium whitespace-nowrap">
                   {appointment.time}
                 </td>
-                <td className="px-4 py-3 text-black">
+                <td className="px-4 py-3 text-center text-black">
                   {appointment.patient_id ? (
                     <a
                       href={`${patientBasePath}/${appointment.patient_id}`}
@@ -477,14 +491,36 @@ export default function AllAppointmentsTable({
                     </span>
                   )}
                 </td>
-                <td className="hidden md:table-cell px-4 py-3 text-black whitespace-nowrap">
+                <td className="hidden md:table-cell px-4 py-3 text-center text-black whitespace-nowrap">
                   {appointment.doctor_name}
                 </td>
-                <td className="hidden lg:table-cell px-4 py-3 text-black whitespace-nowrap">
+                <td className="hidden lg:table-cell px-4 py-3 text-center text-black whitespace-nowrap">
                   {appointment.appointment_type}
                 </td>
-                <td className="px-4 py-3 whitespace-nowrap">
-                  <div className="flex items-center gap-2">
+                <td className="px-4 py-3 text-center text-black">
+                  {appointment.reason ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setReasonModalTarget({
+                          display_id: appointment.display_id,
+                          patient_name: appointment.patient_name,
+                          appointment_type: appointment.appointment_type,
+                          date: appointment.date,
+                          time: appointment.time,
+                          reason: appointment.reason,
+                        })
+                      }
+                      className="rounded-md bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200"
+                    >
+                      View
+                    </button>
+                  ) : (
+                    <span className="text-xs text-slate-500">—</span>
+                  )}
+                </td>
+                <td className="px-4 py-3 text-center whitespace-nowrap">
+                  <div className="flex items-center justify-center gap-2">
                     <StatusBadge status={appointment.status} />
                     {appointment.has_schedule_conflict && (
                       <span className="inline-flex items-center rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-700">
@@ -644,6 +680,52 @@ export default function AllAppointmentsTable({
                 {acceptingId === confirmAcceptTarget.id
                   ? "Accepting..."
                   : "Confirm Accept"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {reasonModalTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-lg rounded-xl bg-white shadow-xl">
+            <div className="border-b border-slate-200 px-5 py-4">
+              <h3 className="text-base font-semibold text-slate-900">
+                Appointment Reason
+              </h3>
+              <p className="mt-1 text-sm text-slate-600">
+                {reasonModalTarget.display_id} •{" "}
+                {reasonModalTarget.patient_name}
+              </p>
+            </div>
+
+            <div className="space-y-3 px-5 py-4">
+              <div className="grid gap-2 text-xs text-slate-600 sm:grid-cols-2">
+                <p>
+                  <span className="font-semibold text-slate-800">Date:</span>{" "}
+                  {reasonModalTarget.date}
+                </p>
+                <p>
+                  <span className="font-semibold text-slate-800">Time:</span>{" "}
+                  {reasonModalTarget.time}
+                </p>
+                <p className="sm:col-span-2">
+                  <span className="font-semibold text-slate-800">Type:</span>{" "}
+                  {reasonModalTarget.appointment_type}
+                </p>
+              </div>
+
+              <div className="rounded-md border border-slate-200 bg-slate-50 p-3 text-sm leading-relaxed text-slate-700 whitespace-pre-wrap break-words">
+                {reasonModalTarget.reason}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 border-t border-slate-200 px-5 py-3">
+              <button
+                onClick={() => setReasonModalTarget(null)}
+                className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Close
               </button>
             </div>
           </div>

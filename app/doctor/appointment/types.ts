@@ -68,6 +68,7 @@ export type AppointmentView = {
   typeLabel: string; // formatted label e.g. "Root Canal"
   status: string; // normalized lowercase key e.g. "in_progress"
   statusLabel: string; // human-readable label e.g. "In Progress"
+  reason?: string;
   notes?: string;
 };
 
@@ -224,8 +225,11 @@ export const getStatusStyle = (status: string): StatusStyle =>
  */
 export const formatLabel = (value?: string | null): string => {
   if (!value) return "";
-  const normalizedValue = value.trim().toLowerCase() === "root_canall" ? "root_canal" : value;
-  return normalizedValue.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  const normalizedValue =
+    value.trim().toLowerCase() === "root_canall" ? "root_canal" : value;
+  return normalizedValue
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase());
 };
 
 export const formatPatientDisplay = (
@@ -317,6 +321,7 @@ export const toViewAppointment = (r: AppointmentRecord): AppointmentView => {
     typeLabel: formatLabel(r.type), // "root_canal" → "Root Canal"
     status: statusKey,
     statusLabel,
+    reason: r.reason ?? undefined,
     notes: r.reason ?? r.receptionist_notes ?? undefined,
   };
 };
