@@ -22,6 +22,8 @@ export type PatientAppointmentRecord = {
   cancelled_by?: string | null;
   cancelled_at?: string | null;
   cancellation_reason?: string | null;
+  rescheduled_by?: string | null;
+  rescheduled_at?: string | null;
   doctors?:
     | {
         first_name: string;
@@ -53,6 +55,9 @@ export type PatientAppointmentView = {
   cancelledByLabel?: string | null;
   cancelledAt?: string | null;
   cancellationReason?: string | null;
+  rescheduledByUserId?: string | null;
+  rescheduledByLabel?: string | null;
+  rescheduledAt?: string | null;
 };
 
 export type BookAppointmentForm = {
@@ -94,50 +99,58 @@ export type StatusStyle = {
   bg: string;
   text: string;
   dot: string;
+  ring: string;
   label: string;
 };
 
 export const STATUS_STYLES: Record<AppointmentStatus, StatusStyle> = {
   pending: {
-    bg: "bg-amber-50",
-    text: "text-amber-700",
-    dot: "bg-amber-500",
-    label: "Pending",
-  },
-  confirmed: {
-    bg: "bg-green-50",
-    text: "text-green-700",
-    dot: "bg-green-500",
-    label: "Confirmed",
-  },
-  in_progress: {
     bg: "bg-blue-50",
     text: "text-blue-700",
     dot: "bg-blue-500",
+    ring: "ring-blue-200",
+    label: "Pending",
+  },
+  confirmed: {
+    bg: "bg-cyan-50",
+    text: "text-cyan-700",
+    dot: "bg-cyan-500",
+    ring: "ring-cyan-200",
+    label: "Confirmed",
+  },
+  in_progress: {
+    bg: "bg-orange-50",
+    text: "text-orange-700",
+    dot: "bg-orange-500",
+    ring: "ring-orange-200",
     label: "In Progress",
   },
   completed: {
-    bg: "bg-emerald-50",
-    text: "text-emerald-700",
-    dot: "bg-emerald-500",
+    bg: "bg-green-50",
+    text: "text-green-700",
+    dot: "bg-green-500",
+    ring: "ring-green-200",
     label: "Completed",
   },
   cancelled: {
     bg: "bg-red-50",
     text: "text-red-700",
     dot: "bg-red-500",
+    ring: "ring-red-200",
     label: "Cancelled",
   },
   no_show: {
     bg: "bg-gray-50",
     text: "text-gray-600",
     dot: "bg-gray-400",
+    ring: "ring-gray-200",
     label: "No Show",
   },
   re_scheduled: {
-    bg: "bg-cyan-50",
-    text: "text-cyan-700",
-    dot: "bg-cyan-500",
+    bg: "bg-violet-50",
+    text: "text-violet-700",
+    dot: "bg-violet-500",
+    ring: "ring-violet-200",
     label: "Rescheduled",
   },
 };
@@ -151,11 +164,14 @@ export const formatLabel = (value?: string | null): string => {
     .replace(/\b\w/g, (c) => c.toUpperCase());
 };
 
-export const getStatusStyle = (status: AppointmentStatus): StatusStyle =>
-  STATUS_STYLES[status] ?? {
+export const getStatusStyle = (
+  status: AppointmentStatus | string,
+): StatusStyle =>
+  STATUS_STYLES[status as AppointmentStatus] ?? {
     bg: "bg-slate-50",
     text: "text-slate-600",
     dot: "bg-slate-400",
+    ring: "ring-slate-200",
     label: status ?? "Unknown",
   };
 
@@ -186,5 +202,8 @@ export const toViewAppointment = (
     cancelledByLabel: null,
     cancelledAt: r.cancelled_at || null,
     cancellationReason: r.cancellation_reason || null,
+    rescheduledByUserId: r.rescheduled_by || null,
+    rescheduledByLabel: null,
+    rescheduledAt: r.rescheduled_at || null,
   };
 };
