@@ -292,7 +292,6 @@ export default function MedicalHistoryForm({ patientId }: Props) {
         <LogoPageTransition
           forceOnMount
           durationMs={FIRST_TIME_TRANSITION_MS}
-          label="Setting up your account..."
         />
       )}
       <form
