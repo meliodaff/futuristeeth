@@ -1,5 +1,10 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import {
+  HiOutlineClipboardDocumentList,
+  HiOutlineHeart,
+  HiOutlineReceiptPercent,
+} from "react-icons/hi2";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import MedicalHistoryForm from "./_components/MedicalHistoryForm";
 import MobileNavButton from "./_components/MobileNavButton";
@@ -106,7 +111,13 @@ export default async function DentalRecordsPage() {
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  <div className="rounded-3xl border border-[#c8dbdd]/70 bg-white p-5 shadow-[0_12px_35px_-28px_rgba(4,84,88,0.5)]">
+                  <div className="relative rounded-3xl border border-[#c8dbdd]/70 bg-white p-5 shadow-[0_12px_35px_-28px_rgba(4,84,88,0.5)]">
+                    <span className="absolute right-4 top-4 rounded-xl bg-[#045458]/10 p-2 text-[#045458]">
+                      <HiOutlineClipboardDocumentList
+                        className="h-5 w-5"
+                        aria-hidden="true"
+                      />
+                    </span>
                     <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#045458]/70">
                       Record
                     </p>
@@ -124,7 +135,10 @@ export default async function DentalRecordsPage() {
                       Open Treatment Records
                     </MobileNavButton>
                   </div>
-                  <div className="rounded-3xl border border-[#c8dbdd]/70 bg-white p-5 shadow-[0_12px_35px_-28px_rgba(4,84,88,0.5)]">
+                  <div className="relative rounded-3xl border border-[#c8dbdd]/70 bg-white p-5 shadow-[0_12px_35px_-28px_rgba(4,84,88,0.5)]">
+                    <span className="absolute right-4 top-4 rounded-xl bg-[#045458]/10 p-2 text-[#045458]">
+                      <HiOutlineHeart className="h-5 w-5" aria-hidden="true" />
+                    </span>
                     <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#045458]/70">
                       Record
                     </p>
@@ -150,7 +164,13 @@ export default async function DentalRecordsPage() {
                     </MobileNavButton>
                   </div>
 
-                  <div className="rounded-3xl border border-[#c8dbdd]/70 bg-white p-5 shadow-[0_12px_35px_-28px_rgba(4,84,88,0.5)]">
+                  <div className="relative rounded-3xl border border-[#c8dbdd]/70 bg-white p-5 shadow-[0_12px_35px_-28px_rgba(4,84,88,0.5)]">
+                    <span className="absolute right-4 top-4 rounded-xl bg-[#045458]/10 p-2 text-[#045458]">
+                      <HiOutlineReceiptPercent
+                        className="h-5 w-5"
+                        aria-hidden="true"
+                      />
+                    </span>
                     <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#045458]/70">
                       Record
                     </p>
