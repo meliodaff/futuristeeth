@@ -38,6 +38,8 @@ interface Props {
   patientId: string;
 }
 
+const COMPLETED_PAGE_SIZE = 6;
+
 export default function AppointmentsClient({ patientId }: Props) {
   const searchParams = useSearchParams();
   const [appointments, setAppointments] = useState<PatientAppointmentView[]>(
@@ -52,6 +54,7 @@ export default function AppointmentsClient({ patientId }: Props) {
   const [activeTab, setActiveTab] = useState<"upcoming" | "completed">(
     "upcoming",
   );
+  const [completedPage, setCompletedPage] = useState(1);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [hasMedicalHistory, setHasMedicalHistory] = useState(true);
   const [medicalHistoryLoading, setMedicalHistoryLoading] = useState(true);
@@ -271,6 +274,24 @@ export default function AppointmentsClient({ patientId }: Props) {
   const completedAppts = appointments.filter(
     (apt) => apt.status === "completed",
   );
+
+  const totalCompletedPages = Math.max(
+    1,
+    Math.ceil(completedAppts.length / COMPLETED_PAGE_SIZE),
+  );
+  const safeCompletedPage = Math.min(completedPage, totalCompletedPages);
+  const completedStartIndex = (safeCompletedPage - 1) * COMPLETED_PAGE_SIZE;
+  const paginatedCompletedAppts = completedAppts.slice(
+    completedStartIndex,
+    completedStartIndex + COMPLETED_PAGE_SIZE,
+  );
+
+  useEffect(() => {
+    if (completedPage > totalCompletedPages) {
+      setCompletedPage(totalCompletedPages);
+    }
+  }, [completedPage, totalCompletedPages]);
+
   const pendingAppts = appointments.filter((apt) => apt.status === "pending");
   const cancelledAppts = appointments.filter((apt) =>
     ["cancelled", "no_show"].includes(apt.status),
@@ -308,7 +329,7 @@ export default function AppointmentsClient({ patientId }: Props) {
   }, [nextVisit]);
 
   const filteredAppointments =
-    activeTab === "upcoming" ? upcomingAppts : completedAppts;
+    activeTab === "upcoming" ? upcomingAppts : paginatedCompletedAppts;
 
   return (
     <MobilePageShell
@@ -531,7 +552,10 @@ export default function AppointmentsClient({ patientId }: Props) {
               )}
             </button>
             <button
-              onClick={() => setActiveTab("completed")}
+              onClick={() => {
+                setActiveTab("completed");
+                setCompletedPage(1);
+              }}
               className={`relative flex flex-1 items-center justify-center gap-2 px-3 py-3 text-xs sm:text-sm font-bold transition-all ${
                 activeTab === "completed"
                   ? "text-[#045458]"
@@ -670,127 +694,162 @@ export default function AppointmentsClient({ patientId }: Props) {
                 )}
               </div>
             ) : (
-              <div className="grid gap-4 sm:gap-5 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
-                {filteredAppointments.map((apt) => {
-                  let statusClasses =
-                    "bg-slate-100 text-slate-700 ring-slate-200";
+              <div className="space-y-4">
+                <div className="grid gap-4 sm:gap-5 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
+                  {filteredAppointments.map((apt) => {
+                    let statusClasses =
+                      "bg-slate-100 text-slate-700 ring-slate-200";
 
-                  const aptDate = new Date(apt.appointment_date);
+                    const aptDate = new Date(apt.appointment_date);
 
-                  if (apt.status === "confirmed") {
-                    statusClasses =
-                      "bg-[#d6e6e7] text-[#045458] ring-[#8eb6b8]";
-                  } else if (apt.status === "pending") {
-                    statusClasses =
-                      "bg-[#fff3bf] text-[#8a6a00] ring-[#ffdf6b]";
-                  } else if (apt.status === "completed") {
-                    statusClasses =
-                      "bg-slate-100 text-slate-600 ring-slate-200";
-                  } else {
-                    statusClasses = "bg-rose-100 text-rose-700 ring-rose-200";
-                  }
+                    if (apt.status === "confirmed") {
+                      statusClasses =
+                        "bg-[#d6e6e7] text-[#045458] ring-[#8eb6b8]";
+                    } else if (apt.status === "pending") {
+                      statusClasses =
+                        "bg-[#fff3bf] text-[#8a6a00] ring-[#ffdf6b]";
+                    } else if (apt.status === "completed") {
+                      statusClasses =
+                        "bg-slate-100 text-slate-600 ring-slate-200";
+                    } else {
+                      statusClasses = "bg-rose-100 text-rose-700 ring-rose-200";
+                    }
 
-                  // Hydration-safe: only compute isToday/isTomorrow after mount
-                  let isToday = false;
-                  let isTomorrow = false;
-                  if (now) {
-                    isToday = now.toDateString() === aptDate.toDateString();
-                    isTomorrow =
-                      new Date(now.getTime() + 86400000).toDateString() ===
-                      aptDate.toDateString();
-                  }
+                    // Hydration-safe: only compute isToday/isTomorrow after mount
+                    let isToday = false;
+                    let isTomorrow = false;
+                    if (now) {
+                      isToday = now.toDateString() === aptDate.toDateString();
+                      isTomorrow =
+                        new Date(now.getTime() + 86400000).toDateString() ===
+                        aptDate.toDateString();
+                    }
 
-                  return (
-                    <div
-                      key={apt.appointment_id}
-                      className="group relative flex flex-col rounded-[1.25rem] border border-[#c8dbdd]/80 bg-white/70 p-4 shadow-sm backdrop-blur-sm transition-all hover:-translate-y-1 hover:shadow-[0_12px_30px_-15px_rgba(4,84,88,0.3)] hover:border-[#a0c5c8] sm:p-5"
-                    >
-                      <div className="mb-3 flex items-start justify-between gap-3">
-                        <div className="flex-1 overflow-hidden">
-                          <div className="flex items-center gap-1.5 mb-1 text-[10px] sm:text-xs font-bold uppercase tracking-widest text-[#045458]/70">
-                            <IoPersonCircleOutline className="text-sm shrink-0" />
-                            <span className="truncate">{apt.doctor}</span>
+                    return (
+                      <div
+                        key={apt.appointment_id}
+                        className="group relative flex flex-col rounded-[1.25rem] border border-[#c8dbdd]/80 bg-white/70 p-4 shadow-sm backdrop-blur-sm transition-all hover:-translate-y-1 hover:shadow-[0_12px_30px_-15px_rgba(4,84,88,0.3)] hover:border-[#a0c5c8] sm:p-5"
+                      >
+                        <div className="mb-3 flex items-start justify-between gap-3">
+                          <div className="flex-1 overflow-hidden">
+                            <div className="flex items-center gap-1.5 mb-1 text-[10px] sm:text-xs font-bold uppercase tracking-widest text-[#045458]/70">
+                              <IoPersonCircleOutline className="text-sm shrink-0" />
+                              <span className="truncate">{apt.doctor}</span>
+                            </div>
+                            <h3 className="text-sm sm:text-base font-black text-slate-900 leading-tight">
+                              {apt.typeLabel}
+                            </h3>
                           </div>
-                          <h3 className="text-sm sm:text-base font-black text-slate-900 leading-tight">
-                            {apt.typeLabel}
-                          </h3>
-                        </div>
-                        <span
-                          className={`text-[10px] font-bold px-2.5 py-1 rounded-full ring-1 ring-inset uppercase tracking-widest shrink-0 shadow-sm ${statusClasses}`}
-                        >
-                          {apt.statusLabel}
-                        </span>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2 mb-4 bg-slate-50/50 rounded-xl p-2.5 ring-1 ring-slate-100 mt-auto">
-                        <div className="flex items-center gap-2">
-                          <div className="w-7 h-7 shrink-0 rounded-lg bg-white flex items-center justify-center text-slate-400 shadow-sm ring-1 ring-slate-100">
-                            <IoCalendarOutline />
-                          </div>
-                          <div className="min-w-0">
-                            <p className="text-[10px] font-bold uppercase text-slate-400">
-                              Date
-                            </p>
-                            <p className="text-xs font-semibold text-slate-700 truncate">
-                              {isToday
-                                ? "Today"
-                                : isTomorrow
-                                  ? "Tomorrow"
-                                  : aptDate.toLocaleDateString("en-US", {
-                                      month: "short",
-                                      day: "numeric",
-                                    })}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <div className="w-7 h-7 shrink-0 rounded-lg bg-white flex items-center justify-center text-slate-400 shadow-sm ring-1 ring-slate-100">
-                            <IoTimeOutline />
-                          </div>
-                          <div className="min-w-0">
-                            <p className="text-[10px] font-bold uppercase text-slate-400">
-                              Time
-                            </p>
-                            <p className="text-xs font-semibold text-slate-700 truncate">
-                              {apt.appointment_time}
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-
-                      {apt.reason && (
-                        <div className="mb-4">
-                          <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">
-                            <IoDocumentTextOutline className="text-sm shrink-0" />
-                            <span>Notes</span>
-                          </div>
-                          <p className="text-xs text-slate-600 leading-relaxed line-clamp-2 p-2.5 bg-white rounded-xl shadow-sm ring-1 ring-slate-100">
-                            {apt.reason}
-                          </p>
-                        </div>
-                      )}
-
-                      {["pending", "confirmed"].includes(apt.status) && (
-                        <div className="pt-3 mt-auto border-t border-slate-100/80">
-                          <button
-                            onClick={() =>
-                              handleDeleteAppointment(apt.appointment_id)
-                            }
-                            disabled={deleting === apt.appointment_id}
-                            className="flex items-center justify-center w-full gap-2 rounded-xl bg-white px-3 py-2 text-xs font-bold text-rose-600 shadow-sm ring-1 ring-rose-200 transition-all hover:bg-rose-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                          <span
+                            className={`text-[10px] font-bold px-2.5 py-1 rounded-full ring-1 ring-inset uppercase tracking-widest shrink-0 shadow-sm ${statusClasses}`}
                           >
-                            <IoCloseOutline className="text-sm" />
-                            <span>
-                              {deleting === apt.appointment_id
-                                ? "Cancelling..."
-                                : "Cancel Appointment"}
-                            </span>
-                          </button>
+                            {apt.statusLabel}
+                          </span>
                         </div>
-                      )}
+
+                        <div className="grid grid-cols-2 gap-2 mb-4 bg-slate-50/50 rounded-xl p-2.5 ring-1 ring-slate-100 mt-auto">
+                          <div className="flex items-center gap-2">
+                            <div className="w-7 h-7 shrink-0 rounded-lg bg-white flex items-center justify-center text-slate-400 shadow-sm ring-1 ring-slate-100">
+                              <IoCalendarOutline />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-[10px] font-bold uppercase text-slate-400">
+                                Date
+                              </p>
+                              <p className="text-xs font-semibold text-slate-700 truncate">
+                                {isToday
+                                  ? "Today"
+                                  : isTomorrow
+                                    ? "Tomorrow"
+                                    : aptDate.toLocaleDateString("en-US", {
+                                        month: "short",
+                                        day: "numeric",
+                                      })}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <div className="w-7 h-7 shrink-0 rounded-lg bg-white flex items-center justify-center text-slate-400 shadow-sm ring-1 ring-slate-100">
+                              <IoTimeOutline />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-[10px] font-bold uppercase text-slate-400">
+                                Time
+                              </p>
+                              <p className="text-xs font-semibold text-slate-700 truncate">
+                                {apt.appointment_time}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+
+                        {apt.reason && (
+                          <div className="mb-4">
+                            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">
+                              <IoDocumentTextOutline className="text-sm shrink-0" />
+                              <span>Notes</span>
+                            </div>
+                            <p className="text-xs text-slate-600 leading-relaxed line-clamp-2 p-2.5 bg-white rounded-xl shadow-sm ring-1 ring-slate-100">
+                              {apt.reason}
+                            </p>
+                          </div>
+                        )}
+
+                        {["pending", "confirmed"].includes(apt.status) && (
+                          <div className="pt-3 mt-auto border-t border-slate-100/80">
+                            <button
+                              onClick={() =>
+                                handleDeleteAppointment(apt.appointment_id)
+                              }
+                              disabled={deleting === apt.appointment_id}
+                              className="flex items-center justify-center w-full gap-2 rounded-xl bg-white px-3 py-2 text-xs font-bold text-rose-600 shadow-sm ring-1 ring-rose-200 transition-all hover:bg-rose-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                              <IoCloseOutline className="text-sm" />
+                              <span>
+                                {deleting === apt.appointment_id
+                                  ? "Cancelling..."
+                                  : "Cancel Appointment"}
+                              </span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {activeTab === "completed" &&
+                  completedAppts.length > COMPLETED_PAGE_SIZE && (
+                    <div className="flex flex-col gap-3 rounded-2xl border border-[#c8dbdd]/70 bg-white/80 px-4 py-3 text-xs sm:flex-row sm:items-center sm:justify-between sm:text-sm">
+                      <p className="text-slate-600">
+                        Page {safeCompletedPage} of {totalCompletedPages}
+                      </p>
+                      <div className="flex w-full items-center gap-2 sm:w-auto">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCompletedPage((page) => Math.max(1, page - 1))
+                          }
+                          disabled={safeCompletedPage === 1}
+                          className="flex-1 rounded-lg bg-slate-100 px-3 py-1.5 font-semibold text-slate-700 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
+                        >
+                          Previous
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCompletedPage((page) =>
+                              Math.min(totalCompletedPages, page + 1),
+                            )
+                          }
+                          disabled={safeCompletedPage === totalCompletedPages}
+                          className="flex-1 rounded-lg bg-slate-100 px-3 py-1.5 font-semibold text-slate-700 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
+                        >
+                          Next
+                        </button>
+                      </div>
                     </div>
-                  );
-                })}
+                  )}
               </div>
             )}
           </div>
