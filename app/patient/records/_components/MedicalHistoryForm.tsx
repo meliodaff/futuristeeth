@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState, useRef, useCallback } from "react";
-import toast from "react-hot-toast";
+import { useEffect, useState, useCallback } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import {
   saveMedicalHistory,
   getMedicalHistory,
@@ -52,13 +52,16 @@ const HEALTH_CONDITIONS: Array<{
 ];
 
 const MAX_TEXT_LENGTH = 5000;
-const AUTO_SAVE_DELAY = 3000; // 3 seconds
+const TRIGGER_RECORDS_REVEAL_STORAGE_KEY =
+  "futuristeeth-trigger-records-reveal";
 
 interface Props {
   patientId: string;
 }
 
 export default function MedicalHistoryForm({ patientId }: Props) {
+  const router = useRouter();
+  const pathname = usePathname();
   const [form, setForm] = useState<MedicalHistoryForm>({
     blood_type: "unknown",
     allergies: [],
@@ -99,10 +102,10 @@ export default function MedicalHistoryForm({ patientId }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const [hasChanges, setHasChanges] = useState(false);
-  const [autoSaveStatus, setAutoSaveStatus] = useState<
-    "idle" | "saving" | "saved"
-  >("idle");
-  const autoSaveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved">(
+    "idle",
+  );
+  const [isFirstTimeSetup, setIsFirstTimeSetup] = useState(false);
 
   const loadMedicalHistory = useCallback(async () => {
     setLoading(true);
@@ -138,89 +141,86 @@ export default function MedicalHistoryForm({ patientId }: Props) {
       setInitialForm(historyData);
       setLastUpdated(result.history.updated_at);
       setHasChanges(false);
+      setIsFirstTimeSetup(false);
+    } else {
+      setIsFirstTimeSetup(true);
     }
 
     setLoading(false);
   }, [patientId]);
 
-  const performSave = useCallback(
-    async (showToast = false) => {
-      try {
-        const result = await saveMedicalHistory({
-          patient_id: patientId,
-          blood_type: form.blood_type,
-          allergies: form.allergies,
-          allergy_notes: form.allergy_notes,
-          current_medications: form.current_medications,
-          past_illnesses: form.past_illnesses,
-          previous_surgeries: form.previous_surgeries,
-          smoking_status: form.smoking_status,
-          alcohol_use: form.alcohol_use,
-          is_pregnant: form.is_pregnant,
-          has_diabetes: form.has_diabetes,
-          has_hypertension: form.has_hypertension,
-          has_heart_disease: form.has_heart_disease,
-          has_bleeding_disorder: form.has_bleeding_disorder,
-          other_conditions: form.other_conditions,
-          general_notes: form.general_notes,
-        });
+  const performSave = useCallback(async () => {
+    try {
+      setSaveStatus("saving");
+      const result = await saveMedicalHistory({
+        patient_id: patientId,
+        blood_type: form.blood_type,
+        allergies: form.allergies,
+        allergy_notes: form.allergy_notes,
+        current_medications: form.current_medications,
+        past_illnesses: form.past_illnesses,
+        previous_surgeries: form.previous_surgeries,
+        smoking_status: form.smoking_status,
+        alcohol_use: form.alcohol_use,
+        is_pregnant: form.is_pregnant,
+        has_diabetes: form.has_diabetes,
+        has_hypertension: form.has_hypertension,
+        has_heart_disease: form.has_heart_disease,
+        has_bleeding_disorder: form.has_bleeding_disorder,
+        other_conditions: form.other_conditions,
+        general_notes: form.general_notes,
+      });
 
-        if (result.error) {
-          setError(result.error);
-          setAutoSaveStatus("idle");
-          if (showToast) toast.error(result.error);
+      if (result.error) {
+        setError(result.error);
+        setSaveStatus("idle");
+        return;
+      }
+
+      setError(null);
+      setInitialForm(form);
+      setHasChanges(false);
+      setLastUpdated(new Date().toISOString());
+      setSaveStatus("saved");
+
+      // Reset saved status after 2 seconds
+      setTimeout(() => {
+        setSaveStatus("idle");
+      }, 2000);
+
+      if (isFirstTimeSetup) {
+        sessionStorage.setItem(TRIGGER_RECORDS_REVEAL_STORAGE_KEY, "1");
+
+        // New users often save from /patient/records itself.
+        // Refresh in-place so server branch flips to records hub and the delayed reveal can mount.
+        if (pathname === "/patient/records") {
+          router.refresh();
           return;
         }
 
-        setError(null);
-        setInitialForm(form);
-        setHasChanges(false);
-        setLastUpdated(new Date().toISOString());
-        setAutoSaveStatus("saved");
+        const shell =
+          document.getElementById("medical-history-page-shell") ||
+          document.getElementById("records-page-shell");
+        shell?.classList.add("mobile-page-leave");
 
-        if (showToast) {
-          toast.success("Medical history saved successfully!");
-        }
-
-        // Reset saved status after 2 seconds
-        setTimeout(() => {
-          setAutoSaveStatus("idle");
-        }, 2000);
-      } catch (err) {
-        const message =
-          err instanceof Error ? err.message : "Failed to save medical history";
-        setError(message);
-        setAutoSaveStatus("idle");
-        if (showToast) toast.error(message);
+        window.setTimeout(() => {
+          router.push("/patient/records");
+        }, 165);
+      } else {
+        // Just refresh the router to grab fresh server state, let user stay on the page
+        router.refresh();
       }
-    },
-    [form, patientId],
-  );
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Failed to save medical history";
+      setError(message);
+      setSaveStatus("idle");
+    }
+  }, [form, patientId, router, isFirstTimeSetup, pathname]);
 
   useEffect(() => {
     loadMedicalHistory();
   }, [loadMedicalHistory]);
-
-  // Auto-save with debounce
-  useEffect(() => {
-    if (!hasChanges) return;
-
-    if (autoSaveTimeoutRef.current) {
-      clearTimeout(autoSaveTimeoutRef.current);
-    }
-
-    setAutoSaveStatus("saving");
-
-    autoSaveTimeoutRef.current = setTimeout(async () => {
-      await performSave(false);
-    }, AUTO_SAVE_DELAY);
-
-    return () => {
-      if (autoSaveTimeoutRef.current) {
-        clearTimeout(autoSaveTimeoutRef.current);
-      }
-    };
-  }, [hasChanges, form, performSave]);
 
   const toggleAllergy = (allergy: string) => {
     setForm((prev) => ({
@@ -251,7 +251,7 @@ export default function MedicalHistoryForm({ patientId }: Props) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    await performSave(true);
+    await performSave();
     setSaving(false);
   };
 
@@ -328,12 +328,12 @@ export default function MedicalHistoryForm({ patientId }: Props) {
         </p>
 
         <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px]">
-          {autoSaveStatus === "saving" && (
+          {saveStatus === "saving" && (
             <span className="rounded-full bg-white/20 px-2.5 py-1 font-semibold">
               Saving...
             </span>
           )}
-          {autoSaveStatus === "saved" && (
+          {saveStatus === "saved" && (
             <span className="rounded-full bg-emerald-400/30 px-2.5 py-1 font-semibold">
               Saved
             </span>
@@ -652,7 +652,7 @@ export default function MedicalHistoryForm({ patientId }: Props) {
       {hasChanges && (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3">
           <p className="text-xs text-amber-800">
-            You have updates in progress. We will auto-save in a few seconds.
+            You have unsaved updates. Tap Save when you are ready.
           </p>
         </div>
       )}
