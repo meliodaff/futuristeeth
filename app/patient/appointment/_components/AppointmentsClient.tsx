@@ -42,6 +42,33 @@ const COMPLETED_PAGE_SIZE = 6;
 const MOBILE_RECENT_ACTIVITY_PAGE_SIZE = 2;
 const DESKTOP_RECENT_ACTIVITY_PAGE_SIZE = 4;
 
+const formatAppointmentStatusLabel = (status: string, statusLabel: string) => {
+  const normalizedStatus = String(status || "")
+    .trim()
+    .toLowerCase();
+  const normalizedLabel = String(statusLabel || "")
+    .trim()
+    .toLowerCase();
+
+  if (
+    normalizedStatus === "re_scheduled" ||
+    normalizedStatus === "rescheduled" ||
+    normalizedLabel.includes("re sched") ||
+    normalizedLabel.includes("resched") ||
+    normalizedLabel.includes("scheduly")
+  ) {
+    return "Rescheduled";
+  }
+
+  if (statusLabel?.trim()) {
+    return statusLabel;
+  }
+
+  return String(status || "")
+    .replace(/[_-]+/g, " ")
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+};
+
 export default function AppointmentsClient({ patientId }: Props) {
   const searchParams = useSearchParams();
   const [appointments, setAppointments] = useState<PatientAppointmentView[]>(
@@ -531,7 +558,10 @@ export default function AppointmentsClient({ patientId }: Props) {
               </div>
               {nextVisit ? (
                 <span className="inline-flex w-fit items-center rounded-full bg-[#d6e6e7] px-3 py-1 text-[11px] font-bold text-[#045458] ring-1 ring-[#8eb6b8]">
-                  {nextVisit.statusLabel}
+                  {formatAppointmentStatusLabel(
+                    String(nextVisit.status),
+                    nextVisit.statusLabel,
+                  )}
                 </span>
               ) : (
                 <button
@@ -700,7 +730,10 @@ export default function AppointmentsClient({ patientId }: Props) {
                               {a.appointment_date} {a.appointment_time}
                             </span>
                             <span className="ml-auto text-[11px] font-bold uppercase px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">
-                              {a.statusLabel}
+                              {formatAppointmentStatusLabel(
+                                String(a.status),
+                                a.statusLabel,
+                              )}
                             </span>
                           </div>
                           <div className="text-xs text-slate-600">
@@ -825,7 +858,10 @@ export default function AppointmentsClient({ patientId }: Props) {
                           <span
                             className={`text-[10px] font-bold px-2.5 py-1 rounded-full ring-1 ring-inset uppercase tracking-widest shrink-0 shadow-sm ${statusClasses}`}
                           >
-                            {apt.statusLabel}
+                            {formatAppointmentStatusLabel(
+                              String(apt.status),
+                              apt.statusLabel,
+                            )}
                           </span>
                         </div>
 
