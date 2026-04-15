@@ -498,6 +498,9 @@ export default function AppointmentsClient({ patientId }: Props) {
   const isUpcomingStatus = (status: string) =>
     !["cancelled", "no_show", "completed"].includes(status);
 
+  const isNextVisitEligibleStatus = (status: string) =>
+    ["confirmed", "re_scheduled"].includes(status);
+
   // Only compute time-based values after mount (when now is set)
   const upcomingAppts = now
     ? appointments.filter((apt) => {
@@ -510,6 +513,13 @@ export default function AppointmentsClient({ patientId }: Props) {
         );
       })
     : [];
+
+  const upcomingPendingAppts = upcomingAppts.filter(
+    (apt) => apt.status === "pending",
+  );
+  const upcomingConfirmedAppts = upcomingAppts.filter((apt) =>
+    isNextVisitEligibleStatus(apt.status),
+  );
 
   const completedAppts = appointments.filter(
     (apt) => apt.status === "completed",
@@ -567,7 +577,21 @@ export default function AppointmentsClient({ patientId }: Props) {
   }, [appointments]);
 
   const nextVisit = now
-    ? [...upcomingAppts].sort(
+    ? [...upcomingConfirmedAppts].sort(
+        (a, b) =>
+          toAppointmentDateTime(
+            a.appointment_date,
+            a.appointment_time,
+          ).getTime() -
+          toAppointmentDateTime(
+            b.appointment_date,
+            b.appointment_time,
+          ).getTime(),
+      )[0]
+    : undefined;
+
+  const nextPendingRequest = now
+    ? [...upcomingPendingAppts].sort(
         (a, b) =>
           toAppointmentDateTime(
             a.appointment_date,
@@ -628,6 +652,19 @@ export default function AppointmentsClient({ patientId }: Props) {
     }
   }, [nextVisit]);
 
+  const nextPendingRequestDateLabel = useMemo(() => {
+    if (!nextPendingRequest) return null;
+
+    return new Date(nextPendingRequest.appointment_date).toLocaleDateString(
+      "en-PH",
+      {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+      },
+    );
+  }, [nextPendingRequest]);
+
   const filteredAppointments =
     activeTab === "upcoming" ? upcomingAppts : paginatedCompletedAppts;
 
@@ -668,7 +705,9 @@ export default function AppointmentsClient({ patientId }: Props) {
             <p className="mt-1 text-xs text-slate-500 sm:text-sm md:text-base">
               {now && nextVisit
                 ? `Your next visit is on ${nextVisitDateLabel} at ${nextVisit.appointment_time}.`
-                : "Manage your dental appointments."}
+                : now && nextPendingRequest
+                  ? `Your request for ${nextPendingRequestDateLabel} at ${nextPendingRequest.appointment_time} is still pending approval.`
+                  : "Manage your dental appointments."}
             </p>
           </div>
           <button
@@ -773,6 +812,18 @@ export default function AppointmentsClient({ patientId }: Props) {
                       {nextVisit.duration}
                     </p>
                   </>
+                ) : nextPendingRequest ? (
+                  <>
+                    <h3 className="mt-1 text-base font-black text-slate-800 sm:text-lg">
+                      No confirmed visit yet
+                    </h3>
+                    <p className="text-xs text-slate-600 sm:text-sm">
+                      Your {nextPendingRequest.typeLabel.toLowerCase()} request
+                      on {nextPendingRequestDateLabel} at{" "}
+                      {nextPendingRequest.appointment_time} is waiting for
+                      approval.
+                    </p>
+                  </>
                 ) : (
                   <>
                     <h3 className="mt-1 text-base font-black text-slate-800 sm:text-lg">
@@ -796,6 +847,15 @@ export default function AppointmentsClient({ patientId }: Props) {
                     String(nextVisit.status),
                     nextVisit.statusLabel,
                   )}
+                </span>
+              ) : nextPendingRequest ? (
+                <span
+                  className={`inline-flex w-fit items-center rounded-full px-3 py-1 text-[11px] font-bold ring-1 ${getStatusBadgeClasses(
+                    String(nextPendingRequest.status),
+                    nextPendingRequest.statusLabel,
+                  )}`}
+                >
+                  Pending Approval
                 </span>
               ) : (
                 <button
