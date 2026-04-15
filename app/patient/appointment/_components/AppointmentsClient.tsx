@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import toast from "react-hot-toast";
@@ -22,7 +23,6 @@ import {
 } from "../types";
 import BookAppointmentModal from "./BookAppointmentModal";
 import MobilePageShell from "../../records/_components/MobilePageShell";
-import LogoPageTransition from "../../records/_components/LogoPageTransition";
 
 import {
   IoCalendarOutline,
@@ -159,7 +159,8 @@ export default function AppointmentsClient({ patientId }: Props) {
   );
   const [hasMedicalHistory, setHasMedicalHistory] = useState(true);
   const [medicalHistoryLoading, setMedicalHistoryLoading] = useState(true);
-  const [bookingTransitionRunId, setBookingTransitionRunId] = useState(0);
+  const [isBookingTransitionVisible, setIsBookingTransitionVisible] =
+    useState(false);
 
   const tabParam = searchParams.get("tab");
 
@@ -373,6 +374,7 @@ export default function AppointmentsClient({ patientId }: Props) {
   };
 
   const handleBookAppointment = async (form: BookAppointmentForm) => {
+    setIsBookingTransitionVisible(true);
     setSaving(true);
     setSaveError(null);
     setSaveSuccess(false);
@@ -388,6 +390,7 @@ export default function AppointmentsClient({ patientId }: Props) {
         "Please complete your medical history first before booking an appointment.",
       );
       toast.error("Medical history required to book an appointment");
+      setIsBookingTransitionVisible(false);
       setSaving(false);
       return;
     }
@@ -406,18 +409,23 @@ export default function AppointmentsClient({ patientId }: Props) {
       if (result.error) {
         setSaveError(result.error);
         toast.error(result.error);
+        setIsBookingTransitionVisible(false);
       } else {
         invalidatePatientHomeCache(patientId);
         setSaveSuccess(false);
         setIsModalOpen(false);
-        setBookingTransitionRunId((prev) => prev + 1);
         await loadAppointments();
+        await new Promise<void>((resolve) => {
+          window.setTimeout(() => resolve(), 2000);
+        });
+        setIsBookingTransitionVisible(false);
       }
     } catch (err) {
       const message =
         err instanceof Error ? err.message : "Failed to book appointment";
       setSaveError(message);
       toast.error(message);
+      setIsBookingTransitionVisible(false);
     } finally {
       setSaving(false);
     }
@@ -1384,13 +1392,23 @@ export default function AppointmentsClient({ patientId }: Props) {
           saveSuccess={saveSuccess}
         />
 
-        {bookingTransitionRunId > 0 && (
-          <LogoPageTransition
-            key={`booking-transition-${bookingTransitionRunId}`}
-            forceOnMount
-            durationMs={5000}
-            label="Booking submitted. Please wait..."
-          />
+        {isBookingTransitionVisible && (
+          <div className="fixed inset-0 z-[999] flex items-center justify-center bg-[radial-gradient(circle_at_center,rgba(255,255,255,1)_0%,rgba(240,248,248,0.95)_100%)] backdrop-blur-md">
+            <div className="flex flex-col items-center gap-6">
+              <div className="grid place-items-center rounded-[2.25rem] bg-[linear-gradient(135deg,#ffffff_0%,#f0f7f8_100%)] p-7 shadow-[0_24px_50px_-12px_rgba(4,84,88,0.25),0_0_0_1px_rgba(4,84,88,0.08)]">
+                <Image
+                  src="/futuristeeth-logo-2.png"
+                  alt="Futuristeeth"
+                  width={140}
+                  height={140}
+                  priority
+                />
+              </div>
+              <p className="animate-pulse text-[13px] font-extrabold uppercase tracking-[0.15em] text-[#045458]">
+                Booking submitted. Please wait...
+              </p>
+            </div>
+          </div>
         )}
 
         {cancelTarget && (
