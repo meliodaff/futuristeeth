@@ -384,6 +384,10 @@ export default function PatientDashboard({ patient }: Props) {
       const aptDateTime = toAppointmentDateTime(apt);
       return aptDateTime >= now && isActiveUpcomingStatus(apt.status);
     })
+    .sort(
+      (a, b) =>
+        toAppointmentDateTime(a).getTime() - toAppointmentDateTime(b).getTime(),
+    )
     .slice(0, 3);
 
   const getDoctorName = (appointment: AppointmentData) => {
