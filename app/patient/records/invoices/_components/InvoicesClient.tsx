@@ -121,7 +121,7 @@ export default function InvoicesClient({ rows, paymentsErrorMessage }: Props) {
   };
 
   return (
-    <div className="space-y-4 overflow-x-hidden">
+    <div className="w-full min-w-0 max-w-full space-y-4 overflow-x-hidden">
       {paymentsErrorMessage && (
         <div className="rounded-2xl border-l-4 border-amber-400 bg-amber-50 p-4 shadow-sm sm:p-6">
           <p className="break-words text-xs text-amber-700 sm:text-sm">
@@ -184,14 +184,14 @@ export default function InvoicesClient({ rows, paymentsErrorMessage }: Props) {
         </div>
       ) : (
         <>
-          <div className="grid gap-4 sm:gap-5 grid-cols-1 md:grid-cols-2">
+          <div className="grid w-full min-w-0 grid-cols-1 gap-4 sm:gap-5 md:grid-cols-2">
             {paginatedRows.map((invoice) => (
               <div
                 key={invoice.id}
-                className="min-w-0 rounded-[1.25rem] border border-[#c8dbdd]/80 bg-white/75 p-4 shadow-sm backdrop-blur-sm sm:p-5"
+                className="w-full min-w-0 max-w-full overflow-hidden rounded-[1.25rem] border border-[#c8dbdd]/80 bg-white/75 p-4 shadow-sm backdrop-blur-sm sm:p-5"
               >
                 <div className="mb-2 flex items-start justify-between gap-2">
-                  <p className="break-words text-[10px] font-bold uppercase tracking-widest text-[#045458]/70">
+                  <p className="min-w-0 break-all text-[10px] font-bold uppercase tracking-widest text-[#045458]/70">
                     {invoice.displayId || "Invoice"}
                   </p>
                   <span
@@ -253,13 +253,13 @@ export default function InvoicesClient({ rows, paymentsErrorMessage }: Props) {
                 </div>
 
                 <div className="mt-3 space-y-1.5 text-xs text-slate-600">
-                  <p className="break-words">
+                  <p className="break-all">
                     <span className="font-semibold text-slate-700">
                       Appointment:
                     </span>{" "}
                     {invoice.appointmentDisplayId || "-"}
                   </p>
-                  <p className="break-words">
+                  <p className="break-all">
                     <span className="font-semibold text-slate-700">
                       Appointment Type:
                     </span>{" "}
@@ -342,7 +342,7 @@ export default function InvoicesClient({ rows, paymentsErrorMessage }: Props) {
                             })
                           : "-"}
                       </p>
-                      <p className="break-words">
+                      <p className="break-all">
                         <span className="font-semibold text-slate-700">
                           Reference No:
                         </span>{" "}
@@ -354,7 +354,7 @@ export default function InvoicesClient({ rows, paymentsErrorMessage }: Props) {
 
                 {invoice.notes && (
                   <div className="mt-3 rounded-xl bg-white p-3 ring-1 ring-slate-100">
-                    <p className="break-words text-xs text-slate-600">
+                    <p className="break-all text-xs text-slate-600">
                       <span className="font-semibold text-slate-700">
                         Notes:
                       </span>{" "}

@@ -35,7 +35,7 @@ export default async function PatientMedicalHistoryDetailPage() {
       <div className="pointer-events-none absolute -right-20 top-24 h-56 w-56 rounded-full bg-[#045458]/20 blur-3xl" />
 
       <div className="relative mx-auto max-w-5xl space-y-6 sm:space-y-8">
-        <div className="flex items-center justify-between gap-3">
+        <div>
           <div>
             <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.18em] text-[#045458]/70">
               Patient Records
@@ -47,14 +47,23 @@ export default async function PatientMedicalHistoryDetailPage() {
               Update your information here anytime.
             </p>
           </div>
+        </div>
 
+        <div className="flex flex-wrap gap-2">
           <MobileNavButton
             href="/patient/records"
             targetId="medical-history-page-shell"
             direction="back"
-            className="hidden rounded-xl bg-slate-100 px-4 py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-200 sm:inline-flex"
+            className="inline-flex rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-slate-700 ring-1 ring-[#c8dbdd] transition hover:bg-slate-50"
           >
             Back to Records
+          </MobileNavButton>
+          <MobileNavButton
+            href="/patient/appointment"
+            targetId="medical-history-page-shell"
+            className="inline-flex rounded-xl bg-gradient-to-r from-[#045458] to-[#0a6b70] px-4 py-2.5 text-xs font-bold text-white transition hover:shadow-md"
+          >
+            Open Appointments
           </MobileNavButton>
         </div>
 

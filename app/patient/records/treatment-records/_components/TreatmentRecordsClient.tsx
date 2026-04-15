@@ -117,7 +117,7 @@ export default function TreatmentRecordsClient({ rows }: Props) {
   };
 
   return (
-    <div className="space-y-4 overflow-x-hidden">
+    <div className="w-full min-w-0 max-w-full space-y-4 overflow-x-hidden">
       <div className="rounded-2xl border border-[#c8dbdd]/70 bg-white/80 p-4 shadow-sm backdrop-blur sm:p-5">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:items-end">
           <div>
@@ -171,7 +171,7 @@ export default function TreatmentRecordsClient({ rows }: Props) {
         </div>
       ) : (
         <>
-          <div className="grid gap-4 sm:gap-5 grid-cols-1 md:grid-cols-2">
+          <div className="grid w-full min-w-0 grid-cols-1 gap-4 sm:gap-5 md:grid-cols-2">
             {paginatedRows.map((row) => {
               const performedLabel = row.performedAt
                 ? new Date(row.performedAt).toLocaleString("en-PH", {
@@ -193,9 +193,9 @@ export default function TreatmentRecordsClient({ rows }: Props) {
               return (
                 <div
                   key={row.treatmentId}
-                  className="min-w-0 rounded-[1.25rem] border border-[#c8dbdd]/80 bg-white/75 p-4 shadow-sm backdrop-blur-sm sm:p-5"
+                  className="w-full min-w-0 max-w-full overflow-hidden rounded-[1.25rem] border border-[#c8dbdd]/80 bg-white/75 p-4 shadow-sm backdrop-blur-sm sm:p-5"
                 >
-                  <p className="break-words text-[10px] font-bold uppercase tracking-widest text-[#045458]/70">
+                  <p className="min-w-0 break-all text-[10px] font-bold uppercase tracking-widest text-[#045458]/70">
                     {row.displayId || "Treatment"}
                   </p>
                   <h3 className="mt-1 break-words text-sm font-black leading-tight text-slate-900 sm:text-base">
@@ -224,13 +224,13 @@ export default function TreatmentRecordsClient({ rows }: Props) {
                   </div>
 
                   <div className="mt-3 space-y-1.5 text-xs text-slate-600">
-                    <p className="break-words">
+                    <p className="break-all">
                       <span className="font-semibold text-slate-700">
                         Appointment:
                       </span>{" "}
                       {row.appointmentDisplayId || "-"}
                     </p>
-                    <p className="break-words">
+                    <p className="break-all">
                       <span className="font-semibold text-slate-700">
                         Appointment Type:
                       </span>{" "}
@@ -298,7 +298,7 @@ export default function TreatmentRecordsClient({ rows }: Props) {
                   {(row.description || row.notes) && (
                     <div className="mt-3 space-y-1.5 rounded-xl bg-white p-3 ring-1 ring-slate-100">
                       {row.description && (
-                        <p className="break-words text-xs text-slate-600">
+                        <p className="break-all text-xs text-slate-600">
                           <span className="font-semibold text-slate-700">
                             Description:
                           </span>{" "}
@@ -306,7 +306,7 @@ export default function TreatmentRecordsClient({ rows }: Props) {
                         </p>
                       )}
                       {row.notes && (
-                        <p className="break-words text-xs text-slate-600">
+                        <p className="break-all text-xs text-slate-600">
                           <span className="font-semibold text-slate-700">
                             Notes:
                           </span>{" "}

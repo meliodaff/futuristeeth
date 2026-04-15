@@ -161,71 +161,73 @@ export default async function PatientInvoicesPage() {
   });
 
   return (
-    <MobilePageShell
-      id="patient-invoices-shell"
-      className="relative min-h-screen overflow-x-hidden bg-[linear-gradient(160deg,#fffdf3_0%,#f8fbfb_35%,#edf5f5_100%)] p-4 font-['Sora',_'Nunito_Sans',_sans-serif] sm:p-6 lg:p-8"
-    >
-      <div className="pointer-events-none absolute -left-24 -top-24 h-64 w-64 rounded-full bg-[#ffcd08]/25 blur-3xl" />
-      <div className="pointer-events-none absolute -right-20 top-24 h-56 w-56 rounded-full bg-[#045458]/20 blur-3xl" />
+    <div className="max-w-full overflow-x-clip">
+      <MobilePageShell
+        id="patient-invoices-shell"
+        className="relative min-h-screen max-w-full overflow-x-hidden bg-[linear-gradient(160deg,#fffdf3_0%,#f8fbfb_35%,#edf5f5_100%)] p-4 font-['Sora',_'Nunito_Sans',_sans-serif] sm:p-6 lg:p-8"
+      >
+        <div className="pointer-events-none absolute -left-24 -top-24 h-64 w-64 rounded-full bg-[#ffcd08]/25 blur-3xl" />
+        <div className="pointer-events-none absolute -right-20 top-24 h-56 w-56 rounded-full bg-[#045458]/20 blur-3xl" />
 
-      <div className="relative mx-auto max-w-5xl space-y-6 overflow-x-hidden sm:space-y-8">
-        <div>
-          <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.18em] text-[#045458]/70">
-            Patient Records
-          </p>
-          <h1 className="text-2xl font-black tracking-tight text-slate-800 sm:text-3xl">
-            Invoice Records
-          </h1>
-          <p className="mt-1 text-xs text-slate-500 sm:text-sm md:text-base">
-            Track your invoices, payment status, and billing history for dental
-            visits.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <MobileNavButton
-            href="/patient/records"
-            targetId="patient-invoices-shell"
-            direction="back"
-            className="inline-flex rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-slate-700 ring-1 ring-[#c8dbdd] transition hover:bg-slate-50"
-          >
-            Back to Records
-          </MobileNavButton>
-          <MobileNavButton
-            href="/patient/appointment"
-            targetId="patient-invoices-shell"
-            className="inline-flex rounded-xl bg-gradient-to-r from-[#045458] to-[#0a6b70] px-4 py-2.5 text-xs font-bold text-white transition hover:shadow-md"
-          >
-            Open Appointments
-          </MobileNavButton>
-        </div>
-
-        {billsError ? (
-          <div className="rounded-2xl border-l-4 border-rose-400 bg-rose-50 p-4 shadow-sm sm:p-6">
-            <h3 className="text-sm font-bold text-rose-900 sm:text-base">
-              Failed to Load Invoices
-            </h3>
-            <p className="mt-1 text-xs text-rose-700 sm:text-sm">
-              {billsError.message}
+        <div className="relative mx-auto w-full max-w-5xl min-w-0 space-y-6 overflow-x-hidden sm:space-y-8">
+          <div>
+            <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.18em] text-[#045458]/70">
+              Patient Records
+            </p>
+            <h1 className="text-2xl font-black tracking-tight text-slate-800 sm:text-3xl">
+              Invoice Records
+            </h1>
+            <p className="mt-1 text-xs text-slate-500 sm:text-sm md:text-base">
+              Track your invoices, payment status, and billing history for
+              dental visits.
             </p>
           </div>
-        ) : invoiceViews.length === 0 ? (
-          <div className="rounded-3xl border border-dashed border-[#c8dbdd] bg-white/60 p-8 text-center sm:p-12">
-            <h3 className="text-sm font-bold text-slate-700 sm:text-base">
-              No invoice records yet
-            </h3>
-            <p className="mt-1 text-xs text-slate-500 sm:text-sm">
-              Invoices will appear here once billing is generated for your
-              completed or confirmed visits.
-            </p>
+
+          <div className="flex flex-wrap gap-2">
+            <MobileNavButton
+              href="/patient/records"
+              targetId="patient-invoices-shell"
+              direction="back"
+              className="inline-flex rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-slate-700 ring-1 ring-[#c8dbdd] transition hover:bg-slate-50"
+            >
+              Back to Records
+            </MobileNavButton>
+            <MobileNavButton
+              href="/patient/appointment"
+              targetId="patient-invoices-shell"
+              className="inline-flex rounded-xl bg-gradient-to-r from-[#045458] to-[#0a6b70] px-4 py-2.5 text-xs font-bold text-white transition hover:shadow-md"
+            >
+              Open Appointments
+            </MobileNavButton>
           </div>
-        ) : (
-          <InvoicesClient
-            rows={invoiceViews}
-            paymentsErrorMessage={paymentsErrorMessage}
-          />
-        )}
-      </div>
-    </MobilePageShell>
+
+          {billsError ? (
+            <div className="rounded-2xl border-l-4 border-rose-400 bg-rose-50 p-4 shadow-sm sm:p-6">
+              <h3 className="text-sm font-bold text-rose-900 sm:text-base">
+                Failed to Load Invoices
+              </h3>
+              <p className="mt-1 text-xs text-rose-700 sm:text-sm">
+                {billsError.message}
+              </p>
+            </div>
+          ) : invoiceViews.length === 0 ? (
+            <div className="rounded-3xl border border-dashed border-[#c8dbdd] bg-white/60 p-8 text-center sm:p-12">
+              <h3 className="text-sm font-bold text-slate-700 sm:text-base">
+                No invoice records yet
+              </h3>
+              <p className="mt-1 text-xs text-slate-500 sm:text-sm">
+                Invoices will appear here once billing is generated for your
+                completed or confirmed visits.
+              </p>
+            </div>
+          ) : (
+            <InvoicesClient
+              rows={invoiceViews}
+              paymentsErrorMessage={paymentsErrorMessage}
+            />
+          )}
+        </div>
+      </MobilePageShell>
+    </div>
   );
 }
