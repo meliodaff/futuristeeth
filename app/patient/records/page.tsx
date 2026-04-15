@@ -149,6 +149,26 @@ export default async function DentalRecordsPage() {
                       Open Medical History
                     </MobileNavButton>
                   </div>
+
+                  <div className="rounded-3xl border border-[#c8dbdd]/70 bg-white p-5 shadow-[0_12px_35px_-28px_rgba(4,84,88,0.5)]">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#045458]/70">
+                      Record
+                    </p>
+                    <h3 className="mt-1 text-base font-black text-slate-800">
+                      Invoices
+                    </h3>
+                    <p className="mt-1 text-xs text-slate-600 sm:text-sm">
+                      Review your billed visits, payment status, and latest
+                      payment details.
+                    </p>
+                    <MobileNavButton
+                      href="/patient/records/invoices"
+                      targetId="records-page-shell"
+                      className="mt-4 inline-flex rounded-xl bg-slate-100 px-4 py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-200"
+                    >
+                      Open Invoices
+                    </MobileNavButton>
+                  </div>
                 </div>
               </div>
             </DelayedRecordsReveal>
