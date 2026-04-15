@@ -45,6 +45,7 @@ interface Props {
 const COMPLETED_PAGE_SIZE = 6;
 const MOBILE_RECENT_ACTIVITY_PAGE_SIZE = 2;
 const DESKTOP_RECENT_ACTIVITY_PAGE_SIZE = 4;
+const BOOKING_TRANSITION_FADE_MS = 420;
 const APPOINTMENTS_POST_SETUP_TRANSITION_KEY =
   "futuristeeth-appointments-post-setup-transition";
 
@@ -164,6 +165,10 @@ export default function AppointmentsClient({ patientId }: Props) {
   const [hasMedicalHistory, setHasMedicalHistory] = useState(true);
   const [medicalHistoryLoading, setMedicalHistoryLoading] = useState(true);
   const [isBookingTransitionVisible, setIsBookingTransitionVisible] =
+    useState(false);
+  const [isBookingTransitionMounted, setIsBookingTransitionMounted] =
+    useState(false);
+  const [isBookingTransitionActive, setIsBookingTransitionActive] =
     useState(false);
 
   const tabParam = searchParams.get("tab");
@@ -513,15 +518,41 @@ export default function AppointmentsClient({ patientId }: Props) {
       return;
     }
 
+    if (isBookingTransitionVisible) {
+      setIsBookingTransitionMounted(true);
+      const frameId = window.requestAnimationFrame(() => {
+        setIsBookingTransitionActive(true);
+      });
+
+      return () => {
+        window.cancelAnimationFrame(frameId);
+      };
+    }
+
+    setIsBookingTransitionActive(false);
+    const timer = window.setTimeout(() => {
+      setIsBookingTransitionMounted(false);
+    }, BOOKING_TRANSITION_FADE_MS);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [isBookingTransitionVisible]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+
     document.body.classList.toggle(
       "patient-booking-transition-active",
-      isBookingTransitionVisible,
+      isBookingTransitionMounted,
     );
 
     return () => {
       document.body.classList.remove("patient-booking-transition-active");
     };
-  }, [isBookingTransitionVisible]);
+  }, [isBookingTransitionMounted]);
 
   // Calculate stats using full date-time so same-day past appointments are not treated as upcoming.
   const toAppointmentDateTime = (date: string, time: string) => {
@@ -1421,11 +1452,23 @@ export default function AppointmentsClient({ patientId }: Props) {
           saveSuccess={saveSuccess}
         />
 
-        {isBookingTransitionVisible &&
+        {isBookingTransitionMounted &&
           typeof document !== "undefined" &&
           createPortal(
-            <div className="fixed inset-0 z-[999] grid place-items-center bg-[radial-gradient(circle_at_center,rgba(255,255,255,1)_0%,rgba(240,248,248,0.95)_100%)] backdrop-blur-md">
-              <div className="flex flex-col items-center gap-6 text-center">
+            <div
+              className={`fixed inset-0 z-[999] grid place-items-center bg-[radial-gradient(circle_at_center,rgba(255,255,255,1)_0%,rgba(240,248,248,0.95)_100%)] transition-all duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                isBookingTransitionActive
+                  ? "opacity-100 backdrop-blur-md"
+                  : "opacity-0 backdrop-blur-0"
+              }`}
+            >
+              <div
+                className={`flex flex-col items-center gap-6 text-center transition-all duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  isBookingTransitionActive
+                    ? "translate-y-0 scale-100 opacity-100"
+                    : "translate-y-3 scale-[0.98] opacity-0"
+                }`}
+              >
                 <div className="grid place-items-center rounded-[2.25rem] bg-[linear-gradient(135deg,#ffffff_0%,#f0f7f8_100%)] p-7 shadow-[0_24px_50px_-12px_rgba(4,84,88,0.25),0_0_0_1px_rgba(4,84,88,0.08)]">
                   <Image
                     src="/futuristeeth-logo-2.png"
@@ -1435,7 +1478,7 @@ export default function AppointmentsClient({ patientId }: Props) {
                     priority
                   />
                 </div>
-                <p className="animate-pulse text-[13px] font-extrabold uppercase tracking-[0.15em] text-[#045458]">
+                <p className="text-[13px] font-extrabold uppercase tracking-[0.15em] text-[#045458]">
                   Booking submitted. Please wait...
                 </p>
               </div>
