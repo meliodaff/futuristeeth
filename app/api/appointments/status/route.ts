@@ -40,6 +40,7 @@ export async function POST(request: NextRequest) {
       .trim()
       .toLowerCase();
     const source = String(body.source || "").trim() || "appointments_module";
+    const cancellationReason = String(body.cancellation_reason || "").trim();
 
     if (!appointmentId || !requestedStatus) {
       return NextResponse.json(
@@ -51,6 +52,13 @@ export async function POST(request: NextRequest) {
     if (!ALLOWED_STATUSES.has(requestedStatus)) {
       return NextResponse.json(
         { error: "Invalid appointment status." },
+        { status: 400 },
+      );
+    }
+
+    if (requestedStatus === "cancelled" && !cancellationReason) {
+      return NextResponse.json(
+        { error: "Cancellation reason is required." },
         { status: 400 },
       );
     }
@@ -148,7 +156,13 @@ export async function POST(request: NextRequest) {
       if (pendingConflictIds.length > 0) {
         const { error: cancelConflictsError } = await supabase
           .from("appointments")
-          .update({ status: "cancelled" })
+          .update({
+            status: "cancelled",
+            cancelled_by: user.id,
+            cancelled_at: new Date().toISOString(),
+            cancellation_reason:
+              "Auto-cancelled due to another appointment confirmation in the same slot.",
+          })
           .in("appointment_id", pendingConflictIds);
 
         if (cancelConflictsError) {
@@ -162,9 +176,20 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    const nextStatusValue = DB_STATUS_BY_NORMALIZED[requestedStatus];
+    const updatePayload: Record<string, string | null> = {
+      status: nextStatusValue,
+    };
+
+    if (requestedStatus === "cancelled") {
+      updatePayload.cancelled_by = user.id;
+      updatePayload.cancelled_at = new Date().toISOString();
+      updatePayload.cancellation_reason = cancellationReason;
+    }
+
     const { error: updateError } = await supabase
       .from("appointments")
-      .update({ status: DB_STATUS_BY_NORMALIZED[requestedStatus] })
+      .update(updatePayload)
       .eq("appointment_id", appointmentId);
 
     if (updateError) {

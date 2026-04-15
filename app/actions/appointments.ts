@@ -417,6 +417,7 @@ export async function checkPatientMedicalHistory(patientId: string) {
 export async function deletePatientAppointment(
   appointmentId: string,
   patientId: string,
+  cancellationReason: string,
 ) {
   const supabase = await createServerSupabaseClient();
 
@@ -445,11 +446,16 @@ export async function deletePatientAppointment(
     return { error: "You are not authorized to cancel this appointment." };
   }
 
-  // Can only cancel pending or confirmed appointments
-  if (!["pending", "confirmed"].includes(appointment.status)) {
+  // Can only cancel pending, confirmed, or re-scheduled appointments
+  if (!["pending", "confirmed", "re_scheduled"].includes(appointment.status)) {
     return {
       error: `Cannot cancel appointment with status: ${appointment.status}`,
     };
+  }
+
+  const normalizedReason = String(cancellationReason || "").trim();
+  if (!normalizedReason) {
+    return { error: "Cancellation reason is required." };
   }
 
   // Update appointment status to cancelled
@@ -459,7 +465,7 @@ export async function deletePatientAppointment(
       status: "cancelled",
       cancelled_by: user.id,
       cancelled_at: new Date().toISOString(),
-      cancellation_reason: "Cancelled by patient",
+      cancellation_reason: normalizedReason,
     })
     .eq("appointment_id", appointmentId);
 

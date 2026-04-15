@@ -70,6 +70,11 @@ export default function AppointmentDetailModal({
   const [showTreatmentModal, setShowTreatmentModal] = useState(false);
   const [showRescheduleModal, setShowRescheduleModal] = useState(false);
   const [showPrescriptionModal, setShowPrescriptionModal] = useState(false);
+  const [showCancelReasonModal, setShowCancelReasonModal] = useState(false);
+  const [cancelReasonInput, setCancelReasonInput] = useState("");
+  const [cancelReasonError, setCancelReasonError] = useState<string | null>(
+    null,
+  );
   const [isCheckingTreatment, setIsCheckingTreatment] = useState(false);
   const [hasRecordedTreatment, setHasRecordedTreatment] = useState(false);
   const [isLoadingDoctorNote, setIsLoadingDoctorNote] = useState(false);
@@ -236,9 +241,19 @@ export default function AppointmentDetailModal({
 
   const handleStatusUpdate = async (
     nextStatus: (typeof DB_STATUS_VALUES)[number],
+    cancellationReason?: string,
   ) => {
     const normalizedNextStatus = nextStatus.toLowerCase();
     if (normalizedNextStatus === currentStatus) return;
+
+    if (normalizedNextStatus === "cancelled") {
+      const normalizedReason = String(cancellationReason || "").trim();
+      if (!normalizedReason) {
+        setShowCancelReasonModal(true);
+        setCancelReasonError("Cancellation reason is required.");
+        return;
+      }
+    }
 
     setIsUpdatingStatus(true);
     setStatusError(null);
@@ -250,6 +265,11 @@ export default function AppointmentDetailModal({
         appointment_id: appointment.appointment_id,
         status: normalizedNextStatus,
         source: "doctor_appointment_page",
+        ...(normalizedNextStatus === "cancelled"
+          ? {
+              cancellation_reason: String(cancellationReason || "").trim(),
+            }
+          : {}),
       }),
     });
 
@@ -262,7 +282,22 @@ export default function AppointmentDetailModal({
 
     setCurrentStatus(normalizedNextStatus);
     onStatusUpdated(normalizedNextStatus);
+    if (normalizedNextStatus === "cancelled") {
+      setShowCancelReasonModal(false);
+      setCancelReasonInput("");
+      setCancelReasonError(null);
+    }
     setIsUpdatingStatus(false);
+  };
+
+  const handleConfirmCancelledStatus = () => {
+    const normalizedReason = cancelReasonInput.trim();
+    if (!normalizedReason) {
+      setCancelReasonError("Cancellation reason is required.");
+      return;
+    }
+
+    handleStatusUpdate("cancelled", normalizedReason);
   };
 
   const handleProceedToPOS = () => {
@@ -489,7 +524,16 @@ export default function AppointmentDetailModal({
                   <button
                     key={status}
                     type="button"
-                    onClick={() => handleStatusUpdate(status)}
+                    onClick={() => {
+                      if (normalizedStatus === "cancelled") {
+                        setShowCancelReasonModal(true);
+                        setCancelReasonInput("");
+                        setCancelReasonError(null);
+                        return;
+                      }
+
+                      handleStatusUpdate(status);
+                    }}
                     disabled={isUpdatingStatus || active || disabledForFuture}
                     className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-all ${
                       active
@@ -617,6 +661,79 @@ export default function AppointmentDetailModal({
           </button>
         </div>
       </div>
+
+      {showCancelReasonModal && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4"
+          onClick={() => {
+            if (isUpdatingStatus) return;
+            setShowCancelReasonModal(false);
+            setCancelReasonError(null);
+          }}
+        >
+          <div
+            className="w-full max-w-md rounded-xl bg-white shadow-xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="border-b border-slate-200 px-5 py-4">
+              <h4 className="text-base font-semibold text-slate-900">
+                Cancellation Reason Required
+              </h4>
+              <p className="mt-1 text-sm text-slate-600">
+                Please provide a reason before cancelling this appointment.
+              </p>
+            </div>
+
+            <div className="px-5 py-4">
+              <textarea
+                value={cancelReasonInput}
+                onChange={(event) => {
+                  setCancelReasonInput(event.target.value);
+                  if (cancelReasonError) setCancelReasonError(null);
+                }}
+                placeholder="Enter cancellation reason"
+                rows={4}
+                maxLength={300}
+                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-300"
+                disabled={isUpdatingStatus}
+              />
+              <div className="mt-1 flex items-center justify-between">
+                {cancelReasonError ? (
+                  <p className="text-xs text-red-600">{cancelReasonError}</p>
+                ) : (
+                  <span />
+                )}
+                <p className="text-xs text-slate-400">
+                  {cancelReasonInput.length}/300
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 border-t border-slate-200 px-5 py-3">
+              <button
+                type="button"
+                onClick={() => {
+                  if (isUpdatingStatus) return;
+                  setShowCancelReasonModal(false);
+                  setCancelReasonError(null);
+                }}
+                disabled={isUpdatingStatus}
+                className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmCancelledStatus}
+                disabled={isUpdatingStatus}
+                className="rounded-md bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-60"
+              >
+                {isUpdatingStatus ? "Cancelling..." : "Confirm Cancel"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {showTreatmentModal && (
         <TreatmentRecordModal

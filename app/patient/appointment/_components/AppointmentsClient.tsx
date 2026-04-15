@@ -91,6 +91,10 @@ export default function AppointmentsClient({ patientId }: Props) {
   const [deleting, setDeleting] = useState<string | null>(null);
   const [cancelTarget, setCancelTarget] =
     useState<PatientAppointmentView | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelReasonError, setCancelReasonError] = useState<string | null>(
+    null,
+  );
   const [hasMedicalHistory, setHasMedicalHistory] = useState(true);
   const [medicalHistoryLoading, setMedicalHistoryLoading] = useState(true);
 
@@ -245,10 +249,23 @@ export default function AppointmentsClient({ patientId }: Props) {
     }
   };
 
-  const handleDeleteAppointment = async (appointmentId: string) => {
+  const handleDeleteAppointment = async (
+    appointmentId: string,
+    cancellationReason: string,
+  ) => {
+    const normalizedReason = String(cancellationReason || "").trim();
+    if (!normalizedReason) {
+      setCancelReasonError("Please provide a cancellation reason.");
+      return;
+    }
+
     setDeleting(appointmentId);
     try {
-      const result = await deletePatientAppointment(appointmentId, patientId);
+      const result = await deletePatientAppointment(
+        appointmentId,
+        patientId,
+        normalizedReason,
+      );
 
       if (result.error) {
         toast.error(result.error);
@@ -261,6 +278,8 @@ export default function AppointmentsClient({ patientId }: Props) {
         invalidatePatientHomeCache(patientId);
         toast.success("Appointment cancelled successfully");
         setCancelTarget(null);
+        setCancelReason("");
+        setCancelReasonError(null);
         await loadAppointments();
       }
     } catch (err) {
@@ -274,11 +293,15 @@ export default function AppointmentsClient({ patientId }: Props) {
 
   const openCancelModal = (appointment: PatientAppointmentView) => {
     setCancelTarget(appointment);
+    setCancelReason("");
+    setCancelReasonError(null);
   };
 
   const closeCancelModal = () => {
     if (deleting) return;
     setCancelTarget(null);
+    setCancelReason("");
+    setCancelReasonError(null);
   };
 
   // Hydration-safe: move date/time rendering to state after mount
@@ -913,7 +936,9 @@ export default function AppointmentsClient({ patientId }: Props) {
                           </div>
                         )}
 
-                        {["pending", "confirmed"].includes(apt.status) && (
+                        {["pending", "confirmed", "re_scheduled"].includes(
+                          apt.status,
+                        ) && (
                           <div className="pt-3 mt-auto border-t border-slate-100/80">
                             <button
                               onClick={() => openCancelModal(apt)}
@@ -1048,6 +1073,38 @@ export default function AppointmentsClient({ patientId }: Props) {
                     {cancelTarget.appointment_time}
                   </p>
                 </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Cancellation Reason
+                  </label>
+                  <textarea
+                    value={cancelReason}
+                    onChange={(event) => {
+                      setCancelReason(event.target.value);
+                      if (cancelReasonError) {
+                        setCancelReasonError(null);
+                      }
+                    }}
+                    placeholder="Please tell us why you are cancelling this appointment."
+                    maxLength={300}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-rose-400 focus:ring-2 focus:ring-rose-100"
+                    rows={3}
+                    disabled={Boolean(deleting)}
+                  />
+                  <div className="mt-1 flex items-center justify-between">
+                    {cancelReasonError ? (
+                      <p className="text-xs text-rose-600">
+                        {cancelReasonError}
+                      </p>
+                    ) : (
+                      <span />
+                    )}
+                    <p className="text-[11px] text-slate-400">
+                      {cancelReason.length}/300
+                    </p>
+                  </div>
+                </div>
               </div>
 
               <div className="flex flex-col-reverse gap-2 border-t border-slate-100 px-5 py-4 sm:flex-row sm:justify-end">
@@ -1062,7 +1119,10 @@ export default function AppointmentsClient({ patientId }: Props) {
                 <button
                   type="button"
                   onClick={() =>
-                    handleDeleteAppointment(cancelTarget.appointment_id)
+                    handleDeleteAppointment(
+                      cancelTarget.appointment_id,
+                      cancelReason,
+                    )
                   }
                   disabled={deleting === cancelTarget.appointment_id}
                   className="w-full rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-rose-700 disabled:opacity-50 sm:w-auto"
