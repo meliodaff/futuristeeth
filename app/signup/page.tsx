@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { signInAfterSignupAction } from "@/app/actions/signup";
+import Image from "next/image";
 import SignupForm from "./_components/signup/SignupForm";
 import LeftPartBranding from "../_components/LeftPartBranding";
 
@@ -50,8 +51,17 @@ export default function SignupPage() {
       {/* Left: Branding — fixed, never scrolls */}
       <LeftPartBranding />
       {/* Right: Signup Form — only this scrolls */}
-      <div className="w-full lg:w-1/2 overflow-y-auto flex justify-center px-6 py-12">
-        {" "}
+      <div className="relative w-full lg:w-1/2 overflow-y-auto flex justify-center px-6 py-12 pt-20 lg:pt-12">
+        <div className="absolute right-4 top-4 lg:hidden">
+          <Image
+            src="/futuristeeth-logo-2.png"
+            alt="Futuristeeth"
+            width={170}
+            height={48}
+            className="h-25 w-auto"
+            priority
+          />
+        </div>{" "}
         {/* ✅ overflow-y-auto */}
         <div className="w-full max-w-md">
           {currentStep !== "otp" && (

@@ -7,6 +7,7 @@ import {
   checkResetTokenValidity,
 } from "@/app/actions/auth";
 import { IoEye, IoEyeOff } from "react-icons/io5";
+import Image from "next/image";
 import LeftPartBranding from "@/app/_components/LeftPartBranding";
 import PasswordValidation from "@/app/signup/_components/signup/PasswordValidation";
 
@@ -154,7 +155,17 @@ export default function ResetPasswordForm() {
             Futuristeeth
           </h1>
         </div>
-        <div className="w-full lg:w-1/2 flex items-center justify-center px-6 py-12">
+        <div className="relative w-full lg:w-1/2 flex items-center justify-center px-6 py-12 pt-20 lg:pt-12">
+          <div className="absolute right-4 top-4 lg:hidden">
+            <Image
+              src="/futuristeeth-logo-2.png"
+              alt="Futuristeeth"
+              width={170}
+              height={48}
+              className="h-25 w-auto"
+              priority
+            />
+          </div>
           <div className="w-full max-w-md">
             <div className="p-4 bg-red-50 border border-red-200 rounded-lg mb-6">
               <div className="flex gap-3">
@@ -193,7 +204,17 @@ export default function ResetPasswordForm() {
     return (
       <div className="min-h-screen bg-white flex">
         <LeftPartBranding />
-        <div className="w-full lg:w-1/2 flex items-center justify-center px-6 py-12">
+        <div className="relative w-full lg:w-1/2 flex items-center justify-center px-6 py-12 pt-20 lg:pt-12">
+          <div className="absolute right-4 top-4 lg:hidden">
+            <Image
+              src="/futuristeeth-logo-2.png"
+              alt="Futuristeeth"
+              width={170}
+              height={48}
+              className="h-10 w-auto"
+              priority
+            />
+          </div>
           <div className="w-full max-w-md text-center">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-600 mx-auto mb-4"></div>
             <p className="text-gray-600">Verifying reset link...</p>
@@ -207,7 +228,17 @@ export default function ResetPasswordForm() {
     <div className="min-h-screen bg-white flex">
       <LeftPartBranding />
 
-      <div className="w-full lg:w-1/2 flex items-center justify-center px-6 py-12">
+      <div className="relative w-full lg:w-1/2 flex items-center justify-center px-6 py-12 pt-20 lg:pt-12">
+        <div className="absolute right-4 top-4 lg:hidden">
+          <Image
+            src="/futuristeeth-logo-2.png"
+            alt="Futuristeeth"
+            width={170}
+            height={48}
+            className="h-10 w-auto"
+            priority
+          />
+        </div>
         <div className="w-full max-w-md">
           <div className="mb-8">
             <h2 className="text-3xl font-bold text-gray-900 mb-2">

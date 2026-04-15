@@ -51,7 +51,17 @@ export default function LoginPage() {
       <LeftPartBranding />
 
       {/* Right: Login Form */}
-      <div className="w-full lg:w-1/2 flex items-center justify-center px-6 py-12">
+      <div className="relative w-full lg:w-1/2 flex items-center justify-center px-6 py-12 pt-20 lg:pt-12">
+        <div className="absolute right-4 top-4 lg:hidden">
+          <Image
+            src="/futuristeeth-logo-2.png"
+            alt="Futuristeeth"
+            width={170}
+            height={48}
+            className="h-25 w-auto"
+            priority
+          />
+        </div>
         <div className="w-full max-w-md">
           {/* Back button */}
           <div className="mb-4">
