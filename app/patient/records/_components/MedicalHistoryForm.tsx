@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   saveMedicalHistory,
@@ -29,6 +29,12 @@ interface MedicalHistoryForm {
 interface MedicalHistoryRecord extends MedicalHistoryForm {
   updated_at?: string;
 }
+
+type RequiredFieldErrors = {
+  blood_type?: string;
+  smoking_status?: string;
+  alcohol_use?: string;
+};
 
 const ALLERGY_OPTIONS = [
   "Penicillin",
@@ -68,15 +74,18 @@ interface Props {
 export default function MedicalHistoryForm({ patientId }: Props) {
   const router = useRouter();
   const pathname = usePathname();
+  const bloodTypeRef = useRef<HTMLSelectElement>(null);
+  const smokingStatusRef = useRef<HTMLSelectElement>(null);
+  const alcoholUseRef = useRef<HTMLSelectElement>(null);
   const [form, setForm] = useState<MedicalHistoryForm>({
-    blood_type: "unknown",
+    blood_type: "",
     allergies: [],
     allergy_notes: "",
     current_medications: "",
     past_illnesses: "",
     previous_surgeries: "",
-    smoking_status: "non_smoker",
-    alcohol_use: "none",
+    smoking_status: "",
+    alcohol_use: "",
     is_pregnant: false,
     has_diabetes: false,
     has_hypertension: false,
@@ -87,14 +96,14 @@ export default function MedicalHistoryForm({ patientId }: Props) {
   });
 
   const [initialForm, setInitialForm] = useState<MedicalHistoryForm>({
-    blood_type: "unknown",
+    blood_type: "",
     allergies: [],
     allergy_notes: "",
     current_medications: "",
     past_illnesses: "",
     previous_surgeries: "",
-    smoking_status: "non_smoker",
-    alcohol_use: "none",
+    smoking_status: "",
+    alcohol_use: "",
     is_pregnant: false,
     has_diabetes: false,
     has_hypertension: false,
@@ -111,6 +120,8 @@ export default function MedicalHistoryForm({ patientId }: Props) {
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved">(
     "idle",
   );
+  const [requiredFieldErrors, setRequiredFieldErrors] =
+    useState<RequiredFieldErrors>({});
   const [isFirstTimeSetup, setIsFirstTimeSetup] = useState(false);
   const [showImmediateTransition, setShowImmediateTransition] = useState(false);
 
@@ -127,14 +138,14 @@ export default function MedicalHistoryForm({ patientId }: Props) {
 
     if (result.history) {
       const historyData: MedicalHistoryForm = {
-        blood_type: result.history.blood_type || "unknown",
+        blood_type: result.history.blood_type || "",
         allergies: result.history.allergies || [],
         allergy_notes: result.history.allergy_notes || "",
         current_medications: result.history.current_medications || "",
         past_illnesses: result.history.past_illnesses || "",
         previous_surgeries: result.history.previous_surgeries || "",
-        smoking_status: result.history.smoking_status || "non_smoker",
-        alcohol_use: result.history.alcohol_use || "none",
+        smoking_status: result.history.smoking_status || "",
+        alcohol_use: result.history.alcohol_use || "",
         is_pregnant: result.history.is_pregnant || false,
         has_diabetes: result.history.has_diabetes || false,
         has_hypertension: result.history.has_hypertension || false,
@@ -270,6 +281,18 @@ export default function MedicalHistoryForm({ patientId }: Props) {
       ...prev,
       [field]: value,
     }));
+    if (field === "blood_type" && String(value).trim().length > 0) {
+      setRequiredFieldErrors((prev) => ({ ...prev, blood_type: undefined }));
+    }
+    if (field === "smoking_status" && String(value).trim().length > 0) {
+      setRequiredFieldErrors((prev) => ({
+        ...prev,
+        smoking_status: undefined,
+      }));
+    }
+    if (field === "alcohol_use" && String(value).trim().length > 0) {
+      setRequiredFieldErrors((prev) => ({ ...prev, alcohol_use: undefined }));
+    }
     setHasChanges(true);
   };
 
@@ -283,6 +306,40 @@ export default function MedicalHistoryForm({ patientId }: Props) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    const nextErrors: RequiredFieldErrors = {};
+    if (!form.blood_type.trim()) {
+      nextErrors.blood_type = "Blood type is required.";
+    }
+    if (!form.smoking_status.trim()) {
+      nextErrors.smoking_status = "Smoking status is required.";
+    }
+    if (!form.alcohol_use.trim()) {
+      nextErrors.alcohol_use = "Alcohol use is required.";
+    }
+
+    setRequiredFieldErrors(nextErrors);
+
+    if (Object.keys(nextErrors).length > 0) {
+      setError("Please complete all required fields before saving.");
+
+      const firstInvalidField =
+        (nextErrors.blood_type && bloodTypeRef.current) ||
+        (nextErrors.smoking_status && smokingStatusRef.current) ||
+        (nextErrors.alcohol_use && alcoholUseRef.current) ||
+        null;
+
+      if (firstInvalidField) {
+        firstInvalidField.scrollIntoView({
+          behavior: "smooth",
+          block: "center",
+        });
+        firstInvalidField.focus({ preventScroll: true });
+      }
+
+      return;
+    }
+
     setSaving(true);
     await performSave();
     setSaving(false);
@@ -292,6 +349,7 @@ export default function MedicalHistoryForm({ patientId }: Props) {
     setForm(initialForm);
     setHasChanges(false);
     setError(null);
+    setRequiredFieldErrors({});
   };
 
   const formatDate = (dateString?: string) => {
@@ -319,6 +377,8 @@ export default function MedicalHistoryForm({ patientId }: Props) {
     "mb-2 block text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500";
   const selectCls =
     "w-full rounded-2xl border border-slate-200 bg-[#f9fbfb] px-3 py-3 text-sm text-slate-800 outline-none transition focus:border-[#2d8f93]";
+  const selectErrorCls =
+    "w-full rounded-2xl border border-red-300 bg-red-50 px-3 py-3 text-sm text-slate-800 outline-none transition focus:border-red-500";
   const textAreaCls =
     "w-full resize-none rounded-2xl border border-slate-200 bg-[#f9fbfb] px-3 py-3 text-sm text-slate-800 outline-none transition focus:border-[#2d8f93]";
 
@@ -402,12 +462,17 @@ export default function MedicalHistoryForm({ patientId }: Props) {
                 Blood Type
               </label>
               <select
+                ref={bloodTypeRef}
                 id="blood-type"
                 value={form.blood_type}
                 onChange={(e) => handleChange("blood_type", e.target.value)}
-                className={selectCls}
+                className={
+                  requiredFieldErrors.blood_type ? selectErrorCls : selectCls
+                }
                 disabled={saving}
+                aria-invalid={Boolean(requiredFieldErrors.blood_type)}
               >
+                <option value="">Select blood type</option>
                 <option value="unknown">Unknown / Prefer not to say</option>
                 <option value="O+">O+</option>
                 <option value="O-">O-</option>
@@ -418,6 +483,11 @@ export default function MedicalHistoryForm({ patientId }: Props) {
                 <option value="AB+">AB+</option>
                 <option value="AB-">AB-</option>
               </select>
+              {requiredFieldErrors.blood_type && (
+                <p className="mt-1 text-xs text-red-600">
+                  {requiredFieldErrors.blood_type}
+                </p>
+              )}
             </div>
 
             <div>
@@ -425,18 +495,30 @@ export default function MedicalHistoryForm({ patientId }: Props) {
                 Smoking Status
               </label>
               <select
+                ref={smokingStatusRef}
                 id="smoking-status"
                 value={form.smoking_status}
                 onChange={(e) => handleChange("smoking_status", e.target.value)}
-                className={selectCls}
+                className={
+                  requiredFieldErrors.smoking_status
+                    ? selectErrorCls
+                    : selectCls
+                }
                 disabled={saving}
+                aria-invalid={Boolean(requiredFieldErrors.smoking_status)}
               >
+                <option value="">Select smoking status</option>
                 <option value="non_smoker">Non-smoker</option>
                 <option value="former_smoker">Former smoker</option>
                 <option value="occasional">Occasional</option>
                 <option value="regular">Regular smoker</option>
                 <option value="heavy">Heavy smoker</option>
               </select>
+              {requiredFieldErrors.smoking_status && (
+                <p className="mt-1 text-xs text-red-600">
+                  {requiredFieldErrors.smoking_status}
+                </p>
+              )}
             </div>
 
             <div>
@@ -444,17 +526,27 @@ export default function MedicalHistoryForm({ patientId }: Props) {
                 Alcohol Use
               </label>
               <select
+                ref={alcoholUseRef}
                 id="alcohol-use"
                 value={form.alcohol_use}
                 onChange={(e) => handleChange("alcohol_use", e.target.value)}
-                className={selectCls}
+                className={
+                  requiredFieldErrors.alcohol_use ? selectErrorCls : selectCls
+                }
                 disabled={saving}
+                aria-invalid={Boolean(requiredFieldErrors.alcohol_use)}
               >
+                <option value="">Select alcohol use</option>
                 <option value="none">None</option>
                 <option value="occasional">Occasional</option>
                 <option value="moderate">Moderate</option>
                 <option value="heavy">Heavy</option>
               </select>
+              {requiredFieldErrors.alcohol_use && (
+                <p className="mt-1 text-xs text-red-600">
+                  {requiredFieldErrors.alcohol_use}
+                </p>
+              )}
             </div>
           </div>
         </section>
