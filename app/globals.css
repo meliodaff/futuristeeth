@@ -226,6 +226,10 @@ body {
   will-change: transform, opacity, filter;
 }
 
+.patient-booking-transition-active [data-patient-mobile-nav="true"] {
+  display: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .mobile-page-enter,
   .mobile-page-enter-from-right,

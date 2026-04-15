@@ -124,7 +124,10 @@ export default function Sidebar() {
   return (
     <>
       {/* Bottom Navigation Bar - Mobile */}
-      <nav className="fixed bottom-4 left-0 right-0 z-40 md:hidden px-4 flex justify-center pb-safe tracking-wide font-['Nunito_Sans',_sans-serif]">
+      <nav
+        data-patient-mobile-nav="true"
+        className="fixed bottom-4 left-0 right-0 z-40 md:hidden px-4 flex justify-center pb-safe tracking-wide font-['Nunito_Sans',_sans-serif]"
+      >
         <div className="relative w-full max-w-[400px] h-[72px] bg-[#045458] rounded-[2rem] shadow-[0_15px_30px_-10px_rgba(4,84,88,0.5)] bg-clip-padding mt-6 sm:mt-0">
           {/* Animated Background Cutout (The Notch) covering the navbar edge seamlessly */}
           <div className="absolute top-0 left-0 w-full h-[72px] pointer-events-none">

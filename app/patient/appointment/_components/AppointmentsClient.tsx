@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
-import { flushSync } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import toast from "react-hot-toast";
 import { supabase } from "../../../../lib/supabase/client";
@@ -504,6 +504,21 @@ export default function AppointmentsClient({ patientId }: Props) {
     const date = new Date();
     setNow(date);
   }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    document.body.classList.toggle(
+      "patient-booking-transition-active",
+      isBookingTransitionVisible,
+    );
+
+    return () => {
+      document.body.classList.remove("patient-booking-transition-active");
+    };
+  }, [isBookingTransitionVisible]);
 
   // Calculate stats using full date-time so same-day past appointments are not treated as upcoming.
   const toAppointmentDateTime = (date: string, time: string) => {
@@ -1403,24 +1418,27 @@ export default function AppointmentsClient({ patientId }: Props) {
           saveSuccess={saveSuccess}
         />
 
-        {isBookingTransitionVisible && (
-          <div className="fixed inset-0 z-[999] flex items-center justify-center bg-[radial-gradient(circle_at_center,rgba(255,255,255,1)_0%,rgba(240,248,248,0.95)_100%)] backdrop-blur-md">
-            <div className="flex flex-col items-center gap-6">
-              <div className="grid place-items-center rounded-[2.25rem] bg-[linear-gradient(135deg,#ffffff_0%,#f0f7f8_100%)] p-7 shadow-[0_24px_50px_-12px_rgba(4,84,88,0.25),0_0_0_1px_rgba(4,84,88,0.08)]">
-                <Image
-                  src="/futuristeeth-logo-2.png"
-                  alt="Futuristeeth"
-                  width={140}
-                  height={140}
-                  priority
-                />
+        {isBookingTransitionVisible &&
+          typeof document !== "undefined" &&
+          createPortal(
+            <div className="fixed inset-0 z-[999] grid place-items-center bg-[radial-gradient(circle_at_center,rgba(255,255,255,1)_0%,rgba(240,248,248,0.95)_100%)] backdrop-blur-md">
+              <div className="flex flex-col items-center gap-6 text-center">
+                <div className="grid place-items-center rounded-[2.25rem] bg-[linear-gradient(135deg,#ffffff_0%,#f0f7f8_100%)] p-7 shadow-[0_24px_50px_-12px_rgba(4,84,88,0.25),0_0_0_1px_rgba(4,84,88,0.08)]">
+                  <Image
+                    src="/futuristeeth-logo-2.png"
+                    alt="Futuristeeth"
+                    width={140}
+                    height={140}
+                    priority
+                  />
+                </div>
+                <p className="animate-pulse text-[13px] font-extrabold uppercase tracking-[0.15em] text-[#045458]">
+                  Booking submitted. Please wait...
+                </p>
               </div>
-              <p className="animate-pulse text-[13px] font-extrabold uppercase tracking-[0.15em] text-[#045458]">
-                Booking submitted. Please wait...
-              </p>
-            </div>
-          </div>
-        )}
+            </div>,
+            document.body,
+          )}
 
         {cancelTarget && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-3 backdrop-blur-[2px] sm:p-4">
