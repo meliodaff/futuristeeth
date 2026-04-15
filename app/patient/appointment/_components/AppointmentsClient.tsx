@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { supabase } from "../../../../lib/supabase/client";
@@ -72,6 +73,15 @@ export default function AppointmentsClient({ patientId }: Props) {
   };
 
   const openBookingModal = () => {
+    if (medicalHistoryLoading) {
+      return;
+    }
+
+    if (!hasMedicalHistory) {
+      toast.error("Please complete your medical history before booking.");
+      return;
+    }
+
     setSaveError(null);
     setSaveSuccess(false);
     setIsModalOpen(true);
@@ -133,8 +143,13 @@ export default function AppointmentsClient({ patientId }: Props) {
     setSaveError(null);
     setSaveSuccess(false);
 
-    // Check medical history before booking
-    if (!hasMedicalHistory) {
+    // Re-check before submit to avoid stale UI state.
+    const latestMedicalHistoryCheck =
+      await checkPatientMedicalHistory(patientId);
+    const bookingAllowed = latestMedicalHistoryCheck.hasHistory;
+    setHasMedicalHistory(bookingAllowed);
+
+    if (!bookingAllowed) {
       setSaveError(
         "Please complete your medical history first before booking an appointment.",
       );
@@ -354,6 +369,12 @@ export default function AppointmentsClient({ patientId }: Props) {
                   Please complete your medical history profile before scheduling
                   a new appointment.
                 </p>
+                <Link
+                  href="/patient/records"
+                  className="mt-2 inline-flex text-xs font-semibold text-amber-800 underline underline-offset-2 hover:text-amber-900 sm:text-sm"
+                >
+                  Go to Medical History
+                </Link>
               </div>
             </div>
           </div>

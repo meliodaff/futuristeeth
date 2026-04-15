@@ -7,6 +7,7 @@ interface MedicalHistoryInput {
   patient_id: string;
   blood_type: string;
   allergies: string[];
+  allergy_notes: string | null;
   current_medications: string | null;
   past_illnesses: string | null;
   previous_surgeries: string | null;
@@ -29,7 +30,12 @@ function validateMedicalHistory(input: MedicalHistoryInput): string | null {
   }
 
   // Validate blood type if provided
-  if (input.blood_type && !["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"].includes(input.blood_type)) {
+  if (
+    input.blood_type &&
+    !["unknown", "O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"].includes(
+      input.blood_type,
+    )
+  ) {
     return "Invalid blood type selected";
   }
 
@@ -41,6 +47,7 @@ function validateMedicalHistory(input: MedicalHistoryInput): string | null {
   // Validate string fields don't exceed reasonable limits
   const MAX_LENGTH = 5000;
   const textFields = [
+    "allergy_notes",
     "current_medications",
     "past_illnesses",
     "previous_surgeries",
@@ -56,7 +63,13 @@ function validateMedicalHistory(input: MedicalHistoryInput): string | null {
   }
 
   // Validate smoking and alcohol status
-  const validSmoking = ["non_smoker", "former_smoker", "occasional", "regular", "heavy"];
+  const validSmoking = [
+    "non_smoker",
+    "former_smoker",
+    "occasional",
+    "regular",
+    "heavy",
+  ];
   const validAlcohol = ["none", "occasional", "moderate", "heavy"];
 
   if (!validSmoking.includes(input.smoking_status)) {
@@ -68,11 +81,13 @@ function validateMedicalHistory(input: MedicalHistoryInput): string | null {
   }
 
   // Validate boolean fields
-  if (typeof input.is_pregnant !== "boolean" || 
-      typeof input.has_diabetes !== "boolean" ||
-      typeof input.has_hypertension !== "boolean" ||
-      typeof input.has_heart_disease !== "boolean" ||
-      typeof input.has_bleeding_disorder !== "boolean") {
+  if (
+    typeof input.is_pregnant !== "boolean" ||
+    typeof input.has_diabetes !== "boolean" ||
+    typeof input.has_hypertension !== "boolean" ||
+    typeof input.has_heart_disease !== "boolean" ||
+    typeof input.has_bleeding_disorder !== "boolean"
+  ) {
     return "Invalid health condition values";
   }
 
@@ -127,6 +142,7 @@ export async function saveMedicalHistory(input: MedicalHistoryInput) {
         .update({
           blood_type: input.blood_type || "unknown",
           allergies: input.allergies,
+          allergy_notes: input.allergy_notes?.trim() || null,
           current_medications: input.current_medications?.trim() || null,
           past_illnesses: input.past_illnesses?.trim() || null,
           previous_surgeries: input.previous_surgeries?.trim() || null,
@@ -155,6 +171,7 @@ export async function saveMedicalHistory(input: MedicalHistoryInput) {
             patient_id: input.patient_id,
             blood_type: input.blood_type || "unknown",
             allergies: input.allergies,
+            allergy_notes: input.allergy_notes?.trim() || null,
             current_medications: input.current_medications?.trim() || null,
             past_illnesses: input.past_illnesses?.trim() || null,
             previous_surgeries: input.previous_surgeries?.trim() || null,
@@ -213,7 +230,10 @@ export async function getMedicalHistory(patientId: string) {
       .maybeSingle();
 
     if (!patientData) {
-      return { history: null, error: "Unauthorized: Cannot access this patient's records" };
+      return {
+        history: null,
+        error: "Unauthorized: Cannot access this patient's records",
+      };
     }
 
     const { data: history, error } = await supabase

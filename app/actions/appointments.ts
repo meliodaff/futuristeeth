@@ -138,6 +138,41 @@ export async function createPatientAppointment(
     return { error: "Authentication failed. Please log in again." };
   }
 
+  // Verify the patient belongs to the authenticated user.
+  const { data: patientOwnership, error: patientOwnershipError } =
+    await supabase
+      .from("patients")
+      .select("patient_id")
+      .eq("patient_id", input.patient_id)
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+  if (patientOwnershipError) {
+    return { error: patientOwnershipError.message };
+  }
+
+  if (!patientOwnership) {
+    return { error: "Unauthorized: patient record mismatch." };
+  }
+
+  // Hard validation: a medical history record must exist before booking.
+  const { data: medicalHistory, error: medicalHistoryError } = await supabase
+    .from("medical_history")
+    .select("history_id")
+    .eq("patient_id", input.patient_id)
+    .maybeSingle();
+
+  if (medicalHistoryError) {
+    return { error: medicalHistoryError.message };
+  }
+
+  if (!medicalHistory) {
+    return {
+      error:
+        "Please complete your medical history before booking an appointment.",
+    };
+  }
+
   // Format appointment time
   const appointmentTime =
     input.appointment_time.length === 5
@@ -328,7 +363,38 @@ export async function markAppointmentInProgress(appointmentId: string) {
 export async function checkPatientMedicalHistory(patientId: string) {
   const supabase = await createServerSupabaseClient();
 
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
+
+  if (userError || !user) {
+    return {
+      hasHistory: false,
+      error: "Authentication failed. Please log in again.",
+    };
+  }
+
   try {
+    const { data: patientOwnership, error: patientOwnershipError } =
+      await supabase
+        .from("patients")
+        .select("patient_id")
+        .eq("patient_id", patientId)
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+    if (patientOwnershipError) {
+      return { hasHistory: false, error: patientOwnershipError.message };
+    }
+
+    if (!patientOwnership) {
+      return {
+        hasHistory: false,
+        error: "Unauthorized: patient record mismatch.",
+      };
+    }
+
     const { data: medicalHistory, error } = await supabase
       .from("medical_history")
       .select("history_id")

@@ -26,23 +26,36 @@ export default async function DentalRecordsPage() {
   const patientId = patientData.patient_id;
 
   return (
-    <div className="space-y-4 sm:space-y-5 md:space-y-6 p-3 sm:p-4 md:p-6">
-      {/* Page Header */}
-      <div>
-        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Medical History</h1>
-        <p className="text-xs sm:text-sm md:text-base text-gray-600 mt-1 sm:mt-2">
-          Keep your medical information up to date. This helps us provide better dental care tailored to your health needs.
-        </p>
-      </div>
+    <div className="relative min-h-screen bg-[linear-gradient(160deg,#fffdf3_0%,#f8fbfb_35%,#edf5f5_100%)] p-4 font-['Sora',_'Nunito_Sans',_sans-serif] sm:p-6 lg:p-8">
+      <div className="pointer-events-none absolute -left-24 -top-24 h-64 w-64 rounded-full bg-[#ffcd08]/25 blur-3xl" />
+      <div className="pointer-events-none absolute -right-20 top-24 h-56 w-56 rounded-full bg-[#045458]/20 blur-3xl" />
 
-      <Suspense fallback={
-        <div className="space-y-4 sm:space-y-5 md:space-y-6">
-          <div className="h-40 bg-gray-100 rounded-lg animate-pulse" />
-          <div className="h-40 bg-gray-100 rounded-lg animate-pulse" />
+      <div className="relative mx-auto max-w-5xl space-y-6 sm:space-y-8">
+        {/* Page Header */}
+        <div>
+          <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.18em] text-[#045458]/70">
+            Patient Records
+          </p>
+          <h1 className="text-2xl font-black tracking-tight text-slate-800 sm:text-3xl">
+            Medical History
+          </h1>
+          <p className="mt-1 text-xs text-slate-500 sm:text-sm md:text-base">
+            Keep your medical information updated for safer, more personalized
+            dental care.
+          </p>
         </div>
-      }>
-        <MedicalHistoryForm patientId={patientId} />
-      </Suspense>
+
+        <Suspense
+          fallback={
+            <div className="space-y-4 sm:space-y-5 md:space-y-6">
+              <div className="h-40 animate-pulse rounded-2xl bg-white/80" />
+              <div className="h-40 animate-pulse rounded-2xl bg-white/80" />
+            </div>
+          }
+        >
+          <MedicalHistoryForm patientId={patientId} />
+        </Suspense>
+      </div>
     </div>
   );
 }
