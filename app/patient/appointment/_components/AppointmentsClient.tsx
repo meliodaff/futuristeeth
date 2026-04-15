@@ -503,15 +503,28 @@ export default function AppointmentsClient({ patientId }: Props) {
 
   // Only compute time-based values after mount (when now is set)
   const upcomingAppts = now
-    ? appointments.filter((apt) => {
-        const aptDateTime = toAppointmentDateTime(
-          apt.appointment_date,
-          apt.appointment_time,
-        );
-        return (
-          aptDateTime.getTime() >= now.getTime() && isUpcomingStatus(apt.status)
-        );
-      })
+    ? appointments
+        .filter((apt) => {
+          const aptDateTime = toAppointmentDateTime(
+            apt.appointment_date,
+            apt.appointment_time,
+          );
+          return (
+            aptDateTime.getTime() >= now.getTime() &&
+            isUpcomingStatus(apt.status)
+          );
+        })
+        .sort(
+          (a, b) =>
+            toAppointmentDateTime(
+              a.appointment_date,
+              a.appointment_time,
+            ).getTime() -
+            toAppointmentDateTime(
+              b.appointment_date,
+              b.appointment_time,
+            ).getTime(),
+        )
     : [];
 
   const upcomingPendingAppts = upcomingAppts.filter(
