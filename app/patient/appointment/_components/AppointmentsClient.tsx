@@ -56,6 +56,8 @@ export default function AppointmentsClient({ patientId }: Props) {
   );
   const [completedPage, setCompletedPage] = useState(1);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [cancelTarget, setCancelTarget] =
+    useState<PatientAppointmentView | null>(null);
   const [hasMedicalHistory, setHasMedicalHistory] = useState(true);
   const [medicalHistoryLoading, setMedicalHistoryLoading] = useState(true);
 
@@ -211,10 +213,6 @@ export default function AppointmentsClient({ patientId }: Props) {
   };
 
   const handleDeleteAppointment = async (appointmentId: string) => {
-    if (!confirm("Are you sure you want to cancel this appointment?")) {
-      return;
-    }
-
     setDeleting(appointmentId);
     try {
       const result = await deletePatientAppointment(appointmentId, patientId);
@@ -229,6 +227,7 @@ export default function AppointmentsClient({ patientId }: Props) {
         );
         invalidatePatientHomeCache(patientId);
         toast.success("Appointment cancelled successfully");
+        setCancelTarget(null);
         await loadAppointments();
       }
     } catch (err) {
@@ -238,6 +237,15 @@ export default function AppointmentsClient({ patientId }: Props) {
     } finally {
       setDeleting(null);
     }
+  };
+
+  const openCancelModal = (appointment: PatientAppointmentView) => {
+    setCancelTarget(appointment);
+  };
+
+  const closeCancelModal = () => {
+    if (deleting) return;
+    setCancelTarget(null);
   };
 
   // Hydration-safe: move date/time rendering to state after mount
@@ -798,9 +806,7 @@ export default function AppointmentsClient({ patientId }: Props) {
                         {["pending", "confirmed"].includes(apt.status) && (
                           <div className="pt-3 mt-auto border-t border-slate-100/80">
                             <button
-                              onClick={() =>
-                                handleDeleteAppointment(apt.appointment_id)
-                              }
+                              onClick={() => openCancelModal(apt)}
                               disabled={deleting === apt.appointment_id}
                               className="flex items-center justify-center w-full gap-2 rounded-xl bg-white px-3 py-2 text-xs font-bold text-rose-600 shadow-sm ring-1 ring-rose-200 transition-all hover:bg-rose-50 disabled:opacity-50 disabled:cursor-not-allowed"
                             >
@@ -881,6 +887,84 @@ export default function AppointmentsClient({ patientId }: Props) {
           saveError={saveError}
           saveSuccess={saveSuccess}
         />
+
+        {cancelTarget && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-3 backdrop-blur-[2px] sm:p-4">
+            <div className="w-full max-w-md rounded-3xl border border-[#f4caca] bg-white shadow-[0_18px_44px_-18px_rgba(2,38,40,0.45)]">
+              <div className="border-b border-slate-100 px-5 py-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <span className="grid h-8 w-8 place-items-center rounded-full bg-rose-100 text-rose-600">
+                      <IoWarningOutline className="text-base" />
+                    </span>
+                    <h3 className="text-base font-black text-slate-800">
+                      Cancel Appointment?
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={closeCancelModal}
+                    disabled={Boolean(deleting)}
+                    className="grid h-8 w-8 place-items-center rounded-full bg-slate-100 text-slate-600 transition hover:bg-slate-200 disabled:opacity-50"
+                    aria-label="Close cancel modal"
+                  >
+                    <IoCloseOutline className="text-base" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-3 px-5 py-4">
+                <p className="text-sm text-slate-600">
+                  This action will cancel your appointment request.
+                </p>
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+                  <p>
+                    <span className="font-semibold text-slate-800">ID:</span>{" "}
+                    {cancelTarget.display_id}
+                  </p>
+                  <p>
+                    <span className="font-semibold text-slate-800">Date:</span>{" "}
+                    {new Date(cancelTarget.appointment_date).toLocaleDateString(
+                      "en-PH",
+                      {
+                        year: "numeric",
+                        month: "short",
+                        day: "numeric",
+                      },
+                    )}
+                  </p>
+                  <p>
+                    <span className="font-semibold text-slate-800">Time:</span>{" "}
+                    {cancelTarget.appointment_time}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-col-reverse gap-2 border-t border-slate-100 px-5 py-4 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  onClick={closeCancelModal}
+                  disabled={Boolean(deleting)}
+                  className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 sm:w-auto"
+                >
+                  Keep Appointment
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleDeleteAppointment(cancelTarget.appointment_id)
+                  }
+                  disabled={deleting === cancelTarget.appointment_id}
+                  className="w-full rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-rose-700 disabled:opacity-50 sm:w-auto"
+                >
+                  {deleting === cancelTarget.appointment_id
+                    ? "Cancelling..."
+                    : "Yes, Cancel"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </MobilePageShell>
   );
