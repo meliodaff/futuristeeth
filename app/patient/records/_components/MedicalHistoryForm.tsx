@@ -446,9 +446,11 @@ export default function MedicalHistoryForm({ patientId }: Props) {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
-          Please complete this once so you can continue booking appointments.
-        </div>
+        {isFirstTimeSetup && (
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
+            Please complete this once so you can continue booking appointments.
+          </div>
+        )}
 
         <section className={cardCls}>
           <h3 className="text-sm font-black text-slate-800">Basics</h3>
