@@ -7,8 +7,13 @@ import {
   IoDocumentTextOutline,
   IoCheckmarkCircleOutline,
   IoChevronForwardOutline,
+  IoCloseCircleOutline,
+  IoHourglassOutline,
   IoPulseOutline,
   IoSparklesOutline,
+  IoSyncOutline,
+  IoTimeOutline,
+  IoAlertCircleOutline,
   IoPersonCircleOutline,
 } from "react-icons/io5";
 import { FaCalendar, FaClock, FaFileInvoice } from "react-icons/fa";
@@ -353,6 +358,13 @@ export default function PatientDashboard({ patient }: Props) {
     return !["cancelled", "completed", "no_show"].includes(normalizedStatus);
   };
 
+  const isNextVisitEligibleStatus = (status: string) => {
+    const normalizedStatus = status.toLowerCase();
+    return ["confirmed", "re_scheduled", "rescheduled", "in_progress"].includes(
+      normalizedStatus,
+    );
+  };
+
   const upcomingCount = appointments.filter((apt) => {
     const aptDateTime = toAppointmentDateTime(apt);
     return aptDateTime >= now && isActiveUpcomingStatus(apt.status);
@@ -364,7 +376,7 @@ export default function PatientDashboard({ patient }: Props) {
 
   const nextVisit = appointments.find((apt) => {
     const aptDateTime = toAppointmentDateTime(apt);
-    return aptDateTime >= now && isActiveUpcomingStatus(apt.status);
+    return aptDateTime >= now && isNextVisitEligibleStatus(apt.status);
   });
 
   const upcomingAppointments = appointments
@@ -387,20 +399,92 @@ export default function PatientDashboard({ patient }: Props) {
     return /^dr\.?\s+/i.test(fullName) ? fullName : `Dr. ${fullName}`;
   };
 
-  const getStatusStyles = (status: string) => {
-    if (status === "confirmed")
-      return "bg-[#d6e6e7] text-[#045458] ring-[#8eb6b8]";
-    if (status === "pending")
-      return "bg-[#fff3bf] text-[#8a6a00] ring-[#ffdf6b]";
-    if (status === "completed")
-      return "bg-slate-200 text-slate-700 ring-slate-300";
-    return "bg-rose-100 text-rose-700 ring-rose-200";
+  const formatStatus = (status: string) => {
+    const normalizedStatus = String(status || "")
+      .trim()
+      .toLowerCase();
+
+    if (normalizedStatus === "no_show") return "No Show";
+
+    return normalizedStatus
+      .replace(/[_-]+/g, " ")
+      .replace(/\b\w/g, (letter) => letter.toUpperCase());
   };
 
-  const formatStatus = (status: string) => {
-    if (status === "no_show") return "No Show";
-    return status.charAt(0).toUpperCase() + status.slice(1);
+  const getNextVisitStatusMeta = (status: string) => {
+    const normalizedStatus = String(status || "")
+      .trim()
+      .toLowerCase();
+
+    if (normalizedStatus === "pending") {
+      return {
+        label: "Pending",
+        classes: "bg-blue-50 text-blue-700",
+        icon: IoHourglassOutline,
+      };
+    }
+
+    if (normalizedStatus === "confirmed") {
+      return {
+        label: "Confirmed",
+        classes: "bg-cyan-50 text-cyan-700",
+        icon: IoCheckmarkCircleOutline,
+      };
+    }
+
+    if (
+      normalizedStatus === "re_scheduled" ||
+      normalizedStatus === "rescheduled"
+    ) {
+      return {
+        label: "Rescheduled",
+        classes: "bg-violet-50 text-violet-700",
+        icon: IoSyncOutline,
+      };
+    }
+
+    if (normalizedStatus === "in_progress") {
+      return {
+        label: "In Progress",
+        classes: "bg-orange-50 text-orange-700",
+        icon: IoTimeOutline,
+      };
+    }
+
+    if (normalizedStatus === "cancelled") {
+      return {
+        label: "Cancelled",
+        classes: "bg-red-50 text-red-700",
+        icon: IoCloseCircleOutline,
+      };
+    }
+
+    if (normalizedStatus === "no_show") {
+      return {
+        label: "No Show",
+        classes: "bg-gray-50 text-gray-600",
+        icon: IoAlertCircleOutline,
+      };
+    }
+
+    if (normalizedStatus === "completed") {
+      return {
+        label: "Completed",
+        classes: "bg-green-50 text-green-700",
+        icon: IoCheckmarkCircleOutline,
+      };
+    }
+
+    return {
+      label: formatStatus(normalizedStatus || "unknown"),
+      classes: "bg-slate-200 text-slate-700",
+      icon: IoAlertCircleOutline,
+    };
   };
+
+  const nextVisitStatusMeta = nextVisit
+    ? getNextVisitStatusMeta(nextVisit.status)
+    : null;
 
   if (loading && !hasLoadedAppointmentsRef.current) {
     return <PatientHomeSkeleton />;
@@ -530,9 +614,11 @@ export default function PatientDashboard({ patient }: Props) {
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#045458]">
                 Next Visit
               </p>
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#d6e6e7] px-2.5 py-1 text-[11px] font-semibold text-[#045458]">
-                <IoCheckmarkCircleOutline />
-                Scheduled
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${nextVisitStatusMeta?.classes ?? "bg-slate-200 text-slate-700"}`}
+              >
+                {nextVisitStatusMeta && <nextVisitStatusMeta.icon />}
+                {nextVisitStatusMeta?.label ?? "Unknown"}
               </span>
             </div>
             <h2 className="text-lg font-bold text-slate-900">
@@ -617,6 +703,8 @@ export default function PatientDashboard({ patient }: Props) {
                 ) : upcomingAppointments.length > 0 ? (
                   upcomingAppointments.map((apt) => {
                     const aptDate = new Date(apt.appointment_date);
+                    const aptStatusMeta = getNextVisitStatusMeta(apt.status);
+                    const AptStatusIcon = aptStatusMeta.icon;
 
                     return (
                       <Link
@@ -640,9 +728,10 @@ export default function PatientDashboard({ patient }: Props) {
                             </p>
                           </div>
                           <span
-                            className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${getStatusStyles(apt.status)}`}
+                            className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${aptStatusMeta.classes}`}
                           >
-                            {formatStatus(apt.status)}
+                            <AptStatusIcon />
+                            {aptStatusMeta.label}
                           </span>
                         </div>
                       </Link>
