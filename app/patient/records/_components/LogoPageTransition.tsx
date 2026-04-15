@@ -15,7 +15,7 @@ export default function LogoPageTransition({
   storageKey = "futuristeeth-logo-transition",
   forceOnMount = false,
   durationMs = 5000,
-  label = "Preparing your records...",
+  label = "Saving up your medical history...",
 }: Props) {
   const [show, setShow] = useState(false);
   const [mounted, setMounted] = useState(false);
