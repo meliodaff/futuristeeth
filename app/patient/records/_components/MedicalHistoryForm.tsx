@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import toast from "react-hot-toast";
 import {
   saveMedicalHistory,
   getMedicalHistory,
@@ -55,6 +56,9 @@ const HEALTH_CONDITIONS: Array<{
 const MAX_TEXT_LENGTH = 5000;
 const FIRST_TIME_TRANSITION_MS = 5000;
 const PATIENT_RECORDS_ROUTE = "/patient/records";
+const MEDICAL_HISTORY_SAVING_KEY = "futuristeeth-medical-history-saving";
+const MEDICAL_HISTORY_SAVING_EVENT =
+  "futuristeeth-medical-history-saving-change";
 const TRIGGER_RECORDS_REVEAL_STORAGE_KEY =
   "futuristeeth-trigger-records-reveal";
 
@@ -154,6 +158,8 @@ export default function MedicalHistoryForm({ patientId }: Props) {
   }, [patientId]);
 
   const performSave = useCallback(async () => {
+    const savingToastId = toast.loading("Saving your medical history...");
+
     try {
       if (isFirstTimeSetup) {
         setShowImmediateTransition(true);
@@ -182,6 +188,7 @@ export default function MedicalHistoryForm({ patientId }: Props) {
         setError(result.error);
         setSaveStatus("idle");
         setShowImmediateTransition(false); // remove it if there's an error
+        toast.error(result.error, { id: savingToastId });
         return;
       }
 
@@ -190,6 +197,9 @@ export default function MedicalHistoryForm({ patientId }: Props) {
       setHasChanges(false);
       setLastUpdated(new Date().toISOString());
       setSaveStatus("saved");
+      toast.success("Medical history saved successfully.", {
+        id: savingToastId,
+      });
 
       setTimeout(() => {
         setSaveStatus("idle");
@@ -215,6 +225,7 @@ export default function MedicalHistoryForm({ patientId }: Props) {
       setError(message);
       setSaveStatus("idle");
       setShowImmediateTransition(false);
+      toast.error(message, { id: savingToastId });
     }
   }, [form, patientId, router, isFirstTimeSetup, pathname]);
 
@@ -226,6 +237,31 @@ export default function MedicalHistoryForm({ patientId }: Props) {
     // Warm destination route to reduce wait after transition.
     router.prefetch(PATIENT_RECORDS_ROUTE);
   }, [router]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    if (saving) {
+      sessionStorage.setItem(MEDICAL_HISTORY_SAVING_KEY, "1");
+    } else {
+      sessionStorage.removeItem(MEDICAL_HISTORY_SAVING_KEY);
+    }
+
+    window.dispatchEvent(
+      new CustomEvent(MEDICAL_HISTORY_SAVING_EVENT, {
+        detail: { saving },
+      }),
+    );
+
+    return () => {
+      sessionStorage.removeItem(MEDICAL_HISTORY_SAVING_KEY);
+      window.dispatchEvent(
+        new CustomEvent(MEDICAL_HISTORY_SAVING_EVENT, {
+          detail: { saving: false },
+        }),
+      );
+    };
+  }, [saving]);
 
   const toggleAllergy = (allergy: string) => {
     setForm((prev) => ({

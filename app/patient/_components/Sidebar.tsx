@@ -6,10 +6,11 @@ import { useEffect } from "react";
 import { FaHome, FaCalendar, FaTooth, FaSignOutAlt } from "react-icons/fa";
 import { IoPersonOutline, IoHelpCircleOutline } from "react-icons/io5";
 import { MdChevronLeft, MdChevronRight } from "react-icons/md";
+import toast from "react-hot-toast";
 import { useSidebar } from "@/app/patient/_contexts/SidebarContext";
 
-const PAGE_TRANSITION_DIRECTION_KEY =
-  "futuristeeth-page-transition-direction";
+const PAGE_TRANSITION_DIRECTION_KEY = "futuristeeth-page-transition-direction";
+const MEDICAL_HISTORY_SAVING_KEY = "futuristeeth-medical-history-saving";
 const PAGE_LEAVE_MS = 170;
 
 const sidebarItems = [
@@ -57,7 +58,10 @@ export default function Sidebar() {
       "[data-patient-page-shell='true']",
     ) as HTMLElement | null;
 
-    shell?.classList.remove("mobile-page-leave-to-left", "mobile-page-leave-to-right");
+    shell?.classList.remove(
+      "mobile-page-leave-to-left",
+      "mobile-page-leave-to-right",
+    );
     shell?.classList.add(
       isBack ? "mobile-page-leave-to-right" : "mobile-page-leave-to-left",
     );
@@ -73,6 +77,14 @@ export default function Sidebar() {
     href: string,
   ) => {
     if (href === pathname) return;
+
+    if (sessionStorage.getItem(MEDICAL_HISTORY_SAVING_KEY) === "1") {
+      event.preventDefault();
+      toast.loading("Please wait, medical history is still saving...", {
+        id: "patient-nav-save-lock",
+      });
+      return;
+    }
 
     event.preventDefault();
     prepareDirectionalTransition(href);
