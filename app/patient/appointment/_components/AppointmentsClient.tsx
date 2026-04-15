@@ -22,6 +22,7 @@ import {
 } from "../types";
 import BookAppointmentModal from "./BookAppointmentModal";
 import MobilePageShell from "../../records/_components/MobilePageShell";
+import LogoPageTransition from "../../records/_components/LogoPageTransition";
 
 import {
   IoCalendarOutline,
@@ -158,6 +159,7 @@ export default function AppointmentsClient({ patientId }: Props) {
   );
   const [hasMedicalHistory, setHasMedicalHistory] = useState(true);
   const [medicalHistoryLoading, setMedicalHistoryLoading] = useState(true);
+  const [bookingTransitionRunId, setBookingTransitionRunId] = useState(0);
 
   const tabParam = searchParams.get("tab");
 
@@ -406,14 +408,10 @@ export default function AppointmentsClient({ patientId }: Props) {
         toast.error(result.error);
       } else {
         invalidatePatientHomeCache(patientId);
-        setSaveSuccess(true);
-        toast.success("Appointment request submitted!");
+        setSaveSuccess(false);
+        setIsModalOpen(false);
+        setBookingTransitionRunId((prev) => prev + 1);
         await loadAppointments();
-        // Keep the modal open briefly so the user can see the success state.
-        setTimeout(() => {
-          setSaveSuccess(false);
-          setIsModalOpen(false);
-        }, 1200);
       }
     } catch (err) {
       const message =
@@ -1385,6 +1383,15 @@ export default function AppointmentsClient({ patientId }: Props) {
           saveError={saveError}
           saveSuccess={saveSuccess}
         />
+
+        {bookingTransitionRunId > 0 && (
+          <LogoPageTransition
+            key={`booking-transition-${bookingTransitionRunId}`}
+            forceOnMount
+            durationMs={5000}
+            label="Booking submitted. Please wait..."
+          />
+        )}
 
         {cancelTarget && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-3 backdrop-blur-[2px] sm:p-4">
