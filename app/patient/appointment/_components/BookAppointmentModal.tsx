@@ -1,6 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import {
+  HiCalendarDays,
+  HiClock,
+  HiOutlineHeart,
+  HiOutlineUserCircle,
+  HiSparkles,
+  HiXMark,
+} from "react-icons/hi2";
 import { supabase } from "../../../../lib/supabase/client";
 import {
   APPOINTMENT_TYPES,
@@ -37,14 +45,15 @@ type BookedAppointment = {
 };
 
 const inputCls =
-  "w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 sm:py-2.5 text-sm text-gray-800 " +
-  "placeholder:text-gray-300 focus:border-gray-300 focus:outline-none hover:border-gray-300 transition";
+  "w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 " +
+  "placeholder:text-slate-400 focus:border-[#045458] focus:outline-none focus:ring-2 focus:ring-[#045458]/15 transition";
 
 const selectCls =
-  "w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 sm:py-2.5 text-sm text-gray-800 " +
-  "focus:border-gray-300 focus:outline-none hover:border-gray-300 transition";
+  "w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 " +
+  "focus:border-[#045458] focus:outline-none focus:ring-2 focus:ring-[#045458]/15 transition";
 
-const labelCls = "mb-1.5 block text-xs sm:text-xs font-semibold uppercase tracking-wide text-gray-400";
+const labelCls =
+  "mb-1.5 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500";
 
 const normalizeDay = (value: string) => value.trim().toLowerCase();
 
@@ -97,9 +106,31 @@ export default function BookAppointmentModal({
   const [loadingDoctors, setLoadingDoctors] = useState(true);
   const [doctorsError, setDoctorsError] = useState<string | null>(null);
   const [loadingAvailability, setLoadingAvailability] = useState(false);
-  const [availabilityError, setAvailabilityError] = useState<string | null>(null);
-  const [bookedAppointments, setBookedAppointments] = useState<BookedAppointment[]>([]);
-  const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof BookAppointmentForm, string>>>({});
+  const [availabilityError, setAvailabilityError] = useState<string | null>(
+    null,
+  );
+  const [bookedAppointments, setBookedAppointments] = useState<
+    BookedAppointment[]
+  >([]);
+  const [fieldErrors, setFieldErrors] = useState<
+    Partial<Record<keyof BookAppointmentForm, string>>
+  >({});
+
+  useEffect(() => {
+    if (!isOpen) {
+      setForm({
+        doctor_id: "",
+        appointment_date: "",
+        appointment_time: "",
+        duration_minutes: 30,
+        type: "checkup",
+        reason: "",
+      });
+      setBookedAppointments([]);
+      setAvailabilityError(null);
+      setFieldErrors({});
+    }
+  }, [isOpen]);
 
   // Load doctors
   const loadDoctors = async () => {
@@ -114,7 +145,8 @@ export default function BookAppointmentModal({
         .order("first_name");
 
       if (error) {
-        const errorMsg = error.message || "Failed to load doctors. Please try again.";
+        const errorMsg =
+          error.message || "Failed to load doctors. Please try again.";
         console.error("Doctors fetch error:", error);
         setDoctorsError(errorMsg);
       } else {
@@ -126,14 +158,19 @@ export default function BookAppointmentModal({
             last_name: doctor.last_name ?? "",
             schedule_start: doctor.schedule_start ?? null,
             schedule_end: doctor.schedule_end ?? null,
-            available_days: Array.isArray(doctor.available_days) ? doctor.available_days : null,
+            available_days: Array.isArray(doctor.available_days)
+              ? doctor.available_days
+              : null,
             slot_duration: Number(doctor.slot_duration ?? 0) || null,
           })),
         );
         setDoctorsError(null);
       }
     } catch (err) {
-      const errorMsg = err instanceof Error ? err.message : "An unexpected error occurred while loading doctors.";
+      const errorMsg =
+        err instanceof Error
+          ? err.message
+          : "An unexpected error occurred while loading doctors.";
       console.error("Exception loading doctors:", err);
       setDoctorsError(errorMsg);
     } finally {
@@ -163,27 +200,36 @@ export default function BookAppointmentModal({
       .then(({ data, error }) => {
         if (error) {
           console.error("Availability check error:", error);
-          setAvailabilityError("Failed to check availability. Please try again.");
+          setAvailabilityError(
+            "Failed to check availability. Please try again.",
+          );
           setBookedAppointments([]);
         } else {
           const activeAppointments = (data || []).filter((apt) => {
             const status = String(apt.status || "").toLowerCase();
             return !["cancelled", "completed", "no_show"].includes(status);
           });
-          setBookedAppointments((activeAppointments as BookedAppointment[]) ?? []);
+          setBookedAppointments(
+            (activeAppointments as BookedAppointment[]) ?? [],
+          );
           setAvailabilityError(null);
         }
         setLoadingAvailability(false);
       });
   }, [form.doctor_id, form.appointment_date]);
 
-  const selectedDoctor = doctors.find((doctor) => doctor.doctor_id === form.doctor_id);
+  const selectedDoctor = doctors.find(
+    (doctor) => doctor.doctor_id === form.doctor_id,
+  );
 
   const appointmentDayName = form.appointment_date
     ? normalizeDay(
-        new Date(`${form.appointment_date}T00:00:00`).toLocaleDateString("en-US", {
-          weekday: "long",
-        }),
+        new Date(`${form.appointment_date}T00:00:00`).toLocaleDateString(
+          "en-US",
+          {
+            weekday: "long",
+          },
+        ),
       )
     : "";
 
@@ -195,7 +241,11 @@ export default function BookAppointmentModal({
     );
 
   const availableTimeOptions = useMemo(() => {
-    if (!selectedDoctor || !form.appointment_date || !doctorIsAvailableOnSelectedDay) {
+    if (
+      !selectedDoctor ||
+      !form.appointment_date ||
+      !doctorIsAvailableOnSelectedDay
+    ) {
       return [];
     }
 
@@ -204,7 +254,12 @@ export default function BookAppointmentModal({
     const duration = Number(form.duration_minutes);
     const slotStep = selectedDoctor.slot_duration || 15;
 
-    if (!Number.isFinite(scheduleStart) || !Number.isFinite(scheduleEnd) || !Number.isFinite(duration) || scheduleEnd <= scheduleStart) {
+    if (
+      !Number.isFinite(scheduleStart) ||
+      !Number.isFinite(scheduleEnd) ||
+      !Number.isFinite(duration) ||
+      scheduleEnd <= scheduleStart
+    ) {
       return [];
     }
 
@@ -220,28 +275,43 @@ export default function BookAppointmentModal({
     const latestStart = effectiveEnd - duration;
     const options: { value: string; label: string; disabled: boolean }[] = [];
 
-    for (let current = effectiveStart; current <= latestStart; current += slotStep) {
+    for (
+      let current = effectiveStart;
+      current <= latestStart;
+      current += slotStep
+    ) {
       const timeStr = formatMinutesAsTime(current);
       const isBooked = bookedAppointments.some((apt) => {
         const aptStartMinutes = parseTimeToMinutes(apt.appointment_time);
         const aptEndMinutes = aptStartMinutes + (apt.duration_minutes || 0);
         const newAptEndMinutes = current + duration;
-        return !(newAptEndMinutes <= aptStartMinutes || current >= aptEndMinutes);
+        return !(
+          newAptEndMinutes <= aptStartMinutes || current >= aptEndMinutes
+        );
       });
 
       options.push({
         value: timeStr,
-        label: new Date(`2000-01-01T${timeStr}:00`).toLocaleTimeString("en-PH", {
-          hour: "numeric",
-          minute: "2-digit",
-          hour12: true,
-        }),
+        label: new Date(`2000-01-01T${timeStr}:00`).toLocaleTimeString(
+          "en-PH",
+          {
+            hour: "numeric",
+            minute: "2-digit",
+            hour12: true,
+          },
+        ),
         disabled: isBooked,
       });
     }
 
     return options;
-  }, [selectedDoctor, form.appointment_date, form.duration_minutes, doctorIsAvailableOnSelectedDay, bookedAppointments]);
+  }, [
+    selectedDoctor,
+    form.appointment_date,
+    form.duration_minutes,
+    doctorIsAvailableOnSelectedDay,
+    bookedAppointments,
+  ]);
 
   const todayDate = useMemo(() => {
     const now = new Date();
@@ -255,8 +325,10 @@ export default function BookAppointmentModal({
     const nextErrors: Partial<Record<keyof BookAppointmentForm, string>> = {};
 
     if (!form.doctor_id) nextErrors.doctor_id = "Please select a doctor";
-    if (!form.appointment_date) nextErrors.appointment_date = "Please select a date";
-    if (!form.appointment_time) nextErrors.appointment_time = "Please select a time";
+    if (!form.appointment_date)
+      nextErrors.appointment_date = "Please select a date";
+    if (!form.appointment_time)
+      nextErrors.appointment_time = "Please select a time";
 
     // Warn if availability is still loading
     if (loadingAvailability && form.doctor_id && form.appointment_date) {
@@ -265,7 +337,8 @@ export default function BookAppointmentModal({
 
     // Warn if there was an availability error
     if (availabilityError && form.doctor_id && form.appointment_date) {
-      nextErrors.appointment_time = "Could not verify availability. Please try again.";
+      nextErrors.appointment_time =
+        "Could not verify availability. Please try again.";
     }
 
     setFieldErrors(nextErrors);
@@ -277,7 +350,10 @@ export default function BookAppointmentModal({
     onSave(form);
   };
 
-  const handleChange = (field: keyof BookAppointmentForm, value: string | number) => {
+  const handleChange = (
+    field: keyof BookAppointmentForm,
+    value: string | number,
+  ) => {
     setForm((prev) => ({ ...prev, [field]: value }));
     if (fieldErrors[field]) {
       setFieldErrors((prev) => {
@@ -288,24 +364,56 @@ export default function BookAppointmentModal({
     }
   };
 
+  useEffect(() => {
+    if (!form.appointment_time) return;
+    const selected = availableTimeOptions.find(
+      (option) => option.value === form.appointment_time,
+    );
+    if (!selected || selected.disabled) {
+      setForm((prev) => ({ ...prev, appointment_time: "" }));
+    }
+  }, [availableTimeOptions, form.appointment_time]);
+
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-black/50 p-0 md:p-4 overflow-y-auto">
-      <div className="w-full md:w-full md:max-w-md rounded-t-2xl md:rounded-xl bg-white shadow-xl max-h-[90vh] md:max-h-screen overflow-y-auto my-auto">
-        <div className="border-b border-gray-200 px-4 sm:px-6 py-3 sm:py-4 sticky top-0 bg-white">
-          <h2 className="text-base sm:text-lg font-semibold text-gray-900">Book Appointment</h2>
-          <p className="mt-1 text-xs sm:text-sm text-gray-500">Request an appointment with a doctor</p>
+    <div className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-slate-900/45 p-3 backdrop-blur-[2px] md:items-center md:p-4">
+      <div className="mb-1 w-full max-w-[32rem] rounded-3xl bg-[linear-gradient(180deg,#ffffff_0%,#f9fcfc_100%)] shadow-[0_18px_44px_-18px_rgba(2,38,40,0.45)] max-h-[92vh] overflow-y-auto md:mb-0 md:max-w-lg">
+        <div className="sticky top-0 z-10 border-b border-slate-100 bg-white/90 px-5 py-4 backdrop-blur md:px-6 md:rounded-t-3xl">
+          <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-slate-200 md:hidden" />
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#045458]/70">
+                Patient Appointment
+              </p>
+              <h2 className="mt-1 text-lg font-black tracking-tight text-slate-800 sm:text-xl">
+                Add Appointment
+              </h2>
+              <p className="mt-1 text-xs text-slate-500 sm:text-sm">
+                Choose doctor, date, and an available slot.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="grid h-9 w-9 place-items-center rounded-full bg-slate-100 text-slate-600 transition hover:bg-slate-200"
+              aria-label="Close modal"
+            >
+              <HiXMark className="h-5 w-5" />
+            </button>
+          </div>
         </div>
 
-        <div className="space-y-3 sm:space-y-4 px-4 sm:px-6 py-4 sm:py-4">
+        <div className="space-y-4 px-4 py-4 sm:px-6 sm:py-5">
           {/* Doctor Loading Error */}
           {doctorsError && (
-            <div className="rounded-lg border-l-4 border-red-500 bg-red-50 p-3 sm:p-4">
+            <div className="rounded-2xl border border-red-200 bg-red-50 p-3.5 sm:p-4">
               <div className="flex items-start gap-2 sm:gap-3">
                 <span className="text-lg sm:text-xl shrink-0">⚠️</span>
                 <div className="flex-1 min-w-0">
-                  <h4 className="text-xs sm:text-sm font-semibold text-red-900">Failed to Load Doctors</h4>
+                  <h4 className="text-xs sm:text-sm font-semibold text-red-900">
+                    Failed to Load Doctors
+                  </h4>
                   <p className="text-xs text-red-700 mt-1">{doctorsError}</p>
                   <button
                     onClick={loadDoctors}
@@ -320,22 +428,28 @@ export default function BookAppointmentModal({
 
           {/* Availability Loading Error */}
           {availabilityError && (
-            <div className="rounded-lg border-l-4 border-amber-500 bg-amber-50 p-3 sm:p-4">
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3.5 sm:p-4">
               <div className="flex items-start gap-2 sm:gap-3">
                 <span className="text-lg sm:text-xl shrink-0">⚠️</span>
                 <div className="flex-1 min-w-0">
-                  <h4 className="text-xs sm:text-sm font-semibold text-amber-900">Availability Check Failed</h4>
-                  <p className="text-xs text-amber-700 mt-1">{availabilityError}</p>
+                  <h4 className="text-xs sm:text-sm font-semibold text-amber-900">
+                    Availability Check Failed
+                  </h4>
+                  <p className="text-xs text-amber-700 mt-1">
+                    {availabilityError}
+                  </p>
                 </div>
               </div>
             </div>
           )}
 
-          {/* Doctor Selection */}
-          <div>
-            <label className={labelCls}>Doctor</label>
+          <div className="rounded-2xl border border-[#c8dbdd]/70 bg-white p-4 shadow-sm">
+            <label className={labelCls}>
+              <HiOutlineUserCircle className="h-4 w-4 text-[#045458]" />
+              Doctor
+            </label>
             {doctorsError ? (
-              <div className="w-full rounded-lg border border-red-300 bg-red-50 px-3 py-2.5 sm:py-2.5 text-xs sm:text-sm text-red-700">
+              <div className="w-full rounded-2xl border border-red-300 bg-red-50 px-3 py-2.5 text-xs sm:text-sm text-red-700">
                 Unable to load doctors. Click "Try again" above.
               </div>
             ) : (
@@ -345,7 +459,9 @@ export default function BookAppointmentModal({
                 disabled={loadingDoctors || doctors.length === 0}
                 className={`${selectCls} ${fieldErrors.doctor_id ? "border-red-500" : ""}`}
               >
-                <option value="">{loadingDoctors ? "Loading doctors..." : "Select a doctor..."}</option>
+                <option value="">
+                  {loadingDoctors ? "Loading doctors..." : "Select a doctor..."}
+                </option>
                 {doctors.map((doctor) => (
                   <option key={doctor.doctor_id} value={doctor.doctor_id}>
                     {doctor.first_name} {doctor.last_name}
@@ -353,69 +469,123 @@ export default function BookAppointmentModal({
                 ))}
               </select>
             )}
-            {fieldErrors.doctor_id && <p className="mt-1 text-xs text-red-600">{fieldErrors.doctor_id}</p>}
-          </div>
-
-          {/* Appointment Date */}
-          <div>
-            <label className={labelCls}>Appointment Date</label>
-            <input
-              type="date"
-              min={todayDate}
-              value={form.appointment_date}
-              onChange={(e) => handleChange("appointment_date", e.target.value)}
-              className={`${inputCls} ${fieldErrors.appointment_date ? "border-red-500" : ""}`}
-            />
-            {fieldErrors.appointment_date && <p className="mt-1 text-xs text-red-600">{fieldErrors.appointment_date}</p>}
-            {!doctorIsAvailableOnSelectedDay && form.appointment_date && (
-              <p className="mt-1 text-xs text-yellow-600">Doctor not available on this day</p>
+            {fieldErrors.doctor_id && (
+              <p className="mt-1 text-xs text-red-600">
+                {fieldErrors.doctor_id}
+              </p>
             )}
           </div>
 
-          {/* Duration */}
-          <div>
-            <label className={labelCls}>Duration</label>
-            <select
-              value={form.duration_minutes}
-              onChange={(e) => handleChange("duration_minutes", Number(e.target.value))}
-              className={selectCls}
-            >
-              {DURATION_OPTIONS.map((duration) => (
-                <option key={duration} value={duration}>
-                  {duration} minutes
-                </option>
-              ))}
-            </select>
-          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {/* Appointment Date */}
+            <div className="rounded-2xl border border-[#c8dbdd]/70 bg-white p-4 shadow-sm">
+              <label className={labelCls}>
+                <HiCalendarDays className="h-4 w-4 text-[#045458]" />
+                Appointment Date
+              </label>
+              <input
+                type="date"
+                min={todayDate}
+                value={form.appointment_date}
+                onChange={(e) =>
+                  handleChange("appointment_date", e.target.value)
+                }
+                className={`${inputCls} ${fieldErrors.appointment_date ? "border-red-500" : ""}`}
+              />
+              {fieldErrors.appointment_date && (
+                <p className="mt-1 text-xs text-red-600">
+                  {fieldErrors.appointment_date}
+                </p>
+              )}
+              {!doctorIsAvailableOnSelectedDay && form.appointment_date && (
+                <p className="mt-1 text-xs text-yellow-600">
+                  Doctor not available on this day
+                </p>
+              )}
+            </div>
 
-          {/* Appointment Time */}
-          <div>
-            <label className={labelCls}>Appointment Time</label>
-            {availableTimeOptions.length === 0 && form.doctor_id && form.appointment_date && doctorIsAvailableOnSelectedDay ? (
-              <div className="rounded-lg bg-red-50 p-2.5 text-xs sm:text-sm text-red-700">
-                ⚠️ No available time slots for this date. Clinic hours are 10:00 AM - 6:00 PM.
-              </div>
-            ) : (
+            {/* Duration */}
+            <div className="rounded-2xl border border-[#c8dbdd]/70 bg-white p-4 shadow-sm">
+              <label className={labelCls}>
+                <HiClock className="h-4 w-4 text-[#045458]" />
+                Duration
+              </label>
               <select
-                value={form.appointment_time}
-                onChange={(e) => handleChange("appointment_time", e.target.value)}
-                disabled={loadingAvailability || !form.doctor_id || !form.appointment_date || availableTimeOptions.length === 0}
-                className={`${selectCls} ${fieldErrors.appointment_time ? "border-red-500" : ""}`}
+                value={form.duration_minutes}
+                onChange={(e) =>
+                  handleChange("duration_minutes", Number(e.target.value))
+                }
+                className={selectCls}
               >
-                <option value="">Select a time...</option>
-                {availableTimeOptions.map((option) => (
-                  <option key={option.value} value={option.value} disabled={option.disabled}>
-                    {option.label} {option.disabled ? "(Booked)" : ""}
+                {DURATION_OPTIONS.map((duration) => (
+                  <option key={duration} value={duration}>
+                    {duration} minutes
                   </option>
                 ))}
               </select>
+            </div>
+          </div>
+
+          {/* Appointment Time */}
+          <div className="rounded-2xl border border-[#c8dbdd]/70 bg-white p-4 shadow-sm">
+            <label className={labelCls}>
+              <HiClock className="h-4 w-4 text-[#045458]" />
+              Appointment Time
+            </label>
+            {!form.doctor_id || !form.appointment_date ? (
+              <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-4 text-center text-xs text-slate-500">
+                Select doctor and date to see available slots.
+              </div>
+            ) : availableTimeOptions.length === 0 &&
+              doctorIsAvailableOnSelectedDay ? (
+              <div className="rounded-2xl bg-red-50 p-3 text-xs sm:text-sm text-red-700">
+                No available time slots for this date. Clinic hours are 10:00 AM
+                - 6:00 PM.
+              </div>
+            ) : (
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                {availableTimeOptions.map((option) => {
+                  const selected = form.appointment_time === option.value;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      onClick={() =>
+                        handleChange("appointment_time", option.value)
+                      }
+                      disabled={option.disabled || loadingAvailability}
+                      className={`rounded-xl px-2 py-2 text-[11px] font-semibold transition ${
+                        selected
+                          ? "bg-[#045458] text-white shadow"
+                          : option.disabled
+                            ? "bg-slate-100 text-slate-400 line-through cursor-not-allowed"
+                            : "bg-slate-50 text-slate-700 hover:bg-slate-100"
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
             )}
-            {fieldErrors.appointment_time && <p className="mt-1 text-xs text-red-600">{fieldErrors.appointment_time}</p>}
+            {loadingAvailability && (
+              <p className="mt-2 text-xs text-[#045458]">
+                Checking latest availability...
+              </p>
+            )}
+            {fieldErrors.appointment_time && (
+              <p className="mt-2 text-xs text-red-600">
+                {fieldErrors.appointment_time}
+              </p>
+            )}
           </div>
 
           {/* Appointment Type */}
-          <div>
-            <label className={labelCls}>Appointment Type</label>
+          <div className="rounded-2xl border border-[#c8dbdd]/70 bg-white p-4 shadow-sm">
+            <label className={labelCls}>
+              <HiOutlineHeart className="h-4 w-4 text-[#045458]" />
+              Appointment Type
+            </label>
             <select
               value={form.type}
               onChange={(e) => handleChange("type", e.target.value)}
@@ -430,25 +600,32 @@ export default function BookAppointmentModal({
           </div>
 
           {/* Reason / Notes */}
-          <div>
-            <label className={labelCls}>Reason for Appointment (Optional)</label>
+          <div className="rounded-2xl border border-[#c8dbdd]/70 bg-white p-4 shadow-sm">
+            <label className={labelCls}>
+              <HiSparkles className="h-4 w-4 text-[#045458]" />
+              Reason for Appointment (Optional)
+            </label>
             <textarea
               value={form.reason}
               onChange={(e) => handleChange("reason", e.target.value)}
               placeholder="Describe your concern or reason for visiting..."
-              className={`${inputCls} min-h-[80px] resize-none`}
+              className={`${inputCls} min-h-[90px] resize-none`}
               maxLength={500}
             />
-            <p className="mt-1 text-xs text-gray-400">{form.reason.length}/500</p>
+            <p className="mt-1 text-xs text-gray-400">
+              {form.reason.length}/500
+            </p>
           </div>
 
           {/* Error Message */}
           {saveError && (
-            <div className="rounded-lg border-l-4 border-red-500 bg-red-50 p-3 sm:p-4">
+            <div className="rounded-2xl border border-red-200 bg-red-50 p-3 sm:p-4">
               <div className="flex items-start gap-2 sm:gap-3">
                 <span className="text-lg sm:text-xl shrink-0">❌</span>
                 <div className="flex-1 min-w-0">
-                  <h4 className="text-xs sm:text-sm font-semibold text-red-900">Booking Failed</h4>
+                  <h4 className="text-xs sm:text-sm font-semibold text-red-900">
+                    Booking Failed
+                  </h4>
                   <p className="text-xs text-red-700 mt-1">{saveError}</p>
                 </div>
               </div>
@@ -457,43 +634,65 @@ export default function BookAppointmentModal({
 
           {/* Success Message */}
           {saveSuccess && (
-            <div className="rounded-lg border-l-4 border-green-500 bg-green-50 p-3 sm:p-4">
+            <div className="rounded-2xl border border-green-200 bg-green-50 p-3 sm:p-4">
               <div className="flex items-start gap-2 sm:gap-3">
                 <span className="text-lg sm:text-xl shrink-0">✅</span>
                 <div className="flex-1 min-w-0">
-                  <h4 className="text-xs sm:text-sm font-semibold text-green-900">Success!</h4>
-                  <p className="text-xs text-green-700 mt-1">Appointment requested successfully. Waiting for doctor approval.</p>
+                  <h4 className="text-xs sm:text-sm font-semibold text-green-900">
+                    Success!
+                  </h4>
+                  <p className="text-xs text-green-700 mt-1">
+                    Appointment requested successfully. Waiting for doctor
+                    approval.
+                  </p>
                 </div>
               </div>
             </div>
           )}
 
           {/* Status Notes */}
-          <div className="rounded-lg bg-blue-50 p-2.5 text-xs sm:text-sm text-blue-700">
+          <div className="rounded-2xl bg-blue-50 p-2.5 text-xs sm:text-sm text-blue-700">
             🏥 <strong>Clinic Hours:</strong> 10:00 AM - 6:00 PM
           </div>
 
-          <div className="rounded-lg bg-amber-50 p-2.5 text-xs sm:text-sm text-amber-700">
-            💡 Your appointment will be <strong>Pending</strong> until a doctor or receptionist approves it.
+          <div className="rounded-2xl bg-amber-50 p-2.5 text-xs sm:text-sm text-amber-700">
+            💡 Your appointment will be <strong>Pending</strong> until a doctor
+            or receptionist approves it.
           </div>
         </div>
 
-        <div className="border-t border-gray-200 px-4 sm:px-6 py-3 sm:py-4 flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 sticky bottom-0 bg-white">
-          <button
-            onClick={onClose}
-            disabled={saving}
-            className="px-4 sm:px-6 py-2.5 sm:py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed w-full sm:w-auto"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={handleSave}
-            disabled={saving || !!doctorsError || !!(loadingAvailability && form.doctor_id && form.appointment_date)}
-            title={doctorsError ? "Cannot book: doctor list failed to load" : loadingDoctors ? "Loading doctors..." : ""}
-            className="px-4 sm:px-6 py-2.5 sm:py-2 text-sm font-medium text-white bg-[#045458] hover:bg-[#0a6b70] rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed w-full sm:w-auto"
-          >
-            {saving ? "Booking..." : "Book Appointment"}
-          </button>
+        <div className="sticky bottom-0 border-t border-slate-100 bg-white/95 px-4 py-3 sm:px-6 sm:py-4 backdrop-blur">
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:gap-3">
+            <button
+              onClick={onClose}
+              disabled={saving}
+              className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleSave}
+              disabled={
+                saving ||
+                !!doctorsError ||
+                !!(
+                  loadingAvailability &&
+                  form.doctor_id &&
+                  form.appointment_date
+                )
+              }
+              title={
+                doctorsError
+                  ? "Cannot book: doctor list failed to load"
+                  : loadingDoctors
+                    ? "Loading doctors..."
+                    : ""
+              }
+              className="w-full rounded-xl bg-gradient-to-r from-[#045458] to-[#0a6b70] px-4 py-2.5 text-sm font-bold text-white transition hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+            >
+              {saving ? "Booking..." : "Book Appointment"}
+            </button>
+          </div>
         </div>
       </div>
     </div>
