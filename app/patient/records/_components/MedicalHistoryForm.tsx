@@ -61,6 +61,7 @@ const HEALTH_CONDITIONS: Array<{
 const MAX_TEXT_LENGTH = 5000;
 const FIRST_TIME_TRANSITION_MS = 5000;
 const PATIENT_RECORDS_ROUTE = "/patient/records";
+const PATIENT_APPOINTMENTS_ROUTE = "/patient/appointment";
 const MEDICAL_HISTORY_SAVING_KEY = "futuristeeth-medical-history-saving";
 const MEDICAL_HISTORY_SAVING_EVENT =
   "futuristeeth-medical-history-saving-change";
@@ -210,15 +211,11 @@ export default function MedicalHistoryForm({ patientId }: Props) {
       }, 2000);
 
       if (isFirstTimeSetup) {
-        router.prefetch(PATIENT_RECORDS_ROUTE);
+        router.prefetch(PATIENT_APPOINTMENTS_ROUTE);
 
         // Keep the transition visible for at least 5 seconds before route change.
         setTimeout(() => {
-          if (pathname === PATIENT_RECORDS_ROUTE) {
-            router.refresh();
-          } else {
-            router.push(PATIENT_RECORDS_ROUTE);
-          }
+          router.push(PATIENT_APPOINTMENTS_ROUTE);
         }, FIRST_TIME_TRANSITION_MS + 200);
       } else {
         router.refresh();
