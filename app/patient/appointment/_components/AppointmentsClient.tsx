@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import toast from "react-hot-toast";
 import { supabase } from "../../../../lib/supabase/client";
@@ -39,6 +39,8 @@ interface Props {
 }
 
 const COMPLETED_PAGE_SIZE = 6;
+const MOBILE_RECENT_ACTIVITY_PAGE_SIZE = 2;
+const DESKTOP_RECENT_ACTIVITY_PAGE_SIZE = 4;
 
 export default function AppointmentsClient({ patientId }: Props) {
   const searchParams = useSearchParams();
@@ -55,6 +57,10 @@ export default function AppointmentsClient({ patientId }: Props) {
     "upcoming",
   );
   const [completedPage, setCompletedPage] = useState(1);
+  const [recentActivityPage, setRecentActivityPage] = useState(1);
+  const [recentActivityPageSize, setRecentActivityPageSize] = useState(
+    MOBILE_RECENT_ACTIVITY_PAGE_SIZE,
+  );
   const [deleting, setDeleting] = useState<string | null>(null);
   const [cancelTarget, setCancelTarget] =
     useState<PatientAppointmentView | null>(null);
@@ -300,10 +306,56 @@ export default function AppointmentsClient({ patientId }: Props) {
     }
   }, [completedPage, totalCompletedPages]);
 
+  useEffect(() => {
+    const updateRecentActivityPageSize = () => {
+      if (window.innerWidth >= 1024) {
+        setRecentActivityPageSize(DESKTOP_RECENT_ACTIVITY_PAGE_SIZE);
+      } else {
+        setRecentActivityPageSize(MOBILE_RECENT_ACTIVITY_PAGE_SIZE);
+      }
+    };
+
+    updateRecentActivityPageSize();
+    window.addEventListener("resize", updateRecentActivityPageSize);
+    return () =>
+      window.removeEventListener("resize", updateRecentActivityPageSize);
+  }, []);
+
   const pendingAppts = appointments.filter((apt) => apt.status === "pending");
   const cancelledAppts = appointments.filter((apt) =>
     ["cancelled", "no_show"].includes(apt.status),
   );
+
+  const recentActivities = useMemo(() => {
+    return appointments
+      .filter((a) => ["completed", "cancelled", "no_show"].includes(a.status))
+      .sort(
+        (a, b) =>
+          new Date(`${b.appointment_date}T${b.appointment_time}`).getTime() -
+          new Date(`${a.appointment_date}T${a.appointment_time}`).getTime(),
+      );
+  }, [appointments]);
+
+  const totalRecentActivityPages = Math.max(
+    1,
+    Math.ceil(recentActivities.length / recentActivityPageSize),
+  );
+  const safeRecentActivityPage = Math.min(
+    recentActivityPage,
+    totalRecentActivityPages,
+  );
+  const recentActivityStartIndex =
+    (safeRecentActivityPage - 1) * recentActivityPageSize;
+  const paginatedRecentActivities = recentActivities.slice(
+    recentActivityStartIndex,
+    recentActivityStartIndex + recentActivityPageSize,
+  );
+
+  useEffect(() => {
+    if (recentActivityPage > totalRecentActivityPages) {
+      setRecentActivityPage(totalRecentActivityPages);
+    }
+  }, [recentActivityPage, totalRecentActivityPages]);
 
   const nextVisit = now
     ? [...upcomingAppts].sort(
@@ -637,47 +689,69 @@ export default function AppointmentsClient({ patientId }: Props) {
                       Recent Activity
                     </h3>
                     <div className="grid gap-3 sm:grid-cols-2">
-                      {appointments
-                        .filter((a) =>
-                          ["completed", "cancelled", "no_show"].includes(
-                            a.status,
-                          ),
-                        )
-                        .sort(
-                          (a, b) =>
-                            new Date(
-                              `${b.appointment_date}T${b.appointment_time}`,
-                            ).getTime() -
-                            new Date(
-                              `${a.appointment_date}T${a.appointment_time}`,
-                            ).getTime(),
-                        )
-                        .slice(0, 2)
-                        .map((a) => (
-                          <div
-                            key={a.appointment_id}
-                            className="rounded-xl border border-slate-100 bg-white p-4 flex flex-col gap-1 shadow-sm"
-                          >
-                            <div className="flex items-center gap-2 mb-1">
-                              <IoCalendarOutline className="text-slate-400" />
-                              <span className="text-xs font-bold text-slate-700">
-                                {a.appointment_date} {a.appointment_time}
-                              </span>
-                              <span className="ml-auto text-[11px] font-bold uppercase px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">
-                                {a.statusLabel}
-                              </span>
-                            </div>
-                            <div className="text-xs text-slate-600">
-                              {a.typeLabel} with {a.doctor}
-                            </div>
-                            {a.reason && (
-                              <div className="text-xs text-slate-400 italic">
-                                “{a.reason}”
-                              </div>
-                            )}
+                      {paginatedRecentActivities.map((a) => (
+                        <div
+                          key={a.appointment_id}
+                          className="rounded-xl border border-slate-100 bg-white p-4 flex flex-col gap-1 shadow-sm"
+                        >
+                          <div className="flex items-center gap-2 mb-1">
+                            <IoCalendarOutline className="text-slate-400" />
+                            <span className="text-xs font-bold text-slate-700">
+                              {a.appointment_date} {a.appointment_time}
+                            </span>
+                            <span className="ml-auto text-[11px] font-bold uppercase px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">
+                              {a.statusLabel}
+                            </span>
                           </div>
-                        ))}
+                          <div className="text-xs text-slate-600">
+                            {a.typeLabel} with {a.doctor}
+                          </div>
+                          {a.reason && (
+                            <div className="text-xs text-slate-400 italic">
+                              “{a.reason}”
+                            </div>
+                          )}
+                        </div>
+                      ))}
                     </div>
+
+                    {recentActivities.length > recentActivityPageSize && (
+                      <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-white/80 px-3 py-2 text-xs text-slate-600">
+                        <p>
+                          Page {safeRecentActivityPage} of{" "}
+                          {totalRecentActivityPages}
+                        </p>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setRecentActivityPage((page) =>
+                                Math.max(1, page - 1),
+                              )
+                            }
+                            disabled={safeRecentActivityPage === 1}
+                            className="rounded-lg bg-slate-100 px-2.5 py-1 font-semibold text-slate-700 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            Previous
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setRecentActivityPage((page) =>
+                                Math.min(totalRecentActivityPages, page + 1),
+                              )
+                            }
+                            disabled={
+                              safeRecentActivityPage ===
+                              totalRecentActivityPages
+                            }
+                            className="rounded-lg bg-slate-100 px-2.5 py-1 font-semibold text-slate-700 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            Next
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
 
