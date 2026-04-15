@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import toast from "react-hot-toast";
 import { supabase } from "../../../../lib/supabase/client";
 import {
@@ -38,6 +39,7 @@ interface Props {
 }
 
 export default function AppointmentsClient({ patientId }: Props) {
+  const searchParams = useSearchParams();
   const [appointments, setAppointments] = useState<PatientAppointmentView[]>(
     [],
   );
@@ -53,6 +55,17 @@ export default function AppointmentsClient({ patientId }: Props) {
   const [deleting, setDeleting] = useState<string | null>(null);
   const [hasMedicalHistory, setHasMedicalHistory] = useState(true);
   const [medicalHistoryLoading, setMedicalHistoryLoading] = useState(true);
+
+  const tabParam = searchParams.get("tab");
+
+  useEffect(() => {
+    if (tabParam === "completed") {
+      setActiveTab("completed");
+      return;
+    }
+
+    setActiveTab("upcoming");
+  }, [tabParam]);
 
   // Load appointments
   useEffect(() => {
@@ -309,10 +322,10 @@ export default function AppointmentsClient({ patientId }: Props) {
         {/* Page Header */}
         <div className="mb-6 flex items-start justify-between gap-3">
           <div className="flex-1 min-w-0">
-            <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.18em] text-[#045458]/70">
+            {/* <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.18em] text-[#045458]/70">
               Patient Appointments
-            </p>
-            <h1 className="text-2xl font-black tracking-tight text-slate-800 sm:text-3xl">
+            </p> */}
+            <h1 className="text-2xl font-black tracking-tight text-[#045458]/70 sm:text-3xl">
               Appointments
             </h1>
             <p className="mt-1 text-xs text-slate-500 sm:text-sm md:text-base">

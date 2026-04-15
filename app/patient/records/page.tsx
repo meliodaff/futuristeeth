@@ -80,11 +80,11 @@ export default async function DentalRecordsPage() {
         <div className="relative mx-auto max-w-5xl space-y-6 sm:space-y-8">
           {/* Page Header */}
           <div>
-            <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.18em] text-[#045458]/70">
+            {/* <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.18em] text-[#045458]/70">
               Patient Records
-            </p>
-            <h1 className="text-2xl font-black tracking-tight text-slate-800 sm:text-3xl">
-              Medical History
+            </p> */}
+            <h1 className="text-2xl font-black tracking-tight sm:text-3xl text-[#045458]/70">
+              Patient Records
             </h1>
             <p className="mt-1 text-xs text-slate-500 sm:text-sm md:text-base">
               Keep your medical information updated for safer, more personalized
@@ -96,10 +96,7 @@ export default async function DentalRecordsPage() {
             <DelayedRecordsReveal delayMs={5000}>
               <div className="space-y-5">
                 <div className="rounded-3xl border border-[#c8dbdd]/70 bg-white/85 p-5 shadow-[0_18px_40px_-35px_rgba(4,84,88,0.45)] backdrop-blur sm:p-6">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#045458]/70">
-                    Patient Records
-                  </p>
-                  <h2 className="mt-1 text-lg font-black text-slate-800 sm:text-xl">
+                  <h2 className="text-lg font-black text-slate-800 sm:text-xl">
                     Your records are up to date
                   </h2>
                   <p className="mt-1 text-xs text-slate-600 sm:text-sm">
@@ -108,7 +105,25 @@ export default async function DentalRecordsPage() {
                   </p>
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="rounded-3xl border border-[#c8dbdd]/70 bg-white p-5 shadow-[0_12px_35px_-28px_rgba(4,84,88,0.5)]">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#045458]/70">
+                      Record
+                    </p>
+                    <h3 className="mt-1 text-base font-black text-slate-800">
+                      Treatment Records
+                    </h3>
+                    <p className="mt-1 text-xs text-slate-600 sm:text-sm">
+                      View your completed visits and treatment-related history.
+                    </p>
+                    <MobileNavButton
+                      href="/patient/records/treatment-records"
+                      targetId="records-page-shell"
+                      className="mt-4 inline-flex rounded-xl bg-slate-100 px-4 py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-200"
+                    >
+                      Open Treatment Records
+                    </MobileNavButton>
+                  </div>
                   <div className="rounded-3xl border border-[#c8dbdd]/70 bg-white p-5 shadow-[0_12px_35px_-28px_rgba(4,84,88,0.5)]">
                     <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#045458]/70">
                       Record
@@ -132,26 +147,6 @@ export default async function DentalRecordsPage() {
                       className="mt-4 inline-flex rounded-xl bg-gradient-to-r from-[#045458] to-[#0a6b70] px-4 py-2.5 text-xs font-bold text-white transition hover:shadow-md"
                     >
                       Open Medical History
-                    </MobileNavButton>
-                  </div>
-
-                  <div className="rounded-3xl border border-[#c8dbdd]/70 bg-white p-5 shadow-[0_12px_35px_-28px_rgba(4,84,88,0.5)]">
-                    <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#045458]/70">
-                      Record
-                    </p>
-                    <h3 className="mt-1 text-base font-black text-slate-800">
-                      Appointments
-                    </h3>
-                    <p className="mt-1 text-xs text-slate-600 sm:text-sm">
-                      See upcoming visits and your completed appointment
-                      history.
-                    </p>
-                    <MobileNavButton
-                      href="/patient/appointment"
-                      targetId="records-page-shell"
-                      className="mt-4 inline-flex rounded-xl bg-slate-100 px-4 py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-200"
-                    >
-                      Open Appointments
                     </MobileNavButton>
                   </div>
                 </div>
