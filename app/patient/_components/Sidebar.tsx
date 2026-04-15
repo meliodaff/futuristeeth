@@ -6,7 +6,6 @@ import { useEffect } from "react";
 import { FaHome, FaCalendar, FaTooth, FaSignOutAlt } from "react-icons/fa";
 import { IoPersonOutline, IoHelpCircleOutline } from "react-icons/io5";
 import { MdChevronLeft, MdChevronRight } from "react-icons/md";
-import toast from "react-hot-toast";
 import { useSidebar } from "@/app/patient/_contexts/SidebarContext";
 
 const PAGE_TRANSITION_DIRECTION_KEY = "futuristeeth-page-transition-direction";
@@ -80,9 +79,6 @@ export default function Sidebar() {
 
     if (sessionStorage.getItem(MEDICAL_HISTORY_SAVING_KEY) === "1") {
       event.preventDefault();
-      toast.loading("Please wait, medical history is still saving...", {
-        id: "patient-nav-save-lock",
-      });
       return;
     }
 

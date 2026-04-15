@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import toast from "react-hot-toast";
 
 const PAGE_TRANSITION_DIRECTION_KEY = "futuristeeth-page-transition-direction";
 const MEDICAL_HISTORY_SAVING_KEY = "futuristeeth-medical-history-saving";
@@ -55,9 +54,6 @@ export default function MobileNavButton({
 
   const handleClick = () => {
     if (isSaveLocked) {
-      toast.loading("Please wait, medical history is still saving...", {
-        id: "patient-nav-save-lock",
-      });
       return;
     }
 

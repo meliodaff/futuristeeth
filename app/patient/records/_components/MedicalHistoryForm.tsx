@@ -2,7 +2,6 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import toast from "react-hot-toast";
 import {
   saveMedicalHistory,
   getMedicalHistory,
@@ -158,8 +157,6 @@ export default function MedicalHistoryForm({ patientId }: Props) {
   }, [patientId]);
 
   const performSave = useCallback(async () => {
-    const savingToastId = toast.loading("Saving your medical history...");
-
     try {
       if (isFirstTimeSetup) {
         setShowImmediateTransition(true);
@@ -188,7 +185,6 @@ export default function MedicalHistoryForm({ patientId }: Props) {
         setError(result.error);
         setSaveStatus("idle");
         setShowImmediateTransition(false); // remove it if there's an error
-        toast.error(result.error, { id: savingToastId });
         return;
       }
 
@@ -197,9 +193,6 @@ export default function MedicalHistoryForm({ patientId }: Props) {
       setHasChanges(false);
       setLastUpdated(new Date().toISOString());
       setSaveStatus("saved");
-      toast.success("Medical history saved successfully.", {
-        id: savingToastId,
-      });
 
       setTimeout(() => {
         setSaveStatus("idle");
@@ -225,7 +218,6 @@ export default function MedicalHistoryForm({ patientId }: Props) {
       setError(message);
       setSaveStatus("idle");
       setShowImmediateTransition(false);
-      toast.error(message, { id: savingToastId });
     }
   }, [form, patientId, router, isFirstTimeSetup, pathname]);
 
