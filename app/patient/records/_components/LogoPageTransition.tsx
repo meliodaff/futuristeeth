@@ -8,12 +8,14 @@ type Props = {
   storageKey?: string;
   forceOnMount?: boolean;
   durationMs?: number;
+  label?: string;
 };
 
 export default function LogoPageTransition({
   storageKey = "futuristeeth-logo-transition",
   forceOnMount = false,
   durationMs = 5000,
+  label = "Preparing your records...",
 }: Props) {
   const [show, setShow] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -62,7 +64,7 @@ export default function LogoPageTransition({
             priority
           />
         </div>
-        <p className="logo-transition-label">Preparing your records...</p>
+        <p className="logo-transition-label">{label}</p>
       </div>
     </div>,
     document.body,

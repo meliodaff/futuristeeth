@@ -6,6 +6,7 @@ import {
   saveMedicalHistory,
   getMedicalHistory,
 } from "@/app/actions/medical-history";
+import LogoPageTransition from "./LogoPageTransition";
 
 interface MedicalHistoryForm {
   blood_type: string;
@@ -52,6 +53,7 @@ const HEALTH_CONDITIONS: Array<{
 ];
 
 const MAX_TEXT_LENGTH = 5000;
+const FIRST_TIME_TRANSITION_MS = 5000;
 const TRIGGER_RECORDS_REVEAL_STORAGE_KEY =
   "futuristeeth-trigger-records-reveal";
 
@@ -106,6 +108,7 @@ export default function MedicalHistoryForm({ patientId }: Props) {
     "idle",
   );
   const [isFirstTimeSetup, setIsFirstTimeSetup] = useState(false);
+  const [showImmediateTransition, setShowImmediateTransition] = useState(false);
 
   const loadMedicalHistory = useCallback(async () => {
     setLoading(true);
@@ -151,6 +154,9 @@ export default function MedicalHistoryForm({ patientId }: Props) {
 
   const performSave = useCallback(async () => {
     try {
+      if (isFirstTimeSetup) {
+        setShowImmediateTransition(true);
+      }
       setSaveStatus("saving");
       const result = await saveMedicalHistory({
         patient_id: patientId,
@@ -174,6 +180,7 @@ export default function MedicalHistoryForm({ patientId }: Props) {
       if (result.error) {
         setError(result.error);
         setSaveStatus("idle");
+        setShowImmediateTransition(false); // remove it if there's an error
         return;
       }
 
@@ -183,31 +190,20 @@ export default function MedicalHistoryForm({ patientId }: Props) {
       setLastUpdated(new Date().toISOString());
       setSaveStatus("saved");
 
-      // Reset saved status after 2 seconds
       setTimeout(() => {
         setSaveStatus("idle");
       }, 2000);
 
       if (isFirstTimeSetup) {
-        sessionStorage.setItem(TRIGGER_RECORDS_REVEAL_STORAGE_KEY, "1");
-
-        // New users often save from /patient/records itself.
-        // Refresh in-place so server branch flips to records hub and the delayed reveal can mount.
-        if (pathname === "/patient/records") {
-          router.refresh();
-          return;
-        }
-
-        const shell =
-          document.getElementById("medical-history-page-shell") ||
-          document.getElementById("records-page-shell");
-        shell?.classList.add("mobile-page-leave");
-
-        window.setTimeout(() => {
-          router.push("/patient/records");
-        }, 165);
+        // Keep the transition visible for at least 5 seconds before route change.
+        setTimeout(() => {
+          if (pathname === "/patient/records") {
+            router.refresh();
+          } else {
+            router.push("/patient/records");
+          }
+        }, FIRST_TIME_TRANSITION_MS + 200);
       } else {
-        // Just refresh the router to grab fresh server state, let user stay on the page
         router.refresh();
       }
     } catch (err) {
@@ -215,6 +211,7 @@ export default function MedicalHistoryForm({ patientId }: Props) {
         err instanceof Error ? err.message : "Failed to save medical history";
       setError(message);
       setSaveStatus("idle");
+      setShowImmediateTransition(false);
     }
   }, [form, patientId, router, isFirstTimeSetup, pathname]);
 
@@ -290,395 +287,408 @@ export default function MedicalHistoryForm({ patientId }: Props) {
     "w-full resize-none rounded-2xl border border-slate-200 bg-[#f9fbfb] px-3 py-3 text-sm text-slate-800 outline-none transition focus:border-[#2d8f93]";
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="mx-auto w-full max-w-md space-y-4 pb-28"
-    >
-      {/* Error Alert */}
-      {error && (
-        <div className="rounded-2xl border border-red-200 bg-red-50 p-3">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-xs font-semibold text-red-700">
-                Something went wrong
-              </p>
-              <p className="mt-1 text-xs text-red-600">{error}</p>
+    <>
+      {showImmediateTransition && (
+        <LogoPageTransition
+          forceOnMount
+          durationMs={FIRST_TIME_TRANSITION_MS}
+          label="Setting up your account..."
+        />
+      )}
+      <form
+        onSubmit={handleSubmit}
+        className="mx-auto w-full max-w-md space-y-4 pb-28"
+      >
+        {/* Error Alert */}
+        {error && (
+          <div className="rounded-2xl border border-red-200 bg-red-50 p-3">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold text-red-700">
+                  Something went wrong
+                </p>
+                <p className="mt-1 text-xs text-red-600">{error}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setError(null)}
+                className="text-red-600 hover:text-red-800"
+                aria-label="Close error"
+              >
+                ✕
+              </button>
             </div>
+          </div>
+        )}
+
+        <div className="rounded-3xl bg-gradient-to-br from-[#045458] to-[#0a6b70] px-4 py-4 text-white shadow-lg">
+          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-white/80">
+            Health Profile
+          </p>
+          <h2 className="mt-1 text-lg font-black tracking-tight">
+            Tell us about your health
+          </h2>
+          <p className="mt-1 text-xs text-white/85">
+            Quick, simple, and editable anytime.
+          </p>
+
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px]">
+            {saveStatus === "saving" && (
+              <span className="rounded-full bg-white/20 px-2.5 py-1 font-semibold">
+                Saving...
+              </span>
+            )}
+            {saveStatus === "saved" && (
+              <span className="rounded-full bg-emerald-400/30 px-2.5 py-1 font-semibold">
+                Saved
+              </span>
+            )}
+            {lastUpdated && (
+              <span className="rounded-full bg-white/20 px-2.5 py-1 font-medium">
+                Updated {formatDate(lastUpdated)}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
+          Please complete this once so you can continue booking appointments.
+        </div>
+
+        <section className={cardCls}>
+          <h3 className="text-sm font-black text-slate-800">Basics</h3>
+          <p className="mt-1 text-xs text-slate-500">
+            These help your dentist prepare safely.
+          </p>
+
+          <div className="mt-4 space-y-3">
+            <div>
+              <label htmlFor="blood-type" className={fieldLabelCls}>
+                Blood Type
+              </label>
+              <select
+                id="blood-type"
+                value={form.blood_type}
+                onChange={(e) => handleChange("blood_type", e.target.value)}
+                className={selectCls}
+                disabled={saving}
+              >
+                <option value="unknown">Unknown / Prefer not to say</option>
+                <option value="O+">O+</option>
+                <option value="O-">O-</option>
+                <option value="A+">A+</option>
+                <option value="A-">A-</option>
+                <option value="B+">B+</option>
+                <option value="B-">B-</option>
+                <option value="AB+">AB+</option>
+                <option value="AB-">AB-</option>
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="smoking-status" className={fieldLabelCls}>
+                Smoking Status
+              </label>
+              <select
+                id="smoking-status"
+                value={form.smoking_status}
+                onChange={(e) => handleChange("smoking_status", e.target.value)}
+                className={selectCls}
+                disabled={saving}
+              >
+                <option value="non_smoker">Non-smoker</option>
+                <option value="former_smoker">Former smoker</option>
+                <option value="occasional">Occasional</option>
+                <option value="regular">Regular smoker</option>
+                <option value="heavy">Heavy smoker</option>
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="alcohol-use" className={fieldLabelCls}>
+                Alcohol Use
+              </label>
+              <select
+                id="alcohol-use"
+                value={form.alcohol_use}
+                onChange={(e) => handleChange("alcohol_use", e.target.value)}
+                className={selectCls}
+                disabled={saving}
+              >
+                <option value="none">None</option>
+                <option value="occasional">Occasional</option>
+                <option value="moderate">Moderate</option>
+                <option value="heavy">Heavy</option>
+              </select>
+            </div>
+          </div>
+        </section>
+
+        <section className={cardCls}>
+          <h3 className="text-sm font-black text-slate-800">
+            Health Conditions
+          </h3>
+          <p className="mt-1 text-xs text-slate-500">
+            Tap to select anything that applies to you.
+          </p>
+
+          <div className="mt-3 flex flex-wrap gap-2">
+            {HEALTH_CONDITIONS.map(({ key, label }) => {
+              const isActive = Boolean(form[key]);
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => handleCheckboxChange(key)}
+                  disabled={saving}
+                  className={`rounded-full border px-3 py-2 text-xs font-semibold transition ${
+                    isActive
+                      ? "border-[#045458] bg-[#045458] text-white"
+                      : "border-slate-200 bg-slate-50 text-slate-700"
+                  } disabled:opacity-50`}
+                  aria-pressed={isActive}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className={cardCls}>
+          <h3 className="text-sm font-black text-slate-800">Allergies</h3>
+          <p className="mt-1 text-xs text-slate-500">
+            Choose known allergies, if any.
+          </p>
+
+          <div className="mt-3 flex flex-wrap gap-2">
+            {ALLERGY_OPTIONS.map((allergy) => {
+              const isActive = form.allergies.includes(allergy);
+              return (
+                <button
+                  key={allergy}
+                  type="button"
+                  onClick={() => toggleAllergy(allergy)}
+                  disabled={saving}
+                  className={`rounded-full border px-3 py-2 text-xs font-semibold transition ${
+                    isActive
+                      ? "border-[#045458] bg-[#045458] text-white"
+                      : "border-slate-200 bg-slate-50 text-slate-700"
+                  } disabled:opacity-50`}
+                  aria-pressed={isActive}
+                >
+                  {allergy}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="mt-4">
+            <div className="mb-2 flex items-center justify-between">
+              <label htmlFor="allergy-notes" className={fieldLabelCls}>
+                Allergy Notes
+              </label>
+              <span className="text-[11px] text-slate-500">
+                {form.allergy_notes.length}/{MAX_TEXT_LENGTH}
+              </span>
+            </div>
+            <textarea
+              id="allergy-notes"
+              value={form.allergy_notes}
+              onChange={(e) =>
+                handleChange(
+                  "allergy_notes",
+                  e.target.value.slice(0, MAX_TEXT_LENGTH),
+                )
+              }
+              placeholder="Example: Skin rash from penicillin"
+              rows={3}
+              maxLength={MAX_TEXT_LENGTH}
+              className={textAreaCls}
+              disabled={saving}
+              aria-label="Allergy notes"
+            />
+          </div>
+        </section>
+
+        <section className={cardCls}>
+          <h3 className="text-sm font-black text-slate-800">
+            Health Background
+          </h3>
+          <div className="mt-4 space-y-4">
+            <div>
+              <div className="mb-2 flex items-center justify-between">
+                <label htmlFor="current-medications" className={fieldLabelCls}>
+                  Current Medications (Optional)
+                </label>
+                <span className="text-[11px] text-slate-500">
+                  {form.current_medications.length}/{MAX_TEXT_LENGTH}
+                </span>
+              </div>
+              <textarea
+                id="current-medications"
+                value={form.current_medications}
+                onChange={(e) =>
+                  handleChange(
+                    "current_medications",
+                    e.target.value.slice(0, MAX_TEXT_LENGTH),
+                  )
+                }
+                placeholder="Example: Aspirin 100mg once daily"
+                rows={3}
+                maxLength={MAX_TEXT_LENGTH}
+                className={textAreaCls}
+                disabled={saving}
+                aria-label="Current medications"
+              />
+            </div>
+
+            <div>
+              <div className="mb-2 flex items-center justify-between">
+                <label htmlFor="past-illnesses" className={fieldLabelCls}>
+                  Past Illnesses (Optional)
+                </label>
+                <span className="text-[11px] text-slate-500">
+                  {form.past_illnesses.length}/{MAX_TEXT_LENGTH}
+                </span>
+              </div>
+              <textarea
+                id="past-illnesses"
+                value={form.past_illnesses}
+                onChange={(e) =>
+                  handleChange(
+                    "past_illnesses",
+                    e.target.value.slice(0, MAX_TEXT_LENGTH),
+                  )
+                }
+                placeholder="Any major past illness you'd like your dentist to know"
+                rows={3}
+                maxLength={MAX_TEXT_LENGTH}
+                className={textAreaCls}
+                disabled={saving}
+                aria-label="Past illnesses"
+              />
+            </div>
+
+            <div>
+              <div className="mb-2 flex items-center justify-between">
+                <label htmlFor="previous-surgeries" className={fieldLabelCls}>
+                  Previous Surgeries (Optional)
+                </label>
+                <span className="text-[11px] text-slate-500">
+                  {form.previous_surgeries.length}/{MAX_TEXT_LENGTH}
+                </span>
+              </div>
+              <textarea
+                id="previous-surgeries"
+                value={form.previous_surgeries}
+                onChange={(e) =>
+                  handleChange(
+                    "previous_surgeries",
+                    e.target.value.slice(0, MAX_TEXT_LENGTH),
+                  )
+                }
+                placeholder="Include surgery type and year if you remember"
+                rows={3}
+                maxLength={MAX_TEXT_LENGTH}
+                className={textAreaCls}
+                disabled={saving}
+                aria-label="Previous surgeries"
+              />
+            </div>
+          </div>
+        </section>
+
+        <section className={cardCls}>
+          <h3 className="text-sm font-black text-slate-800">More Notes</h3>
+          <div className="mt-4 space-y-4">
+            <div>
+              <div className="mb-2 flex items-center justify-between">
+                <label htmlFor="other-conditions" className={fieldLabelCls}>
+                  Other Medical Conditions (Optional)
+                </label>
+                <span className="text-[11px] text-slate-500">
+                  {form.other_conditions.length}/{MAX_TEXT_LENGTH}
+                </span>
+              </div>
+              <textarea
+                id="other-conditions"
+                value={form.other_conditions}
+                onChange={(e) =>
+                  handleChange(
+                    "other_conditions",
+                    e.target.value.slice(0, MAX_TEXT_LENGTH),
+                  )
+                }
+                placeholder="Anything not listed above"
+                rows={3}
+                maxLength={MAX_TEXT_LENGTH}
+                className={textAreaCls}
+                disabled={saving}
+                aria-label="Other medical conditions"
+              />
+            </div>
+
+            <div>
+              <div className="mb-2 flex items-center justify-between">
+                <label htmlFor="general-notes" className={fieldLabelCls}>
+                  Notes for Your Dentist (Optional)
+                </label>
+                <span className="text-[11px] text-slate-500">
+                  {form.general_notes.length}/{MAX_TEXT_LENGTH}
+                </span>
+              </div>
+              <textarea
+                id="general-notes"
+                value={form.general_notes}
+                onChange={(e) =>
+                  handleChange(
+                    "general_notes",
+                    e.target.value.slice(0, MAX_TEXT_LENGTH),
+                  )
+                }
+                placeholder="Concerns or reminders you'd like to share"
+                rows={3}
+                maxLength={MAX_TEXT_LENGTH}
+                className={textAreaCls}
+                disabled={saving}
+                aria-label="General notes"
+              />
+            </div>
+          </div>
+        </section>
+
+        {hasChanges && (
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3">
+            <p className="text-xs text-amber-800">
+              You have unsaved updates. Tap Save when you are ready.
+            </p>
+          </div>
+        )}
+
+        <div className="sticky bottom-3 z-10 rounded-2xl border border-[#c8dbdd]/70 bg-white/95 p-2 shadow-lg backdrop-blur">
+          <div className="flex gap-2">
             <button
               type="button"
-              onClick={() => setError(null)}
-              className="text-red-600 hover:text-red-800"
-              aria-label="Close error"
+              onClick={handleReset}
+              disabled={saving || !hasChanges}
+              className="flex-1 rounded-xl bg-slate-100 px-3 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-50"
+              aria-label="Discard changes"
             >
-              ✕
+              Discard
+            </button>
+
+            <button
+              type="submit"
+              disabled={saving || !hasChanges}
+              className="flex-1 rounded-xl bg-gradient-to-r from-[#045458] to-[#0a6b70] px-3 py-3 text-sm font-semibold text-white transition hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50"
+              aria-label={saving ? "Saving changes" : "Save medical history"}
+            >
+              {saving ? "Saving..." : "Save"}
             </button>
           </div>
         </div>
-      )}
-
-      <div className="rounded-3xl bg-gradient-to-br from-[#045458] to-[#0a6b70] px-4 py-4 text-white shadow-lg">
-        <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-white/80">
-          Health Profile
-        </p>
-        <h2 className="mt-1 text-lg font-black tracking-tight">
-          Tell us about your health
-        </h2>
-        <p className="mt-1 text-xs text-white/85">
-          Quick, simple, and editable anytime.
-        </p>
-
-        <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px]">
-          {saveStatus === "saving" && (
-            <span className="rounded-full bg-white/20 px-2.5 py-1 font-semibold">
-              Saving...
-            </span>
-          )}
-          {saveStatus === "saved" && (
-            <span className="rounded-full bg-emerald-400/30 px-2.5 py-1 font-semibold">
-              Saved
-            </span>
-          )}
-          {lastUpdated && (
-            <span className="rounded-full bg-white/20 px-2.5 py-1 font-medium">
-              Updated {formatDate(lastUpdated)}
-            </span>
-          )}
-        </div>
-      </div>
-
-      <div className="rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
-        Please complete this once so you can continue booking appointments.
-      </div>
-
-      <section className={cardCls}>
-        <h3 className="text-sm font-black text-slate-800">Basics</h3>
-        <p className="mt-1 text-xs text-slate-500">
-          These help your dentist prepare safely.
-        </p>
-
-        <div className="mt-4 space-y-3">
-          <div>
-            <label htmlFor="blood-type" className={fieldLabelCls}>
-              Blood Type
-            </label>
-            <select
-              id="blood-type"
-              value={form.blood_type}
-              onChange={(e) => handleChange("blood_type", e.target.value)}
-              className={selectCls}
-              disabled={saving}
-            >
-              <option value="unknown">Unknown / Prefer not to say</option>
-              <option value="O+">O+</option>
-              <option value="O-">O-</option>
-              <option value="A+">A+</option>
-              <option value="A-">A-</option>
-              <option value="B+">B+</option>
-              <option value="B-">B-</option>
-              <option value="AB+">AB+</option>
-              <option value="AB-">AB-</option>
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor="smoking-status" className={fieldLabelCls}>
-              Smoking Status
-            </label>
-            <select
-              id="smoking-status"
-              value={form.smoking_status}
-              onChange={(e) => handleChange("smoking_status", e.target.value)}
-              className={selectCls}
-              disabled={saving}
-            >
-              <option value="non_smoker">Non-smoker</option>
-              <option value="former_smoker">Former smoker</option>
-              <option value="occasional">Occasional</option>
-              <option value="regular">Regular smoker</option>
-              <option value="heavy">Heavy smoker</option>
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor="alcohol-use" className={fieldLabelCls}>
-              Alcohol Use
-            </label>
-            <select
-              id="alcohol-use"
-              value={form.alcohol_use}
-              onChange={(e) => handleChange("alcohol_use", e.target.value)}
-              className={selectCls}
-              disabled={saving}
-            >
-              <option value="none">None</option>
-              <option value="occasional">Occasional</option>
-              <option value="moderate">Moderate</option>
-              <option value="heavy">Heavy</option>
-            </select>
-          </div>
-        </div>
-      </section>
-
-      <section className={cardCls}>
-        <h3 className="text-sm font-black text-slate-800">Health Conditions</h3>
-        <p className="mt-1 text-xs text-slate-500">
-          Tap to select anything that applies to you.
-        </p>
-
-        <div className="mt-3 flex flex-wrap gap-2">
-          {HEALTH_CONDITIONS.map(({ key, label }) => {
-            const isActive = Boolean(form[key]);
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => handleCheckboxChange(key)}
-                disabled={saving}
-                className={`rounded-full border px-3 py-2 text-xs font-semibold transition ${
-                  isActive
-                    ? "border-[#045458] bg-[#045458] text-white"
-                    : "border-slate-200 bg-slate-50 text-slate-700"
-                } disabled:opacity-50`}
-                aria-pressed={isActive}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      <section className={cardCls}>
-        <h3 className="text-sm font-black text-slate-800">Allergies</h3>
-        <p className="mt-1 text-xs text-slate-500">
-          Choose known allergies, if any.
-        </p>
-
-        <div className="mt-3 flex flex-wrap gap-2">
-          {ALLERGY_OPTIONS.map((allergy) => {
-            const isActive = form.allergies.includes(allergy);
-            return (
-              <button
-                key={allergy}
-                type="button"
-                onClick={() => toggleAllergy(allergy)}
-                disabled={saving}
-                className={`rounded-full border px-3 py-2 text-xs font-semibold transition ${
-                  isActive
-                    ? "border-[#045458] bg-[#045458] text-white"
-                    : "border-slate-200 bg-slate-50 text-slate-700"
-                } disabled:opacity-50`}
-                aria-pressed={isActive}
-              >
-                {allergy}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="mt-4">
-          <div className="mb-2 flex items-center justify-between">
-            <label htmlFor="allergy-notes" className={fieldLabelCls}>
-              Allergy Notes
-            </label>
-            <span className="text-[11px] text-slate-500">
-              {form.allergy_notes.length}/{MAX_TEXT_LENGTH}
-            </span>
-          </div>
-          <textarea
-            id="allergy-notes"
-            value={form.allergy_notes}
-            onChange={(e) =>
-              handleChange(
-                "allergy_notes",
-                e.target.value.slice(0, MAX_TEXT_LENGTH),
-              )
-            }
-            placeholder="Example: Skin rash from penicillin"
-            rows={3}
-            maxLength={MAX_TEXT_LENGTH}
-            className={textAreaCls}
-            disabled={saving}
-            aria-label="Allergy notes"
-          />
-        </div>
-      </section>
-
-      <section className={cardCls}>
-        <h3 className="text-sm font-black text-slate-800">Health Background</h3>
-        <div className="mt-4 space-y-4">
-          <div>
-            <div className="mb-2 flex items-center justify-between">
-              <label htmlFor="current-medications" className={fieldLabelCls}>
-                Current Medications (Optional)
-              </label>
-              <span className="text-[11px] text-slate-500">
-                {form.current_medications.length}/{MAX_TEXT_LENGTH}
-              </span>
-            </div>
-            <textarea
-              id="current-medications"
-              value={form.current_medications}
-              onChange={(e) =>
-                handleChange(
-                  "current_medications",
-                  e.target.value.slice(0, MAX_TEXT_LENGTH),
-                )
-              }
-              placeholder="Example: Aspirin 100mg once daily"
-              rows={3}
-              maxLength={MAX_TEXT_LENGTH}
-              className={textAreaCls}
-              disabled={saving}
-              aria-label="Current medications"
-            />
-          </div>
-
-          <div>
-            <div className="mb-2 flex items-center justify-between">
-              <label htmlFor="past-illnesses" className={fieldLabelCls}>
-                Past Illnesses (Optional)
-              </label>
-              <span className="text-[11px] text-slate-500">
-                {form.past_illnesses.length}/{MAX_TEXT_LENGTH}
-              </span>
-            </div>
-            <textarea
-              id="past-illnesses"
-              value={form.past_illnesses}
-              onChange={(e) =>
-                handleChange(
-                  "past_illnesses",
-                  e.target.value.slice(0, MAX_TEXT_LENGTH),
-                )
-              }
-              placeholder="Any major past illness you'd like your dentist to know"
-              rows={3}
-              maxLength={MAX_TEXT_LENGTH}
-              className={textAreaCls}
-              disabled={saving}
-              aria-label="Past illnesses"
-            />
-          </div>
-
-          <div>
-            <div className="mb-2 flex items-center justify-between">
-              <label htmlFor="previous-surgeries" className={fieldLabelCls}>
-                Previous Surgeries (Optional)
-              </label>
-              <span className="text-[11px] text-slate-500">
-                {form.previous_surgeries.length}/{MAX_TEXT_LENGTH}
-              </span>
-            </div>
-            <textarea
-              id="previous-surgeries"
-              value={form.previous_surgeries}
-              onChange={(e) =>
-                handleChange(
-                  "previous_surgeries",
-                  e.target.value.slice(0, MAX_TEXT_LENGTH),
-                )
-              }
-              placeholder="Include surgery type and year if you remember"
-              rows={3}
-              maxLength={MAX_TEXT_LENGTH}
-              className={textAreaCls}
-              disabled={saving}
-              aria-label="Previous surgeries"
-            />
-          </div>
-        </div>
-      </section>
-
-      <section className={cardCls}>
-        <h3 className="text-sm font-black text-slate-800">More Notes</h3>
-        <div className="mt-4 space-y-4">
-          <div>
-            <div className="mb-2 flex items-center justify-between">
-              <label htmlFor="other-conditions" className={fieldLabelCls}>
-                Other Medical Conditions (Optional)
-              </label>
-              <span className="text-[11px] text-slate-500">
-                {form.other_conditions.length}/{MAX_TEXT_LENGTH}
-              </span>
-            </div>
-            <textarea
-              id="other-conditions"
-              value={form.other_conditions}
-              onChange={(e) =>
-                handleChange(
-                  "other_conditions",
-                  e.target.value.slice(0, MAX_TEXT_LENGTH),
-                )
-              }
-              placeholder="Anything not listed above"
-              rows={3}
-              maxLength={MAX_TEXT_LENGTH}
-              className={textAreaCls}
-              disabled={saving}
-              aria-label="Other medical conditions"
-            />
-          </div>
-
-          <div>
-            <div className="mb-2 flex items-center justify-between">
-              <label htmlFor="general-notes" className={fieldLabelCls}>
-                Notes for Your Dentist (Optional)
-              </label>
-              <span className="text-[11px] text-slate-500">
-                {form.general_notes.length}/{MAX_TEXT_LENGTH}
-              </span>
-            </div>
-            <textarea
-              id="general-notes"
-              value={form.general_notes}
-              onChange={(e) =>
-                handleChange(
-                  "general_notes",
-                  e.target.value.slice(0, MAX_TEXT_LENGTH),
-                )
-              }
-              placeholder="Concerns or reminders you'd like to share"
-              rows={3}
-              maxLength={MAX_TEXT_LENGTH}
-              className={textAreaCls}
-              disabled={saving}
-              aria-label="General notes"
-            />
-          </div>
-        </div>
-      </section>
-
-      {hasChanges && (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3">
-          <p className="text-xs text-amber-800">
-            You have unsaved updates. Tap Save when you are ready.
-          </p>
-        </div>
-      )}
-
-      <div className="sticky bottom-3 z-10 rounded-2xl border border-[#c8dbdd]/70 bg-white/95 p-2 shadow-lg backdrop-blur">
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={handleReset}
-            disabled={saving || !hasChanges}
-            className="flex-1 rounded-xl bg-slate-100 px-3 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-50"
-            aria-label="Discard changes"
-          >
-            Discard
-          </button>
-
-          <button
-            type="submit"
-            disabled={saving || !hasChanges}
-            className="flex-1 rounded-xl bg-gradient-to-r from-[#045458] to-[#0a6b70] px-3 py-3 text-sm font-semibold text-white transition hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50"
-            aria-label={saving ? "Saving changes" : "Save medical history"}
-          >
-            {saving ? "Saving..." : "Save"}
-          </button>
-        </div>
-      </div>
-    </form>
+      </form>
+    </>
   );
 }
