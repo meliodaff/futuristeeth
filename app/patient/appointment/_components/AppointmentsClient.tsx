@@ -19,6 +19,7 @@ import {
   toViewAppointment,
 } from "../types";
 import BookAppointmentModal from "./BookAppointmentModal";
+import MobilePageShell from "../../records/_components/MobilePageShell";
 
 import {
   IoCalendarOutline,
@@ -297,7 +298,10 @@ export default function AppointmentsClient({ patientId }: Props) {
     activeTab === "upcoming" ? upcomingAppts : completedAppts;
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden bg-[linear-gradient(160deg,#fffdf3_0%,#f8fbfb_35%,#edf5f5_100%)] p-4 sm:p-6 lg:p-8 font-['Sora',_'Nunito_Sans',_sans-serif]">
+    <MobilePageShell
+      id="patient-appointments-page-shell"
+      className="relative min-h-screen overflow-x-hidden bg-[linear-gradient(160deg,#fffdf3_0%,#f8fbfb_35%,#edf5f5_100%)] p-4 font-['Sora',_'Nunito_Sans',_sans-serif] sm:p-6 lg:p-8"
+    >
       <div className="pointer-events-none absolute -left-24 -top-24 h-64 w-64 rounded-full bg-[#ffcd08]/25 blur-3xl" />
       <div className="pointer-events-none absolute -right-20 top-24 h-56 w-56 rounded-full bg-[#045458]/20 blur-3xl" />
 
@@ -806,6 +810,6 @@ export default function AppointmentsClient({ patientId }: Props) {
           saveSuccess={saveSuccess}
         />
       </div>
-    </div>
+    </MobilePageShell>
   );
 }

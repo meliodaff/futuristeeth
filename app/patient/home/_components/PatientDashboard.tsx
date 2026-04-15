@@ -13,6 +13,7 @@ import {
 } from "react-icons/io5";
 import { FaCalendar, FaClock, FaFileInvoice } from "react-icons/fa";
 import { supabase } from "@/lib/supabase/client";
+import MobilePageShell from "../../records/_components/MobilePageShell";
 import PatientHomeSkeleton from "./PatientHomeSkeleton";
 
 const PATIENT_HOME_CACHE_TTL_MS = 60_000;
@@ -406,7 +407,10 @@ export default function PatientDashboard({ patient }: Props) {
   }
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-[linear-gradient(160deg,#fffdf3_0%,#f8fbfb_35%,#edf5f5_100%)] px-3 pb-28 pt-4 sm:px-6 sm:pt-6">
+    <MobilePageShell
+      id="patient-home-page-shell"
+      className="relative min-h-screen overflow-hidden bg-[linear-gradient(160deg,#fffdf3_0%,#f8fbfb_35%,#edf5f5_100%)] px-3 pb-28 pt-4 sm:px-6 sm:pt-6"
+    >
       <div className="pointer-events-none absolute -left-24 -top-24 h-64 w-64 rounded-full bg-[#ffcd08]/25 blur-3xl" />
       <div className="pointer-events-none absolute -right-20 top-24 h-56 w-56 rounded-full bg-[#045458]/20 blur-3xl" />
 
@@ -721,6 +725,6 @@ export default function PatientDashboard({ patient }: Props) {
           </div>
         </section>
       </div>
-    </div>
+    </MobilePageShell>
   );
 }

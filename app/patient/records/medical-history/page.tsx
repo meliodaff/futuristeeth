@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import MedicalHistoryForm from "../_components/MedicalHistoryForm";
 import MobileNavButton from "../_components/MobileNavButton";
+import MobilePageShell from "../_components/MobilePageShell";
 
 export default async function PatientMedicalHistoryDetailPage() {
   const supabase = await createServerSupabaseClient();
@@ -26,9 +27,9 @@ export default async function PatientMedicalHistoryDetailPage() {
   const patientId = patientData.patient_id;
 
   return (
-    <div
+    <MobilePageShell
       id="medical-history-page-shell"
-      className="mobile-page-enter relative min-h-screen bg-[linear-gradient(160deg,#fffdf3_0%,#f8fbfb_35%,#edf5f5_100%)] p-4 font-['Sora',_'Nunito_Sans',_sans-serif] sm:p-6 lg:p-8"
+      className="relative min-h-screen bg-[linear-gradient(160deg,#fffdf3_0%,#f8fbfb_35%,#edf5f5_100%)] p-4 font-['Sora',_'Nunito_Sans',_sans-serif] sm:p-6 lg:p-8"
     >
       <div className="pointer-events-none absolute -left-24 -top-24 h-64 w-64 rounded-full bg-[#ffcd08]/25 blur-3xl" />
       <div className="pointer-events-none absolute -right-20 top-24 h-56 w-56 rounded-full bg-[#045458]/20 blur-3xl" />
@@ -50,6 +51,7 @@ export default async function PatientMedicalHistoryDetailPage() {
           <MobileNavButton
             href="/patient/records"
             targetId="medical-history-page-shell"
+            direction="back"
             className="hidden rounded-xl bg-slate-100 px-4 py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-200 sm:inline-flex"
           >
             Back to Records
@@ -67,6 +69,6 @@ export default async function PatientMedicalHistoryDetailPage() {
           <MedicalHistoryForm patientId={patientId} />
         </Suspense>
       </div>
-    </div>
+    </MobilePageShell>
   );
 }

@@ -3,12 +3,18 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+const PAGE_TRANSITION_DIRECTION_KEY =
+  "futuristeeth-page-transition-direction";
+
+type Direction = "forward" | "back";
+
 type Props = {
   href: string;
   children: React.ReactNode;
   className?: string;
   targetId: string;
   disabled?: boolean;
+  direction?: Direction;
   transitionStorageKey?: string;
 };
 
@@ -18,6 +24,7 @@ export default function MobileNavButton({
   className,
   targetId,
   disabled = false,
+  direction = "forward",
   transitionStorageKey = "futuristeeth-logo-transition",
 }: Props) {
   const router = useRouter();
@@ -28,7 +35,12 @@ export default function MobileNavButton({
 
     setNavigating(true);
     const shell = document.getElementById(targetId);
-    shell?.classList.add("mobile-page-leave");
+    const leaveClass =
+      direction === "back" ? "mobile-page-leave-to-right" : "mobile-page-leave-to-left";
+    shell?.classList.add(leaveClass);
+
+    const enterDirection = direction === "back" ? "from-left" : "from-right";
+    sessionStorage.setItem(PAGE_TRANSITION_DIRECTION_KEY, enterDirection);
 
     window.setTimeout(() => {
       router.push(href);

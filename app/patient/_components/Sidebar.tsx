@@ -8,6 +8,10 @@ import { IoPersonOutline, IoHelpCircleOutline } from "react-icons/io5";
 import { MdChevronLeft, MdChevronRight } from "react-icons/md";
 import { useSidebar } from "@/app/patient/_contexts/SidebarContext";
 
+const PAGE_TRANSITION_DIRECTION_KEY =
+  "futuristeeth-page-transition-direction";
+const PAGE_LEAVE_MS = 170;
+
 const sidebarItems = [
   {
     name: "Dashboard",
@@ -42,6 +46,40 @@ export default function Sidebar() {
 
   const prefetchRoute = (href: string) => {
     router.prefetch(href);
+  };
+
+  const prepareDirectionalTransition = (href: string) => {
+    const targetIndex = sidebarItems.findIndex((item) => item.href === href);
+    if (targetIndex < 0 || targetIndex === safeIndex) return;
+
+    const isBack = targetIndex < safeIndex;
+    const shell = document.querySelector(
+      "[data-patient-page-shell='true']",
+    ) as HTMLElement | null;
+
+    shell?.classList.remove("mobile-page-leave-to-left", "mobile-page-leave-to-right");
+    shell?.classList.add(
+      isBack ? "mobile-page-leave-to-right" : "mobile-page-leave-to-left",
+    );
+
+    sessionStorage.setItem(
+      PAGE_TRANSITION_DIRECTION_KEY,
+      isBack ? "from-left" : "from-right",
+    );
+  };
+
+  const handleSidebarNavigate = (
+    event: React.MouseEvent<HTMLAnchorElement>,
+    href: string,
+  ) => {
+    if (href === pathname) return;
+
+    event.preventDefault();
+    prepareDirectionalTransition(href);
+
+    window.setTimeout(() => {
+      router.push(href, { scroll: false });
+    }, PAGE_LEAVE_MS);
   };
 
   const activeIndex = sidebarItems.findIndex(
@@ -123,6 +161,7 @@ export default function Sidebar() {
                     href={item.href}
                     prefetch
                     scroll={false}
+                    onClick={(event) => handleSidebarNavigate(event, item.href)}
                     onMouseEnter={() => prefetchRoute(item.href)}
                     onTouchStart={() => prefetchRoute(item.href)}
                     onFocus={() => prefetchRoute(item.href)}
@@ -207,6 +246,7 @@ export default function Sidebar() {
                     href={item.href}
                     prefetch
                     scroll={false}
+                    onClick={(event) => handleSidebarNavigate(event, item.href)}
                     onMouseEnter={() => prefetchRoute(item.href)}
                     onTouchStart={() => prefetchRoute(item.href)}
                     onFocus={() => prefetchRoute(item.href)}
