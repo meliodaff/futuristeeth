@@ -123,6 +123,7 @@ export default function RescheduleAppointmentModal({
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [rescheduleReason, setRescheduleReason] = useState("");
   const [showFacebookCta, setShowFacebookCta] = useState(false);
   const [isCheckingAvailability, setIsCheckingAvailability] = useState(false);
   const [availabilityError, setAvailabilityError] = useState<string | null>(
@@ -432,6 +433,12 @@ export default function RescheduleAppointmentModal({
       return;
     }
 
+    const normalizedRescheduleReason = String(rescheduleReason || "").trim();
+    if (!normalizedRescheduleReason) {
+      setError("Reschedule reason is required.");
+      return;
+    }
+
     const validation = await checkAvailability();
 
     if (validation.unavailable) {
@@ -453,6 +460,7 @@ export default function RescheduleAppointmentModal({
         appointment_time: form.appointment_time,
         duration_minutes: form.duration_minutes,
         type: form.type,
+        reschedule_reason: normalizedRescheduleReason,
       }),
     });
 
@@ -650,6 +658,25 @@ export default function RescheduleAppointmentModal({
                 ))}
               </select>
             </div>
+          </div>
+
+          <div>
+            <label className={labelCls}>Reschedule Reason</label>
+            <textarea
+              value={rescheduleReason}
+              onChange={(event) => {
+                if (error) setError(null);
+                setRescheduleReason(event.target.value);
+              }}
+              placeholder="Please provide a reason for rescheduling."
+              maxLength={300}
+              rows={3}
+              className={`${inputCls} resize-none`}
+              disabled={saving}
+            />
+            <p className="mt-1 text-right text-[11px] text-gray-400">
+              {rescheduleReason.length}/300
+            </p>
           </div>
 
           <div className="rounded-lg border border-amber-100 bg-amber-50 px-3 py-2.5 text-xs text-amber-700">

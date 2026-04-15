@@ -18,6 +18,7 @@ import {
   PatientAppointmentView,
   BookAppointmentForm,
   toViewAppointment,
+  getStatusStyle,
 } from "../types";
 import BookAppointmentModal from "./BookAppointmentModal";
 import MobilePageShell from "../../records/_components/MobilePageShell";
@@ -82,10 +83,7 @@ const withRoleSuffix = (name: string, role: string) => {
   return `${normalizedName} (${toTitleCase(normalizedRole)})`;
 };
 
-const getRecentActivityStatusClasses = (
-  status: string,
-  statusLabel: string,
-) => {
+const resolveStatusKey = (status: string, statusLabel?: string) => {
   const normalizedStatus = String(status || "")
     .trim()
     .toLowerCase();
@@ -93,28 +91,28 @@ const getRecentActivityStatusClasses = (
     .trim()
     .toLowerCase();
 
-  if (normalizedStatus === "completed") {
-    return "bg-emerald-100 text-emerald-700 ring-emerald-200";
-  }
-
-  if (normalizedStatus === "cancelled") {
-    return "bg-rose-100 text-rose-700 ring-rose-200";
-  }
-
-  if (normalizedStatus === "no_show") {
-    return "bg-slate-200 text-slate-700 ring-slate-300";
-  }
-
   if (
-    normalizedStatus === "re_scheduled" ||
     normalizedStatus === "rescheduled" ||
+    normalizedStatus === "re_scheduled" ||
     normalizedLabel.includes("re sched") ||
     normalizedLabel.includes("resched")
   ) {
-    return "bg-cyan-100 text-cyan-700 ring-cyan-200";
+    return "re_scheduled";
   }
 
-  return "bg-slate-100 text-slate-600 ring-slate-200";
+  return normalizedStatus;
+};
+
+const getStatusBadgeClasses = (status: string, statusLabel?: string) => {
+  const style = getStatusStyle(resolveStatusKey(status, statusLabel));
+  return `${style.bg} ${style.text} ${style.ring}`;
+};
+
+const getRecentActivityStatusClasses = (
+  status: string,
+  statusLabel: string,
+) => {
+  return getStatusBadgeClasses(status, statusLabel);
 };
 
 type NamedUserRow = {
@@ -227,6 +225,8 @@ export default function AppointmentsClient({ patientId }: Props) {
           cancelled_by,
           cancelled_at,
           cancellation_reason,
+          rescheduled_by,
+          rescheduled_at,
           doctors (
             first_name,
             last_name
@@ -245,15 +245,18 @@ export default function AppointmentsClient({ patientId }: Props) {
       } else {
         const viewAppointments = (data ?? []).map(toViewAppointment);
 
-        const cancelledByIds = Array.from(
+        const actorIds = Array.from(
           new Set(
             viewAppointments
-              .map((apt) => apt.cancelledByUserId)
+              .flatMap((apt) => [
+                apt.cancelledByUserId,
+                apt.rescheduledByUserId,
+              ])
               .filter((id): id is string => Boolean(id)),
           ),
         );
 
-        if (cancelledByIds.length > 0) {
+        if (actorIds.length > 0) {
           const [
             doctorsByUser,
             receptionistsByUser,
@@ -263,22 +266,22 @@ export default function AppointmentsClient({ patientId }: Props) {
             supabase
               .from("doctors")
               .select("user_id, first_name, last_name")
-              .in("user_id", cancelledByIds)
+              .in("user_id", actorIds)
               .then((res) => res.data || []),
             supabase
               .from("receptionists")
               .select("user_id, first_name, last_name")
-              .in("user_id", cancelledByIds)
+              .in("user_id", actorIds)
               .then((res) => res.data || []),
             supabase
               .from("patients")
               .select("user_id, patient_id, first_name, last_name")
-              .in("user_id", cancelledByIds)
+              .in("user_id", actorIds)
               .then((res) => res.data || []),
             supabase
               .from("users")
               .select("user_id, role")
-              .in("user_id", cancelledByIds)
+              .in("user_id", actorIds)
               .then((res) => res.data || []),
           ]);
 
@@ -307,60 +310,47 @@ export default function AppointmentsClient({ patientId }: Props) {
             ]),
           );
 
-          for (const apt of viewAppointments) {
-            const actorId = apt.cancelledByUserId;
-            if (!actorId) continue;
+          const resolveActorLabel = (actorId?: string | null) => {
+            const normalizedActorId = String(actorId || "").trim();
+            if (!normalizedActorId) return null;
 
-            if (doctorByUserId.has(actorId)) {
-              const doctor = doctorByUserId.get(actorId);
-              if (!doctor) {
-                apt.cancelledByLabel = "Doctor";
-                continue;
-              }
+            if (doctorByUserId.has(normalizedActorId)) {
+              const doctor = doctorByUserId.get(normalizedActorId);
+              if (!doctor) return "Doctor";
               const doctorName =
                 `${doctor.first_name || ""} ${doctor.last_name || ""}`.trim() ||
                 "Doctor";
-              apt.cancelledByLabel = withRoleSuffix(doctorName, "doctor");
-              continue;
+              return withRoleSuffix(doctorName, "doctor");
             }
 
-            if (receptionistByUserId.has(actorId)) {
-              const receptionist = receptionistByUserId.get(actorId);
-              if (!receptionist) {
-                apt.cancelledByLabel = "Receptionist";
-                continue;
-              }
+            if (receptionistByUserId.has(normalizedActorId)) {
+              const receptionist = receptionistByUserId.get(normalizedActorId);
+              if (!receptionist) return "Receptionist";
               const receptionistName =
                 `${receptionist.first_name || ""} ${receptionist.last_name || ""}`.trim() ||
                 "Receptionist";
-              apt.cancelledByLabel = withRoleSuffix(
-                receptionistName,
-                "receptionist",
-              );
-              continue;
+              return withRoleSuffix(receptionistName, "receptionist");
             }
 
-            if (patientByUserId.has(actorId)) {
-              const patient = patientByUserId.get(actorId);
-              if (!patient) {
-                apt.cancelledByLabel = "Patient";
-                continue;
-              }
+            if (patientByUserId.has(normalizedActorId)) {
+              const patient = patientByUserId.get(normalizedActorId);
+              if (!patient) return "Patient";
               if (String(patient.patient_id || "") === String(patientId)) {
-                apt.cancelledByLabel = "You (Patient)";
-              } else {
-                const patientName =
-                  `${patient.first_name || ""} ${patient.last_name || ""}`.trim() ||
-                  "Patient";
-                apt.cancelledByLabel = withRoleSuffix(patientName, "patient");
+                return "You (Patient)";
               }
-              continue;
+              const patientName =
+                `${patient.first_name || ""} ${patient.last_name || ""}`.trim() ||
+                "Patient";
+              return withRoleSuffix(patientName, "patient");
             }
 
-            const fallbackRole = userRoleByUserId.get(actorId);
-            apt.cancelledByLabel = fallbackRole
-              ? toTitleCase(fallbackRole)
-              : "User";
+            const fallbackRole = userRoleByUserId.get(normalizedActorId);
+            return fallbackRole ? toTitleCase(fallbackRole) : "User";
+          };
+
+          for (const apt of viewAppointments) {
+            apt.cancelledByLabel = resolveActorLabel(apt.cancelledByUserId);
+            apt.rescheduledByLabel = resolveActorLabel(apt.rescheduledByUserId);
           }
         }
 
@@ -564,34 +554,17 @@ export default function AppointmentsClient({ patientId }: Props) {
 
   const recentActivities = useMemo(() => {
     return appointments
-      .filter((a) => ["completed", "cancelled", "no_show"].includes(a.status))
+      .filter((a) =>
+        ["completed", "cancelled", "no_show", "re_scheduled"].includes(
+          a.status,
+        ),
+      )
       .sort(
         (a, b) =>
           new Date(`${b.appointment_date}T${b.appointment_time}`).getTime() -
           new Date(`${a.appointment_date}T${a.appointment_time}`).getTime(),
       );
   }, [appointments]);
-
-  const totalRecentActivityPages = Math.max(
-    1,
-    Math.ceil(recentActivities.length / recentActivityPageSize),
-  );
-  const safeRecentActivityPage = Math.min(
-    recentActivityPage,
-    totalRecentActivityPages,
-  );
-  const recentActivityStartIndex =
-    (safeRecentActivityPage - 1) * recentActivityPageSize;
-  const paginatedRecentActivities = recentActivities.slice(
-    recentActivityStartIndex,
-    recentActivityStartIndex + recentActivityPageSize,
-  );
-
-  useEffect(() => {
-    if (recentActivityPage > totalRecentActivityPages) {
-      setRecentActivityPage(totalRecentActivityPages);
-    }
-  }, [recentActivityPage, totalRecentActivityPages]);
 
   const nextVisit = now
     ? [...upcomingAppts].sort(
@@ -606,6 +579,37 @@ export default function AppointmentsClient({ patientId }: Props) {
           ).getTime(),
       )[0]
     : undefined;
+
+  const recentActivitiesExcludingTopCard = useMemo(() => {
+    if (!nextVisit?.appointment_id) {
+      return recentActivities;
+    }
+
+    return recentActivities.filter(
+      (activity) => activity.appointment_id !== nextVisit.appointment_id,
+    );
+  }, [recentActivities, nextVisit?.appointment_id]);
+
+  const totalRecentActivityPages = Math.max(
+    1,
+    Math.ceil(recentActivitiesExcludingTopCard.length / recentActivityPageSize),
+  );
+  const safeRecentActivityPage = Math.min(
+    recentActivityPage,
+    totalRecentActivityPages,
+  );
+  const recentActivityStartIndex =
+    (safeRecentActivityPage - 1) * recentActivityPageSize;
+  const paginatedRecentActivities = recentActivitiesExcludingTopCard.slice(
+    recentActivityStartIndex,
+    recentActivityStartIndex + recentActivityPageSize,
+  );
+
+  useEffect(() => {
+    if (recentActivityPage > totalRecentActivityPages) {
+      setRecentActivityPage(totalRecentActivityPages);
+    }
+  }, [recentActivityPage, totalRecentActivityPages]);
 
   const [nextVisitDateLabel, setNextVisitDateLabel] = useState<string | null>(
     null,
@@ -632,6 +636,15 @@ export default function AppointmentsClient({ patientId }: Props) {
       .trim()
       .toLowerCase();
     return normalizedStatus === "cancelled" || normalizedStatus === "no_show";
+  };
+
+  const showRescheduleDetails = (status: string) => {
+    const normalizedStatus = String(status || "")
+      .trim()
+      .toLowerCase();
+    return (
+      normalizedStatus === "re_scheduled" || normalizedStatus === "rescheduled"
+    );
   };
 
   return (
@@ -773,7 +786,12 @@ export default function AppointmentsClient({ patientId }: Props) {
                 )}
               </div>
               {nextVisit ? (
-                <span className="inline-flex w-fit items-center rounded-full bg-[#d6e6e7] px-3 py-1 text-[11px] font-bold text-[#045458] ring-1 ring-[#8eb6b8]">
+                <span
+                  className={`inline-flex w-fit items-center rounded-full px-3 py-1 text-[11px] font-bold ring-1 ${getStatusBadgeClasses(
+                    String(nextVisit.status),
+                    nextVisit.statusLabel,
+                  )}`}
+                >
                   {formatAppointmentStatusLabel(
                     String(nextVisit.status),
                     nextVisit.statusLabel,
@@ -953,23 +971,12 @@ export default function AppointmentsClient({ patientId }: Props) {
               <div className="space-y-4">
                 <div className="grid gap-4 sm:gap-5 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
                   {filteredAppointments.map((apt) => {
-                    let statusClasses =
-                      "bg-slate-100 text-slate-700 ring-slate-200";
+                    const statusClasses = getStatusBadgeClasses(
+                      String(apt.status),
+                      apt.statusLabel,
+                    );
 
                     const aptDate = new Date(apt.appointment_date);
-
-                    if (apt.status === "confirmed") {
-                      statusClasses =
-                        "bg-[#d6e6e7] text-[#045458] ring-[#8eb6b8]";
-                    } else if (apt.status === "pending") {
-                      statusClasses =
-                        "bg-[#fff3bf] text-[#8a6a00] ring-[#ffdf6b]";
-                    } else if (apt.status === "completed") {
-                      statusClasses =
-                        "bg-slate-100 text-slate-600 ring-slate-200";
-                    } else {
-                      statusClasses = "bg-rose-100 text-rose-700 ring-rose-200";
-                    }
 
                     // Hydration-safe: only compute isToday/isTomorrow after mount
                     let isToday = false;
@@ -1066,6 +1073,37 @@ export default function AppointmentsClient({ patientId }: Props) {
                               <span className="font-semibold">Reason:</span>{" "}
                               {apt.cancellationReason ||
                                 "No cancellation reason provided."}
+                            </p>
+                          </div>
+                        )}
+
+                        {showRescheduleDetails(apt.status) && (
+                          <div className="mb-4 rounded-xl border border-violet-100 bg-violet-50/70 p-2.5">
+                            <div className="mb-1 inline-flex items-center rounded-full border border-violet-200 bg-violet-100/80 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-violet-800">
+                              <span>Rescheduled</span>
+                            </div>
+                            <p className="text-[11px] text-violet-800">
+                              <span className="font-semibold">
+                                Rescheduled by:
+                              </span>{" "}
+                              {apt.rescheduledByLabel || "User"}
+                            </p>
+                            <p className="mt-1 text-[11px] text-violet-800">
+                              <span className="font-semibold">
+                                Rescheduled at:
+                              </span>{" "}
+                              {apt.rescheduledAt
+                                ? new Date(apt.rescheduledAt).toLocaleString(
+                                    "en-PH",
+                                    {
+                                      year: "numeric",
+                                      month: "short",
+                                      day: "numeric",
+                                      hour: "numeric",
+                                      minute: "2-digit",
+                                    },
+                                  )
+                                : "Not available"}
                             </p>
                           </div>
                         )}
@@ -1177,11 +1215,42 @@ export default function AppointmentsClient({ patientId }: Props) {
                           </p>
                         </div>
                       )}
+                      {showRescheduleDetails(a.status) && (
+                        <div className="mt-1 space-y-1 rounded-lg border border-violet-100 bg-violet-50/70 px-2.5 py-2 text-[11px] text-violet-800">
+                          <div className="mb-1 inline-flex items-center rounded-full border border-violet-200 bg-violet-100/80 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-violet-800">
+                            <span>Rescheduled</span>
+                          </div>
+                          <p>
+                            <span className="font-semibold">
+                              Rescheduled by:
+                            </span>{" "}
+                            {a.rescheduledByLabel || "User"}
+                          </p>
+                          <p>
+                            <span className="font-semibold">
+                              Rescheduled at:
+                            </span>{" "}
+                            {a.rescheduledAt
+                              ? new Date(a.rescheduledAt).toLocaleString(
+                                  "en-PH",
+                                  {
+                                    year: "numeric",
+                                    month: "short",
+                                    day: "numeric",
+                                    hour: "numeric",
+                                    minute: "2-digit",
+                                  },
+                                )
+                              : "Not available"}
+                          </p>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
 
-                {recentActivities.length > recentActivityPageSize && (
+                {recentActivitiesExcludingTopCard.length >
+                  recentActivityPageSize && (
                   <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-white/80 px-3 py-2 text-xs text-slate-600">
                     <p>
                       Page {safeRecentActivityPage} of{" "}

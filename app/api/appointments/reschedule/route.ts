@@ -21,6 +21,7 @@ export async function POST(request: NextRequest) {
     const type = String(body.type || "").trim();
     const durationMinutes = Number(body.duration_minutes);
     const validateOnly = Boolean(body.validate_only);
+    const rescheduleReason = String(body.reschedule_reason || "").trim();
     const source = String(body.source || "").trim() || "appointments_module";
 
     if (!appointmentId || !appointmentDate || !appointmentTime || !type) {
@@ -36,6 +37,13 @@ export async function POST(request: NextRequest) {
     if (!Number.isFinite(durationMinutes) || durationMinutes <= 0) {
       return NextResponse.json(
         { error: "Duration must be a valid positive number." },
+        { status: 400 },
+      );
+    }
+
+    if (!validateOnly && !rescheduleReason) {
+      return NextResponse.json(
+        { error: "Reschedule reason is required." },
         { status: 400 },
       );
     }
@@ -225,6 +233,7 @@ export async function POST(request: NextRequest) {
         nextAppointmentTime: normalizedTime,
         nextDurationMinutes: durationMinutes,
         nextType: type,
+        rescheduleReason,
         source,
       },
     });
