@@ -137,8 +137,9 @@ function SectionFooter({
   return (
     <div className="px-4 py-2.5 border-t border-gray-100 bg-white">
       <p className="text-xs text-gray-400">
-        {count} appointment{count !== 1 ? "s" : ""}
-        {selectedDate ? " on this day" : " upcoming"}
+        {selectedDate
+          ? `${count} appointment${count !== 1 ? "s" : ""} on this day`
+          : `${count} upcoming appointment${count !== 1 ? "s" : ""}`}
       </p>
     </div>
   );
@@ -219,7 +220,7 @@ function CardsView({
       <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
         <SectionHeader
           title={title}
-          subtitle={!selectedDate ? "Next 8 scheduled" : undefined}
+          subtitle={!selectedDate ? "Showing up to 8 upcoming" : undefined}
           selectedDate={selectedDate}
           onClearDate={onClearDate}
         />
@@ -356,7 +357,7 @@ function ListView({
       <div className="bg-white border border-gray-200 rounded-xl flex flex-col overflow-hidden">
         <SectionHeader
           title={title}
-          subtitle={!selectedDate ? "Next 8 scheduled" : undefined}
+          subtitle={!selectedDate ? "Showing up to 8 upcoming" : undefined}
           selectedDate={selectedDate}
           onClearDate={onClearDate}
         />

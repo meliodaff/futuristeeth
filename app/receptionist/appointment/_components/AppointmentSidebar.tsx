@@ -162,7 +162,7 @@ function Cards({
       <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
         <Header
           title={title}
-          sub={!selectedDate ? "Next 8 scheduled" : undefined}
+          sub={!selectedDate ? "Showing up to 8 upcoming" : undefined}
           selectedDate={selectedDate}
           onClear={onClearDate}
         />
@@ -234,9 +234,9 @@ function Cards({
         {!loading && appointments.length > 0 && (
           <div className="px-4 py-2.5 border-t border-gray-100">
             <p className="text-xs text-gray-400">
-              {appointments.length} appointment
-              {appointments.length !== 1 ? "s" : ""}
-              {selectedDate ? " on this day" : " upcoming"}
+              {selectedDate
+                ? `${appointments.length} appointment${appointments.length !== 1 ? "s" : ""} on this day`
+                : `${appointments.length} upcoming appointment${appointments.length !== 1 ? "s" : ""}`}
             </p>
           </div>
         )}
@@ -266,7 +266,7 @@ function List({
       <div className="bg-white border border-gray-200 rounded-xl flex flex-col overflow-hidden">
         <Header
           title={title}
-          sub={!selectedDate ? "Next 8 scheduled" : undefined}
+          sub={!selectedDate ? "Showing up to 8 upcoming" : undefined}
           selectedDate={selectedDate}
           onClear={onClearDate}
         />
@@ -339,9 +339,9 @@ function List({
         {!loading && appointments.length > 0 && (
           <div className="px-4 py-2.5 border-t border-gray-100">
             <p className="text-xs text-gray-400">
-              {appointments.length} appointment
-              {appointments.length !== 1 ? "s" : ""}
-              {selectedDate ? " on this day" : " upcoming"}
+              {selectedDate
+                ? `${appointments.length} appointment${appointments.length !== 1 ? "s" : ""} on this day`
+                : `${appointments.length} upcoming appointment${appointments.length !== 1 ? "s" : ""}`}
             </p>
           </div>
         )}
