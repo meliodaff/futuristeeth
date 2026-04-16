@@ -5,6 +5,7 @@ import {
   HiOutlineHeart,
   HiOutlineReceiptPercent,
 } from "react-icons/hi2";
+import { IoDocumentTextOutline } from "react-icons/io5";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import MedicalHistoryForm from "./_components/MedicalHistoryForm";
 import MobileNavButton from "./_components/MobileNavButton";
@@ -110,7 +111,7 @@ export default async function DentalRecordsPage() {
                   </p>
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-4">
                   <div className="relative rounded-3xl border border-[#c8dbdd]/70 bg-white p-5 shadow-[0_12px_35px_-28px_rgba(4,84,88,0.5)]">
                     <span className="absolute right-4 top-4 rounded-xl bg-[#045458]/10 p-2 text-[#045458]">
                       <HiOutlineClipboardDocumentList
@@ -130,11 +131,38 @@ export default async function DentalRecordsPage() {
                     <MobileNavButton
                       href="/patient/records/treatment-records"
                       targetId="records-page-shell"
-                      className="mt-4 inline-flex rounded-xl bg-slate-100 px-4 py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-200"
+                      className="mt-4 inline-flex rounded-xl bg-gradient-to-r from-[#045458] to-[#0a6b70] bg-slate-100 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-slate-200"
                     >
                       Open Treatment Records
                     </MobileNavButton>
                   </div>
+
+                  <div className="relative rounded-3xl border border-[#c8dbdd]/70 bg-white p-5 shadow-[0_12px_35px_-28px_rgba(4,84,88,0.5)]">
+                    <span className="absolute right-4 top-4 rounded-xl bg-[#045458]/10 p-2 text-[#045458]">
+                      <IoDocumentTextOutline
+                        className="h-5 w-5"
+                        aria-hidden="true"
+                      />
+                    </span>
+                    <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#045458]/70">
+                      Record
+                    </p>
+                    <h3 className="mt-1 text-base font-black text-slate-800">
+                      Prescriptions
+                    </h3>
+                    <p className="mt-1 text-xs text-slate-600 sm:text-sm">
+                      View your prescribed medications, dosage plans, and care
+                      instructions.
+                    </p>
+                    <MobileNavButton
+                      href="/patient/records/prescriptions"
+                      targetId="records-page-shell"
+                      className="mt-4 inline-flex rounded-xl bg-slate-100 px-4 py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-200"
+                    >
+                      Open Prescriptions
+                    </MobileNavButton>
+                  </div>
+
                   <div className="relative rounded-3xl border border-[#c8dbdd]/70 bg-white p-5 shadow-[0_12px_35px_-28px_rgba(4,84,88,0.5)]">
                     <span className="absolute right-4 top-4 rounded-xl bg-[#045458]/10 p-2 text-[#045458]">
                       <HiOutlineHeart className="h-5 w-5" aria-hidden="true" />
