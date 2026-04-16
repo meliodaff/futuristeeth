@@ -61,7 +61,9 @@ export async function POST(request: NextRequest) {
 
     const { data: bill, error: billError } = await supabase
       .from("bills")
-      .select("bill_id,patient_id,appointment_id,total_amount,amount_paid,payment_status")
+      .select(
+        "bill_id,display_id,patient_id,appointment_id,total_amount,amount_paid,payment_status",
+      )
       .eq("bill_id", billId)
       .single();
 
@@ -243,10 +245,12 @@ export async function POST(request: NextRequest) {
       actorUserId: user.id,
       actorRole: actorUser?.role || null,
       patientId: bill.patient_id || null,
-      appointmentId: (bill as { appointment_id?: string | null }).appointment_id || null,
+      appointmentId:
+        (bill as { appointment_id?: string | null }).appointment_id || null,
       severity: "info",
       summary: "Invoice payment recorded",
       metadata: {
+        invoiceDisplayId: bill.display_id,
         paymentId: insertedPayment.payment_id,
         paymentDisplayId: insertedPayment.display_id,
         amount,

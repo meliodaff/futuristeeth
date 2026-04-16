@@ -173,7 +173,9 @@ const formatReadableValue = (key: string, value: unknown): string => {
 
 const renderSummaryWithEntityNameBold = (row: AuditLogsDisplayRow) => {
   const patientNameRaw =
-    typeof row.metadata?.patientName === "string" ? row.metadata.patientName : "";
+    typeof row.metadata?.patientName === "string"
+      ? row.metadata.patientName
+      : "";
   const itemNameRaw =
     typeof row.metadata?.itemName === "string" ? row.metadata.itemName : "";
   const supplierNameRaw =

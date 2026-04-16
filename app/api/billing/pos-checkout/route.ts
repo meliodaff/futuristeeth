@@ -409,6 +409,7 @@ export async function POST(request: NextRequest) {
         ? "POS invoice created"
         : "POS items added to existing appointment invoice",
       metadata: {
+        invoiceDisplayId: finalBill.display_id,
         mergedIntoExistingInvoice: !createdNewBill,
         customerType,
         lineItemsCount: lines.length,

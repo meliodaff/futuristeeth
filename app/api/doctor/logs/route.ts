@@ -854,13 +854,12 @@ export async function GET(request: Request) {
 
   const appointmentEntityIds = Array.from(
     new Set(
-      logs
-        .flatMap((log) => {
-          if (log.entity_type !== "appointment") return [] as string[];
-          return [String(log.entity_id || ""), String(log.appointment_id || "")]
-            .map((value) => value.trim())
-            .filter(Boolean);
-        }),
+      logs.flatMap((log) => {
+        if (log.entity_type !== "appointment") return [] as string[];
+        return [String(log.entity_id || ""), String(log.appointment_id || "")]
+          .map((value) => value.trim())
+          .filter(Boolean);
+      }),
     ),
   ).filter(isUuid);
 
@@ -1211,10 +1210,16 @@ export async function GET(request: Request) {
     const appointmentDisplayId = log.appointment_id
       ? entityDisplayIdByKey.get(`appointment:${log.appointment_id}`)
       : undefined;
+    const metadataInvoiceDisplayId = readMetadataText(
+      log.metadata,
+      "invoiceDisplayId",
+    ).trim();
     const entityReference =
       (log.entity_type === "appointment"
         ? entityDisplayId || appointmentDisplayId
-        : entityDisplayId) ||
+        : log.entity_type === "invoice"
+          ? metadataInvoiceDisplayId || entityDisplayId
+          : entityDisplayId) ||
       log.entity_id ||
       log.appointment_id ||
       null;
@@ -1267,12 +1272,28 @@ export async function GET(request: Request) {
       }
     }
 
+    if (
+      log.entity_type === "invoice" &&
+      !String(metadata.invoiceDisplayId || "").trim()
+    ) {
+      const resolvedInvoiceDisplayId =
+        entityDisplayId ||
+        (log.entity_id
+          ? entityDisplayIdByKey.get(`invoice:${log.entity_id}`)
+          : undefined) ||
+        "";
+      if (resolvedInvoiceDisplayId) {
+        metadata.invoiceDisplayId = resolvedInvoiceDisplayId;
+      }
+    }
+
     const previousDoctorId = String(metadata.previousDoctorId || "").trim();
     const nextDoctorId = String(metadata.nextDoctorId || "").trim();
     const doctorId = String(metadata.doctorId || "").trim();
 
     if (previousDoctorId) {
-      const previousDoctorName = doctorNameByDoctorId.get(previousDoctorId) || "";
+      const previousDoctorName =
+        doctorNameByDoctorId.get(previousDoctorId) || "";
       if (previousDoctorName) {
         metadata.previousDoctorName = previousDoctorName;
       }
