@@ -104,6 +104,11 @@ const formatMinutesAsLabel = (totalMinutes: number) => {
   });
 };
 
+const getCurrentMinutes = () => {
+  const now = new Date();
+  return now.getHours() * 60 + now.getMinutes();
+};
+
 export default function RescheduleAppointmentModal({
   appointment,
   onClose,
@@ -279,6 +284,8 @@ export default function RescheduleAppointmentModal({
     }
 
     const latestStart = scheduleEnd - duration;
+    const isToday = form.appointment_date === minDate;
+    const currentMinutes = isToday ? getCurrentMinutes() : -1;
     const options: { value: string; label: string; disabled: boolean }[] = [];
 
     for (
@@ -288,6 +295,7 @@ export default function RescheduleAppointmentModal({
     ) {
       const candidateStart = current;
       const candidateEnd = current + duration;
+      const isPastTime = isToday && candidateStart < currentMinutes;
 
       const overlaps = bookedAppointments
         .filter((apt) => {
@@ -308,7 +316,7 @@ export default function RescheduleAppointmentModal({
       options.push({
         value: formatMinutesAsTime(candidateStart),
         label: formatMinutesAsLabel(candidateStart),
-        disabled: overlaps,
+        disabled: overlaps || isPastTime,
       });
     }
 
@@ -319,6 +327,7 @@ export default function RescheduleAppointmentModal({
     doctorSchedule,
     form.appointment_date,
     form.duration_minutes,
+    minDate,
   ]);
 
   useEffect(() => {

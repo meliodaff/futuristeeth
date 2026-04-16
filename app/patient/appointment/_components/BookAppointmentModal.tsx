@@ -86,6 +86,11 @@ const formatMinutesAsTime = (totalMinutes: number) => {
   return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
 };
 
+const getCurrentMinutes = () => {
+  const now = new Date();
+  return now.getHours() * 60 + now.getMinutes();
+};
+
 export default function BookAppointmentModal({
   patientId,
   isOpen,
@@ -272,6 +277,14 @@ export default function BookAppointmentModal({
       dayAliases[appointmentDayName]?.includes(normalizeDay(String(day))),
     );
 
+  const todayDate = useMemo(() => {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }, []);
+
   const availableTimeOptions = useMemo(() => {
     if (
       !selectedDoctor ||
@@ -305,6 +318,8 @@ export default function BookAppointmentModal({
     }
 
     const latestStart = effectiveEnd - duration;
+    const isToday = form.appointment_date === todayDate;
+    const currentMinutes = isToday ? getCurrentMinutes() : -1;
     const options: { value: string; label: string; disabled: boolean }[] = [];
 
     for (
@@ -313,6 +328,7 @@ export default function BookAppointmentModal({
       current += slotStep
     ) {
       const timeStr = formatMinutesAsTime(current);
+      const isPastTime = isToday && current < currentMinutes;
       const isBooked = bookedAppointments.some((apt) => {
         const aptStartMinutes = parseTimeToMinutes(apt.appointment_time);
         const aptEndMinutes = aptStartMinutes + (apt.duration_minutes || 0);
@@ -332,7 +348,7 @@ export default function BookAppointmentModal({
             hour12: true,
           },
         ),
-        disabled: isBooked,
+        disabled: isBooked || isPastTime,
       });
     }
 
@@ -343,15 +359,8 @@ export default function BookAppointmentModal({
     form.duration_minutes,
     doctorIsAvailableOnSelectedDay,
     bookedAppointments,
+    todayDate,
   ]);
-
-  const todayDate = useMemo(() => {
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, "0");
-    const day = String(now.getDate()).padStart(2, "0");
-    return `${year}-${month}-${day}`;
-  }, []);
 
   const handleSave = () => {
     const nextErrors: Partial<Record<keyof BookAppointmentForm, string>> = {};

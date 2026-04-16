@@ -35,6 +35,19 @@ export async function createAppointment(input: CreateAppointmentInput) {
       ? input.appointment_time + ":00"
       : input.appointment_time;
 
+  const appointmentTimestamp = new Date(
+    `${input.appointment_date}T${appointmentTime}`,
+  ).getTime();
+  if (
+    Number.isFinite(appointmentTimestamp) &&
+    appointmentTimestamp < Date.now()
+  ) {
+    return {
+      error:
+        "Appointments cannot be scheduled in the past. Please choose a future time.",
+    };
+  }
+
   // Check for conflicts with confirmed appointments only
   const { data: conflictingAppointment, error: conflictError } = await supabase
     .from("appointments")
@@ -178,6 +191,19 @@ export async function createPatientAppointment(
     input.appointment_time.length === 5
       ? input.appointment_time + ":00"
       : input.appointment_time;
+
+  const appointmentTimestamp = new Date(
+    `${input.appointment_date}T${appointmentTime}`,
+  ).getTime();
+  if (
+    Number.isFinite(appointmentTimestamp) &&
+    appointmentTimestamp < Date.now()
+  ) {
+    return {
+      error:
+        "Appointments cannot be scheduled in the past. Please choose a future time.",
+    };
+  }
 
   // Validate clinic hours (10am - 6pm)
   const [hours, minutes] = appointmentTime.split(":").map(Number);
