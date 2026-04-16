@@ -299,7 +299,12 @@ export default function AddAppointmentModal({
     const latestStart = scheduleEnd - duration;
     const isToday = form.appointment_date === todayDate;
     const currentMinutes = isToday ? getCurrentMinutes() : -1;
-    const options: { value: string; label: string; disabled: boolean }[] = [];
+    const options: {
+      value: string;
+      label: string;
+      disabled: boolean;
+      unavailableReason?: "booked" | "past_time";
+    }[] = [];
 
     for (
       let current = scheduleStart;
@@ -318,11 +323,17 @@ export default function AddAppointmentModal({
 
           return candidateStart < bookedEnd && candidateEnd > bookedStart;
         });
+      const unavailableReason = isPastTime
+        ? "past_time"
+        : overlaps
+          ? "booked"
+          : undefined;
 
       options.push({
         value: formatMinutesAsTime(candidateStart),
         label: formatMinutesAsLabel(candidateStart),
-        disabled: overlaps || isPastTime,
+        disabled: Boolean(unavailableReason),
+        unavailableReason,
       });
     }
 
@@ -533,7 +544,7 @@ export default function AddAppointmentModal({
                       0 && (
                       <div>
                         <p className="mb-2 text-xs font-semibold text-gray-600">
-                          Unavailable (Booked):
+                          Unavailable Slots:
                         </p>
                         <div className="flex flex-wrap gap-2">
                           {availableTimeOptions
@@ -544,9 +555,18 @@ export default function AddAppointmentModal({
                                 type="button"
                                 disabled
                                 className="cursor-not-allowed rounded-lg border-2 border-gray-200 bg-gray-100 px-3 py-2 text-xs font-semibold text-gray-400"
-                                title="This time slot is already booked"
+                                title={
+                                  option.unavailableReason === "past_time"
+                                    ? "This time slot has already passed for today"
+                                    : "This time slot is already booked"
+                                }
                               >
                                 {option.label}
+                                {option.unavailableReason === "past_time"
+                                  ? " (Past Time)"
+                                  : option.unavailableReason === "booked"
+                                    ? " (Booked)"
+                                    : ""}
                               </button>
                             ))}
                         </div>
