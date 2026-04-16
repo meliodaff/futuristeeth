@@ -4,8 +4,7 @@ import { useEffect, useState } from "react";
 
 type EnterDirection = "from-left" | "from-right";
 
-const PAGE_TRANSITION_DIRECTION_KEY =
-  "futuristeeth-page-transition-direction";
+const PAGE_TRANSITION_DIRECTION_KEY = "futuristeeth-page-transition-direction";
 
 type Props = {
   id: string;

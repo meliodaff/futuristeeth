@@ -23,9 +23,7 @@ export default function RecordsSubpageSkeleton({ title, subtitle }: Props) {
           <div className="animate-pulse space-y-2">
             <div className="h-3 w-28 rounded bg-[#c8dbdd]" />
             <div className="h-8 w-60 rounded bg-slate-200" />
-            {title ? (
-              <div className="h-4 w-56 rounded bg-slate-100" />
-            ) : null}
+            {title ? <div className="h-4 w-56 rounded bg-slate-100" /> : null}
             <div className="h-4 w-full max-w-xl rounded bg-slate-100" />
             {subtitle ? (
               <div className="h-3 w-52 rounded bg-slate-100" />

@@ -11,6 +11,7 @@ import {
 } from "react";
 import { FaEye, FaEyeSlash } from "react-icons/fa";
 import toast from "react-hot-toast";
+import MobilePageShell from "../records/_components/MobilePageShell";
 import {
   changePatientPasswordAction,
   loadPatientProfileAction,
@@ -43,7 +44,8 @@ type PatientProfileCacheData = {
 };
 
 const PATIENT_PROFILE_CACHE_TTL_MS = 60_000;
-const PATIENT_PROFILE_CACHE_INVALIDATED_KEY = "patient-profile-cache-invalidated";
+const PATIENT_PROFILE_CACHE_INVALIDATED_KEY =
+  "patient-profile-cache-invalidated";
 
 let patientProfileCache: {
   data: PatientProfileCacheData;
@@ -69,7 +71,10 @@ const isPatientProfileCacheInvalidatedAfter = (fetchedAt: number) => {
 
 const broadcastPatientProfileCacheInvalidation = () => {
   if (typeof window === "undefined") return;
-  localStorage.setItem(PATIENT_PROFILE_CACHE_INVALIDATED_KEY, Date.now().toString());
+  localStorage.setItem(
+    PATIENT_PROFILE_CACHE_INVALIDATED_KEY,
+    Date.now().toString(),
+  );
 };
 
 const TABS: { id: ProfileTab; label: string }[] = [
@@ -176,45 +181,48 @@ export default function ProfilePage() {
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
   const hasLoadedProfileRef = useRef(false);
 
-  const applyLoadedProfileData = useCallback((data: PatientProfileCacheData) => {
-    hasLoadedProfileRef.current = true;
+  const applyLoadedProfileData = useCallback(
+    (data: PatientProfileCacheData) => {
+      hasLoadedProfileRef.current = true;
 
-    const castPatient = data.patient;
-    setPatient(castPatient);
-    setMedical(data.medical);
-    setLoginEmail(data.loginEmail || "");
-    setConsentForms(data.consentForms || []);
-    setConsentAnswers(
-      Object.fromEntries(
-        (data.consentForms || []).map((form) => [
-          form.consent_form_id,
-          form.existing_decision,
-        ]),
-      ),
-    );
+      const castPatient = data.patient;
+      setPatient(castPatient);
+      setMedical(data.medical);
+      setLoginEmail(data.loginEmail || "");
+      setConsentForms(data.consentForms || []);
+      setConsentAnswers(
+        Object.fromEntries(
+          (data.consentForms || []).map((form) => [
+            form.consent_form_id,
+            form.existing_decision,
+          ]),
+        ),
+      );
 
-    setPersonalForm({
-      first_name: castPatient.first_name || "",
-      last_name: castPatient.last_name || "",
-      date_of_birth: castPatient.date_of_birth || "",
-      gender: castPatient.gender || "",
-    });
+      setPersonalForm({
+        first_name: castPatient.first_name || "",
+        last_name: castPatient.last_name || "",
+        date_of_birth: castPatient.date_of_birth || "",
+        gender: castPatient.gender || "",
+      });
 
-    setContactForm({
-      phone: castPatient.phone || "",
-      email: castPatient.email || "",
-      address: castPatient.address || "",
-      city: castPatient.city || "",
-      province: castPatient.province || "",
-      zip_code: castPatient.zip_code || "",
-      facebook_link: castPatient.facebook_link || "",
-    });
+      setContactForm({
+        phone: castPatient.phone || "",
+        email: castPatient.email || "",
+        address: castPatient.address || "",
+        city: castPatient.city || "",
+        province: castPatient.province || "",
+        zip_code: castPatient.zip_code || "",
+        facebook_link: castPatient.facebook_link || "",
+      });
 
-    setEmergencyForm({
-      emergency_contact_name: castPatient.emergency_contact_name || "",
-      emergency_contact_number: castPatient.emergency_contact_number || "",
-    });
-  }, []);
+      setEmergencyForm({
+        emergency_contact_name: castPatient.emergency_contact_name || "",
+        emergency_contact_number: castPatient.emergency_contact_number || "",
+      });
+    },
+    [],
+  );
 
   const syncProfileCache = useCallback(
     (overrides: Partial<PatientProfileCacheData>) => {
@@ -273,7 +281,9 @@ export default function ProfilePage() {
         mergePatientProfileCache(data);
         applyLoadedProfileData(data);
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to load profile.");
+        setError(
+          err instanceof Error ? err.message : "Failed to load profile.",
+        );
       } finally {
         patientProfileInFlight = null;
         if (shouldShowLoading) {
@@ -476,745 +486,762 @@ export default function ProfilePage() {
 
   if (loading) {
     return (
-      <div className="mx-auto w-full max-w-6xl overflow-x-hidden p-4 sm:p-6 lg:p-8">
-        <div className="animate-pulse rounded-3xl border border-[#c8dbdd] bg-white p-6">
-          <div className="h-7 w-52 rounded bg-slate-100" />
-          <div className="mt-4 h-4 w-80 rounded bg-slate-100" />
-          <div className="mt-6 h-48 rounded-2xl bg-slate-50" />
-        </div>
+      <div className="overflow-x-hidden">
+        <MobilePageShell
+          id="patient-profile-shell"
+          className="relative min-h-screen overflow-x-hidden bg-[linear-gradient(160deg,#fffdf3_0%,#f8fbfb_35%,#edf5f5_100%)] p-4 sm:p-6 lg:p-8"
+        >
+          <div className="pointer-events-none absolute -left-24 -top-24 h-64 w-64 rounded-full bg-[#ffcd08]/25 blur-3xl" />
+          <div className="pointer-events-none absolute -right-20 top-24 h-56 w-56 rounded-full bg-[#045458]/20 blur-3xl" />
+
+          <div className="relative mx-auto w-full min-w-0 max-w-6xl space-y-5 animate-pulse">
+            <div>
+              <div className="h-8 w-52 rounded bg-slate-200" />
+              <div className="mt-2 h-4 w-full max-w-xl rounded bg-slate-100" />
+            </div>
+
+            <div className="rounded-3xl border border-[#c8dbdd]/80 bg-white/85 p-3 shadow-[0_18px_44px_-34px_rgba(2,38,40,0.45)] backdrop-blur">
+              <div className="flex flex-wrap gap-2">
+                {Array.from({ length: 7 }).map((_, idx) => (
+                  <div
+                    key={idx}
+                    className={`h-8 rounded-xl ${idx === 0 ? "w-20 bg-[#045458]/30" : "w-16 bg-slate-100"}`}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <div className="h-10 w-full rounded-xl border border-[#c8dbdd] bg-[#ecf7f7]" />
+
+            <section className="rounded-3xl border border-[#c8dbdd]/70 bg-white p-5 shadow-[0_12px_35px_-28px_rgba(4,84,88,0.5)] sm:p-6">
+              <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
+                <div className="relative">
+                  <div className="h-24 w-24 rounded-2xl border border-[#c8dbdd] bg-slate-200" />
+                  <div className="absolute -bottom-2 -right-2 h-6 w-14 rounded-lg bg-[#ffcd08]/50" />
+                </div>
+
+                <div className="w-full space-y-2">
+                  <div className="h-7 w-52 rounded bg-slate-200" />
+                  <div className="h-4 w-44 rounded bg-slate-100" />
+                  <div className="h-4 w-32 rounded bg-slate-100" />
+                  <div className="h-4 w-40 rounded bg-slate-100" />
+                </div>
+              </div>
+            </section>
+
+            <section className="rounded-3xl border border-[#c8dbdd]/70 bg-white p-5 sm:p-6">
+              <div className="h-6 w-40 rounded bg-slate-200" />
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                {Array.from({ length: 4 }).map((_, idx) => (
+                  <div
+                    key={idx}
+                    className="h-10 rounded-xl border border-slate-200 bg-slate-50"
+                  />
+                ))}
+              </div>
+              <div className="mt-4 h-10 w-40 rounded-xl bg-[#045458]/30" />
+            </section>
+          </div>
+        </MobilePageShell>
       </div>
     );
   }
 
   if (error || !patient) {
     return (
-      <div className="mx-auto w-full max-w-3xl overflow-x-hidden p-4 sm:p-6 lg:p-8">
-        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
-          {error || "Unable to load profile."}
-        </div>
+      <div className="overflow-x-hidden">
+        <MobilePageShell
+          id="patient-profile-shell"
+          className="mx-auto w-full max-w-3xl overflow-x-hidden p-4 sm:p-6 lg:p-8"
+        >
+          <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
+            {error || "Unable to load profile."}
+          </div>
+        </MobilePageShell>
       </div>
     );
   }
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden bg-[linear-gradient(160deg,#fffdf3_0%,#f8fbfb_35%,#edf5f5_100%)] p-4 sm:p-6 lg:p-8">
-      <div className="pointer-events-none absolute -left-24 -top-24 h-64 w-64 rounded-full bg-[#ffcd08]/25 blur-3xl" />
-      <div className="pointer-events-none absolute -right-20 top-24 h-56 w-56 rounded-full bg-[#045458]/20 blur-3xl" />
+    <div className="overflow-x-hidden">
+      <MobilePageShell
+        id="patient-profile-shell"
+        className="relative min-h-screen overflow-x-hidden bg-[linear-gradient(160deg,#fffdf3_0%,#f8fbfb_35%,#edf5f5_100%)] p-4 sm:p-6 lg:p-8"
+      >
+        <div className="pointer-events-none absolute -left-24 -top-24 h-64 w-64 rounded-full bg-[#ffcd08]/25 blur-3xl" />
+        <div className="pointer-events-none absolute -right-20 top-24 h-56 w-56 rounded-full bg-[#045458]/20 blur-3xl" />
 
-      <div className="relative mx-auto w-full min-w-0 max-w-6xl space-y-5">
-        <div>
-          <h1 className="text-2xl font-black tracking-tight text-slate-800 sm:text-3xl">
-            My Profile
-          </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Manage your profile, contact details, account security, and quick
-            access links.
-          </p>
-        </div>
-
-        <div className="rounded-3xl border border-[#c8dbdd]/80 bg-white/85 p-3 shadow-[0_18px_44px_-34px_rgba(2,38,40,0.45)] backdrop-blur">
-          <div className="flex flex-wrap gap-2">
-            {TABS.map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`rounded-xl px-3 py-2 text-xs font-bold transition ${
-                  activeTab === tab.id
-                    ? "bg-[#045458] text-white"
-                    : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {sectionMessage ? (
-          <div className="rounded-xl border border-[#c8dbdd] bg-[#ecf7f7] p-3 text-sm text-[#045458]">
-            {sectionMessage}
-          </div>
-        ) : null}
-
-        {activeTab === "profile" ? (
-          <section className="rounded-3xl border border-[#c8dbdd]/70 bg-white p-5 shadow-[0_12px_35px_-28px_rgba(4,84,88,0.5)] sm:p-6">
-            <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
-              <div className="relative">
-                <div className="h-24 w-24 overflow-hidden rounded-2xl border border-[#c8dbdd] bg-gradient-to-br from-[#045458] to-[#0a6b70] text-2xl font-black text-white">
-                  {patient.profile_photo_url ? (
-                    <img
-                      src={patient.profile_photo_url}
-                      alt={fullName || "Patient"}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center">
-                      {initials}
-                    </div>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => avatarInputRef.current?.click()}
-                  className="absolute -bottom-2 -right-2 rounded-lg bg-[#ffcd08] px-2 py-1 text-[10px] font-bold text-slate-800"
-                >
-                  Upload
-                </button>
-                <input
-                  ref={avatarInputRef}
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={onUploadAvatar}
-                />
-              </div>
-
-              <div className="space-y-1">
-                <h2 className="text-xl font-black text-slate-800">
-                  {fullName || "-"}
-                </h2>
-                <p className="text-sm text-slate-600">
-                  Patient ID:{" "}
-                  <span className="font-semibold">
-                    {patient.display_id || "-"}
-                  </span>
-                </p>
-                <p className="text-sm text-slate-600">
-                  Age:{" "}
-                  <span className="font-semibold">
-                    {getAge(personalForm.date_of_birth)}
-                  </span>
-                </p>
-                <p className="text-sm text-slate-600">
-                  Avatar upload status:{" "}
-                  <span className="font-semibold">{avatarState}</span>
-                </p>
-              </div>
-            </div>
-          </section>
-        ) : null}
-
-        {activeTab === "personal" ? (
-          <section className="rounded-3xl border border-[#c8dbdd]/70 bg-white p-5 sm:p-6">
-            <h3 className="text-lg font-black text-slate-800">
-              Basic Personal Info
-            </h3>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <input
-                value={personalForm.first_name}
-                onChange={(e) =>
-                  setPersonalForm((prev) => ({
-                    ...prev,
-                    first_name: e.target.value,
-                  }))
-                }
-                placeholder="First name"
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
-              />
-              <input
-                value={personalForm.last_name}
-                onChange={(e) =>
-                  setPersonalForm((prev) => ({
-                    ...prev,
-                    last_name: e.target.value,
-                  }))
-                }
-                placeholder="Last name"
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
-              />
-              <input
-                type="date"
-                value={personalForm.date_of_birth}
-                onChange={(e) =>
-                  setPersonalForm((prev) => ({
-                    ...prev,
-                    date_of_birth: e.target.value,
-                  }))
-                }
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
-              />
-              <select
-                value={personalForm.gender}
-                onChange={(e) =>
-                  setPersonalForm((prev) => ({
-                    ...prev,
-                    gender: e.target.value,
-                  }))
-                }
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
-              >
-                <option value="">Select gender</option>
-                <option value="male">Male</option>
-                <option value="female">Female</option>
-                <option value="other">Other</option>
-                <option value="prefer_not_to_say">Prefer not to say</option>
-              </select>
-            </div>
-            <div className="mt-4">
-              <button
-                type="button"
-                onClick={() =>
-                  void savePatientFields(
-                    {
-                      first_name: personalForm.first_name || null,
-                      last_name: personalForm.last_name || null,
-                      date_of_birth: personalForm.date_of_birth || null,
-                      gender: personalForm.gender || null,
-                    },
-                    setSavePersonalState,
-                    "Personal info updated.",
-                  )
-                }
-                className="rounded-xl bg-[#045458] px-4 py-2 text-sm font-bold text-white"
-              >
-                {savePersonalState === "saving"
-                  ? "Saving..."
-                  : "Save Basic Info"}
-              </button>
-            </div>
-          </section>
-        ) : null}
-
-        {activeTab === "contact" ? (
-          <section className="rounded-3xl border border-[#c8dbdd]/70 bg-white p-5 sm:p-6">
-            <h3 className="text-lg font-black text-slate-800">Contact Info</h3>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <input
-                value={contactForm.phone}
-                onChange={(e) =>
-                  setContactForm((prev) => ({ ...prev, phone: e.target.value }))
-                }
-                placeholder="Mobile number"
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
-              />
-              <input
-                value={contactForm.email}
-                onChange={(e) =>
-                  setContactForm((prev) => ({ ...prev, email: e.target.value }))
-                }
-                placeholder="Contact email"
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
-              />
-              <input
-                value={contactForm.address}
-                onChange={(e) =>
-                  setContactForm((prev) => ({
-                    ...prev,
-                    address: e.target.value,
-                  }))
-                }
-                placeholder="Address"
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm sm:col-span-2"
-              />
-              <input
-                value={contactForm.city}
-                onChange={(e) =>
-                  setContactForm((prev) => ({ ...prev, city: e.target.value }))
-                }
-                placeholder="City"
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
-              />
-              <input
-                value={contactForm.province}
-                onChange={(e) =>
-                  setContactForm((prev) => ({
-                    ...prev,
-                    province: e.target.value,
-                  }))
-                }
-                placeholder="Province"
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
-              />
-              <input
-                value={contactForm.zip_code}
-                onChange={(e) =>
-                  setContactForm((prev) => ({
-                    ...prev,
-                    zip_code: e.target.value,
-                  }))
-                }
-                placeholder="ZIP code"
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
-              />
-              <input
-                value={contactForm.facebook_link}
-                onChange={(e) =>
-                  setContactForm((prev) => ({
-                    ...prev,
-                    facebook_link: e.target.value,
-                  }))
-                }
-                placeholder="Facebook profile link"
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm sm:col-span-2"
-              />
-            </div>
-            <div className="mt-4">
-              <button
-                type="button"
-                onClick={() =>
-                  void savePatientFields(
-                    {
-                      phone: contactForm.phone || null,
-                      email: contactForm.email || null,
-                      address: contactForm.address || null,
-                      city: contactForm.city || null,
-                      province: contactForm.province || null,
-                      zip_code: contactForm.zip_code || null,
-                      facebook_link: contactForm.facebook_link || null,
-                    },
-                    setSaveContactState,
-                    "Contact info updated.",
-                  )
-                }
-                className="rounded-xl bg-[#045458] px-4 py-2 text-sm font-bold text-white"
-              >
-                {saveContactState === "saving"
-                  ? "Saving..."
-                  : "Save Contact Info"}
-              </button>
-            </div>
-          </section>
-        ) : null}
-
-        {activeTab === "emergency" ? (
-          <section className="rounded-3xl border border-[#c8dbdd]/70 bg-white p-5 sm:p-6">
-            <h3 className="text-lg font-black text-slate-800">
-              Emergency Contact
-            </h3>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <input
-                value={emergencyForm.emergency_contact_name}
-                onChange={(e) =>
-                  setEmergencyForm((prev) => ({
-                    ...prev,
-                    emergency_contact_name: e.target.value,
-                  }))
-                }
-                placeholder="Emergency contact name"
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
-              />
-              <input
-                value={emergencyForm.emergency_contact_number}
-                onChange={(e) =>
-                  setEmergencyForm((prev) => ({
-                    ...prev,
-                    emergency_contact_number: e.target.value,
-                  }))
-                }
-                placeholder="Emergency contact number"
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
-              />
-            </div>
-            <div className="mt-4">
-              <button
-                type="button"
-                onClick={() =>
-                  void savePatientFields(
-                    {
-                      emergency_contact_name:
-                        emergencyForm.emergency_contact_name || null,
-                      emergency_contact_number:
-                        emergencyForm.emergency_contact_number || null,
-                    },
-                    setSaveEmergencyState,
-                    "Emergency contact updated.",
-                  )
-                }
-                className="rounded-xl bg-[#045458] px-4 py-2 text-sm font-bold text-white"
-              >
-                {saveEmergencyState === "saving"
-                  ? "Saving..."
-                  : "Save Emergency Contact"}
-              </button>
-            </div>
-          </section>
-        ) : null}
-
-        {activeTab === "medical" ? (
-          <section className="rounded-3xl border border-[#c8dbdd]/70 bg-white p-5 sm:p-6">
-            <h3 className="text-lg font-black text-slate-800">
-              Medical Snapshot
-            </h3>
+        <div className="relative mx-auto w-full min-w-0 max-w-6xl space-y-5">
+          <div>
+            <h1 className="text-2xl font-black tracking-tight text-slate-800 sm:text-3xl">
+              My Profile
+            </h1>
             <p className="mt-1 text-sm text-slate-600">
-              Read-only overview from your medical history record.
+              Manage your profile, contact details, account security, and quick
+              access links.
             </p>
+          </div>
 
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <div className="rounded-xl border border-slate-200 p-3">
-                <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
-                  Blood Type
-                </p>
-                <p className="mt-1 text-sm font-semibold text-slate-800">
-                  {medical?.blood_type || "Not provided"}
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 p-3">
-                <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
-                  Allergies
-                </p>
-                <p className="mt-1 text-sm font-semibold text-slate-800">
-                  {medical?.allergies?.length
-                    ? medical.allergies.join(", ")
-                    : "No recorded allergies"}
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 p-3 sm:col-span-2">
-                <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
-                  Current Medications
-                </p>
-                <p className="mt-1 text-sm text-slate-700">
-                  {medical?.current_medications || "No medications recorded."}
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-4 flex flex-wrap gap-2">
-              {medical?.has_diabetes ? (
-                <span className="rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700">
-                  Diabetes
-                </span>
-              ) : null}
-              {medical?.has_hypertension ? (
-                <span className="rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700">
-                  Hypertension
-                </span>
-              ) : null}
-              {medical?.has_heart_disease ? (
-                <span className="rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700">
-                  Heart Disease
-                </span>
-              ) : null}
-              {medical?.has_bleeding_disorder ? (
-                <span className="rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700">
-                  Bleeding Disorder
-                </span>
-              ) : null}
-              {medical?.is_pregnant ? (
-                <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700">
-                  Pregnant
-                </span>
-              ) : null}
-              {!medical?.has_diabetes &&
-              !medical?.has_hypertension &&
-              !medical?.has_heart_disease &&
-              !medical?.has_bleeding_disorder &&
-              !medical?.is_pregnant ? (
-                <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
-                  No flagged conditions
-                </span>
-              ) : null}
-            </div>
-
-            <p className="mt-4 text-xs text-slate-500">
-              Last updated:{" "}
-              {medical?.updated_at
-                ? new Date(medical.updated_at).toLocaleString()
-                : "Never"}
-            </p>
-          </section>
-        ) : null}
-
-        {activeTab === "security" ? (
-          <section className="rounded-3xl border border-[#c8dbdd]/70 bg-white p-5 sm:p-6">
-            <h3 className="text-lg font-black text-slate-800">
-              Account & Security
-            </h3>
-            <div className="mt-4 rounded-xl border border-slate-200 p-3">
-              <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
-                Login Email
-              </p>
-              <p className="mt-1 text-sm font-semibold text-slate-800">
-                {loginEmail || "Not available"}
-              </p>
-            </div>
-
-            <div className="mt-4 grid gap-3">
-              <div className="relative">
-                <input
-                  type={
-                    passwordVisibility.currentPassword ? "text" : "password"
-                  }
-                  value={passwordForm.currentPassword}
-                  onChange={(e) =>
-                    setPasswordForm((prev) => ({
-                      ...prev,
-                      currentPassword: e.target.value,
-                    }))
-                  }
-                  placeholder="Current password"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 pr-10 text-sm"
-                />
+          <div className="rounded-3xl border border-[#c8dbdd]/80 bg-white/85 p-3 shadow-[0_18px_44px_-34px_rgba(2,38,40,0.45)] backdrop-blur">
+            <div className="flex flex-wrap gap-2">
+              {TABS.map((tab) => (
                 <button
+                  key={tab.id}
                   type="button"
-                  onClick={() =>
-                    setPasswordVisibility((prev) => ({
-                      ...prev,
-                      currentPassword: !prev.currentPassword,
-                    }))
-                  }
-                  className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-slate-700"
-                  aria-label={
-                    passwordVisibility.currentPassword
-                      ? "Hide current password"
-                      : "Show current password"
-                  }
-                >
-                  {passwordVisibility.currentPassword ? (
-                    <FaEye />
-                  ) : (
-                    <FaEyeSlash />
-                  )}
-                </button>
-              </div>
-              <div className="relative">
-                <input
-                  type={passwordVisibility.newPassword ? "text" : "password"}
-                  value={passwordForm.newPassword}
-                  onChange={(e) =>
-                    setPasswordForm((prev) => ({
-                      ...prev,
-                      newPassword: e.target.value,
-                    }))
-                  }
-                  placeholder="New password"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 pr-10 text-sm"
-                />
-                <button
-                  type="button"
-                  onClick={() =>
-                    setPasswordVisibility((prev) => ({
-                      ...prev,
-                      newPassword: !prev.newPassword,
-                    }))
-                  }
-                  className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-slate-700"
-                  aria-label={
-                    passwordVisibility.newPassword
-                      ? "Hide new password"
-                      : "Show new password"
-                  }
-                >
-                  {passwordVisibility.newPassword ? <FaEye /> : <FaEyeSlash />}
-                </button>
-              </div>
-              <div className="relative">
-                <input
-                  type={
-                    passwordVisibility.confirmPassword ? "text" : "password"
-                  }
-                  value={passwordForm.confirmPassword}
-                  onChange={(e) =>
-                    setPasswordForm((prev) => ({
-                      ...prev,
-                      confirmPassword: e.target.value,
-                    }))
-                  }
-                  placeholder="Confirm new password"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 pr-10 text-sm"
-                />
-                <button
-                  type="button"
-                  onClick={() =>
-                    setPasswordVisibility((prev) => ({
-                      ...prev,
-                      confirmPassword: !prev.confirmPassword,
-                    }))
-                  }
-                  className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-slate-700"
-                  aria-label={
-                    passwordVisibility.confirmPassword
-                      ? "Hide confirm password"
-                      : "Show confirm password"
-                  }
-                >
-                  {passwordVisibility.confirmPassword ? (
-                    <FaEye />
-                  ) : (
-                    <FaEyeSlash />
-                  )}
-                </button>
-              </div>
-            </div>
-
-            <div className="mt-4">
-              <button
-                type="button"
-                onClick={() => void onChangePassword()}
-                className="rounded-xl bg-[#045458] px-4 py-2 text-sm font-bold text-white"
-              >
-                {passwordState === "saving" ? "Updating..." : "Change Password"}
-              </button>
-            </div>
-          </section>
-        ) : null}
-
-        {activeTab === "privacy" ? (
-          <section className="rounded-3xl border border-[#c8dbdd]/70 bg-white p-5 sm:p-6">
-            <h3 className="text-lg font-black text-slate-800">
-              Privacy & Consent
-            </h3>
-            <div className="mt-4 rounded-xl border border-slate-200 p-3">
-              <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
-                Data Privacy Consent
-              </p>
-              <p className="mt-1 text-sm font-semibold text-emerald-700">
-                Accepted
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                Account created on{" "}
-                {patient.created_at
-                  ? new Date(patient.created_at).toLocaleDateString()
-                  : "-"}
-              </p>
-            </div>
-
-            <div className="mt-5 rounded-xl border border-[#c8dbdd] bg-[#f6fbfb] px-4 py-3">
-              <p className="text-xs font-bold uppercase tracking-[0.12em] text-[#045458]/80">
-                Mock Consent Forms
-              </p>
-              <p className="mt-1 text-xs text-slate-600 sm:text-sm">
-                These forms are now loaded from the database. Required forms
-                must be answered before submission.
-              </p>
-              <p className="mt-2 text-xs font-semibold text-slate-700">
-                Answered: {answeredConsentCount}/{consentForms.length}
-                {requiredConsentCount > 0
-                  ? ` · Required: ${requiredConsentCount}`
-                  : ""}
-              </p>
-            </div>
-
-            <div className="mt-4 grid gap-4 lg:grid-cols-2">
-              {consentForms.map((form) => (
-                <article
-                  key={form.consent_form_id}
-                  className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h4 className="text-sm font-black text-slate-800 sm:text-base">
-                      {form.title}
-                    </h4>
-                    <span
-                      className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide ${
-                        form.is_required
-                          ? "bg-rose-50 text-rose-700"
-                          : "bg-slate-100 text-slate-600"
-                      }`}
-                    >
-                      {form.is_required ? "Required" : "Optional"}
-                    </span>
-                  </div>
-
-                  <p className="mt-2 text-xs font-semibold text-[#045458] sm:text-sm">
-                    Version: {form.version.version_label}
-                  </p>
-                  <p className="mt-2 text-xs text-slate-600 sm:text-sm">
-                    {form.description || "No description provided."}
-                  </p>
-
-                  <div className="mt-3 rounded-xl border border-slate-100 bg-slate-50 p-3">
-                    <p className="line-clamp-4 text-xs text-slate-600">
-                      {form.version.content_markdown}
-                    </p>
-                  </div>
-
-                  <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                    <p className="text-[11px] font-bold uppercase tracking-wide text-slate-600">
-                      Client Response (Required)
-                    </p>
-                    <div className="mt-2 flex flex-col gap-2">
-                      <label className="inline-flex items-center gap-2 text-xs text-slate-700">
-                        <input
-                          type="checkbox"
-                          checked={
-                            consentAnswers[form.consent_form_id] === "accepted"
-                          }
-                          onChange={(event) =>
-                            setConsentDecision(
-                              form.consent_form_id,
-                              "accepted",
-                              event.target.checked,
-                            )
-                          }
-                          className="h-4 w-4 rounded border-slate-300 text-[#045458] focus:ring-[#045458]"
-                        />
-                        I have read and agree to this consent form.
-                      </label>
-                      <label className="inline-flex items-center gap-2 text-xs text-slate-700">
-                        <input
-                          type="checkbox"
-                          checked={
-                            consentAnswers[form.consent_form_id] === "declined"
-                          }
-                          onChange={(event) =>
-                            setConsentDecision(
-                              form.consent_form_id,
-                              "declined",
-                              event.target.checked,
-                            )
-                          }
-                          className="h-4 w-4 rounded border-slate-300 text-[#045458] focus:ring-[#045458]"
-                        />
-                        I do not agree to this consent form.
-                      </label>
-                    </div>
-                  </div>
-
-                  <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
-                    <span className="text-[11px] text-slate-500">
-                      Effective{" "}
-                      {new Date(form.version.effective_at).toLocaleDateString()}
-                    </span>
-                    {form.responded_at ? (
-                      <span className="text-[11px] font-semibold text-emerald-700">
-                        Responded{" "}
-                        {new Date(form.responded_at).toLocaleDateString()}
-                      </span>
-                    ) : null}
-                  </div>
-                </article>
-              ))}
-            </div>
-
-            {consentForms.length === 0 ? (
-              <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
-                No active consent forms found. Ask staff to publish an active
-                consent form version.
-              </div>
-            ) : null}
-
-            <div className="mt-4 rounded-xl border border-slate-200 bg-white p-3">
-              <button
-                type="button"
-                onClick={() => void submitConsentResponses()}
-                disabled={
-                  consentSubmitState === "saving" || consentForms.length === 0
-                }
-                className="rounded-lg bg-[#045458] px-4 py-2 text-xs font-bold text-white hover:bg-[#0a6b70]"
-              >
-                {consentSubmitState === "saving"
-                  ? "Submitting..."
-                  : "Submit Consent Responses"}
-              </button>
-              {consentValidationMessage ? (
-                <p
-                  className={`mt-2 text-xs ${
-                    consentSubmitState === "saved" ||
-                    consentValidationMessage.toLowerCase().includes("already")
-                      ? "text-emerald-700"
-                      : "text-rose-700"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`rounded-xl px-3 py-2 text-xs font-bold transition ${
+                    activeTab === tab.id
+                      ? "bg-[#045458] text-white"
+                      : "bg-slate-100 text-slate-700 hover:bg-slate-200"
                   }`}
                 >
-                  {consentValidationMessage}
-                </p>
-              ) : null}
+                  {tab.label}
+                </button>
+              ))}
             </div>
-          </section>
-        ) : null}
-      </div>
-    </div>
-  );
+          </div>
+
+          {sectionMessage ? (
+            <div className="rounded-xl border border-[#c8dbdd] bg-[#ecf7f7] p-3 text-sm text-[#045458]">
+              {sectionMessage}
+            </div>
+          ) : null}
+
+                {activeTab === "profile" ? (
+                  <section className="rounded-3xl border border-[#c8dbdd]/70 bg-white p-5 shadow-[0_12px_35px_-28px_rgba(4,84,88,0.5)] sm:p-6">
+                    <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
+                      <div className="relative">
+                        <div className="h-24 w-24 overflow-hidden rounded-2xl border border-[#c8dbdd] bg-gradient-to-br from-[#045458] to-[#0a6b70] text-2xl font-black text-white">
+                          {patient.profile_photo_url ? (
+                            <img
+                              src={patient.profile_photo_url}
+                              alt={fullName || "Patient"}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center">
+                              {initials}
+                            </div>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => avatarInputRef.current?.click()}
+                          className="absolute -bottom-2 -right-2 rounded-lg bg-[#ffcd08] px-2 py-1 text-[10px] font-bold text-slate-800"
+                        >
+                          Upload
+                        </button>
+                        <input
+                          ref={avatarInputRef}
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={onUploadAvatar}
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <h2 className="text-xl font-black text-slate-800">
+                          {fullName || "-"}
+                        </h2>
+                        <p className="text-sm text-slate-600">
+                          Patient ID:{" "}
+                          <span className="font-semibold">
+                            {patient.display_id || "-"}
+                          </span>
+                        </p>
+                        <p className="text-sm text-slate-600">
+                          Age:{" "}
+                          <span className="font-semibold">
+                            {getAge(personalForm.date_of_birth)}
+                          </span>
+                        </p>
+                        <p className="text-sm text-slate-600">
+                          Avatar upload status:{" "}
+                          <span className="font-semibold">{avatarState}</span>
+                        </p>
+                      </div>
+                    </div>
+                  </section>
+                ) : null}
+
+                {activeTab === "personal" ? (
+                  <section className="rounded-3xl border border-[#c8dbdd]/70 bg-white p-5 sm:p-6">
+                    <h3 className="text-lg font-black text-slate-800">
+                      Basic Personal Info
+                    </h3>
+                    <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                      <input
+                        value={personalForm.first_name}
+                        onChange={(e) =>
+                          setPersonalForm((prev) => ({
+                            ...prev,
+                            first_name: e.target.value,
+                          }))
+                        }
+                        placeholder="First name"
+                        className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                      />
+                      <input
+                        value={personalForm.last_name}
+                        onChange={(e) =>
+                          setPersonalForm((prev) => ({
+                            ...prev,
+                            last_name: e.target.value,
+                          }))
+                        }
+                        placeholder="Last name"
+                        className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                      />
+                      <input
+                        type="date"
+                        value={personalForm.date_of_birth}
+                        onChange={(e) =>
+                          setPersonalForm((prev) => ({
+                            ...prev,
+                            date_of_birth: e.target.value,
+                          }))
+                        }
+                        className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                      />
+                      <select
+                        value={personalForm.gender}
+                        onChange={(e) =>
+                          setPersonalForm((prev) => ({
+                            ...prev,
+                            gender: e.target.value,
+                          }))
+                        }
+                        className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                      >
+                        <option value="">Select gender</option>
+                        <option value="male">Male</option>
+                        <option value="female">Female</option>
+                        <option value="other">Other</option>
+                        <option value="prefer_not_to_say">Prefer not to say</option>
+                      </select>
+                    </div>
+                    <div className="mt-4">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void savePatientFields(
+                            {
+                              first_name: personalForm.first_name || null,
+                              last_name: personalForm.last_name || null,
+                              date_of_birth: personalForm.date_of_birth || null,
+                              gender: personalForm.gender || null,
+                            },
+                            setSavePersonalState,
+                            "Personal info updated.",
+                          )
+                        }
+                        className="rounded-xl bg-[#045458] px-4 py-2 text-sm font-bold text-white"
+                      >
+                        {savePersonalState === "saving"
+                          ? "Saving..."
+                          : "Save Basic Info"}
+                      </button>
+                    </div>
+                  </section>
+                ) : null}
+
+                {activeTab === "contact" ? (
+                  <section className="rounded-3xl border border-[#c8dbdd]/70 bg-white p-5 sm:p-6">
+                    <h3 className="text-lg font-black text-slate-800">Contact Info</h3>
+                    <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                      <input
+                        value={contactForm.phone}
+                        onChange={(e) =>
+                          setContactForm((prev) => ({ ...prev, phone: e.target.value }))
+                        }
+                        placeholder="Mobile number"
+                        className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                      />
+                      <input
+                        value={contactForm.email}
+                        onChange={(e) =>
+                          setContactForm((prev) => ({ ...prev, email: e.target.value }))
+                        }
+                        placeholder="Contact email"
+                        className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                      />
+                      <input
+                        value={contactForm.address}
+                        onChange={(e) =>
+                          setContactForm((prev) => ({
+                            ...prev,
+                            address: e.target.value,
+                          }))
+                        }
+                        placeholder="Address"
+                        className="rounded-xl border border-slate-200 px-3 py-2 text-sm sm:col-span-2"
+                      />
+                      <input
+                        value={contactForm.city}
+                        onChange={(e) =>
+                          setContactForm((prev) => ({ ...prev, city: e.target.value }))
+                        }
+                        placeholder="City"
+                        className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                      />
+                      <input
+                        value={contactForm.province}
+                        onChange={(e) =>
+                          setContactForm((prev) => ({
+                            ...prev,
+                            province: e.target.value,
+                          }))
+                        }
+                        placeholder="Province"
+                        className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                      />
+                      <input
+                        value={contactForm.zip_code}
+                        onChange={(e) =>
+                          setContactForm((prev) => ({
+                            ...prev,
+                            zip_code: e.target.value,
+                          }))
+                        }
+                        placeholder="ZIP code"
+                        className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                      />
+                      <input
+                        value={contactForm.facebook_link}
+                        onChange={(e) =>
+                          setContactForm((prev) => ({
+                            ...prev,
+                            facebook_link: e.target.value,
+                          }))
+                        }
+                        placeholder="Facebook profile link"
+                        className="rounded-xl border border-slate-200 px-3 py-2 text-sm sm:col-span-2"
+                      />
+                    </div>
+                    <div className="mt-4">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void savePatientFields(
+                            {
+                              phone: contactForm.phone || null,
+                              email: contactForm.email || null,
+                              address: contactForm.address || null,
+                              city: contactForm.city || null,
+                              province: contactForm.province || null,
+                              zip_code: contactForm.zip_code || null,
+                              facebook_link: contactForm.facebook_link || null,
+                            },
+                            setSaveContactState,
+                            "Contact info updated.",
+                          )
+                        }
+                        className="rounded-xl bg-[#045458] px-4 py-2 text-sm font-bold text-white"
+                      >
+                        {saveContactState === "saving"
+                          ? "Saving..."
+                          : "Save Contact Info"}
+                      </button>
+                    </div>
+                  </section>
+                ) : null}
+
+                {activeTab === "emergency" ? (
+                  <section className="rounded-3xl border border-[#c8dbdd]/70 bg-white p-5 sm:p-6">
+                    <h3 className="text-lg font-black text-slate-800">
+                      Emergency Contact
+                    </h3>
+                    <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                      <input
+                        value={emergencyForm.emergency_contact_name}
+                        onChange={(e) =>
+                          setEmergencyForm((prev) => ({
+                            ...prev,
+                            emergency_contact_name: e.target.value,
+                          }))
+                        }
+                        placeholder="Emergency contact name"
+                        className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                      />
+                      <input
+                        value={emergencyForm.emergency_contact_number}
+                        onChange={(e) =>
+                          setEmergencyForm((prev) => ({
+                            ...prev,
+                            emergency_contact_number: e.target.value,
+                          }))
+                        }
+                        placeholder="Emergency contact number"
+                        className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                      />
+                    </div>
+                    <div className="mt-4">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void savePatientFields(
+                            {
+                              emergency_contact_name:
+                                emergencyForm.emergency_contact_name || null,
+                              emergency_contact_number:
+                                emergencyForm.emergency_contact_number || null,
+                            },
+                            setSaveEmergencyState,
+                            "Emergency contact updated.",
+                          )
+                        }
+                        className="rounded-xl bg-[#045458] px-4 py-2 text-sm font-bold text-white"
+                      >
+                        {saveEmergencyState === "saving"
+                          ? "Saving..."
+                          : "Save Emergency Contact"}
+                      </button>
+                    </div>
+                  </section>
+                ) : null}
+
+                {activeTab === "medical" ? (
+                  <section className="rounded-3xl border border-[#c8dbdd]/70 bg-white p-5 sm:p-6">
+                    <h3 className="text-lg font-black text-slate-800">
+                      Medical Snapshot
+                    </h3>
+                    <p className="mt-1 text-sm text-slate-600">
+                      Read-only overview from your medical history record.
+                    </p>
+
+                    <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                      <div className="rounded-xl border border-slate-200 p-3">
+                        <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                          Blood Type
+                        </p>
+                        <p className="mt-1 text-sm font-semibold text-slate-800">
+                          {medical?.blood_type || "Not provided"}
+                        </p>
+                      </div>
+
+                      <div className="rounded-xl border border-slate-200 p-3">
+                        <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                          Allergies
+                        </p>
+                        <p className="mt-1 text-sm font-semibold text-slate-800">
+                          {medical?.allergies?.length
+                            ? medical.allergies.join(", ")
+                            : "No recorded allergies"}
+                        </p>
+                      </div>
+
+                      <div className="rounded-xl border border-slate-200 p-3 sm:col-span-2">
+                        <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                          Current Medications
+                        </p>
+                        <p className="mt-1 text-sm text-slate-700">
+                          {medical?.current_medications || "No medications recorded."}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      {medical?.has_diabetes ? (
+                        <span className="rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700">
+                          Diabetes
+                        </span>
+                      ) : null}
+                      {medical?.has_hypertension ? (
+                        <span className="rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700">
+                          Hypertension
+                        </span>
+                      ) : null}
+                      {medical?.has_heart_disease ? (
+                        <span className="rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700">
+                          Heart Disease
+                        </span>
+                      ) : null}
+                      {medical?.has_bleeding_disorder ? (
+                        <span className="rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700">
+                          Bleeding Disorder
+                        </span>
+                      ) : null}
+                      {medical?.is_pregnant ? (
+                        <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700">
+                          Pregnant
+                        </span>
+                      ) : null}
+                      {!medical?.has_diabetes &&
+                      !medical?.has_hypertension &&
+                      !medical?.has_heart_disease &&
+                      !medical?.has_bleeding_disorder &&
+                      !medical?.is_pregnant ? (
+                        <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
+                          No flagged conditions
+                        </span>
+                      ) : null}
+                    </div>
+
+                    <p className="mt-4 text-xs text-slate-500">
+                      Last updated:{" "}
+                      {medical?.updated_at
+                        ? new Date(medical.updated_at).toLocaleString()
+                        : "Never"}
+                    </p>
+                  </section>
+                ) : null}
+
+                {activeTab === "security" ? (
+                  <section className="rounded-3xl border border-[#c8dbdd]/70 bg-white p-5 sm:p-6">
+                    <h3 className="text-lg font-black text-slate-800">
+                      Account & Security
+                    </h3>
+                    <div className="mt-4 rounded-xl border border-slate-200 p-3">
+                      <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                        Login Email
+                      </p>
+                      <p className="mt-1 text-sm font-semibold text-slate-800">
+                        {loginEmail || "Not available"}
+                      </p>
+                    </div>
+
+                    <div className="mt-4 grid gap-3">
+                      <div className="relative">
+                        <input
+                          type={passwordVisibility.currentPassword ? "text" : "password"}
+                          value={passwordForm.currentPassword}
+                          onChange={(e) =>
+                            setPasswordForm((prev) => ({
+                              ...prev,
+                              currentPassword: e.target.value,
+                            }))
+                          }
+                          placeholder="Current password"
+                          className="w-full rounded-xl border border-slate-200 px-3 py-2 pr-10 text-sm"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPasswordVisibility((prev) => ({
+                              ...prev,
+                              currentPassword: !prev.currentPassword,
+                            }))
+                          }
+                          className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-slate-700"
+                          aria-label={
+                            passwordVisibility.currentPassword
+                              ? "Hide current password"
+                              : "Show current password"
+                          }
+                        >
+                          {passwordVisibility.currentPassword ? <FaEyeSlash /> : <FaEye />}
+                        </button>
+                      </div>
+                      <div className="relative">
+                        <input
+                          type={passwordVisibility.newPassword ? "text" : "password"}
+                          value={passwordForm.newPassword}
+                          onChange={(e) =>
+                            setPasswordForm((prev) => ({
+                              ...prev,
+                              newPassword: e.target.value,
+                            }))
+                          }
+                          placeholder="New password"
+                          className="w-full rounded-xl border border-slate-200 px-3 py-2 pr-10 text-sm"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPasswordVisibility((prev) => ({
+                              ...prev,
+                              newPassword: !prev.newPassword,
+                            }))
+                          }
+                          className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-slate-700"
+                          aria-label={
+                            passwordVisibility.newPassword
+                              ? "Hide new password"
+                              : "Show new password"
+                          }
+                        >
+                          {passwordVisibility.newPassword ? <FaEyeSlash /> : <FaEye />}
+                        </button>
+                      </div>
+                      <div className="relative">
+                        <input
+                          type={passwordVisibility.confirmPassword ? "text" : "password"}
+                          value={passwordForm.confirmPassword}
+                          onChange={(e) =>
+                            setPasswordForm((prev) => ({
+                              ...prev,
+                              confirmPassword: e.target.value,
+                            }))
+                          }
+                          placeholder="Confirm new password"
+                          className="w-full rounded-xl border border-slate-200 px-3 py-2 pr-10 text-sm"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPasswordVisibility((prev) => ({
+                              ...prev,
+                              confirmPassword: !prev.confirmPassword,
+                            }))
+                          }
+                          className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-slate-700"
+                          aria-label={
+                            passwordVisibility.confirmPassword
+                              ? "Hide confirm password"
+                              : "Show confirm password"
+                          }
+                        >
+                          {passwordVisibility.confirmPassword ? <FaEyeSlash /> : <FaEye />}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="mt-4">
+                      <button
+                        type="button"
+                        onClick={() => void onChangePassword()}
+                        className="rounded-xl bg-[#045458] px-4 py-2 text-sm font-bold text-white"
+                      >
+                        {passwordState === "saving" ? "Updating..." : "Change Password"}
+                      </button>
+                    </div>
+                  </section>
+                ) : null}
+
+                {activeTab === "privacy" ? (
+                  <section className="rounded-3xl border border-[#c8dbdd]/70 bg-white p-5 sm:p-6">
+                    <h3 className="text-lg font-black text-slate-800">
+                      Privacy & Consent
+                    </h3>
+                    <div className="mt-4 rounded-xl border border-slate-200 p-3">
+                      <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                        Data Privacy Consent
+                      </p>
+                      <p className="mt-1 text-sm font-semibold text-emerald-700">
+                        Accepted
+                      </p>
+                      <p className="mt-1 text-xs text-slate-500">
+                        Account created on{" "}
+                        {patient.created_at
+                          ? new Date(patient.created_at).toLocaleDateString()
+                          : "-"}
+                      </p>
+                    </div>
+
+                    <div className="mt-5 rounded-xl border border-[#c8dbdd] bg-[#f6fbfb] px-4 py-3">
+                      <p className="text-xs font-bold uppercase tracking-[0.12em] text-[#045458]/80">
+                        Mock Consent Forms
+                      </p>
+                      <p className="mt-1 text-xs text-slate-600 sm:text-sm">
+                        These forms are now loaded from the database. Required forms
+                        must be answered before submission.
+                      </p>
+                      <p className="mt-2 text-xs font-semibold text-slate-700">
+                        Answered: {answeredConsentCount}/{consentForms.length}
+                        {requiredConsentCount > 0
+                          ? ` · Required: ${requiredConsentCount}`
+                          : ""}
+                      </p>
+                    </div>
+
+                    <div className="mt-4 grid gap-4 lg:grid-cols-2">
+                      {consentForms.map((form) => (
+                        <article
+                          key={form.consent_form_id}
+                          className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h4 className="text-sm font-black text-slate-800 sm:text-base">
+                              {form.title}
+                            </h4>
+                            <span
+                              className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide ${
+                                form.is_required
+                                  ? "bg-rose-50 text-rose-700"
+                                  : "bg-slate-100 text-slate-600"
+                              }`}
+                            >
+                              {form.is_required ? "Required" : "Optional"}
+                            </span>
+                          </div>
+
+                          <p className="mt-2 text-xs font-semibold text-[#045458] sm:text-sm">
+                            Version: {form.version.version_label}
+                          </p>
+                          <p className="mt-2 text-xs text-slate-600 sm:text-sm">
+                            {form.description || "No description provided."}
+                          </p>
+
+                          <div className="mt-3 rounded-xl border border-slate-100 bg-slate-50 p-3">
+                            <p className="line-clamp-4 text-xs text-slate-600">
+                              {form.version.content_markdown}
+                            </p>
+                          </div>
+
+                          <div className="mt-4 flex gap-2">
+                            <label className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">
+                              <input
+                                type="checkbox"
+                                checked={consentAnswers[form.consent_form_id] === "accepted"}
+                                onChange={(event) =>
+                                  setConsentDecision(
+                                    form.consent_form_id,
+                                    "accepted",
+                                    event.target.checked,
+                                  )
+                                }
+                                className="h-3.5 w-3.5 rounded border-emerald-300 text-emerald-600"
+                              />
+                              Accept
+                            </label>
+
+                            <label className="inline-flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
+                              <input
+                                type="checkbox"
+                                checked={consentAnswers[form.consent_form_id] === "declined"}
+                                onChange={(event) =>
+                                  setConsentDecision(
+                                    form.consent_form_id,
+                                    "declined",
+                                    event.target.checked,
+                                  )
+                                }
+                                className="h-3.5 w-3.5 rounded border-rose-300 text-rose-600"
+                              />
+                              Decline
+                            </label>
+                          </div>
+
+                          <p className="mt-3 text-[11px] text-slate-500">
+                            {form.responded_at
+                              ? `Responded on ${new Date(form.responded_at).toLocaleString()}`
+                              : "Not yet responded"}
+                          </p>
+                        </article>
+                      ))}
+                    </div>
+
+                    {consentValidationMessage ? (
+                      <p className="mt-4 text-sm text-rose-600">{consentValidationMessage}</p>
+                    ) : null}
+
+                    <div className="mt-5">
+                      <button
+                        type="button"
+                        onClick={() => void submitConsentResponses()}
+                        disabled={consentSubmitState === "saving" || consentForms.length === 0}
+                        className="rounded-xl bg-[#045458] px-4 py-2 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {consentSubmitState === "saving"
+                          ? "Submitting..."
+                          : "Submit Consent Responses"}
+                      </button>
+                    </div>
+                  </section>
+                ) : null}
+              </div>
+            </MobilePageShell>
+          </div>
+        );
 }
