@@ -47,7 +47,7 @@ const toTitleCase = (value?: string | null) =>
     .join(" ");
 
 const getFullName = (patient: Partial<PatientProfileRow>) =>
-  [patient.first_name, patient.middle_name, patient.last_name]
+  [patient.first_name, patient.last_name]
     .map((part) => toTitleCase(part))
     .filter(Boolean)
     .join(" ")
@@ -79,7 +79,6 @@ export default function ProfilePage() {
 
   const [personalForm, setPersonalForm] = useState({
     first_name: "",
-    middle_name: "",
     last_name: "",
     date_of_birth: "",
     gender: "",
@@ -92,6 +91,7 @@ export default function ProfilePage() {
     city: "",
     province: "",
     zip_code: "",
+    facebook_link: "",
   });
 
   const [emergencyForm, setEmergencyForm] = useState({
@@ -119,9 +119,8 @@ export default function ProfilePage() {
   const [consentAnswers, setConsentAnswers] = useState<
     Record<string, ConsentDecision>
   >({});
-  const [consentSubmitState, setConsentSubmitState] = useState<SaveState>(
-    "idle",
-  );
+  const [consentSubmitState, setConsentSubmitState] =
+    useState<SaveState>("idle");
   const [consentValidationMessage, setConsentValidationMessage] = useState<
     string | null
   >(null);
@@ -155,7 +154,6 @@ export default function ProfilePage() {
 
         setPersonalForm({
           first_name: castPatient.first_name || "",
-          middle_name: castPatient.middle_name || "",
           last_name: castPatient.last_name || "",
           date_of_birth: castPatient.date_of_birth || "",
           gender: castPatient.gender || "",
@@ -168,6 +166,7 @@ export default function ProfilePage() {
           city: castPatient.city || "",
           province: castPatient.province || "",
           zip_code: castPatient.zip_code || "",
+          facebook_link: castPatient.facebook_link || "",
         });
 
         setEmergencyForm({
@@ -224,7 +223,8 @@ export default function ProfilePage() {
 
   const submitConsentResponses = async () => {
     if (!allRequiredConsentsAnswered) {
-      const message = "Please answer all required consent forms before submitting.";
+      const message =
+        "Please answer all required consent forms before submitting.";
       setConsentValidationMessage(message);
       toast.error(message);
       return;
@@ -344,7 +344,7 @@ export default function ProfilePage() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-6xl p-4 sm:p-6 lg:p-8">
+      <div className="mx-auto w-full max-w-6xl overflow-x-hidden p-4 sm:p-6 lg:p-8">
         <div className="animate-pulse rounded-3xl border border-[#c8dbdd] bg-white p-6">
           <div className="h-7 w-52 rounded bg-slate-100" />
           <div className="mt-4 h-4 w-80 rounded bg-slate-100" />
@@ -356,7 +356,7 @@ export default function ProfilePage() {
 
   if (error || !patient) {
     return (
-      <div className="mx-auto max-w-3xl p-4 sm:p-6 lg:p-8">
+      <div className="mx-auto w-full max-w-3xl overflow-x-hidden p-4 sm:p-6 lg:p-8">
         <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
           {error || "Unable to load profile."}
         </div>
@@ -365,11 +365,11 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="relative min-h-screen bg-[linear-gradient(160deg,#fffdf3_0%,#f8fbfb_35%,#edf5f5_100%)] p-4 sm:p-6 lg:p-8">
+    <div className="relative min-h-screen overflow-x-hidden bg-[linear-gradient(160deg,#fffdf3_0%,#f8fbfb_35%,#edf5f5_100%)] p-4 sm:p-6 lg:p-8">
       <div className="pointer-events-none absolute -left-24 -top-24 h-64 w-64 rounded-full bg-[#ffcd08]/25 blur-3xl" />
       <div className="pointer-events-none absolute -right-20 top-24 h-56 w-56 rounded-full bg-[#045458]/20 blur-3xl" />
 
-      <div className="relative mx-auto max-w-6xl space-y-5">
+      <div className="relative mx-auto w-full min-w-0 max-w-6xl space-y-5">
         <div>
           <h1 className="text-2xl font-black tracking-tight text-slate-800 sm:text-3xl">
             My Profile
@@ -481,17 +481,6 @@ export default function ProfilePage() {
                 className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
               />
               <input
-                value={personalForm.middle_name}
-                onChange={(e) =>
-                  setPersonalForm((prev) => ({
-                    ...prev,
-                    middle_name: e.target.value,
-                  }))
-                }
-                placeholder="Middle name"
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
-              />
-              <input
                 value={personalForm.last_name}
                 onChange={(e) =>
                   setPersonalForm((prev) => ({
@@ -527,6 +516,7 @@ export default function ProfilePage() {
                 <option value="male">Male</option>
                 <option value="female">Female</option>
                 <option value="other">Other</option>
+                <option value="prefer_not_to_say">Prefer not to say</option>
               </select>
             </div>
             <div className="mt-4">
@@ -536,7 +526,6 @@ export default function ProfilePage() {
                   void savePatientFields(
                     {
                       first_name: personalForm.first_name || null,
-                      middle_name: personalForm.middle_name || null,
                       last_name: personalForm.last_name || null,
                       date_of_birth: personalForm.date_of_birth || null,
                       gender: personalForm.gender || null,
@@ -616,6 +605,17 @@ export default function ProfilePage() {
                 placeholder="ZIP code"
                 className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
               />
+              <input
+                value={contactForm.facebook_link}
+                onChange={(e) =>
+                  setContactForm((prev) => ({
+                    ...prev,
+                    facebook_link: e.target.value,
+                  }))
+                }
+                placeholder="Facebook profile link"
+                className="rounded-xl border border-slate-200 px-3 py-2 text-sm sm:col-span-2"
+              />
             </div>
             <div className="mt-4">
               <button
@@ -629,6 +629,7 @@ export default function ProfilePage() {
                       city: contactForm.city || null,
                       province: contactForm.province || null,
                       zip_code: contactForm.zip_code || null,
+                      facebook_link: contactForm.facebook_link || null,
                     },
                     setSaveContactState,
                     "Contact info updated.",
@@ -963,11 +964,13 @@ export default function ProfilePage() {
 
                   <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
                     <span className="text-[11px] text-slate-500">
-                      Effective {new Date(form.version.effective_at).toLocaleDateString()}
+                      Effective{" "}
+                      {new Date(form.version.effective_at).toLocaleDateString()}
                     </span>
                     {form.responded_at ? (
                       <span className="text-[11px] font-semibold text-emerald-700">
-                        Responded {new Date(form.responded_at).toLocaleDateString()}
+                        Responded{" "}
+                        {new Date(form.responded_at).toLocaleDateString()}
                       </span>
                     ) : null}
                   </div>
@@ -986,7 +989,9 @@ export default function ProfilePage() {
               <button
                 type="button"
                 onClick={() => void submitConsentResponses()}
-                disabled={consentSubmitState === "saving" || consentForms.length === 0}
+                disabled={
+                  consentSubmitState === "saving" || consentForms.length === 0
+                }
                 className="rounded-lg bg-[#045458] px-4 py-2 text-xs font-bold text-white hover:bg-[#0a6b70]"
               >
                 {consentSubmitState === "saving"
@@ -996,8 +1001,8 @@ export default function ProfilePage() {
               {consentValidationMessage ? (
                 <p
                   className={`mt-2 text-xs ${
-                    (consentSubmitState === "saved" ||
-                      consentValidationMessage.toLowerCase().includes("already"))
+                    consentSubmitState === "saved" ||
+                    consentValidationMessage.toLowerCase().includes("already")
                       ? "text-emerald-700"
                       : "text-rose-700"
                   }`}

@@ -1,13 +1,15 @@
 "use server";
 
 import bcrypt from "bcryptjs";
+import sharp from "sharp";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+
+const PROFILE_PHOTO_BUCKET = "profile-photos";
 
 export type PatientProfileRow = {
   patient_id: string;
   display_id: string | null;
   first_name: string | null;
-  middle_name: string | null;
   last_name: string | null;
   date_of_birth: string | null;
   gender: string | null;
@@ -17,6 +19,7 @@ export type PatientProfileRow = {
   city: string | null;
   province: string | null;
   zip_code: string | null;
+  facebook_link: string | null;
   emergency_contact_name: string | null;
   emergency_contact_number: string | null;
   profile_photo_url: string | null;
@@ -185,7 +188,9 @@ export async function loadPatientProfileAction(): Promise<
         const version = latestVersionByForm.get(form.consent_form_id);
         if (!version) return null;
 
-        const response = responsesByVersion.get(version.consent_form_version_id);
+        const response = responsesByVersion.get(
+          version.consent_form_version_id,
+        );
 
         return {
           consent_form_id: form.consent_form_id,
@@ -325,12 +330,16 @@ export async function submitPatientConsentResponsesAction(input: {
   );
 
   const rowsToInsert = Array.from(latestVersionByForm.values())
-    .filter((version) => !existingVersionIds.has(version.consent_form_version_id))
+    .filter(
+      (version) => !existingVersionIds.has(version.consent_form_version_id),
+    )
     .map((version) => ({
       patient_id: patient.patient_id,
       consent_form_id: version.consent_form_id,
       consent_form_version_id: version.consent_form_version_id,
-      decision: decisionByFormId.get(version.consent_form_id) as ConsentDecision,
+      decision: decisionByFormId.get(
+        version.consent_form_id,
+      ) as ConsentDecision,
       responded_by: user.id,
       response_source: "patient_portal",
       responded_at: new Date().toISOString(),
@@ -341,7 +350,8 @@ export async function submitPatientConsentResponsesAction(input: {
       ok: true,
       data: {
         insertedCount: 0,
-        message: "Consent responses were already submitted for current versions.",
+        message:
+          "Consent responses were already submitted for current versions.",
       },
     };
   }
@@ -403,6 +413,10 @@ export async function uploadPatientProfilePhotoAction(
     return { ok: false, error: "No file selected." };
   }
 
+  if (!file.type.startsWith("image/")) {
+    return { ok: false, error: "Only image files are allowed." };
+  }
+
   const { supabase, user, error } = await getAuthenticatedUser();
   if (error || !user) {
     return { ok: false, error: "Unauthorized" };
@@ -418,19 +432,42 @@ export async function uploadPatientProfilePhotoAction(
     return { ok: false, error: "Patient profile not found." };
   }
 
-  const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
-  const storagePath = `profile-photos/${patient.patient_id}/${Date.now()}.${ext}`;
+  const inputBuffer = Buffer.from(await file.arrayBuffer());
+  let webpBuffer: Buffer;
+
+  try {
+    webpBuffer = await sharp(inputBuffer)
+      .rotate()
+      .resize({
+        width: 1200,
+        height: 1200,
+        fit: "inside",
+        withoutEnlargement: true,
+      })
+      .webp({ quality: 80, effort: 4 })
+      .toBuffer();
+  } catch {
+    return {
+      ok: false,
+      error: "Failed to process image. Please upload a valid photo.",
+    };
+  }
+
+  const storagePath = `${user.id}/${Date.now()}.webp`;
 
   const { error: uploadError } = await supabase.storage
-    .from("patient-files")
-    .upload(storagePath, file, { upsert: true });
+    .from(PROFILE_PHOTO_BUCKET)
+    .upload(storagePath, webpBuffer, {
+      upsert: false,
+      contentType: "image/webp",
+    });
 
   if (uploadError) {
     return { ok: false, error: uploadError.message };
   }
 
   const { data: publicUrlData } = supabase.storage
-    .from("patient-files")
+    .from(PROFILE_PHOTO_BUCKET)
     .getPublicUrl(storagePath);
 
   const { data: updatedPatient, error: updateError } = await supabase
