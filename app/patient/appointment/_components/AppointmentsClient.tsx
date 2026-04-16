@@ -17,6 +17,7 @@ import {
   optimisticallyUpdatePatientHomeAppointmentStatus,
 } from "@/app/patient/home/_components/PatientDashboard";
 import {
+  AppointmentStatus,
   PatientAppointmentView,
   BookAppointmentForm,
   toViewAppointment,
@@ -105,19 +106,15 @@ const invalidatePatientAppointmentsCache = (patientId?: string) => {
 const patchPatientAppointmentsStatus = (
   appointments: PatientAppointmentView[],
   appointmentId: string,
-  newStatus: string,
+  newStatus: AppointmentStatus,
 ) => {
-  const normalizedStatus = String(newStatus || "")
-    .trim()
-    .toLowerCase();
-
   return appointments.map((appointment) =>
     appointment.appointment_id === appointmentId
       ? {
           ...appointment,
-          status: normalizedStatus,
+          status: newStatus,
           statusLabel: formatAppointmentStatusLabel(
-            normalizedStatus,
+            newStatus,
             appointment.statusLabel,
           ),
         }
