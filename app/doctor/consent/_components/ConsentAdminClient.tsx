@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import {
   createConsentFormAction,
@@ -100,6 +100,12 @@ export default function ConsentAdminClient({
   const formsStartIndex = (safeFormsPage - 1) * FORMS_PAGE_SIZE;
   const formsEndIndex = formsStartIndex + FORMS_PAGE_SIZE;
   const paginatedForms = forms.slice(formsStartIndex, formsEndIndex);
+
+  useEffect(() => {
+    if (formsPage > totalFormPages) {
+      setFormsPage(totalFormPages);
+    }
+  }, [formsPage, totalFormPages]);
 
   return (
     <div className="space-y-5">
@@ -277,11 +283,6 @@ export default function ConsentAdminClient({
 
       <section className="rounded-xl border border-slate-200 bg-white p-4">
         <h2 className="text-lg font-semibold text-slate-900">Consent Forms</h2>
-        {forms.length > 0 ? (
-          <p className="mt-1 text-sm text-slate-600">
-            Showing {formsStartIndex + 1}-{Math.min(formsEndIndex, forms.length)} of {forms.length}
-          </p>
-        ) : null}
         <div className="mt-3 space-y-4">
           {paginatedForms.map((form) => (
             <article
@@ -397,31 +398,54 @@ export default function ConsentAdminClient({
             </div>
           ) : null}
 
-          {forms.length > FORMS_PAGE_SIZE ? (
-            <div className="flex items-center justify-between border-t border-slate-200 pt-3">
+          <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
+            <div className="text-xs text-slate-600">
+              {forms.length === 0
+                ? "Showing 0 of 0"
+                : `Showing ${formsStartIndex + 1}-${Math.min(formsEndIndex, forms.length)} of ${forms.length}`}
+            </div>
+            <div className="flex gap-2">
               <button
                 type="button"
-                onClick={() => setFormsPage((prev) => Math.max(1, prev - 1))}
+                onClick={() => setFormsPage(1)}
                 disabled={safeFormsPage === 1}
-                className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
+                className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                First
+              </button>
+              <button
+                type="button"
+                onClick={() => setFormsPage((page) => Math.max(1, page - 1))}
+                disabled={safeFormsPage === 1}
+                className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Previous
               </button>
-              <span className="text-xs font-semibold text-slate-600">
-                Page {safeFormsPage} of {totalFormPages}
-              </span>
+              <div className="flex items-center gap-1">
+                <span className="text-xs text-slate-600">
+                  Page {safeFormsPage} of {totalFormPages}
+                </span>
+              </div>
               <button
                 type="button"
                 onClick={() =>
-                  setFormsPage((prev) => Math.min(totalFormPages, prev + 1))
+                  setFormsPage((page) => Math.min(totalFormPages, page + 1))
                 }
                 disabled={safeFormsPage === totalFormPages}
-                className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
+                className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Next
               </button>
+              <button
+                type="button"
+                onClick={() => setFormsPage(totalFormPages)}
+                disabled={safeFormsPage === totalFormPages}
+                className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Last
+              </button>
             </div>
-          ) : null}
+          </div>
         </div>
       </section>
     </div>
