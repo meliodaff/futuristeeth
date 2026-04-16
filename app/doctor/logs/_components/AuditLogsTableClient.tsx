@@ -482,19 +482,33 @@ export default function AuditLogsTableClient({
                       row.nextStatus.toLowerCase() === "confirmed" ? (
                         renderSummaryWithStatusHighlight(row)
                       ) : (
-                        <>
-                          {row.actorName} changed the appointment status
-                          {row.entityReference ? (
+                        (() => {
+                          const patientName =
+                            typeof row.metadata?.patientName === "string"
+                              ? row.metadata.patientName.trim()
+                              : "";
+
+                          return (
                             <>
-                              {" for appointment "}
-                              <strong>{row.entityReference}</strong>
+                              {row.actorName} changed the appointment status
+                              {patientName ? (
+                                <>
+                                  {" for "}
+                                  <strong>{patientName}</strong>
+                                </>
+                              ) : row.entityReference ? (
+                                <>
+                                  {" for appointment "}
+                                  <strong>{row.entityReference}</strong>
+                                </>
+                              ) : null}
+                              {" from "}
+                              <strong>{prettifyToken(row.previousStatus)}</strong>
+                              {" to "}
+                              <strong>{prettifyToken(row.nextStatus)}</strong>.
                             </>
-                          ) : null}
-                          {" from "}
-                          <strong>{prettifyToken(row.previousStatus)}</strong>
-                          {" to "}
-                          <strong>{prettifyToken(row.nextStatus)}</strong>.
-                        </>
+                          );
+                        })()
                       )
                     ) : (
                       renderSummaryWithStatusHighlight(row)

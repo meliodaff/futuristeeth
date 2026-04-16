@@ -376,13 +376,16 @@ const renderSummary = (
   if (log.action === "appointment_status_changed") {
     const previousStatus = readMetadataText(log.metadata, "previousStatus");
     const nextStatus = readMetadataText(log.metadata, "nextStatus");
+    const patientName = context?.patientName?.trim() || "";
+    const statusTarget = patientName
+      ? ` for ${patientName}`
+      : entityRef;
 
     if (previousStatus && nextStatus) {
       if (
         previousStatus.toLowerCase() === "pending" &&
         nextStatus.toLowerCase() === "confirmed"
       ) {
-        const patientName = context?.patientName?.trim() || "";
         const appointmentTarget = patientName
           ? ` of ${patientName}`
           : reference
@@ -397,10 +400,10 @@ const renderSummary = (
         return `${actor} confirmed the appointment${appointmentTarget}${dateSuffix}.`;
       }
 
-      return `${actor} changed the appointment status${entityRef} from ${humanizeStatus(previousStatus)} to ${humanizeStatus(nextStatus)}.`;
+      return `${actor} changed the appointment status${statusTarget} from ${humanizeStatus(previousStatus)} to ${humanizeStatus(nextStatus)}.`;
     }
 
-    return `${actor} updated an appointment status${entityRef}.`;
+    return `${actor} updated an appointment status${statusTarget}.`;
   }
 
   if (log.action === "appointment_created") {
