@@ -216,6 +216,30 @@ export async function createPatientAppointment(
     };
   }
 
+  // Prevent duplicate active bookings of the same slot for the same patient.
+  const { data: existingPatientSlotBooking, error: existingPatientSlotError } =
+    await supabase
+      .from("appointments")
+      .select("appointment_id")
+      .eq("doctor_id", input.doctor_id)
+      .eq("patient_id", input.patient_id)
+      .eq("appointment_date", input.appointment_date)
+      .eq("appointment_time", appointmentTime)
+      .in("status", ["pending", "confirmed", "re_scheduled", "in_progress"])
+      .limit(1)
+      .maybeSingle();
+
+  if (existingPatientSlotError) {
+    return { error: existingPatientSlotError.message };
+  }
+
+  if (existingPatientSlotBooking) {
+    return {
+      error:
+        "You already have an active appointment request for this time slot.",
+    };
+  }
+
   // Insert appointment with pending status
   const { error: insertErr } = await supabase.from("appointments").insert([
     {

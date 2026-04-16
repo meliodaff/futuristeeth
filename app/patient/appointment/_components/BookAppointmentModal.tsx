@@ -42,6 +42,7 @@ type BookedAppointment = {
   appointment_time: string;
   duration_minutes: number | null;
   status: string;
+  patient_id: string | null;
 };
 
 const inputCls =
@@ -216,7 +217,7 @@ export default function BookAppointmentModal({
     setAvailabilityError(null);
     supabase
       .from("appointments")
-      .select("appointment_time, duration_minutes, status")
+      .select("appointment_time, duration_minutes, status, patient_id")
       .eq("doctor_id", form.doctor_id)
       .eq("appointment_date", form.appointment_date)
       .then(({ data, error }) => {
@@ -229,7 +230,16 @@ export default function BookAppointmentModal({
         } else {
           const activeAppointments = (data || []).filter((apt) => {
             const status = String(apt.status || "").toLowerCase();
-            return !["cancelled", "completed", "no_show"].includes(status);
+            if (["cancelled", "completed", "no_show"].includes(status)) {
+              return false;
+            }
+
+            // Pending appointments should only block the same patient who made them.
+            if (status === "pending") {
+              return apt.patient_id === patientId;
+            }
+
+            return true;
           });
           setBookedAppointments(
             (activeAppointments as BookedAppointment[]) ?? [],
@@ -238,7 +248,7 @@ export default function BookAppointmentModal({
         }
         setLoadingAvailability(false);
       });
-  }, [form.doctor_id, form.appointment_date]);
+  }, [form.doctor_id, form.appointment_date, patientId]);
 
   const selectedDoctor = doctors.find(
     (doctor) => doctor.doctor_id === form.doctor_id,

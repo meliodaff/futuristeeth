@@ -571,19 +571,6 @@ export default function AllAppointmentsTable({
                       Edit
                     </button>
 
-                    {appointment.has_schedule_conflict &&
-                    appointment.facebook_link ? (
-                      <a
-                        href={appointment.facebook_link}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="px-3 py-1.5 bg-blue-600 text-white text-xs font-medium rounded-md hover:bg-blue-700 transition-colors"
-                        title="Open patient Facebook conversation"
-                      >
-                        Facebook
-                      </a>
-                    ) : null}
-
                     {appointment.status === "pending" ? (
                       <button
                         onClick={() =>
@@ -601,10 +588,9 @@ export default function AllAppointmentsTable({
                           ? "Accepting..."
                           : "Accept"}
                       </button>
-                    ) : !appointment.has_schedule_conflict ||
-                      !appointment.facebook_link ? (
+                    ) : (
                       <span className="text-xs text-slate-500">—</span>
-                    ) : null}
+                    )}
                   </div>
                 </td>
               </tr>
