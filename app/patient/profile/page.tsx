@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
+import { FaEye, FaEyeSlash } from "react-icons/fa";
 import toast from "react-hot-toast";
 import {
   changePatientPasswordAction,
@@ -103,6 +104,11 @@ export default function ProfilePage() {
     currentPassword: "",
     newPassword: "",
     confirmPassword: "",
+  });
+  const [passwordVisibility, setPasswordVisibility] = useState({
+    currentPassword: false,
+    newPassword: false,
+    confirmPassword: false,
   });
 
   const [savePersonalState, setSavePersonalState] = useState<SaveState>("idle");
@@ -800,42 +806,111 @@ export default function ProfilePage() {
             </div>
 
             <div className="mt-4 grid gap-3">
-              <input
-                type="password"
-                value={passwordForm.currentPassword}
-                onChange={(e) =>
-                  setPasswordForm((prev) => ({
-                    ...prev,
-                    currentPassword: e.target.value,
-                  }))
-                }
-                placeholder="Current password"
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
-              />
-              <input
-                type="password"
-                value={passwordForm.newPassword}
-                onChange={(e) =>
-                  setPasswordForm((prev) => ({
-                    ...prev,
-                    newPassword: e.target.value,
-                  }))
-                }
-                placeholder="New password"
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
-              />
-              <input
-                type="password"
-                value={passwordForm.confirmPassword}
-                onChange={(e) =>
-                  setPasswordForm((prev) => ({
-                    ...prev,
-                    confirmPassword: e.target.value,
-                  }))
-                }
-                placeholder="Confirm new password"
-                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
-              />
+              <div className="relative">
+                <input
+                  type={
+                    passwordVisibility.currentPassword ? "text" : "password"
+                  }
+                  value={passwordForm.currentPassword}
+                  onChange={(e) =>
+                    setPasswordForm((prev) => ({
+                      ...prev,
+                      currentPassword: e.target.value,
+                    }))
+                  }
+                  placeholder="Current password"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 pr-10 text-sm"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPasswordVisibility((prev) => ({
+                      ...prev,
+                      currentPassword: !prev.currentPassword,
+                    }))
+                  }
+                  className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-slate-700"
+                  aria-label={
+                    passwordVisibility.currentPassword
+                      ? "Hide current password"
+                      : "Show current password"
+                  }
+                >
+                  {passwordVisibility.currentPassword ? (
+                    <FaEye />
+                  ) : (
+                    <FaEyeSlash />
+                  )}
+                </button>
+              </div>
+              <div className="relative">
+                <input
+                  type={passwordVisibility.newPassword ? "text" : "password"}
+                  value={passwordForm.newPassword}
+                  onChange={(e) =>
+                    setPasswordForm((prev) => ({
+                      ...prev,
+                      newPassword: e.target.value,
+                    }))
+                  }
+                  placeholder="New password"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 pr-10 text-sm"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPasswordVisibility((prev) => ({
+                      ...prev,
+                      newPassword: !prev.newPassword,
+                    }))
+                  }
+                  className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-slate-700"
+                  aria-label={
+                    passwordVisibility.newPassword
+                      ? "Hide new password"
+                      : "Show new password"
+                  }
+                >
+                  {passwordVisibility.newPassword ? <FaEye /> : <FaEyeSlash />}
+                </button>
+              </div>
+              <div className="relative">
+                <input
+                  type={
+                    passwordVisibility.confirmPassword ? "text" : "password"
+                  }
+                  value={passwordForm.confirmPassword}
+                  onChange={(e) =>
+                    setPasswordForm((prev) => ({
+                      ...prev,
+                      confirmPassword: e.target.value,
+                    }))
+                  }
+                  placeholder="Confirm new password"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 pr-10 text-sm"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPasswordVisibility((prev) => ({
+                      ...prev,
+                      confirmPassword: !prev.confirmPassword,
+                    }))
+                  }
+                  className="absolute inset-y-0 right-0 flex items-center px-3 text-slate-500 hover:text-slate-700"
+                  aria-label={
+                    passwordVisibility.confirmPassword
+                      ? "Hide confirm password"
+                      : "Show confirm password"
+                  }
+                >
+                  {passwordVisibility.confirmPassword ? (
+                    <FaEye />
+                  ) : (
+                    <FaEyeSlash />
+                  )}
+                </button>
+              </div>
             </div>
 
             <div className="mt-4">
