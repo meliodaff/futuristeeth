@@ -33,6 +33,14 @@ const LEGEND_ITEMS = [
   })),
 ];
 
+const formatPersonName = (value: string) =>
+  String(value || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+    .join(" ");
+
 export default function AppointmentCalendar({
   appointments,
   currentView,
@@ -73,7 +81,7 @@ export default function AppointmentCalendar({
         const style = STATUS_STYLES[key] ?? STATUS_STYLES["scheduled"];
         return {
           id: apt.id,
-          title: apt.patient,
+          title: formatPersonName(apt.patient),
           start: apt.time,
           backgroundColor: style.event + "22",
           borderColor: style.event,
