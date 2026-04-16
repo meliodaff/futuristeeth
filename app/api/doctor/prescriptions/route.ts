@@ -170,7 +170,7 @@ export async function POST(request: NextRequest) {
         prescribed_at: prescribedAt,
       })
       .select(
-        "prescription_id, medication_name, dosage, frequency, duration, quantity, instructions, notes, status, prescribed_at",
+        "prescription_id, display_id, medication_name, dosage, frequency, duration, quantity, instructions, notes, status, prescribed_at",
       )
       .maybeSingle();
 
@@ -209,6 +209,7 @@ export async function POST(request: NextRequest) {
       success: true,
       prescription: {
         prescriptionId: insertedRow.prescription_id,
+        prescriptionDisplayId: insertedRow.display_id,
         medication: insertedRow.medication_name,
         dosage: insertedRow.dosage,
         frequency: insertedRow.frequency,

@@ -95,6 +95,7 @@ type AppointmentLoadResult = {
 
 type PrescriptionRecord = {
   prescription_id?: string | null;
+  display_id?: string | null;
   id?: string | null;
   patient_id?: string | null;
   appointment_id?: string | null;
@@ -920,6 +921,7 @@ export default async function PatientProfileDetailsPage({
 
   const prescriptions = prescriptionRows.map((row) => ({
     prescriptionId: String(row.prescription_id || row.id || ""),
+    prescriptionDisplayId: normalizeMedicalValue(row.display_id) || "-",
     medication:
       normalizeMedicalValue(row.medication_name) ||
       normalizeMedicalValue(row.drug_name) ||

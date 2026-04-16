@@ -6,6 +6,7 @@ import toast from "react-hot-toast";
 
 type PrescriptionItem = {
   prescriptionId: string;
+  prescriptionDisplayId: string;
   medication: string;
   dosage: string;
   frequency: string;
@@ -25,6 +26,7 @@ type PrescriptionsTabProps = {
 type PrescriptionStatusFilter = "all" | "active" | "completed" | "cancelled";
 type SortDirection = "asc" | "desc";
 type SortKey =
+  | "prescriptionDisplayId"
   | "prescribedDate"
   | "medication"
   | "dosage"
@@ -339,6 +341,7 @@ export default function PrescriptionsTab({
       error?: string;
       prescription?: {
         prescriptionId: string;
+        prescriptionDisplayId?: string | null;
         medication: string;
         dosage: string | null;
         frequency: string | null;
@@ -362,6 +365,7 @@ export default function PrescriptionsTab({
 
     const nextItem: PrescriptionItem = {
       prescriptionId: savedPrescription.prescriptionId,
+      prescriptionDisplayId: savedPrescription.prescriptionDisplayId || "-",
       medication: savedPrescription.medication,
       dosage: savedPrescription.dosage || "-",
       frequency: savedPrescription.frequency || "-",
@@ -471,6 +475,18 @@ export default function PrescriptionsTab({
           <table className="w-full min-w-220">
             <thead className="bg-slate-50 border-b border-slate-200">
               <tr>
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  <button
+                    type="button"
+                    onClick={() => handleSort("prescriptionDisplayId")}
+                    className="inline-flex items-center gap-1 hover:text-slate-700"
+                  >
+                    Prescription
+                    <FaSort
+                      className={`h-3 w-3 ${sortKey === "prescriptionDisplayId" ? "text-slate-700" : "text-slate-400"}`}
+                    />
+                  </button>
+                </th>
                 <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">
                   <button
                     type="button"
@@ -585,7 +601,7 @@ export default function PrescriptionsTab({
               {paginatedPrescriptions.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={9}
+                    colSpan={10}
                     className="px-4 py-8 text-center text-sm text-slate-600"
                   >
                     No prescriptions match your current filter.
@@ -600,6 +616,9 @@ export default function PrescriptionsTab({
                     }
                     className="border-b border-slate-100 last:border-b-0"
                   >
+                    <td className="px-4 py-3 text-center text-sm font-semibold text-slate-700">
+                      {item.prescriptionDisplayId || "-"}
+                    </td>
                     <td className="px-4 py-3 text-center text-sm text-slate-800">
                       {formatDate(item.prescribedDate)}
                     </td>

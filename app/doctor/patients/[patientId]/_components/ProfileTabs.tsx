@@ -59,6 +59,7 @@ type ProfileTabsProps = {
   }>;
   prescriptions: Array<{
     prescriptionId: string;
+    prescriptionDisplayId: string;
     medication: string;
     dosage: string;
     frequency: string;

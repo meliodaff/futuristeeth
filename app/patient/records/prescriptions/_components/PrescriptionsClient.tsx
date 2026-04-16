@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase/client";
 
 export type PatientPrescriptionView = {
   prescriptionId: string;
+  prescriptionDisplayId: string;
   medication: string;
   dosage: string;
   frequency: string;
@@ -19,6 +20,7 @@ export type PatientPrescriptionView = {
 
 type PrescriptionRow = {
   prescription_id?: string | null;
+  display_id?: string | null;
   patient_id?: string | null;
   appointment_id?: string | null;
   medication_name?: string | null;
@@ -130,6 +132,9 @@ const toPrescriptionView = (row: PrescriptionRow): PatientPrescriptionView => {
 
   return {
     prescriptionId: String(row.prescription_id || ""),
+    prescriptionDisplayId:
+      normalizeValue(row.display_id) || normalizeValue(row.prescription_id) ||
+      "Prescription",
     medication,
     dosage,
     frequency: normalizeValue(row.frequency) || "-",
@@ -151,7 +156,7 @@ async function fetchPatientPrescriptions(
   const { data, error } = await supabase
     .from("prescriptions")
     .select(
-      "prescription_id, patient_id, appointment_id, medication_name, generic_name, dosage, frequency, duration, quantity, instructions, status, prescribed_at, appointments(display_id), notes",
+      "prescription_id, display_id, patient_id, appointment_id, medication_name, generic_name, dosage, frequency, duration, quantity, instructions, status, prescribed_at, appointments(display_id), notes",
     )
     .eq("patient_id", patientId)
     .order("prescribed_at", { ascending: false, nullsFirst: false });
@@ -177,7 +182,7 @@ async function fetchPatientPrescriptions(
       const fallback = await supabase
         .from("prescriptions")
         .select(
-          "prescription_id, patient_id, appointment_id, medication_name, generic_name, dosage, frequency, duration, quantity, instructions, status, prescribed_at, appointments(display_id), notes",
+          "prescription_id, display_id, patient_id, appointment_id, medication_name, generic_name, dosage, frequency, duration, quantity, instructions, status, prescribed_at, appointments(display_id), notes",
         )
         .in("appointment_id", appointmentIds)
         .order("prescribed_at", { ascending: false, nullsFirst: false });
@@ -441,7 +446,7 @@ export default function PrescriptionsClient({ patientId, initialRows }: Props) {
               >
                 <div className="mb-2 flex items-start justify-between gap-2">
                   <p className="min-w-0 break-all text-[10px] font-bold uppercase tracking-widest text-[#045458]/70">
-                    {row.prescriptionId || "Prescription"}
+                    {row.prescriptionDisplayId}
                   </p>
                   <span
                     className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest ring-1 ${getStatusBadgeClass(row.status)}`}

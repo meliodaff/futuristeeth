@@ -8,6 +8,7 @@ import PrescriptionsClient, {
 
 type PrescriptionRow = {
   prescription_id?: string | null;
+  display_id?: string | null;
   patient_id?: string | null;
   appointment_id?: string | null;
   medication_name?: string | null;
@@ -77,6 +78,9 @@ const toPrescriptionView = (row: PrescriptionRow): PatientPrescriptionView => {
 
   return {
     prescriptionId: String(row.prescription_id || ""),
+    prescriptionDisplayId:
+      normalizeValue(row.display_id) || normalizeValue(row.prescription_id) ||
+      "Prescription",
     medication,
     dosage,
     frequency: normalizeValue(row.frequency) || "-",
@@ -116,7 +120,7 @@ export default async function PatientPrescriptionsPage() {
   const { data, error } = await supabase
     .from("prescriptions")
     .select(
-      "prescription_id, patient_id, appointment_id, medication_name, generic_name, dosage, frequency, duration, quantity, instructions, notes, status, prescribed_at, appointments(display_id)",
+      "prescription_id, display_id, patient_id, appointment_id, medication_name, generic_name, dosage, frequency, duration, quantity, instructions, notes, status, prescribed_at, appointments(display_id)",
     )
     .eq("patient_id", patientId)
     .order("prescribed_at", { ascending: false, nullsFirst: false });
@@ -139,7 +143,7 @@ export default async function PatientPrescriptionsPage() {
       const fallback = await supabase
         .from("prescriptions")
         .select(
-          "prescription_id, patient_id, appointment_id, medication_name, generic_name, dosage, frequency, duration, quantity, instructions, notes, status, prescribed_at, appointments(display_id)",
+          "prescription_id, display_id, patient_id, appointment_id, medication_name, generic_name, dosage, frequency, duration, quantity, instructions, notes, status, prescribed_at, appointments(display_id)",
         )
         .in("appointment_id", appointmentIds)
         .order("prescribed_at", { ascending: false, nullsFirst: false });
