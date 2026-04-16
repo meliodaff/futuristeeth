@@ -26,6 +26,18 @@ export type PatientProfileRow = {
   created_at: string | null;
 };
 
+type PatientProfileDbRow = PatientProfileRow & {
+  emergency_contact_phone?: string | null;
+};
+
+const normalizePatientProfileRow = (
+  row: PatientProfileDbRow,
+): PatientProfileRow => ({
+  ...row,
+  emergency_contact_number:
+    row.emergency_contact_number ?? row.emergency_contact_phone ?? null,
+});
+
 export type MedicalSnapshotRow = {
   blood_type: string | null;
   allergies: string[] | null;
@@ -214,7 +226,7 @@ export async function loadPatientProfileAction(): Promise<
   return {
     ok: true,
     data: {
-      patient: patient as PatientProfileRow,
+      patient: normalizePatientProfileRow(patient as PatientProfileDbRow),
       medical: (medical as MedicalSnapshotRow | null) || null,
       loginEmail: user.email || "",
       consentForms,
@@ -391,9 +403,16 @@ export async function updatePatientProfileSectionAction(input: {
     return { ok: false, error: "Patient profile not found." };
   }
 
+  const fieldsToUpdate = { ...input.fields };
+  if ("emergency_contact_number" in fieldsToUpdate) {
+    fieldsToUpdate.emergency_contact_phone =
+      fieldsToUpdate.emergency_contact_number;
+    delete fieldsToUpdate.emergency_contact_number;
+  }
+
   const { data: updatedPatient, error: updateError } = await supabase
     .from("patients")
-    .update({ ...input.fields, updated_at: new Date().toISOString() })
+    .update({ ...fieldsToUpdate, updated_at: new Date().toISOString() })
     .eq("patient_id", patient.patient_id)
     .select("*")
     .maybeSingle();
@@ -402,7 +421,14 @@ export async function updatePatientProfileSectionAction(input: {
     return { ok: false, error: updateError?.message || "Update failed." };
   }
 
-  return { ok: true, data: { patient: updatedPatient as PatientProfileRow } };
+  return {
+    ok: true,
+    data: {
+      patient: normalizePatientProfileRow(
+        updatedPatient as PatientProfileDbRow,
+      ),
+    },
+  };
 }
 
 export async function uploadPatientProfilePhotoAction(
@@ -489,7 +515,14 @@ export async function uploadPatientProfilePhotoAction(
     };
   }
 
-  return { ok: true, data: { patient: updatedPatient as PatientProfileRow } };
+  return {
+    ok: true,
+    data: {
+      patient: normalizePatientProfileRow(
+        updatedPatient as PatientProfileDbRow,
+      ),
+    },
+  };
 }
 
 export async function changePatientPasswordAction(input: {
