@@ -1,7 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ChangeEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { FaEye, FaEyeSlash } from "react-icons/fa";
 import toast from "react-hot-toast";
 import {
@@ -27,6 +34,43 @@ type ProfileTab =
 
 type SaveState = "idle" | "saving" | "saved" | "error";
 type ConsentDecision = "accepted" | "declined" | null;
+
+type PatientProfileCacheData = {
+  patient: PatientProfileRow;
+  medical: MedicalSnapshotRow | null;
+  loginEmail: string;
+  consentForms: ConsentFormWithResponse[];
+};
+
+const PATIENT_PROFILE_CACHE_TTL_MS = 60_000;
+const PATIENT_PROFILE_CACHE_INVALIDATED_KEY = "patient-profile-cache-invalidated";
+
+let patientProfileCache: {
+  data: PatientProfileCacheData;
+  fetchedAt: number;
+} | null = null;
+
+let patientProfileInFlight: Promise<PatientProfileCacheData> | null = null;
+
+const mergePatientProfileCache = (data: PatientProfileCacheData) => {
+  patientProfileCache = {
+    data,
+    fetchedAt: Date.now(),
+  };
+};
+
+const isPatientProfileCacheInvalidatedAfter = (fetchedAt: number) => {
+  if (typeof window === "undefined") return false;
+
+  const raw = localStorage.getItem(PATIENT_PROFILE_CACHE_INVALIDATED_KEY);
+  const ts = raw ? Number(raw) : 0;
+  return Number.isFinite(ts) && ts > fetchedAt;
+};
+
+const broadcastPatientProfileCacheInvalidation = () => {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(PATIENT_PROFILE_CACHE_INVALIDATED_KEY, Date.now().toString());
+};
 
 const TABS: { id: ProfileTab; label: string }[] = [
   { id: "profile", label: "Profile" },
@@ -130,63 +174,141 @@ export default function ProfilePage() {
     string | null
   >(null);
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
+  const hasLoadedProfileRef = useRef(false);
 
-  useEffect(() => {
-    void (async () => {
-      try {
-        setLoading(true);
+  const applyLoadedProfileData = useCallback((data: PatientProfileCacheData) => {
+    hasLoadedProfileRef.current = true;
+
+    const castPatient = data.patient;
+    setPatient(castPatient);
+    setMedical(data.medical);
+    setLoginEmail(data.loginEmail || "");
+    setConsentForms(data.consentForms || []);
+    setConsentAnswers(
+      Object.fromEntries(
+        (data.consentForms || []).map((form) => [
+          form.consent_form_id,
+          form.existing_decision,
+        ]),
+      ),
+    );
+
+    setPersonalForm({
+      first_name: castPatient.first_name || "",
+      last_name: castPatient.last_name || "",
+      date_of_birth: castPatient.date_of_birth || "",
+      gender: castPatient.gender || "",
+    });
+
+    setContactForm({
+      phone: castPatient.phone || "",
+      email: castPatient.email || "",
+      address: castPatient.address || "",
+      city: castPatient.city || "",
+      province: castPatient.province || "",
+      zip_code: castPatient.zip_code || "",
+      facebook_link: castPatient.facebook_link || "",
+    });
+
+    setEmergencyForm({
+      emergency_contact_name: castPatient.emergency_contact_name || "",
+      emergency_contact_number: castPatient.emergency_contact_number || "",
+    });
+  }, []);
+
+  const syncProfileCache = useCallback(
+    (overrides: Partial<PatientProfileCacheData>) => {
+      const current = patientProfileCache?.data;
+      if (!current) return;
+
+      mergePatientProfileCache({
+        ...current,
+        ...overrides,
+      });
+      broadcastPatientProfileCacheInvalidation();
+    },
+    [],
+  );
+
+  const loadProfileData = useCallback(
+    async ({ forceRefresh = false }: { forceRefresh?: boolean } = {}) => {
+      const nowTs = Date.now();
+      const hasFreshCache =
+        !forceRefresh &&
+        patientProfileCache &&
+        nowTs - patientProfileCache.fetchedAt < PATIENT_PROFILE_CACHE_TTL_MS &&
+        !isPatientProfileCacheInvalidatedAfter(patientProfileCache.fetchedAt);
+
+      if (hasFreshCache && patientProfileCache) {
+        applyLoadedProfileData(patientProfileCache.data);
         setError(null);
+        setLoading(false);
+        return;
+      }
 
-        const result = await loadPatientProfileAction();
-        if (!result.ok) {
-          setError(result.error);
-          return;
+      const shouldShowLoading = !hasLoadedProfileRef.current;
+      if (shouldShowLoading) {
+        setLoading(true);
+      }
+      setError(null);
+
+      try {
+        if (!patientProfileInFlight) {
+          patientProfileInFlight = (async () => {
+            const result = await loadPatientProfileAction();
+            if (!result.ok) {
+              throw new Error(result.error || "Failed to load profile.");
+            }
+
+            return {
+              patient: result.data.patient,
+              medical: result.data.medical,
+              loginEmail: result.data.loginEmail || "",
+              consentForms: result.data.consentForms || [],
+            };
+          })();
         }
 
-        const castPatient = result.data.patient;
-        setPatient(castPatient);
-        setMedical(result.data.medical);
-        setLoginEmail(result.data.loginEmail || "");
-        setConsentForms(result.data.consentForms || []);
-        setConsentAnswers(
-          Object.fromEntries(
-            (result.data.consentForms || []).map((form) => [
-              form.consent_form_id,
-              form.existing_decision,
-            ]),
-          ),
-        );
-
-        setPersonalForm({
-          first_name: castPatient.first_name || "",
-          last_name: castPatient.last_name || "",
-          date_of_birth: castPatient.date_of_birth || "",
-          gender: castPatient.gender || "",
-        });
-
-        setContactForm({
-          phone: castPatient.phone || "",
-          email: castPatient.email || "",
-          address: castPatient.address || "",
-          city: castPatient.city || "",
-          province: castPatient.province || "",
-          zip_code: castPatient.zip_code || "",
-          facebook_link: castPatient.facebook_link || "",
-        });
-
-        setEmergencyForm({
-          emergency_contact_name: castPatient.emergency_contact_name || "",
-          emergency_contact_number: castPatient.emergency_contact_number || "",
-        });
+        const data = await patientProfileInFlight;
+        mergePatientProfileCache(data);
+        applyLoadedProfileData(data);
       } catch (err) {
-        setError(
-          err instanceof Error ? err.message : "Failed to load profile.",
-        );
+        setError(err instanceof Error ? err.message : "Failed to load profile.");
       } finally {
-        setLoading(false);
+        patientProfileInFlight = null;
+        if (shouldShowLoading) {
+          setLoading(false);
+        }
       }
-    })();
-  }, []);
+    },
+    [applyLoadedProfileData],
+  );
+
+  useEffect(() => {
+    if (patientProfileCache) {
+      applyLoadedProfileData(patientProfileCache.data);
+      setLoading(false);
+    }
+
+    void loadProfileData();
+  }, [applyLoadedProfileData, loadProfileData]);
+
+  useEffect(() => {
+    const handleStorageChange = (event: StorageEvent) => {
+      if (event.key !== PATIENT_PROFILE_CACHE_INVALIDATED_KEY) {
+        return;
+      }
+
+      patientProfileCache = null;
+      patientProfileInFlight = null;
+      void loadProfileData({ forceRefresh: true });
+    };
+
+    window.addEventListener("storage", handleStorageChange);
+    return () => {
+      window.removeEventListener("storage", handleStorageChange);
+    };
+  }, [loadProfileData]);
 
   const initials = useMemo(() => {
     const first = (personalForm.first_name || "").trim().charAt(0);
@@ -260,14 +382,17 @@ export default function ProfilePage() {
       return;
     }
 
-    setConsentForms((prev) =>
-      prev.map((form) => ({
+    setConsentForms((prev) => {
+      const next = prev.map((form) => ({
         ...form,
         existing_decision:
           consentAnswers[form.consent_form_id] || form.existing_decision,
         responded_at: new Date().toISOString(),
-      })),
-    );
+      }));
+
+      syncProfileCache({ consentForms: next });
+      return next;
+    });
     setConsentSubmitState("saved");
     setConsentValidationMessage(result.data.message);
     toast.success(result.data.message || "Consent responses submitted.");
@@ -293,6 +418,7 @@ export default function ProfilePage() {
 
     const castPatient = result.data.patient;
     setPatient(castPatient);
+    syncProfileCache({ patient: castPatient });
     setState("saved");
     setSectionMessage(successMessage);
     setTimeout(() => setState("idle"), 1200);
@@ -316,6 +442,7 @@ export default function ProfilePage() {
     }
 
     setPatient(result.data.patient);
+    syncProfileCache({ patient: result.data.patient });
     setAvatarState("saved");
     setSectionMessage("Profile photo updated.");
     setTimeout(() => setAvatarState("idle"), 1200);
