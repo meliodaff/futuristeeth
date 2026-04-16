@@ -477,42 +477,41 @@ export default function AuditLogsTableClient({
                   <td className="px-4 py-3 text-sm text-slate-700">
                     {row.action === "appointment_status_changed" &&
                     row.previousStatus &&
-                    row.nextStatus ? (
-                      row.previousStatus.toLowerCase() === "pending" &&
-                      row.nextStatus.toLowerCase() === "confirmed" ? (
-                        renderSummaryWithStatusHighlight(row)
-                      ) : (
-                        (() => {
-                          const patientName =
-                            typeof row.metadata?.patientName === "string"
-                              ? row.metadata.patientName.trim()
-                              : "";
+                    row.nextStatus
+                      ? row.previousStatus.toLowerCase() === "pending" &&
+                        row.nextStatus.toLowerCase() === "confirmed"
+                        ? renderSummaryWithStatusHighlight(row)
+                        : (() => {
+                            const patientName =
+                              typeof row.metadata?.patientName === "string"
+                                ? row.metadata.patientName.trim()
+                                : "";
 
-                          return (
-                            <>
-                              {row.actorName} changed the appointment status
-                              {patientName ? (
-                                <>
-                                  {" for "}
-                                  <strong>{patientName}</strong>
-                                </>
-                              ) : row.entityReference ? (
-                                <>
-                                  {" for appointment "}
-                                  <strong>{row.entityReference}</strong>
-                                </>
-                              ) : null}
-                              {" from "}
-                              <strong>{prettifyToken(row.previousStatus)}</strong>
-                              {" to "}
-                              <strong>{prettifyToken(row.nextStatus)}</strong>.
-                            </>
-                          );
-                        })()
-                      )
-                    ) : (
-                      renderSummaryWithStatusHighlight(row)
-                    )}
+                            return (
+                              <>
+                                {row.actorName} changed the appointment status
+                                {patientName ? (
+                                  <>
+                                    {" for "}
+                                    <strong>{patientName}</strong>
+                                  </>
+                                ) : row.entityReference ? (
+                                  <>
+                                    {" for appointment "}
+                                    <strong>{row.entityReference}</strong>
+                                  </>
+                                ) : null}
+                                {" from "}
+                                <strong>
+                                  {prettifyToken(row.previousStatus)}
+                                </strong>
+                                {" to "}
+                                <strong>{prettifyToken(row.nextStatus)}</strong>
+                                .
+                              </>
+                            );
+                          })()
+                      : renderSummaryWithStatusHighlight(row)}
                   </td>
                 </tr>
               ))

@@ -176,9 +176,7 @@ const sanitizeSearchTerm = (value: string) =>
   value.replace(/[(),]/g, " ").trim();
 
 const isUuid = (value: string) =>
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-    value,
-  );
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 
 const toRequestDisplayId = (requestId: string) => {
   const cleaned = String(requestId || "").trim();
@@ -377,9 +375,7 @@ const renderSummary = (
     const previousStatus = readMetadataText(log.metadata, "previousStatus");
     const nextStatus = readMetadataText(log.metadata, "nextStatus");
     const patientName = context?.patientName?.trim() || "";
-    const statusTarget = patientName
-      ? ` for ${patientName}`
-      : entityRef;
+    const statusTarget = patientName ? ` for ${patientName}` : entityRef;
 
     if (previousStatus && nextStatus) {
       if (
@@ -1213,13 +1209,19 @@ export async function GET(request: Request) {
     const appointmentDisplayId = log.appointment_id
       ? entityDisplayIdByKey.get(`appointment:${log.appointment_id}`)
       : undefined;
+    const metadataAppointmentDisplayId = readMetadataText(
+      log.metadata,
+      "appointmentDisplayId",
+    ).trim();
     const metadataInvoiceDisplayId = readMetadataText(
       log.metadata,
       "invoiceDisplayId",
     ).trim();
     const entityReference =
       (log.entity_type === "appointment"
-        ? entityDisplayId || appointmentDisplayId
+        ? metadataAppointmentDisplayId ||
+          entityDisplayId ||
+          appointmentDisplayId
         : log.entity_type === "invoice"
           ? metadataInvoiceDisplayId || entityDisplayId
           : entityDisplayId) ||

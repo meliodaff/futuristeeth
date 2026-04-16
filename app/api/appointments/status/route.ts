@@ -66,7 +66,7 @@ export async function POST(request: NextRequest) {
     const { data: appointment, error: appointmentError } = await supabase
       .from("appointments")
       .select(
-        "appointment_id,doctor_id,patient_id,appointment_date,appointment_time,status",
+        "appointment_id,display_id,doctor_id,patient_id,appointment_date,appointment_time,status",
       )
       .eq("appointment_id", appointmentId)
       .maybeSingle();
@@ -213,6 +213,7 @@ export async function POST(request: NextRequest) {
       severity: "info",
       summary: `Appointment status changed to ${DB_STATUS_BY_NORMALIZED[requestedStatus]}`,
       metadata: {
+        appointmentDisplayId: appointment.display_id,
         previousStatus: appointment.status,
         nextStatus: DB_STATUS_BY_NORMALIZED[requestedStatus],
         appointmentDate: appointment.appointment_date,
