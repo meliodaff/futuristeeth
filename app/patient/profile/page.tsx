@@ -2,9 +2,12 @@
 
 import Link from "next/link";
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
+import toast from "react-hot-toast";
 import {
   changePatientPasswordAction,
   loadPatientProfileAction,
+  submitPatientConsentResponsesAction,
+  type ConsentFormWithResponse,
   type MedicalSnapshotRow,
   type PatientProfileRow,
   updatePatientProfileSectionAction,
@@ -22,6 +25,7 @@ type ProfileTab =
   | "quicklinks";
 
 type SaveState = "idle" | "saving" | "saved" | "error";
+type ConsentDecision = "accepted" | "declined" | null;
 
 const TABS: { id: ProfileTab; label: string }[] = [
   { id: "profile", label: "Profile" },
@@ -109,6 +113,18 @@ export default function ProfilePage() {
   const [avatarState, setAvatarState] = useState<SaveState>("idle");
 
   const [sectionMessage, setSectionMessage] = useState<string | null>(null);
+  const [consentForms, setConsentForms] = useState<ConsentFormWithResponse[]>(
+    [],
+  );
+  const [consentAnswers, setConsentAnswers] = useState<
+    Record<string, ConsentDecision>
+  >({});
+  const [consentSubmitState, setConsentSubmitState] = useState<SaveState>(
+    "idle",
+  );
+  const [consentValidationMessage, setConsentValidationMessage] = useState<
+    string | null
+  >(null);
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -127,6 +143,15 @@ export default function ProfilePage() {
         setPatient(castPatient);
         setMedical(result.data.medical);
         setLoginEmail(result.data.loginEmail || "");
+        setConsentForms(result.data.consentForms || []);
+        setConsentAnswers(
+          Object.fromEntries(
+            (result.data.consentForms || []).map((form) => [
+              form.consent_form_id,
+              form.existing_decision,
+            ]),
+          ),
+        );
 
         setPersonalForm({
           first_name: castPatient.first_name || "",
@@ -166,6 +191,83 @@ export default function ProfilePage() {
   }, [personalForm.first_name, personalForm.last_name]);
 
   const fullName = useMemo(() => getFullName(personalForm), [personalForm]);
+  const answeredConsentCount = useMemo(
+    () =>
+      consentForms.filter(
+        (form) => consentAnswers[form.consent_form_id] !== null,
+      ).length,
+    [consentAnswers, consentForms],
+  );
+  const requiredConsentCount = useMemo(
+    () => consentForms.filter((form) => form.is_required).length,
+    [consentForms],
+  );
+  const allRequiredConsentsAnswered = useMemo(
+    () =>
+      consentForms
+        .filter((form) => form.is_required)
+        .every((form) => consentAnswers[form.consent_form_id] !== null),
+    [consentAnswers, consentForms],
+  );
+
+  const setConsentDecision = (
+    consentFormId: string,
+    decision: Exclude<ConsentDecision, null>,
+    checked: boolean,
+  ) => {
+    setConsentValidationMessage(null);
+    setConsentAnswers((prev) => ({
+      ...prev,
+      [consentFormId]: checked ? decision : null,
+    }));
+  };
+
+  const submitConsentResponses = async () => {
+    if (!allRequiredConsentsAnswered) {
+      const message = "Please answer all required consent forms before submitting.";
+      setConsentValidationMessage(message);
+      toast.error(message);
+      return;
+    }
+
+    setConsentSubmitState("saving");
+    setConsentValidationMessage(null);
+
+    const responses = consentForms
+      .map((form) => ({
+        consent_form_id: form.consent_form_id,
+        decision: consentAnswers[form.consent_form_id],
+      }))
+      .filter(
+        (
+          response,
+        ): response is {
+          consent_form_id: string;
+          decision: Exclude<ConsentDecision, null>;
+        } => response.decision !== null,
+      );
+
+    const result = await submitPatientConsentResponsesAction({ responses });
+    if (!result.ok) {
+      setConsentSubmitState("error");
+      setConsentValidationMessage(result.error);
+      toast.error(result.error || "Failed to submit consent responses.");
+      return;
+    }
+
+    setConsentForms((prev) =>
+      prev.map((form) => ({
+        ...form,
+        existing_decision:
+          consentAnswers[form.consent_form_id] || form.existing_decision,
+        responded_at: new Date().toISOString(),
+      })),
+    );
+    setConsentSubmitState("saved");
+    setConsentValidationMessage(result.data.message);
+    toast.success(result.data.message || "Consent responses submitted.");
+    setTimeout(() => setConsentSubmitState("idle"), 1200);
+  };
 
   const savePatientFields = async (
     fields: Record<string, string | null>,
@@ -765,6 +867,144 @@ export default function ProfilePage() {
                   ? new Date(patient.created_at).toLocaleDateString()
                   : "-"}
               </p>
+            </div>
+
+            <div className="mt-5 rounded-xl border border-[#c8dbdd] bg-[#f6fbfb] px-4 py-3">
+              <p className="text-xs font-bold uppercase tracking-[0.12em] text-[#045458]/80">
+                Mock Consent Forms
+              </p>
+              <p className="mt-1 text-xs text-slate-600 sm:text-sm">
+                These forms are now loaded from the database. Required forms
+                must be answered before submission.
+              </p>
+              <p className="mt-2 text-xs font-semibold text-slate-700">
+                Answered: {answeredConsentCount}/{consentForms.length}
+                {requiredConsentCount > 0
+                  ? ` · Required: ${requiredConsentCount}`
+                  : ""}
+              </p>
+            </div>
+
+            <div className="mt-4 grid gap-4 lg:grid-cols-2">
+              {consentForms.map((form) => (
+                <article
+                  key={form.consent_form_id}
+                  className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h4 className="text-sm font-black text-slate-800 sm:text-base">
+                      {form.title}
+                    </h4>
+                    <span
+                      className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide ${
+                        form.is_required
+                          ? "bg-rose-50 text-rose-700"
+                          : "bg-slate-100 text-slate-600"
+                      }`}
+                    >
+                      {form.is_required ? "Required" : "Optional"}
+                    </span>
+                  </div>
+
+                  <p className="mt-2 text-xs font-semibold text-[#045458] sm:text-sm">
+                    Version: {form.version.version_label}
+                  </p>
+                  <p className="mt-2 text-xs text-slate-600 sm:text-sm">
+                    {form.description || "No description provided."}
+                  </p>
+
+                  <div className="mt-3 rounded-xl border border-slate-100 bg-slate-50 p-3">
+                    <p className="line-clamp-4 text-xs text-slate-600">
+                      {form.version.content_markdown}
+                    </p>
+                  </div>
+
+                  <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <p className="text-[11px] font-bold uppercase tracking-wide text-slate-600">
+                      Client Response (Required)
+                    </p>
+                    <div className="mt-2 flex flex-col gap-2">
+                      <label className="inline-flex items-center gap-2 text-xs text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={
+                            consentAnswers[form.consent_form_id] === "accepted"
+                          }
+                          onChange={(event) =>
+                            setConsentDecision(
+                              form.consent_form_id,
+                              "accepted",
+                              event.target.checked,
+                            )
+                          }
+                          className="h-4 w-4 rounded border-slate-300 text-[#045458] focus:ring-[#045458]"
+                        />
+                        I have read and agree to this consent form.
+                      </label>
+                      <label className="inline-flex items-center gap-2 text-xs text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={
+                            consentAnswers[form.consent_form_id] === "declined"
+                          }
+                          onChange={(event) =>
+                            setConsentDecision(
+                              form.consent_form_id,
+                              "declined",
+                              event.target.checked,
+                            )
+                          }
+                          className="h-4 w-4 rounded border-slate-300 text-[#045458] focus:ring-[#045458]"
+                        />
+                        I do not agree to this consent form.
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
+                    <span className="text-[11px] text-slate-500">
+                      Effective {new Date(form.version.effective_at).toLocaleDateString()}
+                    </span>
+                    {form.responded_at ? (
+                      <span className="text-[11px] font-semibold text-emerald-700">
+                        Responded {new Date(form.responded_at).toLocaleDateString()}
+                      </span>
+                    ) : null}
+                  </div>
+                </article>
+              ))}
+            </div>
+
+            {consentForms.length === 0 ? (
+              <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                No active consent forms found. Ask staff to publish an active
+                consent form version.
+              </div>
+            ) : null}
+
+            <div className="mt-4 rounded-xl border border-slate-200 bg-white p-3">
+              <button
+                type="button"
+                onClick={() => void submitConsentResponses()}
+                disabled={consentSubmitState === "saving" || consentForms.length === 0}
+                className="rounded-lg bg-[#045458] px-4 py-2 text-xs font-bold text-white hover:bg-[#0a6b70]"
+              >
+                {consentSubmitState === "saving"
+                  ? "Submitting..."
+                  : "Submit Consent Responses"}
+              </button>
+              {consentValidationMessage ? (
+                <p
+                  className={`mt-2 text-xs ${
+                    (consentSubmitState === "saved" ||
+                      consentValidationMessage.toLowerCase().includes("already"))
+                      ? "text-emerald-700"
+                      : "text-rose-700"
+                  }`}
+                >
+                  {consentValidationMessage}
+                </p>
+              ) : null}
             </div>
           </section>
         ) : null}

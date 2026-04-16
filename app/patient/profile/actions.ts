@@ -37,6 +37,24 @@ export type MedicalSnapshotRow = {
   updated_at: string | null;
 };
 
+export type ConsentDecision = "accepted" | "declined";
+
+export type ConsentFormWithResponse = {
+  consent_form_id: string;
+  form_key: string;
+  title: string;
+  description: string | null;
+  is_required: boolean;
+  version: {
+    consent_form_version_id: string;
+    version_label: string;
+    content_markdown: string;
+    effective_at: string;
+  };
+  existing_decision: ConsentDecision | null;
+  responded_at: string | null;
+};
+
 type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
 
 async function getAuthenticatedUser() {
@@ -58,6 +76,7 @@ export async function loadPatientProfileAction(): Promise<
     patient: PatientProfileRow;
     medical: MedicalSnapshotRow | null;
     loginEmail: string;
+    consentForms: ConsentFormWithResponse[];
   }>
 > {
   const { supabase, user, error } = await getAuthenticatedUser();
@@ -86,12 +105,260 @@ export async function loadPatientProfileAction(): Promise<
     .eq("patient_id", patient.patient_id)
     .maybeSingle();
 
+  const { data: formsData, error: formsError } = await supabase
+    .from("consent_forms")
+    .select("consent_form_id, form_key, title, description, is_required")
+    .eq("is_active", true)
+    .order("title", { ascending: true });
+
+  if (formsError) {
+    return { ok: false, error: formsError.message };
+  }
+
+  const formIds = (formsData || []).map((form) => form.consent_form_id);
+  let consentForms: ConsentFormWithResponse[] = [];
+
+  if (formIds.length > 0) {
+    const { data: versionsData, error: versionsError } = await supabase
+      .from("consent_form_versions")
+      .select(
+        "consent_form_version_id, consent_form_id, version_label, content_markdown, effective_at",
+      )
+      .eq("is_active", true)
+      .in("consent_form_id", formIds)
+      .order("effective_at", { ascending: false });
+
+    if (versionsError) {
+      return { ok: false, error: versionsError.message };
+    }
+
+    const latestVersionByForm = new Map<
+      string,
+      {
+        consent_form_version_id: string;
+        consent_form_id: string;
+        version_label: string;
+        content_markdown: string;
+        effective_at: string;
+      }
+    >();
+
+    for (const version of versionsData || []) {
+      if (!latestVersionByForm.has(version.consent_form_id)) {
+        latestVersionByForm.set(version.consent_form_id, version);
+      }
+    }
+
+    const activeVersionIds = Array.from(latestVersionByForm.values()).map(
+      (version) => version.consent_form_version_id,
+    );
+
+    let responsesByVersion = new Map<
+      string,
+      { decision: ConsentDecision; responded_at: string | null }
+    >();
+
+    if (activeVersionIds.length > 0) {
+      const { data: responsesData, error: responsesError } = await supabase
+        .from("patient_consent_responses")
+        .select("consent_form_version_id, decision, responded_at")
+        .eq("patient_id", patient.patient_id)
+        .in("consent_form_version_id", activeVersionIds);
+
+      if (responsesError) {
+        return { ok: false, error: responsesError.message };
+      }
+
+      responsesByVersion = new Map(
+        (responsesData || []).map((row) => [
+          row.consent_form_version_id,
+          {
+            decision: row.decision as ConsentDecision,
+            responded_at: row.responded_at,
+          },
+        ]),
+      );
+    }
+
+    consentForms = (formsData || [])
+      .map((form) => {
+        const version = latestVersionByForm.get(form.consent_form_id);
+        if (!version) return null;
+
+        const response = responsesByVersion.get(version.consent_form_version_id);
+
+        return {
+          consent_form_id: form.consent_form_id,
+          form_key: form.form_key,
+          title: form.title,
+          description: form.description,
+          is_required: Boolean(form.is_required),
+          version: {
+            consent_form_version_id: version.consent_form_version_id,
+            version_label: version.version_label,
+            content_markdown: version.content_markdown,
+            effective_at: version.effective_at,
+          },
+          existing_decision: response?.decision || null,
+          responded_at: response?.responded_at || null,
+        } as ConsentFormWithResponse;
+      })
+      .filter((item): item is ConsentFormWithResponse => Boolean(item));
+  }
+
   return {
     ok: true,
     data: {
       patient: patient as PatientProfileRow,
       medical: (medical as MedicalSnapshotRow | null) || null,
       loginEmail: user.email || "",
+      consentForms,
+    },
+  };
+}
+
+export async function submitPatientConsentResponsesAction(input: {
+  responses: Array<{ consent_form_id: string; decision: ConsentDecision }>;
+}): Promise<ActionResult<{ insertedCount: number; message: string }>> {
+  const { supabase, user, error } = await getAuthenticatedUser();
+  if (error || !user) {
+    return { ok: false, error: "Unauthorized" };
+  }
+
+  const normalizedResponses = (input.responses || []).filter(
+    (response) =>
+      response?.consent_form_id &&
+      (response.decision === "accepted" || response.decision === "declined"),
+  );
+
+  if (normalizedResponses.length === 0) {
+    return { ok: false, error: "No consent responses to submit." };
+  }
+
+  const uniqueFormIds = Array.from(
+    new Set(normalizedResponses.map((response) => response.consent_form_id)),
+  );
+
+  const decisionByFormId = new Map<string, ConsentDecision>();
+  for (const response of normalizedResponses) {
+    decisionByFormId.set(response.consent_form_id, response.decision);
+  }
+
+  const { data: patient, error: patientLookupError } = await supabase
+    .from("patients")
+    .select("patient_id")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (patientLookupError || !patient?.patient_id) {
+    return { ok: false, error: "Patient profile not found." };
+  }
+
+  const { data: requiredForms, error: requiredFormsError } = await supabase
+    .from("consent_forms")
+    .select("consent_form_id")
+    .eq("is_active", true)
+    .eq("is_required", true);
+
+  if (requiredFormsError) {
+    return { ok: false, error: requiredFormsError.message };
+  }
+
+  const requiredFormIds = new Set(
+    (requiredForms || []).map((form) => form.consent_form_id),
+  );
+
+  const hasAllRequiredResponses = Array.from(requiredFormIds).every((formId) =>
+    decisionByFormId.has(formId),
+  );
+
+  if (!hasAllRequiredResponses) {
+    return { ok: false, error: "Please answer all required consent forms." };
+  }
+
+  const { data: versionsData, error: versionsError } = await supabase
+    .from("consent_form_versions")
+    .select("consent_form_version_id, consent_form_id, effective_at")
+    .eq("is_active", true)
+    .in("consent_form_id", uniqueFormIds)
+    .order("effective_at", { ascending: false });
+
+  if (versionsError) {
+    return { ok: false, error: versionsError.message };
+  }
+
+  const latestVersionByForm = new Map<
+    string,
+    { consent_form_version_id: string; consent_form_id: string }
+  >();
+
+  for (const version of versionsData || []) {
+    if (!latestVersionByForm.has(version.consent_form_id)) {
+      latestVersionByForm.set(version.consent_form_id, version);
+    }
+  }
+
+  if (latestVersionByForm.size !== uniqueFormIds.length) {
+    return {
+      ok: false,
+      error:
+        "Some consent forms do not have active versions yet. Please contact clinic staff.",
+    };
+  }
+
+  const targetVersionIds = Array.from(latestVersionByForm.values()).map(
+    (version) => version.consent_form_version_id,
+  );
+
+  const { data: existingRows, error: existingRowsError } = await supabase
+    .from("patient_consent_responses")
+    .select("consent_form_version_id")
+    .eq("patient_id", patient.patient_id)
+    .in("consent_form_version_id", targetVersionIds);
+
+  if (existingRowsError) {
+    return { ok: false, error: existingRowsError.message };
+  }
+
+  const existingVersionIds = new Set(
+    (existingRows || []).map((row) => row.consent_form_version_id),
+  );
+
+  const rowsToInsert = Array.from(latestVersionByForm.values())
+    .filter((version) => !existingVersionIds.has(version.consent_form_version_id))
+    .map((version) => ({
+      patient_id: patient.patient_id,
+      consent_form_id: version.consent_form_id,
+      consent_form_version_id: version.consent_form_version_id,
+      decision: decisionByFormId.get(version.consent_form_id) as ConsentDecision,
+      responded_by: user.id,
+      response_source: "patient_portal",
+      responded_at: new Date().toISOString(),
+    }));
+
+  if (rowsToInsert.length === 0) {
+    return {
+      ok: true,
+      data: {
+        insertedCount: 0,
+        message: "Consent responses were already submitted for current versions.",
+      },
+    };
+  }
+
+  const { error: insertError } = await supabase
+    .from("patient_consent_responses")
+    .insert(rowsToInsert);
+
+  if (insertError) {
+    return { ok: false, error: insertError.message };
+  }
+
+  return {
+    ok: true,
+    data: {
+      insertedCount: rowsToInsert.length,
+      message: "Consent responses submitted successfully.",
     },
   };
 }

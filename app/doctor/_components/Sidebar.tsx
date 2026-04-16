@@ -17,6 +17,7 @@ import {
   IoHelpCircleOutline,
   IoPerson,
   IoSettings,
+  IoShieldCheckmarkOutline,
 } from "react-icons/io5";
 import { FaChartLine } from "react-icons/fa6";
 import { MdChevronLeft, MdChevronRight } from "react-icons/md";
@@ -63,6 +64,11 @@ const sidebarItems = [
     href: "/doctor/logs",
     icon: <FaClipboardList />,
   },
+  {
+    name: "Consent",
+    href: "/doctor/consent",
+    icon: <IoShieldCheckmarkOutline />,
+  },
 ];
 
 export default function Sidebar({ isAdminDoctor }: { isAdminDoctor: boolean }) {
@@ -72,7 +78,11 @@ export default function Sidebar({ isAdminDoctor }: { isAdminDoctor: boolean }) {
   const { isMinimized, setIsMinimized } = useSidebar();
 
   const visibleSidebarItems = sidebarItems.filter(
-    (item) => (item.name !== "Users" && item.name !== "Logs") || isAdminDoctor,
+    (item) =>
+      (item.name !== "Users" &&
+        item.name !== "Logs" &&
+        item.name !== "Consent") ||
+      isAdminDoctor,
   );
 
   useEffect(() => {
