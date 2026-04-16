@@ -1109,7 +1109,7 @@ export default function AppointmentsClient({ patientId }: Props) {
                 </p>
               </div>
               <button
-                onClick={loadAppointments}
+                onClick={() => void loadAppointments()}
                 className="flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-6 py-2.5 text-xs font-bold tracking-wide text-white transition-all hover:bg-rose-700"
               >
                 🔄 Retry
