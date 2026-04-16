@@ -192,7 +192,10 @@ export default async function PatientTreatmentRecordsPage() {
               </p>
             </div>
           ) : (
-            <TreatmentRecordsClient rows={rows} />
+            <TreatmentRecordsClient
+              patientId={patientData.patient_id}
+              initialRows={rows}
+            />
           )}
         </div>
       </MobilePageShell>

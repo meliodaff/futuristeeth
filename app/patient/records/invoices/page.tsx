@@ -222,8 +222,9 @@ export default async function PatientInvoicesPage() {
             </div>
           ) : (
             <InvoicesClient
-              rows={invoiceViews}
-              paymentsErrorMessage={paymentsErrorMessage}
+              patientId={patientData.patient_id}
+              initialRows={invoiceViews}
+              initialPaymentsErrorMessage={paymentsErrorMessage}
             />
           )}
         </div>

@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { supabase } from "@/lib/supabase/client";
 
 type LatestPaymentView = {
   amount: number | null;
@@ -31,11 +32,197 @@ export type PatientInvoiceView = {
 };
 
 type Props = {
-  rows: PatientInvoiceView[];
-  paymentsErrorMessage: string | null;
+  patientId: string;
+  initialRows: PatientInvoiceView[];
+  initialPaymentsErrorMessage: string | null;
 };
 
+type BillRow = {
+  bill_id: string;
+  display_id: string | null;
+  subtotal: number | null;
+  discount: number | null;
+  tax: number | null;
+  total_amount: number | null;
+  amount_paid: number | null;
+  balance: number | null;
+  payment_status: string | null;
+  due_date: string | null;
+  issued_at: string | null;
+  notes: string | null;
+  appointment_id: string | null;
+  appointments:
+    | {
+        display_id: string | null;
+        appointment_date: string | null;
+        type: string | null;
+      }
+    | Array<{
+        display_id: string | null;
+        appointment_date: string | null;
+        type: string | null;
+      }>
+    | null;
+};
+
+type PaymentRow = {
+  bill_id: string;
+  amount: number | null;
+  payment_method: string | null;
+  paid_at: string | null;
+  reference_no: string | null;
+};
+
+type PatientInvoicesCacheEntry = {
+  rows: PatientInvoiceView[];
+  paymentsErrorMessage: string | null;
+  fetchedAt: number;
+};
+
+const PATIENT_INVOICES_CACHE_TTL_MS = 60_000;
+const PATIENT_INVOICES_CACHE_INVALIDATED_KEY =
+  "patient-invoices-cache-invalidated";
+
+let patientInvoicesCache: Record<string, PatientInvoicesCacheEntry> = {};
+let patientInvoicesInFlight: Record<
+  string,
+  Promise<Pick<PatientInvoicesCacheEntry, "rows" | "paymentsErrorMessage">>
+> = {};
+
 const PAGE_SIZE = 6;
+
+const getSingleRelation = <T,>(
+  relation: T | T[] | null | undefined,
+): T | null => {
+  if (!relation) return null;
+  return Array.isArray(relation) ? (relation[0] ?? null) : relation;
+};
+
+const mergePatientInvoicesCache = (
+  patientId: string,
+  rows: PatientInvoiceView[],
+  paymentsErrorMessage: string | null,
+) => {
+  patientInvoicesCache[patientId] = {
+    rows,
+    paymentsErrorMessage,
+    fetchedAt: Date.now(),
+  };
+};
+
+const isInvoicesCacheInvalidatedAfter = (fetchedAt: number) => {
+  if (typeof window === "undefined") return false;
+
+  const raw = localStorage.getItem(PATIENT_INVOICES_CACHE_INVALIDATED_KEY);
+  const ts = raw ? Number(raw) : 0;
+  return Number.isFinite(ts) && ts > fetchedAt;
+};
+
+async function fetchPatientInvoices(patientId: string): Promise<{
+  rows: PatientInvoiceView[];
+  paymentsErrorMessage: string | null;
+}> {
+  const { data: bills, error: billsError } = await supabase
+    .from("bills")
+    .select(
+      `
+      bill_id,
+      display_id,
+      subtotal,
+      discount,
+      tax,
+      total_amount,
+      amount_paid,
+      balance,
+      payment_status,
+      due_date,
+      issued_at,
+      notes,
+      appointment_id,
+      appointments (
+        display_id,
+        appointment_date,
+        type
+      )
+    `,
+    )
+    .eq("patient_id", patientId)
+    .order("issued_at", { ascending: false, nullsFirst: false });
+
+  if (billsError) {
+    throw new Error(billsError.message || "Failed to load invoices.");
+  }
+
+  const billRows = (bills as BillRow[] | null) ?? [];
+  const billIds = billRows.map((bill) => bill.bill_id).filter(Boolean);
+
+  let paymentsErrorMessage: string | null = null;
+  let paymentsMap = new Map<string, PaymentRow[]>();
+
+  if (billIds.length > 0) {
+    const { data: payments, error: paymentsError } = await supabase
+      .from("payments")
+      .select("bill_id, amount, payment_method, paid_at, reference_no")
+      .in("bill_id", billIds)
+      .order("paid_at", { ascending: false, nullsFirst: false });
+
+    if (paymentsError) {
+      paymentsErrorMessage = paymentsError.message;
+    } else {
+      const paymentRows = (payments as PaymentRow[] | null) ?? [];
+      paymentsMap = paymentRows.reduce((map, row) => {
+        const list = map.get(row.bill_id) ?? [];
+        list.push(row);
+        map.set(row.bill_id, list);
+        return map;
+      }, new Map<string, PaymentRow[]>());
+    }
+  }
+
+  const rows: PatientInvoiceView[] = billRows.map((bill) => {
+    const appointment = getSingleRelation(bill.appointments);
+    const payments = paymentsMap.get(bill.bill_id) ?? [];
+    const latestPayment = payments[0] ?? null;
+
+    const paidFromPayments = payments.reduce((sum, payment) => {
+      if (typeof payment.amount !== "number") return sum;
+      return sum + payment.amount;
+    }, 0);
+
+    return {
+      id: bill.bill_id,
+      displayId: bill.display_id,
+      subtotal: bill.subtotal,
+      discount: bill.discount,
+      tax: bill.tax,
+      totalAmount: bill.total_amount,
+      amountPaid: bill.amount_paid,
+      balance: bill.balance,
+      paymentStatus: bill.payment_status,
+      dueDate: bill.due_date,
+      issuedAt: bill.issued_at,
+      notes: bill.notes,
+      appointmentDisplayId: appointment?.display_id ?? null,
+      appointmentDate: appointment?.appointment_date ?? null,
+      appointmentType: appointment?.type ?? null,
+      paymentCount: payments.length,
+      paidFromPayments,
+      latestPayment: latestPayment
+        ? {
+            amount: latestPayment.amount,
+            paymentMethod: latestPayment.payment_method,
+            paidAt: latestPayment.paid_at,
+            referenceNo: latestPayment.reference_no,
+          }
+        : null,
+    };
+  });
+
+  return {
+    rows,
+    paymentsErrorMessage,
+  };
+}
 
 const formatCurrency = (value: number | null) => {
   if (typeof value !== "number") return "-";
@@ -77,10 +264,110 @@ const getPaymentStatusStyles = (status: string | null) => {
   return "bg-slate-100 text-slate-700 ring-slate-200";
 };
 
-export default function InvoicesClient({ rows, paymentsErrorMessage }: Props) {
+export default function InvoicesClient({
+  patientId,
+  initialRows,
+  initialPaymentsErrorMessage,
+}: Props) {
+  const [rows, setRows] = useState<PatientInvoiceView[]>(initialRows);
+  const [paymentsErrorMessage, setPaymentsErrorMessage] = useState<
+    string | null
+  >(initialPaymentsErrorMessage);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [page, setPage] = useState(1);
+  const hasLoadedRowsRef = useRef(initialRows.length > 0);
+
+  const applyRows = useCallback(
+    (
+      nextRows: PatientInvoiceView[],
+      nextPaymentsErrorMessage: string | null,
+    ) => {
+      hasLoadedRowsRef.current = true;
+      setRows(nextRows);
+      setPaymentsErrorMessage(nextPaymentsErrorMessage);
+    },
+    [],
+  );
+
+  const loadRows = useCallback(
+    async ({ forceRefresh = false }: { forceRefresh?: boolean } = {}) => {
+      const cacheEntry = patientInvoicesCache[patientId];
+      const nowTs = Date.now();
+      const hasFreshCache =
+        !forceRefresh &&
+        cacheEntry &&
+        nowTs - cacheEntry.fetchedAt < PATIENT_INVOICES_CACHE_TTL_MS &&
+        !isInvoicesCacheInvalidatedAfter(cacheEntry.fetchedAt);
+
+      if (hasFreshCache && cacheEntry) {
+        applyRows(cacheEntry.rows, cacheEntry.paymentsErrorMessage);
+        setLoadError(null);
+        setLoading(false);
+        return;
+      }
+
+      const shouldShowLoading = !hasLoadedRowsRef.current;
+      if (shouldShowLoading) {
+        setLoading(true);
+      }
+      setLoadError(null);
+
+      try {
+        if (!patientInvoicesInFlight[patientId]) {
+          patientInvoicesInFlight[patientId] = fetchPatientInvoices(patientId);
+        }
+
+        const freshData = await patientInvoicesInFlight[patientId];
+        mergePatientInvoicesCache(
+          patientId,
+          freshData.rows,
+          freshData.paymentsErrorMessage,
+        );
+        applyRows(freshData.rows, freshData.paymentsErrorMessage);
+      } catch (fetchError) {
+        const message =
+          fetchError instanceof Error
+            ? fetchError.message
+            : "Failed to load invoices.";
+        setLoadError(message);
+      } finally {
+        delete patientInvoicesInFlight[patientId];
+        if (shouldShowLoading) {
+          setLoading(false);
+        }
+      }
+    },
+    [applyRows, patientId],
+  );
+
+  useEffect(() => {
+    mergePatientInvoicesCache(
+      patientId,
+      initialRows,
+      initialPaymentsErrorMessage,
+    );
+    void loadRows();
+  }, [initialPaymentsErrorMessage, initialRows, loadRows, patientId]);
+
+  useEffect(() => {
+    const handleStorageChange = (event: StorageEvent) => {
+      if (event.key !== PATIENT_INVOICES_CACHE_INVALIDATED_KEY) {
+        return;
+      }
+
+      delete patientInvoicesCache[patientId];
+      delete patientInvoicesInFlight[patientId];
+      void loadRows({ forceRefresh: true });
+    };
+
+    window.addEventListener("storage", handleStorageChange);
+    return () => {
+      window.removeEventListener("storage", handleStorageChange);
+    };
+  }, [loadRows, patientId]);
 
   const filteredRows = useMemo(() => {
     const fromTime = fromDate
@@ -122,6 +409,18 @@ export default function InvoicesClient({ rows, paymentsErrorMessage }: Props) {
 
   return (
     <div className="w-full min-w-0 max-w-full space-y-4 overflow-x-hidden">
+      {loading && rows.length === 0 ? (
+        <div className="rounded-2xl border border-[#c8dbdd]/70 bg-white/80 p-4 text-xs text-slate-600 shadow-sm backdrop-blur sm:p-5">
+          Loading invoices...
+        </div>
+      ) : null}
+
+      {loadError ? (
+        <div className="rounded-2xl border-l-4 border-amber-400 bg-amber-50 p-4 text-xs text-amber-800 shadow-sm sm:p-5">
+          {loadError}
+        </div>
+      ) : null}
+
       {paymentsErrorMessage && (
         <div className="rounded-2xl border-l-4 border-amber-400 bg-amber-50 p-4 shadow-sm sm:p-6">
           <p className="break-words text-xs text-amber-700 sm:text-sm">

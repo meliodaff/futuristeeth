@@ -69,6 +69,74 @@ const MEDICAL_HISTORY_SAVING_EVENT =
   "futuristeeth-medical-history-saving-change";
 const TRIGGER_RECORDS_REVEAL_STORAGE_KEY =
   "futuristeeth-trigger-records-reveal";
+const PATIENT_MEDICAL_HISTORY_CACHE_TTL_MS = 60_000;
+const PATIENT_MEDICAL_HISTORY_CACHE_INVALIDATED_KEY =
+  "patient-medical-history-cache-invalidated";
+
+type PatientMedicalHistoryCacheEntry = {
+  history: MedicalHistoryRecord | null;
+  fetchedAt: number;
+};
+
+let patientMedicalHistoryCache: Record<
+  string,
+  PatientMedicalHistoryCacheEntry
+> = {};
+let patientMedicalHistoryInFlight: Record<
+  string,
+  Promise<MedicalHistoryRecord | null>
+> = {};
+
+const mergePatientMedicalHistoryCache = (
+  patientId: string,
+  history: MedicalHistoryRecord | null,
+) => {
+  patientMedicalHistoryCache[patientId] = {
+    history,
+    fetchedAt: Date.now(),
+  };
+};
+
+const isMedicalHistoryCacheInvalidatedAfter = (fetchedAt: number) => {
+  if (typeof window === "undefined") return false;
+
+  const raw = localStorage.getItem(
+    PATIENT_MEDICAL_HISTORY_CACHE_INVALIDATED_KEY,
+  );
+  const ts = raw ? Number(raw) : 0;
+  return Number.isFinite(ts) && ts > fetchedAt;
+};
+
+const toMedicalHistoryForm = (
+  history: MedicalHistoryRecord,
+): MedicalHistoryForm => ({
+  blood_type: history.blood_type || "",
+  allergies: history.allergies || [],
+  allergy_notes: history.allergy_notes || "",
+  current_medications: history.current_medications || "",
+  past_illnesses: history.past_illnesses || "",
+  previous_surgeries: history.previous_surgeries || "",
+  smoking_status: history.smoking_status || "",
+  alcohol_use: history.alcohol_use || "",
+  is_pregnant: history.is_pregnant || false,
+  has_diabetes: history.has_diabetes || false,
+  has_hypertension: history.has_hypertension || false,
+  has_heart_disease: history.has_heart_disease || false,
+  has_bleeding_disorder: history.has_bleeding_disorder || false,
+  other_conditions: history.other_conditions || "",
+  general_notes: history.general_notes || "",
+});
+
+async function fetchPatientMedicalHistory(
+  patientId: string,
+): Promise<MedicalHistoryRecord | null> {
+  const result = await getMedicalHistory(patientId);
+  if (result.error) {
+    throw new Error(result.error);
+  }
+
+  return (result.history as MedicalHistoryRecord | null) || null;
+}
 
 interface Props {
   patientId: string;
@@ -126,48 +194,111 @@ export default function MedicalHistoryForm({ patientId }: Props) {
     useState<RequiredFieldErrors>({});
   const [isFirstTimeSetup, setIsFirstTimeSetup] = useState(false);
   const [showImmediateTransition, setShowImmediateTransition] = useState(false);
+  const hasLoadedMedicalHistoryRef = useRef(false);
 
-  const loadMedicalHistory = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    const result = await getMedicalHistory(patientId);
+  const applyMedicalHistoryState = useCallback(
+    (history: MedicalHistoryRecord | null) => {
+      hasLoadedMedicalHistoryRef.current = true;
 
-    if (result.error) {
-      setError(result.error);
-      setLoading(false);
-      return;
-    }
+      if (history) {
+        const historyData = toMedicalHistoryForm(history);
+        setForm(historyData);
+        setInitialForm(historyData);
+        setLastUpdated(history.updated_at || null);
+        setHasChanges(false);
+        setIsFirstTimeSetup(false);
+        return;
+      }
 
-    if (result.history) {
-      const historyData: MedicalHistoryForm = {
-        blood_type: result.history.blood_type || "",
-        allergies: result.history.allergies || [],
-        allergy_notes: result.history.allergy_notes || "",
-        current_medications: result.history.current_medications || "",
-        past_illnesses: result.history.past_illnesses || "",
-        previous_surgeries: result.history.previous_surgeries || "",
-        smoking_status: result.history.smoking_status || "",
-        alcohol_use: result.history.alcohol_use || "",
-        is_pregnant: result.history.is_pregnant || false,
-        has_diabetes: result.history.has_diabetes || false,
-        has_hypertension: result.history.has_hypertension || false,
-        has_heart_disease: result.history.has_heart_disease || false,
-        has_bleeding_disorder: result.history.has_bleeding_disorder || false,
-        other_conditions: result.history.other_conditions || "",
-        general_notes: result.history.general_notes || "",
-      };
-
-      setForm(historyData);
-      setInitialForm(historyData);
-      setLastUpdated(result.history.updated_at);
+      setForm({
+        blood_type: "",
+        allergies: [],
+        allergy_notes: "",
+        current_medications: "",
+        past_illnesses: "",
+        previous_surgeries: "",
+        smoking_status: "",
+        alcohol_use: "",
+        is_pregnant: false,
+        has_diabetes: false,
+        has_hypertension: false,
+        has_heart_disease: false,
+        has_bleeding_disorder: false,
+        other_conditions: "",
+        general_notes: "",
+      });
+      setInitialForm({
+        blood_type: "",
+        allergies: [],
+        allergy_notes: "",
+        current_medications: "",
+        past_illnesses: "",
+        previous_surgeries: "",
+        smoking_status: "",
+        alcohol_use: "",
+        is_pregnant: false,
+        has_diabetes: false,
+        has_hypertension: false,
+        has_heart_disease: false,
+        has_bleeding_disorder: false,
+        other_conditions: "",
+        general_notes: "",
+      });
+      setLastUpdated(null);
       setHasChanges(false);
-      setIsFirstTimeSetup(false);
-    } else {
       setIsFirstTimeSetup(true);
-    }
+    },
+    [],
+  );
 
-    setLoading(false);
-  }, [patientId]);
+  const loadMedicalHistory = useCallback(
+    async ({ forceRefresh = false } = {}) => {
+      const cacheEntry = patientMedicalHistoryCache[patientId];
+      const nowTs = Date.now();
+      const hasFreshCache =
+        !forceRefresh &&
+        cacheEntry &&
+        nowTs - cacheEntry.fetchedAt < PATIENT_MEDICAL_HISTORY_CACHE_TTL_MS &&
+        !isMedicalHistoryCacheInvalidatedAfter(cacheEntry.fetchedAt);
+
+      if (hasFreshCache && cacheEntry) {
+        applyMedicalHistoryState(cacheEntry.history);
+        setError(null);
+        setLoading(false);
+        return;
+      }
+
+      const shouldShowLoading = !hasLoadedMedicalHistoryRef.current;
+      if (shouldShowLoading) {
+        setLoading(true);
+      }
+      setError(null);
+
+      try {
+        if (!patientMedicalHistoryInFlight[patientId]) {
+          patientMedicalHistoryInFlight[patientId] =
+            fetchPatientMedicalHistory(patientId);
+        }
+
+        const history = await patientMedicalHistoryInFlight[patientId];
+        mergePatientMedicalHistoryCache(patientId, history);
+        applyMedicalHistoryState(history);
+        setError(null);
+      } catch (fetchError) {
+        const message =
+          fetchError instanceof Error
+            ? fetchError.message
+            : "Failed to load medical history.";
+        setError(message);
+      } finally {
+        delete patientMedicalHistoryInFlight[patientId];
+        if (shouldShowLoading) {
+          setLoading(false);
+        }
+      }
+    },
+    [applyMedicalHistoryState, patientId],
+  );
 
   const performSave = useCallback(async () => {
     try {
@@ -204,8 +335,18 @@ export default function MedicalHistoryForm({ patientId }: Props) {
       setError(null);
       setInitialForm(form);
       setHasChanges(false);
-      setLastUpdated(new Date().toISOString());
+      const updatedAt = new Date().toISOString();
+      const cachedHistory: MedicalHistoryRecord = {
+        ...form,
+        updated_at: updatedAt,
+      };
+      mergePatientMedicalHistoryCache(patientId, cachedHistory);
+      setLastUpdated(updatedAt);
       setSaveStatus("saved");
+      localStorage.setItem(
+        PATIENT_MEDICAL_HISTORY_CACHE_INVALIDATED_KEY,
+        Date.now().toString(),
+      );
 
       setTimeout(() => {
         setSaveStatus("idle");
@@ -232,8 +373,31 @@ export default function MedicalHistoryForm({ patientId }: Props) {
   }, [form, patientId, router, isFirstTimeSetup]);
 
   useEffect(() => {
-    loadMedicalHistory();
+    const existing = patientMedicalHistoryCache[patientId];
+    if (existing) {
+      applyMedicalHistoryState(existing.history);
+      setLoading(false);
+    }
+
+    void loadMedicalHistory();
   }, [loadMedicalHistory]);
+
+  useEffect(() => {
+    const handleStorageChange = (event: StorageEvent) => {
+      if (event.key !== PATIENT_MEDICAL_HISTORY_CACHE_INVALIDATED_KEY) {
+        return;
+      }
+
+      delete patientMedicalHistoryCache[patientId];
+      delete patientMedicalHistoryInFlight[patientId];
+      void loadMedicalHistory({ forceRefresh: true });
+    };
+
+    window.addEventListener("storage", handleStorageChange);
+    return () => {
+      window.removeEventListener("storage", handleStorageChange);
+    };
+  }, [loadMedicalHistory, patientId]);
 
   useEffect(() => {
     // Warm destination route to reduce wait after transition.

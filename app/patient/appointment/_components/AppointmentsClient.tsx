@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import toast from "react-hot-toast";
@@ -48,6 +48,82 @@ const DESKTOP_RECENT_ACTIVITY_PAGE_SIZE = 4;
 const BOOKING_TRANSITION_FADE_MS = 420;
 const APPOINTMENTS_POST_SETUP_TRANSITION_KEY =
   "futuristeeth-appointments-post-setup-transition";
+const PATIENT_APPOINTMENTS_CACHE_TTL_MS = 60_000;
+const PATIENT_APPOINTMENTS_CACHE_INVALIDATED_KEY =
+  "patient-appointments-cache-invalidated";
+
+let patientAppointmentsCache: Record<
+  string,
+  {
+    data: PatientAppointmentView[];
+    fetchedAt: number;
+  }
+> = {};
+
+let patientAppointmentsInFlight: Record<
+  string,
+  Promise<PatientAppointmentView[]>
+> = {};
+
+const mergePatientAppointmentsCache = (
+  patientId: string,
+  appointments: PatientAppointmentView[],
+) => {
+  patientAppointmentsCache[patientId] = {
+    data: appointments,
+    fetchedAt: Date.now(),
+  };
+};
+
+const isPatientAppointmentsCacheInvalidatedAfter = (fetchedAt: number) => {
+  if (typeof window === "undefined") {
+    return false;
+  }
+
+  const raw = localStorage.getItem(PATIENT_APPOINTMENTS_CACHE_INVALIDATED_KEY);
+  const ts = raw ? Number(raw) : 0;
+  return Number.isFinite(ts) && ts > fetchedAt;
+};
+
+const invalidatePatientAppointmentsCache = (patientId?: string) => {
+  if (patientId) {
+    delete patientAppointmentsCache[patientId];
+    delete patientAppointmentsInFlight[patientId];
+  } else {
+    patientAppointmentsCache = {};
+    patientAppointmentsInFlight = {};
+  }
+
+  if (typeof window !== "undefined") {
+    localStorage.setItem(
+      PATIENT_APPOINTMENTS_CACHE_INVALIDATED_KEY,
+      Date.now().toString(),
+    );
+  }
+};
+
+const patchPatientAppointmentsStatus = (
+  appointments: PatientAppointmentView[],
+  appointmentId: string,
+  newStatus: string,
+) => {
+  const normalizedStatus = String(newStatus || "")
+    .trim()
+    .toLowerCase();
+
+  return appointments.map((appointment) =>
+    appointment.appointment_id === appointmentId
+      ? {
+          ...appointment,
+          status: normalizedStatus,
+          statusLabel: formatAppointmentStatusLabel(
+            normalizedStatus,
+            appointment.statusLabel,
+          ),
+        }
+      : appointment,
+  );
+};
 
 const formatAppointmentStatusLabel = (status: string, statusLabel: string) => {
   const normalizedStatus = String(status || "")
@@ -136,6 +212,144 @@ type RoleUserRow = {
   role: string | null;
 };
 
+async function fetchPatientAppointments(
+  patientId: string,
+): Promise<PatientAppointmentView[]> {
+  const { data, error } = await supabase
+    .from("appointments")
+    .select(
+      `
+      display_id,
+      appointment_id,
+      patient_id,
+      doctor_id,
+      appointment_date,
+      appointment_time,
+      duration_minutes,
+      type,
+      status,
+      reason,
+      cancelled_by,
+      cancelled_at,
+      cancellation_reason,
+      rescheduled_by,
+      rescheduled_at,
+      doctors (
+        first_name,
+        last_name
+      )
+    `,
+    )
+    .eq("patient_id", patientId)
+    .order("appointment_date", { ascending: false });
+
+  if (error) {
+    throw new Error(
+      error.message || "Failed to load appointments. Please try again.",
+    );
+  }
+
+  const viewAppointments = (data ?? []).map(toViewAppointment);
+
+  const actorIds = Array.from(
+    new Set(
+      viewAppointments
+        .flatMap((apt) => [apt.cancelledByUserId, apt.rescheduledByUserId])
+        .filter((id): id is string => Boolean(id)),
+    ),
+  );
+
+  if (actorIds.length > 0) {
+    const [doctorsByUser, receptionistsByUser, patientsByUser, usersById] =
+      await Promise.all([
+        supabase
+          .from("doctors")
+          .select("user_id, first_name, last_name")
+          .in("user_id", actorIds)
+          .then((res) => res.data || []),
+        supabase
+          .from("receptionists")
+          .select("user_id, first_name, last_name")
+          .in("user_id", actorIds)
+          .then((res) => res.data || []),
+        supabase
+          .from("patients")
+          .select("user_id, patient_id, first_name, last_name")
+          .in("user_id", actorIds)
+          .then((res) => res.data || []),
+        supabase
+          .from("users")
+          .select("user_id, role")
+          .in("user_id", actorIds)
+          .then((res) => res.data || []),
+      ]);
+
+    const doctorByUserId = new Map(
+      (doctorsByUser as NamedUserRow[]).map((d) => [String(d.user_id), d]),
+    );
+    const receptionistByUserId = new Map(
+      (receptionistsByUser as NamedUserRow[]).map((r) => [
+        String(r.user_id),
+        r,
+      ]),
+    );
+    const patientByUserId = new Map(
+      (patientsByUser as PatientUserRow[]).map((p) => [String(p.user_id), p]),
+    );
+    const userRoleByUserId = new Map(
+      (usersById as RoleUserRow[]).map((u) => [
+        String(u.user_id),
+        String(u.role || ""),
+      ]),
+    );
+
+    const resolveActorLabel = (actorId?: string | null) => {
+      const normalizedActorId = String(actorId || "").trim();
+      if (!normalizedActorId) return null;
+
+      if (doctorByUserId.has(normalizedActorId)) {
+        const doctor = doctorByUserId.get(normalizedActorId);
+        if (!doctor) return "Doctor";
+        const doctorName =
+          `${doctor.first_name || ""} ${doctor.last_name || ""}`.trim() ||
+          "Doctor";
+        return withRoleSuffix(doctorName, "doctor");
+      }
+
+      if (receptionistByUserId.has(normalizedActorId)) {
+        const receptionist = receptionistByUserId.get(normalizedActorId);
+        if (!receptionist) return "Receptionist";
+        const receptionistName =
+          `${receptionist.first_name || ""} ${receptionist.last_name || ""}`.trim() ||
+          "Receptionist";
+        return withRoleSuffix(receptionistName, "receptionist");
+      }
+
+      if (patientByUserId.has(normalizedActorId)) {
+        const patient = patientByUserId.get(normalizedActorId);
+        if (!patient) return "Patient";
+        if (String(patient.patient_id || "") === String(patientId)) {
+          return "You (Patient)";
+        }
+        const patientName =
+          `${patient.first_name || ""} ${patient.last_name || ""}`.trim() ||
+          "Patient";
+        return withRoleSuffix(patientName, "patient");
+      }
+
+      const fallbackRole = userRoleByUserId.get(normalizedActorId);
+      return fallbackRole ? toTitleCase(fallbackRole) : "User";
+    };
+
+    for (const apt of viewAppointments) {
+      apt.cancelledByLabel = resolveActorLabel(apt.cancelledByUserId);
+      apt.rescheduledByLabel = resolveActorLabel(apt.rescheduledByUserId);
+    }
+  }
+
+  return viewAppointments;
+}
+
 export default function AppointmentsClient({ patientId }: Props) {
   const searchParams = useSearchParams();
   const [appointments, setAppointments] = useState<PatientAppointmentView[]>(
@@ -172,6 +386,7 @@ export default function AppointmentsClient({ patientId }: Props) {
     useState(false);
 
   const tabParam = searchParams.get("tab");
+  const hasLoadedAppointmentsRef = useRef(false);
 
   useEffect(() => {
     if (tabParam === "completed") {
@@ -182,11 +397,13 @@ export default function AppointmentsClient({ patientId }: Props) {
     setActiveTab("upcoming");
   }, [tabParam]);
 
-  // Load appointments
-  useEffect(() => {
-    loadAppointments();
-    checkMedicalHistory();
-  }, [patientId]);
+  const applyAppointments = useCallback(
+    (nextAppointments: PatientAppointmentView[]) => {
+      hasLoadedAppointmentsRef.current = true;
+      setAppointments(nextAppointments);
+    },
+    [],
+  );
 
   const checkMedicalHistory = async () => {
     setMedicalHistoryLoading(true);
@@ -216,171 +433,85 @@ export default function AppointmentsClient({ patientId }: Props) {
     setIsModalOpen(true);
   };
 
-  const loadAppointments = async () => {
-    setLoading(true);
-    setLoadError(null);
-    try {
-      const { data, error } = await supabase
-        .from("appointments")
-        .select(
-          `
-          display_id,
-          appointment_id,
-          patient_id,
-          doctor_id,
-          appointment_date,
-          appointment_time,
-          duration_minutes,
-          type,
-          status,
-          reason,
-          cancelled_by,
-          cancelled_at,
-          cancellation_reason,
-          rescheduled_by,
-          rescheduled_at,
-          doctors (
-            first_name,
-            last_name
-          )
-        `,
-        )
-        .eq("patient_id", patientId)
-        .order("appointment_date", { ascending: false });
+  const loadAppointments = useCallback(
+    async ({ forceRefresh = false } = {}) => {
+      const cacheEntry = patientAppointmentsCache[patientId];
+      const nowTs = Date.now();
+      const hasFreshCache =
+        !forceRefresh &&
+        cacheEntry &&
+        nowTs - cacheEntry.fetchedAt < PATIENT_APPOINTMENTS_CACHE_TTL_MS &&
+        !isPatientAppointmentsCacheInvalidatedAfter(cacheEntry.fetchedAt);
 
-      if (error) {
-        const errorMessage =
-          error.message || "Failed to load appointments. Please try again.";
-        console.error("Error loading appointments:", error);
-        setLoadError(errorMessage);
-        toast.error(errorMessage);
-      } else {
-        const viewAppointments = (data ?? []).map(toViewAppointment);
+      if (hasFreshCache && cacheEntry) {
+        applyAppointments(cacheEntry.data);
+        setLoadError(null);
+        setLoading(false);
+        return;
+      }
 
-        const actorIds = Array.from(
-          new Set(
-            viewAppointments
-              .flatMap((apt) => [
-                apt.cancelledByUserId,
-                apt.rescheduledByUserId,
-              ])
-              .filter((id): id is string => Boolean(id)),
-          ),
-        );
+      const shouldShowLoading = !hasLoadedAppointmentsRef.current;
+      if (shouldShowLoading) {
+        setLoading(true);
+      }
+      setLoadError(null);
 
-        if (actorIds.length > 0) {
-          const [
-            doctorsByUser,
-            receptionistsByUser,
-            patientsByUser,
-            usersById,
-          ] = await Promise.all([
-            supabase
-              .from("doctors")
-              .select("user_id, first_name, last_name")
-              .in("user_id", actorIds)
-              .then((res) => res.data || []),
-            supabase
-              .from("receptionists")
-              .select("user_id, first_name, last_name")
-              .in("user_id", actorIds)
-              .then((res) => res.data || []),
-            supabase
-              .from("patients")
-              .select("user_id, patient_id, first_name, last_name")
-              .in("user_id", actorIds)
-              .then((res) => res.data || []),
-            supabase
-              .from("users")
-              .select("user_id, role")
-              .in("user_id", actorIds)
-              .then((res) => res.data || []),
-          ]);
-
-          const doctorByUserId = new Map(
-            (doctorsByUser as NamedUserRow[]).map((d) => [
-              String(d.user_id),
-              d,
-            ]),
-          );
-          const receptionistByUserId = new Map(
-            (receptionistsByUser as NamedUserRow[]).map((r) => [
-              String(r.user_id),
-              r,
-            ]),
-          );
-          const patientByUserId = new Map(
-            (patientsByUser as PatientUserRow[]).map((p) => [
-              String(p.user_id),
-              p,
-            ]),
-          );
-          const userRoleByUserId = new Map(
-            (usersById as RoleUserRow[]).map((u) => [
-              String(u.user_id),
-              String(u.role || ""),
-            ]),
-          );
-
-          const resolveActorLabel = (actorId?: string | null) => {
-            const normalizedActorId = String(actorId || "").trim();
-            if (!normalizedActorId) return null;
-
-            if (doctorByUserId.has(normalizedActorId)) {
-              const doctor = doctorByUserId.get(normalizedActorId);
-              if (!doctor) return "Doctor";
-              const doctorName =
-                `${doctor.first_name || ""} ${doctor.last_name || ""}`.trim() ||
-                "Doctor";
-              return withRoleSuffix(doctorName, "doctor");
-            }
-
-            if (receptionistByUserId.has(normalizedActorId)) {
-              const receptionist = receptionistByUserId.get(normalizedActorId);
-              if (!receptionist) return "Receptionist";
-              const receptionistName =
-                `${receptionist.first_name || ""} ${receptionist.last_name || ""}`.trim() ||
-                "Receptionist";
-              return withRoleSuffix(receptionistName, "receptionist");
-            }
-
-            if (patientByUserId.has(normalizedActorId)) {
-              const patient = patientByUserId.get(normalizedActorId);
-              if (!patient) return "Patient";
-              if (String(patient.patient_id || "") === String(patientId)) {
-                return "You (Patient)";
-              }
-              const patientName =
-                `${patient.first_name || ""} ${patient.last_name || ""}`.trim() ||
-                "Patient";
-              return withRoleSuffix(patientName, "patient");
-            }
-
-            const fallbackRole = userRoleByUserId.get(normalizedActorId);
-            return fallbackRole ? toTitleCase(fallbackRole) : "User";
-          };
-
-          for (const apt of viewAppointments) {
-            apt.cancelledByLabel = resolveActorLabel(apt.cancelledByUserId);
-            apt.rescheduledByLabel = resolveActorLabel(apt.rescheduledByUserId);
-          }
+      try {
+        if (!patientAppointmentsInFlight[patientId]) {
+          patientAppointmentsInFlight[patientId] =
+            fetchPatientAppointments(patientId);
         }
 
-        setAppointments(viewAppointments);
+        const freshAppointments = await patientAppointmentsInFlight[patientId];
+        mergePatientAppointmentsCache(patientId, freshAppointments);
+        applyAppointments(freshAppointments);
         setLoadError(null);
+      } catch (err) {
+        const errorMessage =
+          err instanceof Error
+            ? err.message
+            : "An unexpected error occurred while loading appointments.";
+        console.error("Exception loading appointments:", err);
+        setLoadError(errorMessage);
+        toast.error(errorMessage);
+      } finally {
+        delete patientAppointmentsInFlight[patientId];
+        if (shouldShowLoading) {
+          setLoading(false);
+        }
       }
-    } catch (err) {
-      const errorMessage =
-        err instanceof Error
-          ? err.message
-          : "An unexpected error occurred while loading appointments.";
-      console.error("Exception loading appointments:", err);
-      setLoadError(errorMessage);
-      toast.error(errorMessage);
-    } finally {
+    },
+    [applyAppointments, patientId],
+  );
+
+  // Load appointments
+  useEffect(() => {
+    const existing = patientAppointmentsCache[patientId];
+    if (existing) {
+      applyAppointments(existing.data);
       setLoading(false);
     }
-  };
+
+    void loadAppointments();
+    checkMedicalHistory();
+  }, [applyAppointments, loadAppointments, patientId]);
+
+  useEffect(() => {
+    const handleStorageChange = (event: StorageEvent) => {
+      if (event.key !== PATIENT_APPOINTMENTS_CACHE_INVALIDATED_KEY) {
+        return;
+      }
+
+      delete patientAppointmentsCache[patientId];
+      delete patientAppointmentsInFlight[patientId];
+      void loadAppointments({ forceRefresh: true });
+    };
+
+    window.addEventListener("storage", handleStorageChange);
+    return () => {
+      window.removeEventListener("storage", handleStorageChange);
+    };
+  }, [loadAppointments, patientId]);
 
   const handleBookAppointment = async (form: BookAppointmentForm) => {
     flushSync(() => {
@@ -422,10 +553,11 @@ export default function AppointmentsClient({ patientId }: Props) {
         toast.error(result.error);
         setIsBookingTransitionVisible(false);
       } else {
+        invalidatePatientAppointmentsCache(patientId);
         invalidatePatientHomeCache(patientId);
         setSaveSuccess(false);
         setIsModalOpen(false);
-        await loadAppointments();
+        await loadAppointments({ forceRefresh: true });
 
         // Ensure refreshed content has painted behind the transition first.
         await new Promise<void>((resolve) => {
@@ -471,17 +603,30 @@ export default function AppointmentsClient({ patientId }: Props) {
       if (result.error) {
         toast.error(result.error);
       } else {
+        setAppointments((previous) => {
+          const nextAppointments = patchPatientAppointmentsStatus(
+            previous,
+            appointmentId,
+            "cancelled",
+          );
+          mergePatientAppointmentsCache(patientId, nextAppointments);
+          return nextAppointments;
+        });
         optimisticallyUpdatePatientHomeAppointmentStatus(
           patientId,
           appointmentId,
           "cancelled",
         );
         invalidatePatientHomeCache(patientId);
+        localStorage.setItem(
+          PATIENT_APPOINTMENTS_CACHE_INVALIDATED_KEY,
+          Date.now().toString(),
+        );
         toast.success("Appointment cancelled successfully");
         setCancelTarget(null);
         setCancelReason("");
         setCancelReasonError(null);
-        await loadAppointments();
+        void loadAppointments({ forceRefresh: true });
       }
     } catch (err) {
       const message =

@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { supabase } from "@/lib/supabase/client";
 
 export type TreatmentRecordView = {
   treatmentId: string;
@@ -22,10 +23,160 @@ export type TreatmentRecordView = {
 };
 
 type Props = {
-  rows: TreatmentRecordView[];
+  patientId: string;
+  initialRows: TreatmentRecordView[];
 };
 
+type TreatmentRow = {
+  treatment_id: string;
+  display_id: string | null;
+  treatment_name: string | null;
+  description: string | null;
+  tooth_codes: string[] | null;
+  surfaces: string[] | null;
+  cost: number | null;
+  duration_minutes: number | null;
+  notes: string | null;
+  performed_at: string | null;
+  appointments:
+    | {
+        display_id: string | null;
+        appointment_date: string | null;
+        appointment_time: string | null;
+        duration_minutes: number | null;
+        type: string | null;
+      }
+    | Array<{
+        display_id: string | null;
+        appointment_date: string | null;
+        appointment_time: string | null;
+        duration_minutes: number | null;
+        type: string | null;
+      }>
+    | null;
+  doctors:
+    | {
+        first_name: string | null;
+        last_name: string | null;
+      }
+    | Array<{
+        first_name: string | null;
+        last_name: string | null;
+      }>
+    | null;
+};
+
+const PATIENT_TREATMENT_RECORDS_CACHE_TTL_MS = 60_000;
+const PATIENT_TREATMENT_RECORDS_CACHE_INVALIDATED_KEY =
+  "patient-treatment-records-cache-invalidated";
+
+let patientTreatmentRecordsCache: Record<
+  string,
+  {
+    rows: TreatmentRecordView[];
+    fetchedAt: number;
+  }
+> = {};
+
+let patientTreatmentRecordsInFlight: Record<
+  string,
+  Promise<TreatmentRecordView[]>
+> = {};
+
 const PAGE_SIZE = 6;
+
+const getSingleRelation = <T,>(
+  relation: T | T[] | null | undefined,
+): T | null => {
+  if (!relation) return null;
+  return Array.isArray(relation) ? (relation[0] ?? null) : relation;
+};
+
+const mergePatientTreatmentRecordsCache = (
+  patientId: string,
+  rows: TreatmentRecordView[],
+) => {
+  patientTreatmentRecordsCache[patientId] = {
+    rows,
+    fetchedAt: Date.now(),
+  };
+};
+
+const isTreatmentRecordsCacheInvalidatedAfter = (fetchedAt: number) => {
+  if (typeof window === "undefined") return false;
+
+  const raw = localStorage.getItem(
+    PATIENT_TREATMENT_RECORDS_CACHE_INVALIDATED_KEY,
+  );
+  const ts = raw ? Number(raw) : 0;
+  return Number.isFinite(ts) && ts > fetchedAt;
+};
+
+async function fetchPatientTreatmentRows(
+  patientId: string,
+): Promise<TreatmentRecordView[]> {
+  const { data, error } = await supabase
+    .from("treatments")
+    .select(
+      `
+      treatment_id,
+      display_id,
+      treatment_name,
+      description,
+      tooth_codes,
+      surfaces,
+      cost,
+      duration_minutes,
+      notes,
+      performed_at,
+      appointments (
+        display_id,
+        appointment_date,
+        appointment_time,
+        duration_minutes,
+        type
+      ),
+      doctors (
+        first_name,
+        last_name
+      )
+    `,
+    )
+    .eq("patient_id", patientId)
+    .order("performed_at", { ascending: false, nullsFirst: false });
+
+  if (error) {
+    throw new Error(error.message || "Failed to load treatment records.");
+  }
+
+  return ((data as TreatmentRow[] | null) ?? []).map((row) => {
+    const appointment = getSingleRelation(row.appointments);
+    const doctor = getSingleRelation(row.doctors);
+
+    const doctorName = [doctor?.first_name, doctor?.last_name]
+      .filter(Boolean)
+      .join(" ");
+
+    return {
+      treatmentId: row.treatment_id,
+      displayId: row.display_id,
+      treatmentName: row.treatment_name,
+      description: row.description,
+      toothCodes: Array.isArray(row.tooth_codes) ? row.tooth_codes : [],
+      surfaces: Array.isArray(row.surfaces) ? row.surfaces : [],
+      cost: row.cost,
+      durationMinutes: row.duration_minutes,
+      notes: row.notes,
+      performedAt: row.performed_at,
+      appointmentDisplayId: appointment?.display_id ?? null,
+      appointmentType: appointment?.type ?? null,
+      appointmentDate: appointment?.appointment_date ?? null,
+      appointmentTime: appointment?.appointment_time ?? null,
+      appointmentDurationMinutes: appointment?.duration_minutes ?? null,
+      doctorName,
+    };
+  }) as TreatmentRecordView[];
+}
 
 const formatCurrency = (value: number | null) => {
   if (typeof value !== "number") return "-";
@@ -63,10 +214,92 @@ const formatWithFallback = (
   return toTitleLabel(source);
 };
 
-export default function TreatmentRecordsClient({ rows }: Props) {
+export default function TreatmentRecordsClient({
+  patientId,
+  initialRows,
+}: Props) {
+  const [rows, setRows] = useState<TreatmentRecordView[]>(initialRows);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [page, setPage] = useState(1);
+  const hasLoadedRowsRef = useRef(initialRows.length > 0);
+
+  const applyRows = useCallback((nextRows: TreatmentRecordView[]) => {
+    hasLoadedRowsRef.current = true;
+    setRows(nextRows);
+  }, []);
+
+  const loadRows = useCallback(
+    async ({ forceRefresh = false }: { forceRefresh?: boolean } = {}) => {
+      const cacheEntry = patientTreatmentRecordsCache[patientId];
+      const nowTs = Date.now();
+      const hasFreshCache =
+        !forceRefresh &&
+        cacheEntry &&
+        nowTs - cacheEntry.fetchedAt < PATIENT_TREATMENT_RECORDS_CACHE_TTL_MS &&
+        !isTreatmentRecordsCacheInvalidatedAfter(cacheEntry.fetchedAt);
+
+      if (hasFreshCache && cacheEntry) {
+        applyRows(cacheEntry.rows);
+        setLoadError(null);
+        setLoading(false);
+        return;
+      }
+
+      const shouldShowLoading = !hasLoadedRowsRef.current;
+      if (shouldShowLoading) {
+        setLoading(true);
+      }
+      setLoadError(null);
+
+      try {
+        if (!patientTreatmentRecordsInFlight[patientId]) {
+          patientTreatmentRecordsInFlight[patientId] =
+            fetchPatientTreatmentRows(patientId);
+        }
+
+        const freshRows = await patientTreatmentRecordsInFlight[patientId];
+        mergePatientTreatmentRecordsCache(patientId, freshRows);
+        applyRows(freshRows);
+      } catch (fetchError) {
+        const message =
+          fetchError instanceof Error
+            ? fetchError.message
+            : "Failed to load treatment records.";
+        setLoadError(message);
+      } finally {
+        delete patientTreatmentRecordsInFlight[patientId];
+        if (shouldShowLoading) {
+          setLoading(false);
+        }
+      }
+    },
+    [applyRows, patientId],
+  );
+
+  useEffect(() => {
+    mergePatientTreatmentRecordsCache(patientId, initialRows);
+    void loadRows();
+  }, [initialRows, loadRows, patientId]);
+
+  useEffect(() => {
+    const handleStorageChange = (event: StorageEvent) => {
+      if (event.key !== PATIENT_TREATMENT_RECORDS_CACHE_INVALIDATED_KEY) {
+        return;
+      }
+
+      delete patientTreatmentRecordsCache[patientId];
+      delete patientTreatmentRecordsInFlight[patientId];
+      void loadRows({ forceRefresh: true });
+    };
+
+    window.addEventListener("storage", handleStorageChange);
+    return () => {
+      window.removeEventListener("storage", handleStorageChange);
+    };
+  }, [loadRows, patientId]);
 
   const totalDuration = useMemo(
     () =>
@@ -118,6 +351,18 @@ export default function TreatmentRecordsClient({ rows }: Props) {
 
   return (
     <div className="w-full min-w-0 max-w-full space-y-4 overflow-x-hidden">
+      {loading && rows.length === 0 ? (
+        <div className="rounded-2xl border border-[#c8dbdd]/70 bg-white/80 p-4 text-xs text-slate-600 shadow-sm backdrop-blur sm:p-5">
+          Loading treatment records...
+        </div>
+      ) : null}
+
+      {loadError ? (
+        <div className="rounded-2xl border-l-4 border-amber-400 bg-amber-50 p-4 text-xs text-amber-800 shadow-sm sm:p-5">
+          {loadError}
+        </div>
+      ) : null}
+
       <div className="rounded-2xl border border-[#c8dbdd]/70 bg-white/80 p-4 shadow-sm backdrop-blur sm:p-5">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:items-end">
           <div>
