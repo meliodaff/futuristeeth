@@ -1,0 +1,264 @@
+"use server";
+
+import bcrypt from "bcryptjs";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+
+export type PatientProfileRow = {
+  patient_id: string;
+  display_id: string | null;
+  first_name: string | null;
+  middle_name: string | null;
+  last_name: string | null;
+  date_of_birth: string | null;
+  gender: string | null;
+  phone: string | null;
+  email: string | null;
+  address: string | null;
+  city: string | null;
+  province: string | null;
+  zip_code: string | null;
+  emergency_contact_name: string | null;
+  emergency_contact_number: string | null;
+  profile_photo_url: string | null;
+  created_at: string | null;
+};
+
+export type MedicalSnapshotRow = {
+  blood_type: string | null;
+  allergies: string[] | null;
+  allergy_notes: string | null;
+  current_medications: string | null;
+  has_diabetes: boolean | null;
+  has_hypertension: boolean | null;
+  has_heart_disease: boolean | null;
+  has_bleeding_disorder: boolean | null;
+  is_pregnant: boolean | null;
+  other_conditions: string | null;
+  updated_at: string | null;
+};
+
+type ActionResult<T> = { ok: true; data: T } | { ok: false; error: string };
+
+async function getAuthenticatedUser() {
+  const supabase = await createServerSupabaseClient();
+  const {
+    data: { user },
+    error,
+  } = await supabase.auth.getUser();
+
+  if (error || !user) {
+    return { supabase, user: null as null, error: "Unauthorized" };
+  }
+
+  return { supabase, user, error: null as null };
+}
+
+export async function loadPatientProfileAction(): Promise<
+  ActionResult<{
+    patient: PatientProfileRow;
+    medical: MedicalSnapshotRow | null;
+    loginEmail: string;
+  }>
+> {
+  const { supabase, user, error } = await getAuthenticatedUser();
+  if (error || !user) {
+    return { ok: false, error: "Unable to load profile. Please log in again." };
+  }
+
+  const { data: patient, error: patientError } = await supabase
+    .from("patients")
+    .select("*")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (patientError || !patient) {
+    return {
+      ok: false,
+      error: patientError?.message || "Patient profile not found.",
+    };
+  }
+
+  const { data: medical } = await supabase
+    .from("medical_history")
+    .select(
+      "blood_type, allergies, allergy_notes, current_medications, has_diabetes, has_hypertension, has_heart_disease, has_bleeding_disorder, is_pregnant, other_conditions, updated_at",
+    )
+    .eq("patient_id", patient.patient_id)
+    .maybeSingle();
+
+  return {
+    ok: true,
+    data: {
+      patient: patient as PatientProfileRow,
+      medical: (medical as MedicalSnapshotRow | null) || null,
+      loginEmail: user.email || "",
+    },
+  };
+}
+
+export async function updatePatientProfileSectionAction(input: {
+  fields: Record<string, string | null>;
+}): Promise<ActionResult<{ patient: PatientProfileRow }>> {
+  const { supabase, user, error } = await getAuthenticatedUser();
+  if (error || !user) {
+    return { ok: false, error: "Unauthorized" };
+  }
+
+  const { data: patient, error: patientLookupError } = await supabase
+    .from("patients")
+    .select("patient_id")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (patientLookupError || !patient?.patient_id) {
+    return { ok: false, error: "Patient profile not found." };
+  }
+
+  const { data: updatedPatient, error: updateError } = await supabase
+    .from("patients")
+    .update({ ...input.fields, updated_at: new Date().toISOString() })
+    .eq("patient_id", patient.patient_id)
+    .select("*")
+    .maybeSingle();
+
+  if (updateError || !updatedPatient) {
+    return { ok: false, error: updateError?.message || "Update failed." };
+  }
+
+  return { ok: true, data: { patient: updatedPatient as PatientProfileRow } };
+}
+
+export async function uploadPatientProfilePhotoAction(
+  formData: FormData,
+): Promise<ActionResult<{ patient: PatientProfileRow }>> {
+  const file = formData.get("file") as File | null;
+  if (!file) {
+    return { ok: false, error: "No file selected." };
+  }
+
+  const { supabase, user, error } = await getAuthenticatedUser();
+  if (error || !user) {
+    return { ok: false, error: "Unauthorized" };
+  }
+
+  const { data: patient, error: patientLookupError } = await supabase
+    .from("patients")
+    .select("patient_id")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (patientLookupError || !patient?.patient_id) {
+    return { ok: false, error: "Patient profile not found." };
+  }
+
+  const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
+  const storagePath = `profile-photos/${patient.patient_id}/${Date.now()}.${ext}`;
+
+  const { error: uploadError } = await supabase.storage
+    .from("patient-files")
+    .upload(storagePath, file, { upsert: true });
+
+  if (uploadError) {
+    return { ok: false, error: uploadError.message };
+  }
+
+  const { data: publicUrlData } = supabase.storage
+    .from("patient-files")
+    .getPublicUrl(storagePath);
+
+  const { data: updatedPatient, error: updateError } = await supabase
+    .from("patients")
+    .update({
+      profile_photo_url: publicUrlData.publicUrl || null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("patient_id", patient.patient_id)
+    .select("*")
+    .maybeSingle();
+
+  if (updateError || !updatedPatient) {
+    return {
+      ok: false,
+      error:
+        updateError?.message ||
+        "Profile photo saved but profile update failed.",
+    };
+  }
+
+  return { ok: true, data: { patient: updatedPatient as PatientProfileRow } };
+}
+
+export async function changePatientPasswordAction(input: {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
+}): Promise<ActionResult<{ message: string }>> {
+  const { supabase, user, error } = await getAuthenticatedUser();
+  if (error || !user) {
+    return { ok: false, error: "Unauthorized" };
+  }
+
+  if (!input.newPassword || input.newPassword.length < 8) {
+    return {
+      ok: false,
+      error: "New password must be at least 8 characters.",
+    };
+  }
+
+  if (input.newPassword !== input.confirmPassword) {
+    return {
+      ok: false,
+      error: "New password and confirmation do not match.",
+    };
+  }
+
+  const { data: dbUser, error: dbUserError } = await supabase
+    .from("users")
+    .select("password_hash")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (dbUserError) {
+    return { ok: false, error: dbUserError.message };
+  }
+
+  const storedHash = String(dbUser?.password_hash || "").trim();
+  if (!storedHash) {
+    return {
+      ok: false,
+      error: "Cannot verify current password at the moment.",
+    };
+  }
+
+  const isCurrentPasswordValid = await bcrypt.compare(
+    input.currentPassword,
+    storedHash,
+  );
+
+  if (!isCurrentPasswordValid) {
+    return { ok: false, error: "Current password is incorrect." };
+  }
+
+  const { error: authUpdateError } = await supabase.auth.updateUser({
+    password: input.newPassword,
+  });
+
+  if (authUpdateError) {
+    return { ok: false, error: authUpdateError.message };
+  }
+
+  const nextHash = await bcrypt.hash(input.newPassword, 12);
+  const { error: hashUpdateError } = await supabase
+    .from("users")
+    .update({ password_hash: nextHash, updated_at: new Date().toISOString() })
+    .eq("user_id", user.id);
+
+  if (hashUpdateError) {
+    return {
+      ok: false,
+      error: "Password updated, but local password sync failed.",
+    };
+  }
+
+  return { ok: true, data: { message: "Password updated successfully." } };
+}

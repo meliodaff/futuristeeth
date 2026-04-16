@@ -1,29 +1,830 @@
 "use client";
 
-import { IoPersonOutline } from "react-icons/io5";
+import Link from "next/link";
+import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
+import {
+  changePatientPasswordAction,
+  loadPatientProfileAction,
+  type MedicalSnapshotRow,
+  type PatientProfileRow,
+  updatePatientProfileSectionAction,
+  uploadPatientProfilePhotoAction,
+} from "./actions";
+
+type ProfileTab =
+  | "profile"
+  | "personal"
+  | "contact"
+  | "emergency"
+  | "medical"
+  | "security"
+  | "privacy"
+  | "quicklinks";
+
+type SaveState = "idle" | "saving" | "saved" | "error";
+
+const TABS: { id: ProfileTab; label: string }[] = [
+  { id: "profile", label: "Profile" },
+  { id: "personal", label: "Basic Info" },
+  { id: "contact", label: "Contact" },
+  { id: "emergency", label: "Emergency" },
+  { id: "medical", label: "Medical" },
+  { id: "security", label: "Security" },
+  { id: "privacy", label: "Privacy" },
+  { id: "quicklinks", label: "Quick Links" },
+];
+
+const toTitleCase = (value?: string | null) =>
+  String(value || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join(" ");
+
+const getFullName = (patient: Partial<PatientProfileRow>) =>
+  [patient.first_name, patient.middle_name, patient.last_name]
+    .map((part) => toTitleCase(part))
+    .filter(Boolean)
+    .join(" ")
+    .trim();
+
+const getAge = (dateOfBirth?: string | null) => {
+  if (!dateOfBirth) return "-";
+  const birth = new Date(dateOfBirth);
+  if (Number.isNaN(birth.getTime())) return "-";
+
+  const today = new Date();
+  let age = today.getFullYear() - birth.getFullYear();
+  const monthDiff = today.getMonth() - birth.getMonth();
+  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birth.getDate())) {
+    age -= 1;
+  }
+
+  return age >= 0 ? String(age) : "-";
+};
 
 export default function ProfilePage() {
-  return (
-    <div className="flex items-center justify-center min-h-[calc(100vh-180px)]">
-      <div className="text-center space-y-4">
-        <div className="flex justify-center">
-          <div className="w-20 h-20 bg-gradient-to-br from-purple-100 to-purple-200 rounded-2xl flex items-center justify-center">
-            <IoPersonOutline className="w-10 h-10 text-purple-600" />
-          </div>
+  const [activeTab, setActiveTab] = useState<ProfileTab>("profile");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const [patient, setPatient] = useState<PatientProfileRow | null>(null);
+  const [medical, setMedical] = useState<MedicalSnapshotRow | null>(null);
+  const [loginEmail, setLoginEmail] = useState("");
+
+  const [personalForm, setPersonalForm] = useState({
+    first_name: "",
+    middle_name: "",
+    last_name: "",
+    date_of_birth: "",
+    gender: "",
+  });
+
+  const [contactForm, setContactForm] = useState({
+    phone: "",
+    email: "",
+    address: "",
+    city: "",
+    province: "",
+    zip_code: "",
+  });
+
+  const [emergencyForm, setEmergencyForm] = useState({
+    emergency_contact_name: "",
+    emergency_contact_number: "",
+  });
+
+  const [passwordForm, setPasswordForm] = useState({
+    currentPassword: "",
+    newPassword: "",
+    confirmPassword: "",
+  });
+
+  const [savePersonalState, setSavePersonalState] = useState<SaveState>("idle");
+  const [saveContactState, setSaveContactState] = useState<SaveState>("idle");
+  const [saveEmergencyState, setSaveEmergencyState] =
+    useState<SaveState>("idle");
+  const [passwordState, setPasswordState] = useState<SaveState>("idle");
+  const [avatarState, setAvatarState] = useState<SaveState>("idle");
+
+  const [sectionMessage, setSectionMessage] = useState<string | null>(null);
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        setLoading(true);
+        setError(null);
+
+        const result = await loadPatientProfileAction();
+        if (!result.ok) {
+          setError(result.error);
+          return;
+        }
+
+        const castPatient = result.data.patient;
+        setPatient(castPatient);
+        setMedical(result.data.medical);
+        setLoginEmail(result.data.loginEmail || "");
+
+        setPersonalForm({
+          first_name: castPatient.first_name || "",
+          middle_name: castPatient.middle_name || "",
+          last_name: castPatient.last_name || "",
+          date_of_birth: castPatient.date_of_birth || "",
+          gender: castPatient.gender || "",
+        });
+
+        setContactForm({
+          phone: castPatient.phone || "",
+          email: castPatient.email || "",
+          address: castPatient.address || "",
+          city: castPatient.city || "",
+          province: castPatient.province || "",
+          zip_code: castPatient.zip_code || "",
+        });
+
+        setEmergencyForm({
+          emergency_contact_name: castPatient.emergency_contact_name || "",
+          emergency_contact_number: castPatient.emergency_contact_number || "",
+        });
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : "Failed to load profile.",
+        );
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  const initials = useMemo(() => {
+    const first = (personalForm.first_name || "").trim().charAt(0);
+    const last = (personalForm.last_name || "").trim().charAt(0);
+    return `${first}${last}`.toUpperCase() || "P";
+  }, [personalForm.first_name, personalForm.last_name]);
+
+  const fullName = useMemo(() => getFullName(personalForm), [personalForm]);
+
+  const savePatientFields = async (
+    fields: Record<string, string | null>,
+    setState: (value: SaveState) => void,
+    successMessage: string,
+  ) => {
+    if (!patient?.patient_id) return;
+
+    setState("saving");
+    setSectionMessage(null);
+
+    const result = await updatePatientProfileSectionAction({ fields });
+    if (!result.ok) {
+      setState("error");
+      setSectionMessage(result.error);
+      return;
+    }
+
+    const castPatient = result.data.patient;
+    setPatient(castPatient);
+    setState("saved");
+    setSectionMessage(successMessage);
+    setTimeout(() => setState("idle"), 1200);
+  };
+
+  const onUploadAvatar = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file || !patient?.patient_id) return;
+
+    setAvatarState("saving");
+    setSectionMessage(null);
+
+    const formData = new FormData();
+    formData.append("file", file);
+    const result = await uploadPatientProfilePhotoAction(formData);
+
+    if (!result.ok) {
+      setAvatarState("error");
+      setSectionMessage(result.error);
+      return;
+    }
+
+    setPatient(result.data.patient);
+    setAvatarState("saved");
+    setSectionMessage("Profile photo updated.");
+    setTimeout(() => setAvatarState("idle"), 1200);
+  };
+
+  const onChangePassword = async () => {
+    setPasswordState("saving");
+    setSectionMessage(null);
+
+    const result = await changePatientPasswordAction({
+      currentPassword: passwordForm.currentPassword,
+      newPassword: passwordForm.newPassword,
+      confirmPassword: passwordForm.confirmPassword,
+    });
+
+    if (!result.ok) {
+      setPasswordState("error");
+      setSectionMessage(result.error);
+      return;
+    }
+
+    setPasswordForm({
+      currentPassword: "",
+      newPassword: "",
+      confirmPassword: "",
+    });
+    setPasswordState("saved");
+    setSectionMessage(result.data.message);
+    setTimeout(() => setPasswordState("idle"), 1200);
+  };
+
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-6xl p-4 sm:p-6 lg:p-8">
+        <div className="animate-pulse rounded-3xl border border-[#c8dbdd] bg-white p-6">
+          <div className="h-7 w-52 rounded bg-slate-100" />
+          <div className="mt-4 h-4 w-80 rounded bg-slate-100" />
+          <div className="mt-6 h-48 rounded-2xl bg-slate-50" />
         </div>
-        <div className="space-y-2">
-          <h1 className="text-3xl font-bold text-gray-900">Coming Soon</h1>
-          <p className="text-gray-600 text-lg">Profile Settings</p>
-          <p className="text-gray-500 text-sm max-w-md mx-auto">
-            We're building your personal profile management page. Soon you'll be able to update your information, preferences, and account settings all in one place.
+      </div>
+    );
+  }
+
+  if (error || !patient) {
+    return (
+      <div className="mx-auto max-w-3xl p-4 sm:p-6 lg:p-8">
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
+          {error || "Unable to load profile."}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative min-h-screen bg-[linear-gradient(160deg,#fffdf3_0%,#f8fbfb_35%,#edf5f5_100%)] p-4 sm:p-6 lg:p-8">
+      <div className="pointer-events-none absolute -left-24 -top-24 h-64 w-64 rounded-full bg-[#ffcd08]/25 blur-3xl" />
+      <div className="pointer-events-none absolute -right-20 top-24 h-56 w-56 rounded-full bg-[#045458]/20 blur-3xl" />
+
+      <div className="relative mx-auto max-w-6xl space-y-5">
+        <div>
+          <h1 className="text-2xl font-black tracking-tight text-slate-800 sm:text-3xl">
+            My Profile
+          </h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Manage your profile, contact details, account security, and quick
+            access links.
           </p>
         </div>
-        <div className="pt-4">
-          <div className="inline-flex items-center gap-2 px-4 py-2 bg-purple-50 rounded-lg border border-purple-200">
-            <div className="w-2 h-2 bg-purple-600 rounded-full animate-pulse" />
-            <span className="text-sm text-purple-600 font-medium">Working on it...</span>
+
+        <div className="rounded-3xl border border-[#c8dbdd]/80 bg-white/85 p-3 shadow-[0_18px_44px_-34px_rgba(2,38,40,0.45)] backdrop-blur">
+          <div className="flex flex-wrap gap-2">
+            {TABS.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`rounded-xl px-3 py-2 text-xs font-bold transition ${
+                  activeTab === tab.id
+                    ? "bg-[#045458] text-white"
+                    : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
           </div>
         </div>
+
+        {sectionMessage ? (
+          <div className="rounded-xl border border-[#c8dbdd] bg-[#ecf7f7] p-3 text-sm text-[#045458]">
+            {sectionMessage}
+          </div>
+        ) : null}
+
+        {activeTab === "profile" ? (
+          <section className="rounded-3xl border border-[#c8dbdd]/70 bg-white p-5 shadow-[0_12px_35px_-28px_rgba(4,84,88,0.5)] sm:p-6">
+            <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
+              <div className="relative">
+                <div className="h-24 w-24 overflow-hidden rounded-2xl border border-[#c8dbdd] bg-gradient-to-br from-[#045458] to-[#0a6b70] text-2xl font-black text-white">
+                  {patient.profile_photo_url ? (
+                    <img
+                      src={patient.profile_photo_url}
+                      alt={fullName || "Patient"}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center">
+                      {initials}
+                    </div>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => avatarInputRef.current?.click()}
+                  className="absolute -bottom-2 -right-2 rounded-lg bg-[#ffcd08] px-2 py-1 text-[10px] font-bold text-slate-800"
+                >
+                  Upload
+                </button>
+                <input
+                  ref={avatarInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={onUploadAvatar}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <h2 className="text-xl font-black text-slate-800">
+                  {fullName || "-"}
+                </h2>
+                <p className="text-sm text-slate-600">
+                  Patient ID:{" "}
+                  <span className="font-semibold">
+                    {patient.display_id || "-"}
+                  </span>
+                </p>
+                <p className="text-sm text-slate-600">
+                  Age:{" "}
+                  <span className="font-semibold">
+                    {getAge(personalForm.date_of_birth)}
+                  </span>
+                </p>
+                <p className="text-sm text-slate-600">
+                  Avatar upload status:{" "}
+                  <span className="font-semibold">{avatarState}</span>
+                </p>
+              </div>
+            </div>
+          </section>
+        ) : null}
+
+        {activeTab === "personal" ? (
+          <section className="rounded-3xl border border-[#c8dbdd]/70 bg-white p-5 sm:p-6">
+            <h3 className="text-lg font-black text-slate-800">
+              Basic Personal Info
+            </h3>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <input
+                value={personalForm.first_name}
+                onChange={(e) =>
+                  setPersonalForm((prev) => ({
+                    ...prev,
+                    first_name: e.target.value,
+                  }))
+                }
+                placeholder="First name"
+                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              />
+              <input
+                value={personalForm.middle_name}
+                onChange={(e) =>
+                  setPersonalForm((prev) => ({
+                    ...prev,
+                    middle_name: e.target.value,
+                  }))
+                }
+                placeholder="Middle name"
+                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              />
+              <input
+                value={personalForm.last_name}
+                onChange={(e) =>
+                  setPersonalForm((prev) => ({
+                    ...prev,
+                    last_name: e.target.value,
+                  }))
+                }
+                placeholder="Last name"
+                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              />
+              <input
+                type="date"
+                value={personalForm.date_of_birth}
+                onChange={(e) =>
+                  setPersonalForm((prev) => ({
+                    ...prev,
+                    date_of_birth: e.target.value,
+                  }))
+                }
+                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              />
+              <select
+                value={personalForm.gender}
+                onChange={(e) =>
+                  setPersonalForm((prev) => ({
+                    ...prev,
+                    gender: e.target.value,
+                  }))
+                }
+                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              >
+                <option value="">Select gender</option>
+                <option value="male">Male</option>
+                <option value="female">Female</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+            <div className="mt-4">
+              <button
+                type="button"
+                onClick={() =>
+                  void savePatientFields(
+                    {
+                      first_name: personalForm.first_name || null,
+                      middle_name: personalForm.middle_name || null,
+                      last_name: personalForm.last_name || null,
+                      date_of_birth: personalForm.date_of_birth || null,
+                      gender: personalForm.gender || null,
+                    },
+                    setSavePersonalState,
+                    "Personal info updated.",
+                  )
+                }
+                className="rounded-xl bg-[#045458] px-4 py-2 text-sm font-bold text-white"
+              >
+                {savePersonalState === "saving"
+                  ? "Saving..."
+                  : "Save Basic Info"}
+              </button>
+            </div>
+          </section>
+        ) : null}
+
+        {activeTab === "contact" ? (
+          <section className="rounded-3xl border border-[#c8dbdd]/70 bg-white p-5 sm:p-6">
+            <h3 className="text-lg font-black text-slate-800">Contact Info</h3>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <input
+                value={contactForm.phone}
+                onChange={(e) =>
+                  setContactForm((prev) => ({ ...prev, phone: e.target.value }))
+                }
+                placeholder="Mobile number"
+                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              />
+              <input
+                value={contactForm.email}
+                onChange={(e) =>
+                  setContactForm((prev) => ({ ...prev, email: e.target.value }))
+                }
+                placeholder="Contact email"
+                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              />
+              <input
+                value={contactForm.address}
+                onChange={(e) =>
+                  setContactForm((prev) => ({
+                    ...prev,
+                    address: e.target.value,
+                  }))
+                }
+                placeholder="Address"
+                className="rounded-xl border border-slate-200 px-3 py-2 text-sm sm:col-span-2"
+              />
+              <input
+                value={contactForm.city}
+                onChange={(e) =>
+                  setContactForm((prev) => ({ ...prev, city: e.target.value }))
+                }
+                placeholder="City"
+                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              />
+              <input
+                value={contactForm.province}
+                onChange={(e) =>
+                  setContactForm((prev) => ({
+                    ...prev,
+                    province: e.target.value,
+                  }))
+                }
+                placeholder="Province"
+                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              />
+              <input
+                value={contactForm.zip_code}
+                onChange={(e) =>
+                  setContactForm((prev) => ({
+                    ...prev,
+                    zip_code: e.target.value,
+                  }))
+                }
+                placeholder="ZIP code"
+                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="mt-4">
+              <button
+                type="button"
+                onClick={() =>
+                  void savePatientFields(
+                    {
+                      phone: contactForm.phone || null,
+                      email: contactForm.email || null,
+                      address: contactForm.address || null,
+                      city: contactForm.city || null,
+                      province: contactForm.province || null,
+                      zip_code: contactForm.zip_code || null,
+                    },
+                    setSaveContactState,
+                    "Contact info updated.",
+                  )
+                }
+                className="rounded-xl bg-[#045458] px-4 py-2 text-sm font-bold text-white"
+              >
+                {saveContactState === "saving"
+                  ? "Saving..."
+                  : "Save Contact Info"}
+              </button>
+            </div>
+          </section>
+        ) : null}
+
+        {activeTab === "emergency" ? (
+          <section className="rounded-3xl border border-[#c8dbdd]/70 bg-white p-5 sm:p-6">
+            <h3 className="text-lg font-black text-slate-800">
+              Emergency Contact
+            </h3>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <input
+                value={emergencyForm.emergency_contact_name}
+                onChange={(e) =>
+                  setEmergencyForm((prev) => ({
+                    ...prev,
+                    emergency_contact_name: e.target.value,
+                  }))
+                }
+                placeholder="Emergency contact name"
+                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              />
+              <input
+                value={emergencyForm.emergency_contact_number}
+                onChange={(e) =>
+                  setEmergencyForm((prev) => ({
+                    ...prev,
+                    emergency_contact_number: e.target.value,
+                  }))
+                }
+                placeholder="Emergency contact number"
+                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="mt-4">
+              <button
+                type="button"
+                onClick={() =>
+                  void savePatientFields(
+                    {
+                      emergency_contact_name:
+                        emergencyForm.emergency_contact_name || null,
+                      emergency_contact_number:
+                        emergencyForm.emergency_contact_number || null,
+                    },
+                    setSaveEmergencyState,
+                    "Emergency contact updated.",
+                  )
+                }
+                className="rounded-xl bg-[#045458] px-4 py-2 text-sm font-bold text-white"
+              >
+                {saveEmergencyState === "saving"
+                  ? "Saving..."
+                  : "Save Emergency Contact"}
+              </button>
+            </div>
+          </section>
+        ) : null}
+
+        {activeTab === "medical" ? (
+          <section className="rounded-3xl border border-[#c8dbdd]/70 bg-white p-5 sm:p-6">
+            <h3 className="text-lg font-black text-slate-800">
+              Medical Snapshot
+            </h3>
+            <p className="mt-1 text-sm text-slate-600">
+              Read-only overview from your medical history record.
+            </p>
+
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <div className="rounded-xl border border-slate-200 p-3">
+                <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                  Blood Type
+                </p>
+                <p className="mt-1 text-sm font-semibold text-slate-800">
+                  {medical?.blood_type || "Not provided"}
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 p-3">
+                <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                  Allergies
+                </p>
+                <p className="mt-1 text-sm font-semibold text-slate-800">
+                  {medical?.allergies?.length
+                    ? medical.allergies.join(", ")
+                    : "No recorded allergies"}
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 p-3 sm:col-span-2">
+                <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                  Current Medications
+                </p>
+                <p className="mt-1 text-sm text-slate-700">
+                  {medical?.current_medications || "No medications recorded."}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              {medical?.has_diabetes ? (
+                <span className="rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700">
+                  Diabetes
+                </span>
+              ) : null}
+              {medical?.has_hypertension ? (
+                <span className="rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700">
+                  Hypertension
+                </span>
+              ) : null}
+              {medical?.has_heart_disease ? (
+                <span className="rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700">
+                  Heart Disease
+                </span>
+              ) : null}
+              {medical?.has_bleeding_disorder ? (
+                <span className="rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700">
+                  Bleeding Disorder
+                </span>
+              ) : null}
+              {medical?.is_pregnant ? (
+                <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700">
+                  Pregnant
+                </span>
+              ) : null}
+              {!medical?.has_diabetes &&
+              !medical?.has_hypertension &&
+              !medical?.has_heart_disease &&
+              !medical?.has_bleeding_disorder &&
+              !medical?.is_pregnant ? (
+                <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
+                  No flagged conditions
+                </span>
+              ) : null}
+            </div>
+
+            <p className="mt-4 text-xs text-slate-500">
+              Last updated:{" "}
+              {medical?.updated_at
+                ? new Date(medical.updated_at).toLocaleString()
+                : "Never"}
+            </p>
+          </section>
+        ) : null}
+
+        {activeTab === "security" ? (
+          <section className="rounded-3xl border border-[#c8dbdd]/70 bg-white p-5 sm:p-6">
+            <h3 className="text-lg font-black text-slate-800">
+              Account & Security
+            </h3>
+            <div className="mt-4 rounded-xl border border-slate-200 p-3">
+              <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                Login Email
+              </p>
+              <p className="mt-1 text-sm font-semibold text-slate-800">
+                {loginEmail || "Not available"}
+              </p>
+            </div>
+
+            <div className="mt-4 grid gap-3">
+              <input
+                type="password"
+                value={passwordForm.currentPassword}
+                onChange={(e) =>
+                  setPasswordForm((prev) => ({
+                    ...prev,
+                    currentPassword: e.target.value,
+                  }))
+                }
+                placeholder="Current password"
+                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              />
+              <input
+                type="password"
+                value={passwordForm.newPassword}
+                onChange={(e) =>
+                  setPasswordForm((prev) => ({
+                    ...prev,
+                    newPassword: e.target.value,
+                  }))
+                }
+                placeholder="New password"
+                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              />
+              <input
+                type="password"
+                value={passwordForm.confirmPassword}
+                onChange={(e) =>
+                  setPasswordForm((prev) => ({
+                    ...prev,
+                    confirmPassword: e.target.value,
+                  }))
+                }
+                placeholder="Confirm new password"
+                className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              />
+            </div>
+
+            <div className="mt-4">
+              <button
+                type="button"
+                onClick={() => void onChangePassword()}
+                className="rounded-xl bg-[#045458] px-4 py-2 text-sm font-bold text-white"
+              >
+                {passwordState === "saving" ? "Updating..." : "Change Password"}
+              </button>
+            </div>
+          </section>
+        ) : null}
+
+        {activeTab === "privacy" ? (
+          <section className="rounded-3xl border border-[#c8dbdd]/70 bg-white p-5 sm:p-6">
+            <h3 className="text-lg font-black text-slate-800">
+              Privacy & Consent
+            </h3>
+            <div className="mt-4 rounded-xl border border-slate-200 p-3">
+              <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                Data Privacy Consent
+              </p>
+              <p className="mt-1 text-sm font-semibold text-emerald-700">
+                Accepted
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Account created on{" "}
+                {patient.created_at
+                  ? new Date(patient.created_at).toLocaleDateString()
+                  : "-"}
+              </p>
+            </div>
+          </section>
+        ) : null}
+
+        {activeTab === "quicklinks" ? (
+          <section className="rounded-3xl border border-[#c8dbdd]/70 bg-white p-5 sm:p-6">
+            <h3 className="text-lg font-black text-slate-800">Quick Links</h3>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <Link
+                href="/patient/appointment"
+                className="rounded-xl border border-[#c8dbdd] bg-[#f6fbfb] p-4 hover:bg-[#eef8f8]"
+              >
+                <p className="text-sm font-bold text-slate-800">
+                  Upcoming Appointments
+                </p>
+                <p className="mt-1 text-xs text-slate-600">
+                  Open appointment page
+                </p>
+              </Link>
+
+              <Link
+                href="/patient/appointment"
+                className="rounded-xl border border-[#c8dbdd] bg-[#f6fbfb] p-4 hover:bg-[#eef8f8]"
+              >
+                <p className="text-sm font-bold text-slate-800">
+                  Appointment History
+                </p>
+                <p className="mt-1 text-xs text-slate-600">
+                  Review past and pending appointments
+                </p>
+              </Link>
+
+              <Link
+                href="/patient/records/treatment-records"
+                className="rounded-xl border border-[#c8dbdd] bg-[#f6fbfb] p-4 hover:bg-[#eef8f8]"
+              >
+                <p className="text-sm font-bold text-slate-800">
+                  Treatment History
+                </p>
+                <p className="mt-1 text-xs text-slate-600">
+                  View treatment records
+                </p>
+              </Link>
+
+              <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4">
+                <p className="text-sm font-bold text-slate-700">
+                  Prescriptions
+                </p>
+                <p className="mt-1 text-xs text-slate-500">Coming soon</p>
+              </div>
+
+              <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4">
+                <p className="text-sm font-bold text-slate-700">
+                  Patient Files / Documents
+                </p>
+                <p className="mt-1 text-xs text-slate-500">Coming soon</p>
+              </div>
+            </div>
+          </section>
+        ) : null}
       </div>
     </div>
   );
