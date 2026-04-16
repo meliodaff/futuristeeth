@@ -36,7 +36,6 @@ const TABS: { id: ProfileTab; label: string }[] = [
   { id: "medical", label: "Medical" },
   { id: "security", label: "Security" },
   { id: "privacy", label: "Privacy" },
-  { id: "quicklinks", label: "Quick Links" },
 ];
 
 const toTitleCase = (value?: string | null) =>
@@ -1085,63 +1084,6 @@ export default function ProfilePage() {
                   {consentValidationMessage}
                 </p>
               ) : null}
-            </div>
-          </section>
-        ) : null}
-
-        {activeTab === "quicklinks" ? (
-          <section className="rounded-3xl border border-[#c8dbdd]/70 bg-white p-5 sm:p-6">
-            <h3 className="text-lg font-black text-slate-800">Quick Links</h3>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <Link
-                href="/patient/appointment"
-                className="rounded-xl border border-[#c8dbdd] bg-[#f6fbfb] p-4 hover:bg-[#eef8f8]"
-              >
-                <p className="text-sm font-bold text-slate-800">
-                  Upcoming Appointments
-                </p>
-                <p className="mt-1 text-xs text-slate-600">
-                  Open appointment page
-                </p>
-              </Link>
-
-              <Link
-                href="/patient/appointment"
-                className="rounded-xl border border-[#c8dbdd] bg-[#f6fbfb] p-4 hover:bg-[#eef8f8]"
-              >
-                <p className="text-sm font-bold text-slate-800">
-                  Appointment History
-                </p>
-                <p className="mt-1 text-xs text-slate-600">
-                  Review past and pending appointments
-                </p>
-              </Link>
-
-              <Link
-                href="/patient/records/treatment-records"
-                className="rounded-xl border border-[#c8dbdd] bg-[#f6fbfb] p-4 hover:bg-[#eef8f8]"
-              >
-                <p className="text-sm font-bold text-slate-800">
-                  Treatment History
-                </p>
-                <p className="mt-1 text-xs text-slate-600">
-                  View treatment records
-                </p>
-              </Link>
-
-              <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4">
-                <p className="text-sm font-bold text-slate-700">
-                  Prescriptions
-                </p>
-                <p className="mt-1 text-xs text-slate-500">Coming soon</p>
-              </div>
-
-              <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4">
-                <p className="text-sm font-bold text-slate-700">
-                  Patient Files / Documents
-                </p>
-                <p className="mt-1 text-xs text-slate-500">Coming soon</p>
-              </div>
             </div>
           </section>
         ) : null}
