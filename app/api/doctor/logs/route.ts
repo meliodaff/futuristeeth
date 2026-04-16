@@ -332,13 +332,19 @@ const renderSummary = (
         previousStatus.toLowerCase() === "pending" &&
         nextStatus.toLowerCase() === "confirmed"
       ) {
+        const patientName = context?.patientName?.trim() || "";
+        const appointmentTarget = patientName
+          ? ` of ${patientName}`
+          : reference
+            ? ` ${reference}`
+            : "";
         const appointmentDateRaw =
           readMetadataText(log.metadata, "appointmentDate") ||
           readMetadataText(log.metadata, "nextAppointmentDate");
         const dateSuffix = appointmentDateRaw
           ? ` for ${formatShortDate(appointmentDateRaw)}`
           : "";
-        return `${actor} confirmed the appointment${entityRef}${dateSuffix}.`;
+        return `${actor} confirmed the appointment${appointmentTarget}${dateSuffix}.`;
       }
 
       return `${actor} changed the appointment status${entityRef} from ${humanizeStatus(previousStatus)} to ${humanizeStatus(nextStatus)}.`;
@@ -1078,15 +1084,21 @@ export async function GET(request: Request) {
       baseUser?.display_id ||
       "";
 
-    const entityDisplayId = log.entity_id
-      ? entityDisplayIdByKey.get(`${log.entity_type}:${log.entity_id}`)
-      : undefined;
-    const entityReference = entityDisplayId || log.entity_id || null;
     const patient = log.patient_id ? patientById.get(log.patient_id) : null;
     const patientName = patient
       ? formatPersonName(patient.first_name, patient.last_name)
       : "";
     const patientDisplayId = patient?.display_id || null;
+
+    const entityDisplayId = log.entity_id
+      ? entityDisplayIdByKey.get(`${log.entity_type}:${log.entity_id}`)
+      : undefined;
+    const entityReference =
+      log.action === "appointment_status_changed" &&
+      log.entity_type === "appointment" &&
+      patientName
+        ? `of ${patientName}`
+        : entityDisplayId || log.entity_id || null;
 
     const metadata = { ...(log.metadata || {}) } as Record<string, unknown>;
     const requestIdFromMetadata = String(metadata.requestId || "").trim();
