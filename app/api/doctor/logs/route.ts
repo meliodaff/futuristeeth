@@ -25,7 +25,14 @@ type UserRow = {
 
 type DoctorRow = {
   user_id: string;
+  doctor_id?: string | null;
   display_id: string | null;
+  first_name: string | null;
+  last_name: string | null;
+};
+
+type DoctorByIdRow = {
+  doctor_id: string;
   first_name: string | null;
   last_name: string | null;
 };
@@ -220,6 +227,49 @@ const formatShortDate = (value: string) => {
   });
 };
 
+const formatTime = (value: string) => {
+  const trimmed = value.trim();
+  if (!trimmed) return value;
+
+  const timeMatch = trimmed.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+  if (!timeMatch) return value;
+
+  const hours = Number(timeMatch[1]);
+  const minutes = Number(timeMatch[2]);
+  const seconds = Number(timeMatch[3] || "0");
+
+  if (
+    !Number.isInteger(hours) ||
+    !Number.isInteger(minutes) ||
+    !Number.isInteger(seconds) ||
+    hours < 0 ||
+    hours > 23 ||
+    minutes < 0 ||
+    minutes > 59 ||
+    seconds < 0 ||
+    seconds > 59
+  ) {
+    return value;
+  }
+
+  const date = new Date(2000, 0, 1, hours, minutes, seconds);
+  return date.toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+};
+
+const formatAppointmentDateTime = (dateValue: string, timeValue: string) => {
+  const dateText = formatShortDate(dateValue);
+  const timeText = formatTime(timeValue);
+
+  if (dateText && timeText) {
+    return `${dateText}, ${timeText}`;
+  }
+
+  return `${dateValue} ${timeValue}`.trim();
+};
+
 const formatPersonName = (
   firstName?: string | null,
   lastName?: string | null,
@@ -354,10 +404,36 @@ const renderSummary = (
   }
 
   if (log.action === "appointment_created") {
+    const patientName = context?.patientName?.trim() || "";
+    const patientDisplayId = context?.patientDisplayId?.trim() || "";
+    const patientId = context?.patientId?.trim() || "";
+
+    if (patientName && patientDisplayId) {
+      return `${actor} created an appointment for ${patientName} (${patientDisplayId}).`;
+    }
+
+    if (patientName && patientId) {
+      return `${actor} created an appointment for ${patientName} (${patientId}).`;
+    }
+
+    if (patientName) {
+      return `${actor} created an appointment for ${patientName}.`;
+    }
+
+    if (patientDisplayId || patientId) {
+      return `${actor} created an appointment for patient ${patientDisplayId || patientId}.`;
+    }
+
     return `${actor} created an appointment${entityRef}.`;
   }
 
   if (log.action === "appointment_rescheduled") {
+    const patientName = context?.patientName?.trim() || "";
+    const appointmentTarget = patientName
+      ? ` of ${patientName}`
+      : reference
+        ? ` ${reference}`
+        : "";
     const previousDate = readMetadataText(
       log.metadata,
       "previousAppointmentDate",
@@ -370,10 +446,15 @@ const renderSummary = (
     const nextTime = readMetadataText(log.metadata, "nextAppointmentTime");
 
     if (previousDate && previousTime && nextDate && nextTime) {
-      return `${actor} rescheduled an appointment${entityRef} from ${previousDate} ${previousTime} to ${nextDate} ${nextTime}.`;
+      const previousDateTime = formatAppointmentDateTime(
+        previousDate,
+        previousTime,
+      );
+      const nextDateTime = formatAppointmentDateTime(nextDate, nextTime);
+      return `${actor} rescheduled the appointment${appointmentTarget} from ${previousDateTime} to ${nextDateTime}.`;
     }
 
-    return `${actor} rescheduled an appointment${entityRef}.`;
+    return `${actor} rescheduled the appointment${appointmentTarget}.`;
   }
 
   if (log.action === "treatment_created") {
@@ -760,7 +841,7 @@ export async function GET(request: Request) {
     actorUserIds.length > 0
       ? supabase
           .from("doctors")
-          .select("user_id, display_id, first_name, last_name")
+          .select("user_id, doctor_id, display_id, first_name, last_name")
           .in("user_id", actorUserIds)
       : Promise.resolve({ data: [] as DoctorRow[] }),
     actorUserIds.length > 0
@@ -774,8 +855,12 @@ export async function GET(request: Request) {
   const appointmentEntityIds = Array.from(
     new Set(
       logs
-        .filter((log) => log.entity_type === "appointment" && log.entity_id)
-        .map((log) => String(log.entity_id)),
+        .flatMap((log) => {
+          if (log.entity_type !== "appointment") return [] as string[];
+          return [String(log.entity_id || ""), String(log.appointment_id || "")]
+            .map((value) => value.trim())
+            .filter(Boolean);
+        }),
     ),
   ).filter(isUuid);
 
@@ -867,6 +952,21 @@ export async function GET(request: Request) {
     new Set(logs.map((log) => log.patient_id).filter(Boolean) as string[]),
   ).filter(isUuid);
 
+  const metadataDoctorIds = Array.from(
+    new Set(
+      logs
+        .flatMap((log) => {
+          const metadata = (log.metadata || {}) as Record<string, unknown>;
+          return [
+            String(metadata.previousDoctorId || "").trim(),
+            String(metadata.nextDoctorId || "").trim(),
+            String(metadata.doctorId || "").trim(),
+          ];
+        })
+        .filter((value) => isUuid(value)),
+    ),
+  );
+
   const [
     appointmentsDisplayResult,
     billsDisplayResult,
@@ -879,6 +979,7 @@ export async function GET(request: Request) {
     restockRequestsDisplayResult,
     locationsDisplayResult,
     patientsDisplayResult,
+    doctorsByIdResult,
   ] = await Promise.all([
     appointmentEntityIds.length > 0
       ? supabase
@@ -946,6 +1047,12 @@ export async function GET(request: Request) {
           .select("patient_id, display_id, first_name, last_name")
           .in("patient_id", patientIds)
       : Promise.resolve({ data: [] as PatientDisplayRow[] }),
+    metadataDoctorIds.length > 0
+      ? supabase
+          .from("doctors")
+          .select("doctor_id, first_name, last_name")
+          .in("doctor_id", metadataDoctorIds)
+      : Promise.resolve({ data: [] as DoctorByIdRow[] }),
   ]);
 
   const entityDisplayIdByKey = new Map<string, string>();
@@ -1026,6 +1133,14 @@ export async function GET(request: Request) {
   const doctorByUserId = new Map(
     ((doctorProfiles || []) as DoctorRow[]).map((row) => [row.user_id, row]),
   );
+  const doctorNameByDoctorId = new Map(
+    ((doctorsByIdResult.data || []) as DoctorByIdRow[])
+      .filter((row) => Boolean(row.doctor_id))
+      .map((row) => [
+        String(row.doctor_id),
+        formatDoctorName(row.first_name, row.last_name),
+      ]),
+  );
   const receptionistByUserId = new Map(
     ((receptionistProfiles || []) as ReceptionistRow[]).map((row) => [
       row.user_id,
@@ -1093,14 +1208,21 @@ export async function GET(request: Request) {
     const entityDisplayId = log.entity_id
       ? entityDisplayIdByKey.get(`${log.entity_type}:${log.entity_id}`)
       : undefined;
+    const appointmentDisplayId = log.appointment_id
+      ? entityDisplayIdByKey.get(`appointment:${log.appointment_id}`)
+      : undefined;
     const entityReference =
-      log.action === "appointment_status_changed" &&
-      log.entity_type === "appointment" &&
-      patientName
-        ? `of ${patientName}`
-        : entityDisplayId || log.entity_id || null;
+      (log.entity_type === "appointment"
+        ? entityDisplayId || appointmentDisplayId
+        : entityDisplayId) ||
+      log.entity_id ||
+      log.appointment_id ||
+      null;
 
     const metadata = { ...(log.metadata || {}) } as Record<string, unknown>;
+    if (patientName) {
+      metadata.patientName = patientName;
+    }
     const requestIdFromMetadata = String(metadata.requestId || "").trim();
     const requestDisplayIdFromMetadata = String(
       metadata.requestDisplayId || "",
@@ -1126,6 +1248,47 @@ export async function GET(request: Request) {
         locationNameById.get(locationIdFromMetadata) || "";
       if (lookedUpLocationName) {
         metadata.locationName = lookedUpLocationName;
+      }
+    }
+
+    const metadataAppointmentId = String(metadata.appointmentId || "").trim();
+    if (!String(metadata.appointmentDisplayId || "").trim()) {
+      const appointmentIdToResolve =
+        metadataAppointmentId ||
+        String(log.appointment_id || "").trim() ||
+        String(log.entity_id || "").trim();
+      if (appointmentIdToResolve) {
+        const lookedUpAppointmentDisplayId =
+          entityDisplayIdByKey.get(`appointment:${appointmentIdToResolve}`) ||
+          "";
+        if (lookedUpAppointmentDisplayId) {
+          metadata.appointmentDisplayId = lookedUpAppointmentDisplayId;
+        }
+      }
+    }
+
+    const previousDoctorId = String(metadata.previousDoctorId || "").trim();
+    const nextDoctorId = String(metadata.nextDoctorId || "").trim();
+    const doctorId = String(metadata.doctorId || "").trim();
+
+    if (previousDoctorId) {
+      const previousDoctorName = doctorNameByDoctorId.get(previousDoctorId) || "";
+      if (previousDoctorName) {
+        metadata.previousDoctorName = previousDoctorName;
+      }
+    }
+
+    if (nextDoctorId) {
+      const nextDoctorName = doctorNameByDoctorId.get(nextDoctorId) || "";
+      if (nextDoctorName) {
+        metadata.nextDoctorName = nextDoctorName;
+      }
+    }
+
+    if (doctorId) {
+      const resolvedDoctorName = doctorNameByDoctorId.get(doctorId) || "";
+      if (resolvedDoctorName) {
+        metadata.doctorName = resolvedDoctorName;
       }
     }
 

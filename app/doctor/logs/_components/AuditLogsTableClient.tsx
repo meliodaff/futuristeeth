@@ -45,6 +45,9 @@ const keyLabel = (key: string) =>
 const METADATA_DISPLAY_ORDER: Record<string, number> = {
   targetName: 1,
   targetRole: 2,
+  doctor: 3,
+  previousDoctor: 3,
+  nextDoctor: 3,
   doctorDisplayId: 3,
   receptionistDisplayId: 3,
   targetEmail: 4,
@@ -169,6 +172,8 @@ const formatReadableValue = (key: string, value: unknown): string => {
 };
 
 const renderSummaryWithEntityNameBold = (row: AuditLogsDisplayRow) => {
+  const patientNameRaw =
+    typeof row.metadata?.patientName === "string" ? row.metadata.patientName : "";
   const itemNameRaw =
     typeof row.metadata?.itemName === "string" ? row.metadata.itemName : "";
   const supplierNameRaw =
@@ -179,7 +184,10 @@ const renderSummaryWithEntityNameBold = (row: AuditLogsDisplayRow) => {
     typeof row.metadata?.targetName === "string" ? row.metadata.targetName : "";
 
   const highlightedName =
-    targetNameRaw.trim() || itemNameRaw.trim() || supplierNameRaw.trim();
+    patientNameRaw.trim() ||
+    targetNameRaw.trim() ||
+    itemNameRaw.trim() ||
+    supplierNameRaw.trim();
 
   if (!highlightedName || !row.summaryText.includes(highlightedName)) {
     return row.summaryText;
@@ -243,6 +251,10 @@ const renderSummaryWithStatusHighlight = (row: AuditLogsDisplayRow) => {
 };
 
 const metadataEntries = (metadata: Record<string, unknown>) => {
+  const appointmentDisplayId =
+    typeof metadata?.appointmentDisplayId === "string"
+      ? metadata.appointmentDisplayId.trim()
+      : "";
   const paymentDisplayId =
     typeof metadata?.paymentDisplayId === "string"
       ? metadata.paymentDisplayId.trim()
@@ -265,6 +277,16 @@ const metadataEntries = (metadata: Record<string, unknown>) => {
       : "";
   const targetRole =
     typeof metadata?.targetRole === "string" ? metadata.targetRole.trim() : "";
+  const doctorName =
+    typeof metadata?.doctorName === "string" ? metadata.doctorName.trim() : "";
+  const previousDoctorName =
+    typeof metadata?.previousDoctorName === "string"
+      ? metadata.previousDoctorName.trim()
+      : "";
+  const nextDoctorName =
+    typeof metadata?.nextDoctorName === "string"
+      ? metadata.nextDoctorName.trim()
+      : "";
   const targetUserDisplayId =
     typeof metadata?.targetUserDisplayId === "string"
       ? metadata.targetUserDisplayId.trim()
@@ -290,9 +312,13 @@ const metadataEntries = (metadata: Record<string, unknown>) => {
 
   const entries = Object.entries(metadata || {})
     .filter(([key, value]) => {
+      if (key === "appointmentDisplayId") return false;
       if (key === "paymentDisplayId") return false;
       if (key === "transactionDisplayId") return false;
       if (key === "requestDisplayId") return false;
+      if (key === "doctorName") return false;
+      if (key === "previousDoctorName") return false;
+      if (key === "nextDoctorName") return false;
       if (key === "targetUserId") return false;
       if (key === "targetUserDisplayId") return false;
       if (key === "targetStaffDisplayId") return false;
@@ -301,6 +327,9 @@ const metadataEntries = (metadata: Record<string, unknown>) => {
       return value !== undefined && value !== null && value !== "";
     })
     .map(([key, value]) => {
+      if (key === "appointmentId" && appointmentDisplayId) {
+        return [key, appointmentDisplayId] as [string, unknown];
+      }
       if (key === "paymentId" && paymentDisplayId) {
         return [key, paymentDisplayId] as [string, unknown];
       }
@@ -315,6 +344,15 @@ const metadataEntries = (metadata: Record<string, unknown>) => {
       }
       if (key === "locationId" && locationName) {
         return [key, locationName] as [string, unknown];
+      }
+      if (key === "doctorId" && doctorName) {
+        return ["doctor", doctorName] as [string, unknown];
+      }
+      if (key === "previousDoctorId" && previousDoctorName) {
+        return ["previousDoctor", previousDoctorName] as [string, unknown];
+      }
+      if (key === "nextDoctorId" && nextDoctorName) {
+        return ["nextDoctor", nextDoctorName] as [string, unknown];
       }
       return [key, value] as [string, unknown];
     });
@@ -440,42 +478,7 @@ export default function AuditLogsTableClient({
                     row.nextStatus ? (
                       row.previousStatus.toLowerCase() === "pending" &&
                       row.nextStatus.toLowerCase() === "confirmed" ? (
-                        (() => {
-                          const rawDate =
-                            typeof row.metadata.appointmentDate === "string"
-                              ? row.metadata.appointmentDate
-                              : typeof row.metadata.nextAppointmentDate ===
-                                  "string"
-                                ? row.metadata.nextAppointmentDate
-                                : "";
-                          const formattedDate = rawDate
-                            ? formatShortDate(rawDate)
-                            : "";
-
-                          return (
-                            <>
-                              {row.actorName} confirmed the appointment
-                              {row.entityReference ? (
-                                <>
-                                  {" "}
-                                  <strong>{row.entityReference}</strong>
-                                </>
-                              ) : null}
-                              {formattedDate ? (
-                                <>
-                                  {" for "}
-                                  <strong>{formattedDate}</strong>
-                                </>
-                              ) : null}
-                              {" from "}
-                              <strong>
-                                {prettifyToken(row.previousStatus)}
-                              </strong>
-                              {" to "}
-                              <strong>{prettifyToken(row.nextStatus)}</strong>.
-                            </>
-                          );
-                        })()
+                        renderSummaryWithStatusHighlight(row)
                       ) : (
                         <>
                           {row.actorName} changed the appointment status
