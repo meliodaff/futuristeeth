@@ -11,9 +11,15 @@ type Props = {
   id: string;
   className?: string;
   children: React.ReactNode;
+  consumeTransitionDirection?: boolean;
 };
 
-export default function MobilePageShell({ id, className, children }: Props) {
+export default function MobilePageShell({
+  id,
+  className,
+  children,
+  consumeTransitionDirection = true,
+}: Props) {
   const [enterDirectionClass, setEnterDirectionClass] = useState(
     "mobile-page-enter-from-right",
   );
@@ -29,8 +35,10 @@ export default function MobilePageShell({ id, className, children }: Props) {
       setEnterDirectionClass("mobile-page-enter-from-right");
     }
 
-    sessionStorage.removeItem(PAGE_TRANSITION_DIRECTION_KEY);
-  }, []);
+    if (consumeTransitionDirection) {
+      sessionStorage.removeItem(PAGE_TRANSITION_DIRECTION_KEY);
+    }
+  }, [consumeTransitionDirection]);
 
   return (
     <div

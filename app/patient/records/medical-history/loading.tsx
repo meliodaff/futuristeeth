@@ -1,5 +1,10 @@
 import RecordsSubpageSkeleton from "../_components/RecordsSubpageSkeleton";
 
 export default function Loading() {
-  return <RecordsSubpageSkeleton subtitle="Loading medical history..." />;
+  return (
+    <RecordsSubpageSkeleton
+      title="Medical History"
+      subtitle="Loading allergies, conditions, and notes..."
+    />
+  );
 }

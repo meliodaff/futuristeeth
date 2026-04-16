@@ -1,23 +1,31 @@
 import MobilePageShell from "./MobilePageShell";
 
 type Props = {
+  title?: string;
   subtitle?: string;
 };
 
-export default function RecordsSubpageSkeleton({ subtitle }: Props) {
+export default function RecordsSubpageSkeleton({ title, subtitle }: Props) {
   return (
     <div className="max-w-full overflow-x-clip">
       <MobilePageShell
         id="patient-records-subpage-loading-shell"
+        consumeTransitionDirection={false}
         className="relative min-h-screen max-w-full overflow-x-hidden bg-[linear-gradient(160deg,#fffdf3_0%,#f8fbfb_35%,#edf5f5_100%)] p-4 font-['Sora',_'Nunito_Sans',_sans-serif] sm:p-6 lg:p-8"
       >
         <div className="pointer-events-none absolute -left-24 -top-24 h-64 w-64 rounded-full bg-[#ffcd08]/25 blur-3xl" />
         <div className="pointer-events-none absolute -right-20 top-24 h-56 w-56 rounded-full bg-[#045458]/20 blur-3xl" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-1 overflow-hidden bg-[#045458]/10">
+          <div className="h-full w-1/3 animate-[pulse_1.1s_ease-in-out_infinite] rounded-r-full bg-[#045458]/40" />
+        </div>
 
         <div className="relative mx-auto w-full max-w-5xl min-w-0 space-y-6 overflow-x-hidden sm:space-y-8">
           <div className="animate-pulse space-y-2">
             <div className="h-3 w-28 rounded bg-[#c8dbdd]" />
             <div className="h-8 w-60 rounded bg-slate-200" />
+            {title ? (
+              <div className="h-4 w-56 rounded bg-slate-100" />
+            ) : null}
             <div className="h-4 w-full max-w-xl rounded bg-slate-100" />
             {subtitle ? (
               <div className="h-3 w-52 rounded bg-slate-100" />
@@ -55,6 +63,7 @@ export default function RecordsSubpageSkeleton({ subtitle }: Props) {
                   <div className="h-3 w-5/6 rounded bg-slate-100" />
                   <div className="h-3 w-3/4 rounded bg-slate-100" />
                 </div>
+                <div className="mt-4 h-2 w-1/2 rounded-full bg-[#c8dbdd]/70" />
               </div>
             ))}
           </div>
