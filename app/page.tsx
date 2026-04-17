@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Montserrat, Orbitron } from "next/font/google";
 import type { ReactNode } from "react";
+import { Analytics } from "@vercel/analytics/next";
 
 // Separate font variables let us tune heading/body typography independently.
 const headingFont = Orbitron({
@@ -288,6 +289,7 @@ function ValueCard({ item, index }: { item: IconItem; index: number }) {
       className={cardHoverClass}
       style={{ animationDelay: `${index * 100}ms` }}
     >
+      <Analytics />
       <div className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-[#26cfc630] blur-2xl transition-all duration-500 group-hover:scale-125" />
       <div className="pointer-events-none absolute inset-0 translate-y-full bg-[linear-gradient(160deg,transparent_0%,#65eeed22_50%,transparent_100%)] transition-transform duration-700 group-hover:translate-y-0" />
       <div className="relative mb-6 h-[4.2rem] w-[4.2rem]">
