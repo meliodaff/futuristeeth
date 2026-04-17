@@ -55,6 +55,40 @@ type OutstandingBillRow = {
   days_old: number;
 };
 
+const CLINIC_TIME_ZONE = "Asia/Manila";
+
+const getCurrentClinicMonthBounds = () => {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: CLINIC_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+  }).formatToParts(new Date());
+
+  const year = Number(parts.find((part) => part.type === "year")?.value || 0);
+  const month = Number(parts.find((part) => part.type === "month")?.value || 0);
+
+  if (!year || !month) {
+    const fallbackNow = new Date();
+    return {
+      monthStartIso: new Date(
+        Date.UTC(fallbackNow.getUTCFullYear(), fallbackNow.getUTCMonth(), 1),
+      ).toISOString(),
+      nextMonthStartIso: new Date(
+        Date.UTC(
+          fallbackNow.getUTCFullYear(),
+          fallbackNow.getUTCMonth() + 1,
+          1,
+        ),
+      ).toISOString(),
+    };
+  }
+
+  return {
+    monthStartIso: new Date(Date.UTC(year, month - 1, 1)).toISOString(),
+    nextMonthStartIso: new Date(Date.UTC(year, month, 1)).toISOString(),
+  };
+};
+
 const capitalizeFirstLetter = (value?: string | null) => {
   if (!value) return "";
   const trimmed = value.trim();
@@ -106,11 +140,13 @@ export async function GET(request: NextRequest) {
       request.nextUrl.searchParams.get("scope") === "all" ? "all" : "mine";
 
     const clinicToday = new Intl.DateTimeFormat("en-CA", {
-      timeZone: "Asia/Manila",
+      timeZone: CLINIC_TIME_ZONE,
       year: "numeric",
       month: "2-digit",
       day: "2-digit",
     }).format(new Date());
+
+    const { monthStartIso, nextMonthStartIso } = getCurrentClinicMonthBounds();
 
     const appointmentsQuery = supabase
       .from("appointments")
@@ -137,8 +173,9 @@ export async function GET(request: NextRequest) {
         "bill_id, display_id, total_amount, amount_paid, payment_status, issued_at, patients(first_name, last_name), appointments(type)",
       )
       .in("payment_status", ["unpaid", "partial"])
-      .order("issued_at", { ascending: false })
-      .limit(5);
+      .gte("issued_at", monthStartIso)
+      .lt("issued_at", nextMonthStartIso)
+      .order("issued_at", { ascending: false });
 
     const [
       { data: appointments = [] },
@@ -181,31 +218,44 @@ export async function GET(request: NextRequest) {
         appointment_time: apt.appointment_time,
       })) as PendingNoteRow[];
 
-    const outstandingBills = (outstandingBillsList || []).map((bill: any) => ({
-      bill_id: bill.bill_id,
-      display_id: bill.display_id,
-      patient_name:
-        [
-          capitalizeFirstLetter(bill.patients?.first_name),
-          capitalizeFirstLetter(bill.patients?.last_name),
-        ]
-          .filter(Boolean)
-          .join(" ") || "Unknown Patient",
-      appointment_type: bill.appointments?.type || "Appointment",
-      amount_due: bill.total_amount - (bill.amount_paid || 0),
-      total_amount: bill.total_amount,
-      amount_paid: bill.amount_paid || 0,
-      payment_status: bill.payment_status,
-      days_old: Math.floor(
-        (new Date().getTime() - new Date(bill.issued_at).getTime()) /
-          (1000 * 60 * 60 * 24),
-      ),
-    })) as OutstandingBillRow[];
+    const outstandingBillsAll = (outstandingBillsList || []).map(
+      (bill: any) => ({
+        bill_id: bill.bill_id,
+        display_id: bill.display_id,
+        patient_name:
+          [
+            capitalizeFirstLetter(bill.patients?.first_name),
+            capitalizeFirstLetter(bill.patients?.last_name),
+          ]
+            .filter(Boolean)
+            .join(" ") || "Unknown Patient",
+        appointment_type: bill.appointments?.type || "Appointment",
+        amount_due: bill.total_amount - (bill.amount_paid || 0),
+        total_amount: bill.total_amount,
+        amount_paid: bill.amount_paid || 0,
+        payment_status: bill.payment_status,
+        days_old: Math.floor(
+          (new Date().getTime() - new Date(bill.issued_at).getTime()) /
+            (1000 * 60 * 60 * 24),
+        ),
+      }),
+    ) as OutstandingBillRow[];
+
+    const outstandingBillsTotal = outstandingBillsAll.reduce(
+      (sum, bill) =>
+        sum + (Number.isFinite(bill.amount_due) ? bill.amount_due : 0),
+      0,
+    );
+
+    const outstandingBillsCount = outstandingBillsAll.length;
+    const outstandingBills = outstandingBillsAll;
 
     return NextResponse.json({
       appointments: appointments as HomeAppointmentRow[],
       pendingNotes,
       outstandingBills,
+      outstandingBillsTotal,
+      outstandingBillsCount,
     });
   } catch (error) {
     console.error("Error fetching home dashboard:", error);

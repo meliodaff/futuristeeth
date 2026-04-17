@@ -62,6 +62,40 @@ type InitialInvoiceBreakdown = {
   };
 };
 
+const CLINIC_TIME_ZONE = "Asia/Manila";
+
+const getCurrentClinicMonthBounds = () => {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: CLINIC_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+  }).formatToParts(new Date());
+
+  const year = Number(parts.find((part) => part.type === "year")?.value || 0);
+  const month = Number(parts.find((part) => part.type === "month")?.value || 0);
+
+  if (!year || !month) {
+    const fallbackNow = new Date();
+    return {
+      monthStartIso: new Date(
+        Date.UTC(fallbackNow.getUTCFullYear(), fallbackNow.getUTCMonth(), 1),
+      ).toISOString(),
+      nextMonthStartIso: new Date(
+        Date.UTC(
+          fallbackNow.getUTCFullYear(),
+          fallbackNow.getUTCMonth() + 1,
+          1,
+        ),
+      ).toISOString(),
+    };
+  }
+
+  return {
+    monthStartIso: new Date(Date.UTC(year, month - 1, 1)).toISOString(),
+    nextMonthStartIso: new Date(Date.UTC(year, month, 1)).toISOString(),
+  };
+};
+
 export default async function InvoiceVaultPage() {
   noStore();
   const supabase = await createServerSupabaseClient();
@@ -74,9 +108,13 @@ export default async function InvoiceVaultPage() {
   let initialBreakdowns: Record<string, InitialInvoiceBreakdown> = {};
   let errorMessage: string | null = null;
 
+  const { monthStartIso, nextMonthStartIso } = getCurrentClinicMonthBounds();
+
   const { data: bills = [], error } = await supabase
     .from("bills")
     .select("*, patients(first_name, last_name), appointments(type)")
+    .gte("issued_at", monthStartIso)
+    .lt("issued_at", nextMonthStartIso)
     .order("issued_at", { ascending: false })
     .limit(500);
 
