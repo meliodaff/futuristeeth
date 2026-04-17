@@ -5,7 +5,6 @@ import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { useSearchParams } from "next/navigation";
-import toast from "react-hot-toast";
 import { supabase } from "../../../../lib/supabase/client";
 import {
   createPatientAppointment,
@@ -421,7 +420,6 @@ export default function AppointmentsClient({ patientId }: Props) {
     }
 
     if (!hasMedicalHistory) {
-      toast.error("Please complete your medical history before booking.");
       return;
     }
 
@@ -470,7 +468,6 @@ export default function AppointmentsClient({ patientId }: Props) {
             : "An unexpected error occurred while loading appointments.";
         console.error("Exception loading appointments:", err);
         setLoadError(errorMessage);
-        toast.error(errorMessage);
       } finally {
         delete patientAppointmentsInFlight[patientId];
         if (shouldShowLoading) {
@@ -528,7 +525,6 @@ export default function AppointmentsClient({ patientId }: Props) {
       setSaveError(
         "Please complete your medical history first before booking an appointment.",
       );
-      toast.error("Medical history required to book an appointment");
       setIsBookingTransitionVisible(false);
       setSaving(false);
       return;
@@ -547,7 +543,6 @@ export default function AppointmentsClient({ patientId }: Props) {
 
       if (result.error) {
         setSaveError(result.error);
-        toast.error(result.error);
         setIsBookingTransitionVisible(false);
       } else {
         invalidatePatientAppointmentsCache(patientId);
@@ -572,7 +567,6 @@ export default function AppointmentsClient({ patientId }: Props) {
       const message =
         err instanceof Error ? err.message : "Failed to book appointment";
       setSaveError(message);
-      toast.error(message);
       setIsBookingTransitionVisible(false);
     } finally {
       setSaving(false);
@@ -598,7 +592,6 @@ export default function AppointmentsClient({ patientId }: Props) {
       );
 
       if (result.error) {
-        toast.error(result.error);
       } else {
         setAppointments((previous) => {
           const nextAppointments = patchPatientAppointmentsStatus(
@@ -619,7 +612,6 @@ export default function AppointmentsClient({ patientId }: Props) {
           PATIENT_APPOINTMENTS_CACHE_INVALIDATED_KEY,
           Date.now().toString(),
         );
-        toast.success("Appointment cancelled successfully");
         setCancelTarget(null);
         setCancelReason("");
         setCancelReasonError(null);
@@ -628,7 +620,6 @@ export default function AppointmentsClient({ patientId }: Props) {
     } catch (err) {
       const message =
         err instanceof Error ? err.message : "Failed to cancel appointment";
-      toast.error(message);
     } finally {
       setDeleting(null);
     }
