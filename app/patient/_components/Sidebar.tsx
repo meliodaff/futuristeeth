@@ -3,7 +3,13 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { FaHome, FaCalendar, FaTooth, FaSignOutAlt } from "react-icons/fa";
+import {
+  FaHome,
+  FaCalendar,
+  FaTooth,
+  FaSignOutAlt,
+  FaUser,
+} from "react-icons/fa";
 import { IoPersonOutline, IoHelpCircleOutline } from "react-icons/io5";
 import { MdChevronLeft, MdChevronRight } from "react-icons/md";
 import { useSidebar } from "@/app/patient/_contexts/SidebarContext";
@@ -34,7 +40,7 @@ const sidebarItems = [
   {
     name: "My Profile",
     href: "/patient/profile",
-    icon: <IoPersonOutline />,
+    icon: <FaUser />,
     color: "group-hover:text-[#10b981]",
   },
 ];
