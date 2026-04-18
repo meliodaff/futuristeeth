@@ -9,6 +9,7 @@ import {
   setConsentFormRequiredAction,
   setConsentVersionActiveAction,
 } from "../actions";
+import ConsentSkeleton from "./ConsentSkeleton";
 
 type ConsentVersion = {
   consent_form_version_id: string;
@@ -136,13 +137,25 @@ const formatBooleanLabel = (value: boolean, truthy: string, falsy: string) =>
 
 export default function ConsentAdminClient({
   authUserId,
+  initialFormsFromServer,
 }: {
   authUserId: string;
+  initialFormsFromServer?: ConsentForm[];
 }) {
   const FORMS_PAGE_SIZE = 3;
   const cacheKey = useMemo(() => `doctor-consent|${authUserId}`, [authUserId]);
+
+  // Seed in-memory cache from server-hydrated payload so first render feels instant.
+  if (
+    initialFormsFromServer &&
+    initialFormsFromServer.length > 0 &&
+    !consentCache.has(cacheKey)
+  ) {
+    mergeConsentCache(cacheKey, initialFormsFromServer);
+  }
+
   const cachedConsent = consentCache.get(cacheKey);
-  const initialForms = cachedConsent?.data || [];
+  const initialForms = cachedConsent?.data || initialFormsFromServer || [];
 
   const [forms, setForms] = useState<ConsentForm[]>(initialForms);
   const [loading, setLoading] = useState(initialForms.length === 0);
@@ -262,34 +275,7 @@ export default function ConsentAdminClient({
   }, [cacheKey, loadForms]);
 
   if (loading && forms.length === 0) {
-    return (
-      <div className="space-y-5 animate-pulse">
-        <section className="rounded-xl border border-slate-200 bg-white p-4">
-          <div className="h-6 w-44 rounded bg-slate-200" />
-          <div className="mt-2 h-4 w-72 rounded bg-slate-100" />
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <div className="h-10 rounded bg-slate-100" />
-            <div className="h-10 rounded bg-slate-100" />
-            <div className="h-24 rounded bg-slate-100 sm:col-span-2" />
-          </div>
-        </section>
-        <section className="rounded-xl border border-slate-200 bg-white p-4">
-          <div className="h-6 w-36 rounded bg-slate-200" />
-          <div className="mt-4 space-y-3">
-            {Array.from({ length: 3 }).map((_, index) => (
-              <div
-                key={index}
-                className="rounded-lg border border-slate-200 p-4 space-y-3"
-              >
-                <div className="h-5 w-48 rounded bg-slate-100" />
-                <div className="h-4 w-full rounded bg-slate-100" />
-                <div className="h-4 w-2/3 rounded bg-slate-100" />
-              </div>
-            ))}
-          </div>
-        </section>
-      </div>
-    );
+    return <ConsentSkeleton />;
   }
 
   return (
