@@ -2,27 +2,6 @@ import { redirect } from "next/navigation";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import ConsentAdminClient from "./_components/ConsentAdminClient";
 
-type ConsentVersionRow = {
-  consent_form_version_id: string;
-  consent_form_id: string;
-  display_id: string | null;
-  version_label: string;
-  is_active: boolean;
-  effective_at: string;
-  created_at: string;
-};
-
-type ConsentFormRow = {
-  consent_form_id: string;
-  display_id: string | null;
-  form_key: string;
-  title: string;
-  description: string | null;
-  is_required: boolean;
-  is_active: boolean;
-  created_at: string;
-};
-
 export default async function DoctorConsentPage() {
   const supabase = await createServerSupabaseClient();
   const {
@@ -46,38 +25,6 @@ export default async function DoctorConsentPage() {
     redirect("/doctor/home");
   }
 
-  const { data: formsData } = await supabase
-    .from("consent_forms")
-    .select(
-      "consent_form_id, display_id, form_key, title, description, is_required, is_active, created_at",
-    )
-    .order("created_at", { ascending: false });
-
-  const forms = (formsData || []) as ConsentFormRow[];
-  const formIds = forms.map((form) => form.consent_form_id);
-
-  const { data: versionsData } = formIds.length
-    ? await supabase
-        .from("consent_form_versions")
-        .select(
-          "consent_form_version_id, consent_form_id, display_id, version_label, is_active, effective_at, created_at",
-        )
-        .in("consent_form_id", formIds)
-        .order("created_at", { ascending: false })
-    : { data: [] as ConsentVersionRow[] };
-
-  const versionsByFormId = new Map<string, ConsentVersionRow[]>();
-  for (const version of (versionsData || []) as ConsentVersionRow[]) {
-    const bucket = versionsByFormId.get(version.consent_form_id) || [];
-    bucket.push(version);
-    versionsByFormId.set(version.consent_form_id, bucket);
-  }
-
-  const formsWithVersions = forms.map((form) => ({
-    ...form,
-    versions: versionsByFormId.get(form.consent_form_id) || [],
-  }));
-
   return (
     <div className="space-y-4 sm:space-y-6">
       <div>
@@ -88,8 +35,7 @@ export default async function DoctorConsentPage() {
           Admin-doctor only controls for consent forms and versions.
         </p>
       </div>
-
-      <ConsentAdminClient forms={formsWithVersions} />
+      <ConsentAdminClient authUserId={authUser.id} />
     </div>
   );
 }

@@ -1,7 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import {
   createConsentFormAction,
@@ -32,6 +31,93 @@ type ConsentForm = {
   versions: ConsentVersion[];
 };
 
+type ConsentPayload = {
+  success?: boolean;
+  data?: ConsentForm[];
+  error?: string;
+};
+
+type ActionResult<T = { message: string }> =
+  | { ok: true; data: T }
+  | { ok: false; error: string };
+
+const CONSENT_CACHE_TTL_MS = 60_000;
+const CONSENT_CACHE_INVALIDATED_KEY = "doctor-consent-cache-invalidated";
+
+const consentCache = new Map<
+  string,
+  {
+    data: ConsentForm[];
+    fetchedAt: number;
+  }
+>();
+const consentRequestInFlight = new Map<string, Promise<ConsentForm[]>>();
+
+function mergeConsentCache(cacheKey: string, forms: ConsentForm[]) {
+  consentCache.set(cacheKey, {
+    data: forms,
+    fetchedAt: Date.now(),
+  });
+}
+
+function isConsentCacheInvalidatedAfter(fetchedAt: number) {
+  if (typeof window === "undefined") return false;
+
+  const raw = localStorage.getItem(CONSENT_CACHE_INVALIDATED_KEY);
+  const ts = raw ? Number(raw) : 0;
+  return Number.isFinite(ts) && ts > fetchedAt;
+}
+
+function invalidateDoctorConsentCache(cacheKey?: string) {
+  if (cacheKey) {
+    consentCache.delete(cacheKey);
+    consentRequestInFlight.delete(cacheKey);
+  } else {
+    consentCache.clear();
+    consentRequestInFlight.clear();
+  }
+
+  if (typeof window !== "undefined") {
+    localStorage.setItem(CONSENT_CACHE_INVALIDATED_KEY, Date.now().toString());
+  }
+}
+
+async function fetchConsentForms(cacheKey: string, forceRefresh = false) {
+  const cached = consentCache.get(cacheKey);
+  const hasFreshCache =
+    !!cached &&
+    Date.now() - cached.fetchedAt < CONSENT_CACHE_TTL_MS &&
+    !isConsentCacheInvalidatedAfter(cached.fetchedAt);
+
+  if (!forceRefresh && hasFreshCache && cached) {
+    return cached.data;
+  }
+
+  if (!consentRequestInFlight.has(cacheKey)) {
+    const request = fetch("/api/doctor/consent", {
+      method: "GET",
+      cache: "no-store",
+    })
+      .then(async (response): Promise<ConsentForm[]> => {
+        const payload = (await response.json()) as ConsentPayload;
+
+        if (!response.ok || !payload.success || !payload.data) {
+          throw new Error(payload.error || "Failed to load consent forms.");
+        }
+
+        mergeConsentCache(cacheKey, payload.data);
+        return payload.data;
+      })
+      .finally(() => {
+        consentRequestInFlight.delete(cacheKey);
+      });
+
+    consentRequestInFlight.set(cacheKey, request);
+  }
+
+  return consentRequestInFlight.get(cacheKey)!;
+}
+
 const toTitleCaseWords = (value: string) =>
   value
     .split(/[_\-\s]+/)
@@ -49,12 +135,17 @@ const formatBooleanLabel = (value: boolean, truthy: string, falsy: string) =>
   value ? truthy : falsy;
 
 export default function ConsentAdminClient({
-  forms,
+  authUserId,
 }: {
-  forms: ConsentForm[];
+  authUserId: string;
 }) {
   const FORMS_PAGE_SIZE = 3;
-  const router = useRouter();
+  const cacheKey = useMemo(() => `doctor-consent|${authUserId}`, [authUserId]);
+  const cachedConsent = consentCache.get(cacheKey);
+  const initialForms = cachedConsent?.data || [];
+
+  const [forms, setForms] = useState<ConsentForm[]>(initialForms);
+  const [loading, setLoading] = useState(initialForms.length === 0);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
@@ -68,7 +159,7 @@ export default function ConsentAdminClient({
   });
 
   const [newVersion, setNewVersion] = useState({
-    consentFormId: forms[0]?.consent_form_id || "",
+    consentFormId: initialForms[0]?.consent_form_id || "",
     versionLabel: "",
     contentMarkdown: "",
     activateVersion: true,
@@ -77,11 +168,44 @@ export default function ConsentAdminClient({
   const fieldClassName =
     "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400";
 
-  const runAction = async (key: string, task: () => Promise<any>) => {
+  const loadForms = useCallback(
+    async (options?: { forceRefresh?: boolean }) => {
+      const forceRefresh = options?.forceRefresh === true;
+      const hasLoadedData = forms.length > 0;
+      const shouldShowLoading = !hasLoadedData;
+
+      if (shouldShowLoading) {
+        setLoading(true);
+      }
+
+      try {
+        const nextForms = await fetchConsentForms(cacheKey, forceRefresh);
+        setForms(nextForms);
+      } catch (loadError) {
+        const nextError =
+          loadError instanceof Error
+            ? loadError.message
+            : "Failed to load consent forms.";
+        setError(nextError);
+      } finally {
+        if (shouldShowLoading) {
+          setLoading(false);
+        }
+      }
+    },
+    [cacheKey, forms.length],
+  );
+
+  const runAction = async (
+    key: string,
+    task: () => Promise<ActionResult<{ message: string }>>,
+  ) => {
     setBusyKey(key);
     setError(null);
     setMessage(null);
+
     const result = await task();
+
     if (!result.ok) {
       setError(result.error);
       toast.error(result.error || "Action failed.");
@@ -91,8 +215,9 @@ export default function ConsentAdminClient({
 
     setMessage(result.data.message || "Done.");
     toast.success(result.data.message || "Action completed.");
+    invalidateDoctorConsentCache(cacheKey);
+    await loadForms({ forceRefresh: true });
     setBusyKey(null);
-    router.refresh();
   };
 
   const totalFormPages = Math.max(1, Math.ceil(forms.length / FORMS_PAGE_SIZE));
@@ -106,6 +231,66 @@ export default function ConsentAdminClient({
       setFormsPage(totalFormPages);
     }
   }, [formsPage, totalFormPages]);
+
+  useEffect(() => {
+    if (newVersion.consentFormId || forms.length === 0) {
+      return;
+    }
+
+    setNewVersion((prev) => ({
+      ...prev,
+      consentFormId: forms[0].consent_form_id,
+    }));
+  }, [forms, newVersion.consentFormId]);
+
+  useEffect(() => {
+    void loadForms();
+  }, [loadForms]);
+
+  useEffect(() => {
+    const handleStorageChange = (event: StorageEvent) => {
+      if (event.key !== CONSENT_CACHE_INVALIDATED_KEY) {
+        return;
+      }
+
+      invalidateDoctorConsentCache(cacheKey);
+      void loadForms({ forceRefresh: true });
+    };
+
+    window.addEventListener("storage", handleStorageChange);
+    return () => window.removeEventListener("storage", handleStorageChange);
+  }, [cacheKey, loadForms]);
+
+  if (loading && forms.length === 0) {
+    return (
+      <div className="space-y-5 animate-pulse">
+        <section className="rounded-xl border border-slate-200 bg-white p-4">
+          <div className="h-6 w-44 rounded bg-slate-200" />
+          <div className="mt-2 h-4 w-72 rounded bg-slate-100" />
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div className="h-10 rounded bg-slate-100" />
+            <div className="h-10 rounded bg-slate-100" />
+            <div className="h-24 rounded bg-slate-100 sm:col-span-2" />
+          </div>
+        </section>
+        <section className="rounded-xl border border-slate-200 bg-white p-4">
+          <div className="h-6 w-36 rounded bg-slate-200" />
+          <div className="mt-4 space-y-3">
+            {Array.from({ length: 3 }).map((_, index) => (
+              <div
+                key={index}
+                className="rounded-lg border border-slate-200 p-4 space-y-3"
+              >
+                <div className="h-5 w-48 rounded bg-slate-100" />
+                <div className="h-4 w-full rounded bg-slate-100" />
+                <div className="h-4 w-2/3 rounded bg-slate-100" />
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">
