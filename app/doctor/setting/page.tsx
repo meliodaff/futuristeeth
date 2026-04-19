@@ -20,7 +20,6 @@ type DoctorRow = {
   schedule_end: string | null;
   available_days: string[] | null;
   profile_photo_url?: string | null;
-  profile_image?: string | null;
 };
 
 export default async function SettingsPage() {
@@ -88,8 +87,7 @@ export default async function SettingsPage() {
           licenseNumber: doctorProfile?.license_number || "-",
           scheduleLabel: `${scheduleStart} - ${scheduleEnd}`,
           availableDays: doctorProfile?.available_days || [],
-          profilePhotoUrl:
-            doctorProfile?.profile_photo_url || doctorProfile?.profile_image || null,
+          profilePhotoUrl: doctorProfile?.profile_photo_url || null,
         }}
         isAdminDoctor={currentUser.is_admin_doctor === true}
       />

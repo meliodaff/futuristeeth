@@ -4,8 +4,7 @@ import Header from "./Header";
 export default async function HeaderWrapper() {
   const user = await getCurrentUser();
   const doctorName = user?.doctors?.last_name || "Doctor";
-  const profileImage =
-    user?.doctors?.profile_photo_url || user?.doctors?.profile_image || undefined;
+  const profileImage = user?.doctors?.profile_photo_url || undefined;
 
   const today = new Date();
   const dayName = today.toLocaleDateString("en-US", { weekday: "long" });

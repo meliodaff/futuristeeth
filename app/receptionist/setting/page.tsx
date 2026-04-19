@@ -15,7 +15,6 @@ type ReceptionistRow = {
   phone: string | null;
   hire_date: string | null;
   profile_photo_url?: string | null;
-  profile_image?: string | null;
 };
 
 export default async function ReceptionistSettingsPage() {
@@ -73,10 +72,7 @@ export default async function ReceptionistSettingsPage() {
           lastName: receptionistProfile?.last_name || "",
           phone: receptionistProfile?.phone || "",
           hireDate: receptionistProfile?.hire_date || null,
-          profilePhotoUrl:
-            receptionistProfile?.profile_photo_url ||
-            receptionistProfile?.profile_image ||
-            null,
+          profilePhotoUrl: receptionistProfile?.profile_photo_url || null,
         }}
       />
     </div>

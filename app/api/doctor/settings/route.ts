@@ -35,13 +35,53 @@ type DoctorSettingsDoctorRow = {
   schedule_end: string | null;
   available_days: string[] | null;
   profile_photo_url?: string | null;
-  profile_image?: string | null;
 };
 
 const PROFILE_PHOTO_BUCKET = "profile-photos";
 
 const resolveProfilePhotoUrl = (row: DoctorSettingsDoctorRow | null) =>
-  row?.profile_photo_url || row?.profile_image || null;
+  row?.profile_photo_url || null;
+
+function getStoragePathFromPublicUrl(publicUrl: string | null): string | null {
+  if (!publicUrl) {
+    return null;
+  }
+
+  try {
+    const parsed = new URL(publicUrl);
+    const prefix = `/storage/v1/object/public/${PROFILE_PHOTO_BUCKET}/`;
+    const path = parsed.pathname.startsWith(prefix)
+      ? parsed.pathname.slice(prefix.length)
+      : "";
+
+    return path ? decodeURIComponent(path) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function removeOldDoctorProfilePhoto(
+  adminSupabase: ReturnType<typeof createAdminSupabaseClient>,
+  photoUrl: string | null,
+) {
+  const oldStoragePath = getStoragePathFromPublicUrl(photoUrl);
+  if (!oldStoragePath) {
+    return;
+  }
+
+  const { error } = await adminSupabase.storage
+    .from(PROFILE_PHOTO_BUCKET)
+    .remove([oldStoragePath]);
+
+  if (
+    error &&
+    !String(error.message || "")
+      .toLowerCase()
+      .includes("not found")
+  ) {
+    throw new Error(error.message);
+  }
+}
 
 async function updateDoctorProfilePhotoUrl(
   adminSupabase: ReturnType<typeof createAdminSupabaseClient>,
@@ -50,7 +90,7 @@ async function updateDoctorProfilePhotoUrl(
 ) {
   const updatedAt = new Date().toISOString();
 
-  const firstAttempt = await adminSupabase
+  const { error } = await adminSupabase
     .from("doctors")
     .update({
       profile_photo_url: publicUrl,
@@ -58,23 +98,9 @@ async function updateDoctorProfilePhotoUrl(
     })
     .eq("user_id", userId);
 
-  if (!firstAttempt.error) {
-    return;
+  if (error) {
+    throw new Error(error.message);
   }
-
-  const secondAttempt = await adminSupabase
-    .from("doctors")
-    .update({
-      profile_image: publicUrl,
-      updated_at: updatedAt,
-    })
-    .eq("user_id", userId);
-
-  if (!secondAttempt.error) {
-    return;
-  }
-
-  throw new Error(secondAttempt.error.message || firstAttempt.error.message);
 }
 
 export async function GET() {
@@ -440,6 +466,23 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const { data: doctorData, error: doctorDataError } = await adminSupabase
+      .from("doctors")
+      .select("profile_photo_url")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (doctorDataError) {
+      return NextResponse.json(
+        { success: false, error: doctorDataError.message },
+        { status: 400 },
+      );
+    }
+
+    const currentPhotoUrl = resolveProfilePhotoUrl(
+      (doctorData as DoctorSettingsDoctorRow | null) || null,
+    );
+
     const inputBuffer = Buffer.from(await file.arrayBuffer());
     let webpBuffer: Buffer;
 
@@ -463,6 +506,8 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
+
+    await removeOldDoctorProfilePhoto(adminSupabase, currentPhotoUrl);
 
     const storagePath = `${user.id}/${Date.now()}.webp`;
     const { error: uploadError } = await adminSupabase.storage

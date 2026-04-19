@@ -31,13 +31,53 @@ type ReceptionistSettingsStaffRow = {
   phone: string | null;
   hire_date: string | null;
   profile_photo_url?: string | null;
-  profile_image?: string | null;
 };
 
 const PROFILE_PHOTO_BUCKET = "profile-photos";
 
 const resolveProfilePhotoUrl = (row: ReceptionistSettingsStaffRow | null) =>
-  row?.profile_photo_url || row?.profile_image || null;
+  row?.profile_photo_url || null;
+
+function getStoragePathFromPublicUrl(publicUrl: string | null): string | null {
+  if (!publicUrl) {
+    return null;
+  }
+
+  try {
+    const parsed = new URL(publicUrl);
+    const prefix = `/storage/v1/object/public/${PROFILE_PHOTO_BUCKET}/`;
+    const path = parsed.pathname.startsWith(prefix)
+      ? parsed.pathname.slice(prefix.length)
+      : "";
+
+    return path ? decodeURIComponent(path) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function removeOldReceptionistProfilePhoto(
+  adminSupabase: ReturnType<typeof createAdminSupabaseClient>,
+  photoUrl: string | null,
+) {
+  const oldStoragePath = getStoragePathFromPublicUrl(photoUrl);
+  if (!oldStoragePath) {
+    return;
+  }
+
+  const { error } = await adminSupabase.storage
+    .from(PROFILE_PHOTO_BUCKET)
+    .remove([oldStoragePath]);
+
+  if (
+    error &&
+    !String(error.message || "")
+      .toLowerCase()
+      .includes("not found")
+  ) {
+    throw new Error(error.message);
+  }
+}
 
 async function updateReceptionistProfilePhotoUrl(
   adminSupabase: ReturnType<typeof createAdminSupabaseClient>,
@@ -46,7 +86,7 @@ async function updateReceptionistProfilePhotoUrl(
 ) {
   const updatedAt = new Date().toISOString();
 
-  const firstAttempt = await adminSupabase
+  const { error } = await adminSupabase
     .from("receptionists")
     .update({
       profile_photo_url: publicUrl,
@@ -54,23 +94,9 @@ async function updateReceptionistProfilePhotoUrl(
     })
     .eq("user_id", userId);
 
-  if (!firstAttempt.error) {
-    return;
+  if (error) {
+    throw new Error(error.message);
   }
-
-  const secondAttempt = await adminSupabase
-    .from("receptionists")
-    .update({
-      profile_image: publicUrl,
-      updated_at: updatedAt,
-    })
-    .eq("user_id", userId);
-
-  if (!secondAttempt.error) {
-    return;
-  }
-
-  throw new Error(secondAttempt.error.message || firstAttempt.error.message);
 }
 
 export async function GET() {
@@ -439,6 +465,24 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const { data: receptionistData, error: receptionistDataError } =
+      await adminSupabase
+        .from("receptionists")
+        .select("profile_photo_url")
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+    if (receptionistDataError) {
+      return NextResponse.json(
+        { success: false, error: receptionistDataError.message },
+        { status: 400 },
+      );
+    }
+
+    const currentPhotoUrl = resolveProfilePhotoUrl(
+      (receptionistData as ReceptionistSettingsStaffRow | null) || null,
+    );
+
     const inputBuffer = Buffer.from(await file.arrayBuffer());
     let webpBuffer: Buffer;
 
@@ -462,6 +506,8 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
+
+    await removeOldReceptionistProfilePhoto(adminSupabase, currentPhotoUrl);
 
     const storagePath = `${user.id}/${Date.now()}.webp`;
     const { error: uploadError } = await adminSupabase.storage
