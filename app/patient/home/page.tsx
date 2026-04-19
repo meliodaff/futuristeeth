@@ -1,9 +1,12 @@
 import { redirect } from "next/navigation";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import PatientDashboard from "./_components/PatientDashboard";
+import PatientWelcomeOnboarding from "./_components/PatientWelcomeOnboarding";
 
 export default async function PatientHomePage() {
   const supabase = await createServerSupabaseClient();
+  const patientSelectColumns =
+    "patient_id, first_name, last_name, date_of_birth, gender, email, phone, address, city, province, emergency_contact_name, emergency_contact_number:emergency_contact_phone, facebook_link, profile_photo_url, created_at";
 
   // Get current auth session
   const {
@@ -35,38 +38,41 @@ export default async function PatientHomePage() {
 
   // Fetch patient record — try all possible ways to find it
   let patient = null;
+  let patientLookupError: string | null = null;
+
+  const fetchLatestPatientBy = async (field: "user_id" | "email", value: string) => {
+    const { data, error } = await supabase
+      .from("patients")
+      .select(patientSelectColumns)
+      .eq(field, value)
+      .order("created_at", { ascending: false })
+      .limit(1);
+
+    if (error) {
+      patientLookupError = error.message;
+      return null;
+    }
+
+    if (!Array.isArray(data) || data.length === 0) {
+      return null;
+    }
+
+    return data[0];
+  };
 
   // 1. Try by Supabase Auth UUID
-  const { data: p1 } = await supabase
-    .from("patients")
-    .select(
-      "patient_id, first_name, last_name, email, phone, city, province, facebook_link, profile_photo_url, created_at",
-    )
-    .eq("user_id", user.id)
-    .maybeSingle();
+  const p1 = await fetchLatestPatientBy("user_id", user.id);
   if (p1) patient = p1;
 
   // 2. Try by the user_id stored in users table (may differ from auth UUID)
   if (!patient && userData.user_id !== user.id) {
-    const { data: p2 } = await supabase
-      .from("patients")
-      .select(
-        "patient_id, first_name, last_name, email, phone, city, province, facebook_link, profile_photo_url, created_at",
-      )
-      .eq("user_id", userData.user_id)
-      .maybeSingle();
+    const p2 = await fetchLatestPatientBy("user_id", userData.user_id);
     if (p2) patient = p2;
   }
 
   // 3. Try by email — works for all account types
   if (!patient && user.email) {
-    const { data: p3 } = await supabase
-      .from("patients")
-      .select(
-        "patient_id, first_name, last_name, email, phone, city, province, facebook_link, profile_photo_url, created_at",
-      )
-      .eq("email", user.email)
-      .maybeSingle();
+    const p3 = await fetchLatestPatientBy("email", user.email);
     if (p3) patient = p3;
   }
 
@@ -84,6 +90,11 @@ export default async function PatientHomePage() {
           Your account exists but no patient record is linked to it. Please
           contact support or re-register.
         </p>
+        {patientLookupError ? (
+          <p className="mt-2 max-w-sm rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700">
+            We could not load your patient profile right now: {patientLookupError}
+          </p>
+        ) : null}
         <p className="text-xs text-gray-400 mt-2">Logged in as: {user.email}</p>
         <a
           href="/logout"
@@ -92,6 +103,79 @@ export default async function PatientHomePage() {
           Logout
         </a>
       </div>
+    );
+  }
+
+  const { data: requiredConsentFormsData } = await supabase
+    .from("consent_forms")
+    .select("consent_form_id, title")
+    .eq("is_active", true)
+    .eq("is_required", true);
+
+  const requiredConsentForms = (requiredConsentFormsData || []).map((form) => ({
+    consent_form_id: String(form.consent_form_id),
+    title: String(form.title || "Required consent"),
+  }));
+
+  const requiredConsentFormIds = requiredConsentForms.map(
+    (form) => form.consent_form_id,
+  );
+
+  const latestVersionByForm = new Map<string, string>();
+
+  if (requiredConsentFormIds.length > 0) {
+    const { data: activeVersionsData } = await supabase
+      .from("consent_form_versions")
+      .select("consent_form_id, consent_form_version_id, effective_at")
+      .eq("is_active", true)
+      .in("consent_form_id", requiredConsentFormIds)
+      .order("effective_at", { ascending: false });
+
+    for (const version of activeVersionsData || []) {
+      if (!latestVersionByForm.has(version.consent_form_id)) {
+        latestVersionByForm.set(
+          version.consent_form_id,
+          version.consent_form_version_id,
+        );
+      }
+    }
+  }
+
+  const requiredVersionIds = Array.from(latestVersionByForm.values());
+  const acceptedVersionIds = new Set<string>();
+
+  if (requiredVersionIds.length > 0) {
+    const { data: acceptedResponsesData } = await supabase
+      .from("patient_consent_responses")
+      .select("consent_form_version_id")
+      .eq("patient_id", patient.patient_id)
+      .eq("decision", "accepted")
+      .in("consent_form_version_id", requiredVersionIds);
+
+    for (const response of acceptedResponsesData || []) {
+      acceptedVersionIds.add(response.consent_form_version_id);
+    }
+  }
+
+  const hasAcceptedAllRequiredConsents =
+    requiredConsentFormIds.length === 0 ||
+    requiredConsentFormIds.every((formId) => {
+      const versionId = latestVersionByForm.get(formId);
+      return Boolean(versionId && acceptedVersionIds.has(versionId));
+    });
+
+  const shouldShowOnboarding = !hasAcceptedAllRequiredConsents;
+
+  if (shouldShowOnboarding) {
+    return (
+      <PatientWelcomeOnboarding
+        patientId={patient.patient_id}
+        patient={{
+          first_name: patient.first_name ?? "Patient",
+          last_name: patient.last_name ?? "",
+        }}
+        requiredConsentForms={requiredConsentForms}
+      />
     );
   }
 
