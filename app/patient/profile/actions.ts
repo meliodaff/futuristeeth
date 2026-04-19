@@ -6,36 +6,34 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 const PROFILE_PHOTO_BUCKET = "profile-photos";
 
-function getStoragePathFromPublicUrl(publicUrl: string | null): string | null {
-  if (!publicUrl) {
-    return null;
-  }
-
-  try {
-    const parsed = new URL(publicUrl);
-    const prefix = `/storage/v1/object/public/${PROFILE_PHOTO_BUCKET}/`;
-    const path = parsed.pathname.startsWith(prefix)
-      ? parsed.pathname.slice(prefix.length)
-      : "";
-
-    return path ? decodeURIComponent(path) : null;
-  } catch {
-    return null;
-  }
-}
-
-async function removeOldPatientProfilePhoto(
+async function removeExistingPatientProfilePhotos(
   supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>,
-  photoUrl: string | null,
+  userId: string,
 ) {
-  const oldStoragePath = getStoragePathFromPublicUrl(photoUrl);
-  if (!oldStoragePath) {
+  const { data: folderObjects, error: listError } = await supabase.storage
+    .from(PROFILE_PHOTO_BUCKET)
+    .list(userId, {
+      limit: 100,
+      offset: 0,
+      sortBy: { column: "name", order: "asc" },
+    });
+
+  if (listError) {
+    throw new Error(listError.message);
+  }
+
+  const pathsToRemove = (folderObjects || [])
+    .map((entry) => entry.name)
+    .filter(Boolean)
+    .map((name) => `${userId}/${name}`);
+
+  if (pathsToRemove.length === 0) {
     return;
   }
 
   const { error } = await supabase.storage
     .from(PROFILE_PHOTO_BUCKET)
-    .remove([oldStoragePath]);
+    .remove(pathsToRemove);
 
   if (
     error &&
@@ -304,7 +302,7 @@ export async function submitPatientConsentResponsesAction(input: {
 
   const { data: patient, error: patientLookupError } = await supabase
     .from("patients")
-    .select("patient_id, profile_photo_url")
+    .select("patient_id")
     .eq("user_id", user.id)
     .maybeSingle();
 
@@ -521,7 +519,7 @@ export async function uploadPatientProfilePhotoAction(
   }
 
   try {
-    await removeOldPatientProfilePhoto(supabase, patient.profile_photo_url || null);
+    await removeExistingPatientProfilePhotos(supabase, user.id);
   } catch (removeError) {
     return {
       ok: false,
