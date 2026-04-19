@@ -65,7 +65,10 @@ export default function Sidebar() {
   }, [isMinimized]);
 
   useEffect(() => {
-    const prefetchTargets = sidebarItems.map((item) => item.href);
+    const prefetchTargets = [
+      ...sidebarItems.map((item) => item.href),
+      "/receptionist/setting",
+    ];
 
     const runPrefetch = () => {
       prefetchTargets.forEach((href) => {
@@ -197,12 +200,26 @@ export default function Sidebar() {
         {/* Bottom utility actions */}
         <div className="border-t border-[#1f7b70] p-3">
           <div className="space-y-2">
-            <button
+            <Link
+              href="/receptionist/setting"
+              onMouseEnter={() => prefetchRoute("/receptionist/setting")}
+              onFocus={() => prefetchRoute("/receptionist/setting")}
+              onTouchStart={() => prefetchRoute("/receptionist/setting")}
+              onClick={() => {
+                if (window.innerWidth < 768) {
+                  setIsOpen(false);
+                }
+              }}
               className={`
                 w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200 ${
                   isMinimized ? "justify-center" : ""
                 }
-                text-[#d6e6e7] hover:bg-[#0a6b70]
+                ${
+                  pathname === "/receptionist/setting" ||
+                  pathname.startsWith("/receptionist/setting/")
+                    ? "bg-[#ffcd08] text-[#064245] shadow-sm"
+                    : "text-[#d6e6e7] hover:bg-[#0a6b70]"
+                }
               `}
               title={isMinimized ? "Settings" : ""}
             >
@@ -212,7 +229,7 @@ export default function Sidebar() {
               {!isMinimized && (
                 <span className="font-medium text-sm">Settings</span>
               )}
-            </button>
+            </Link>
 
             <a
               href="mailto:support@futuristeeth.com"

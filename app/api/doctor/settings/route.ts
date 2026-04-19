@@ -17,6 +17,116 @@ type UserSettingsRow = {
   password_hash: string | null;
 };
 
+type DoctorSettingsUserRow = {
+  role: "doctor" | "receptionist" | "patient";
+  email: string;
+  display_id: string | null;
+};
+
+type DoctorSettingsDoctorRow = {
+  display_id: string | null;
+  first_name: string | null;
+  last_name: string | null;
+  phone: string | null;
+  specialization: string | null;
+  license_number: string | null;
+  schedule_start: string | null;
+  schedule_end: string | null;
+  available_days: string[] | null;
+};
+
+export async function GET() {
+  try {
+    const supabase = await createServerSupabaseClient();
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError || !user) {
+      return NextResponse.json(
+        { success: false, error: "Unauthorized" },
+        { status: 401 },
+      );
+    }
+
+    const { data: userData, error: userDataError } = await supabase
+      .from("users")
+      .select("role, email, display_id")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (userDataError) {
+      return NextResponse.json(
+        { success: false, error: userDataError.message },
+        { status: 400 },
+      );
+    }
+
+    const currentUser = userData as DoctorSettingsUserRow | null;
+
+    if (!currentUser || currentUser.role !== "doctor") {
+      return NextResponse.json(
+        { success: false, error: "Only doctor accounts can use this endpoint" },
+        { status: 403 },
+      );
+    }
+
+    const { data: doctorData, error: doctorDataError } = await supabase
+      .from("doctors")
+      .select(
+        "display_id, first_name, last_name, phone, specialization, license_number, schedule_start, schedule_end, available_days",
+      )
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (doctorDataError) {
+      return NextResponse.json(
+        { success: false, error: doctorDataError.message },
+        { status: 400 },
+      );
+    }
+
+    const doctorProfile = doctorData as DoctorSettingsDoctorRow | null;
+    const scheduleStart = doctorProfile?.schedule_start
+      ? doctorProfile.schedule_start.slice(0, 5)
+      : "-";
+    const scheduleEnd = doctorProfile?.schedule_end
+      ? doctorProfile.schedule_end.slice(0, 5)
+      : "-";
+
+    return NextResponse.json({
+      success: true,
+      data: {
+        email: currentUser.email,
+        role: currentUser.role,
+        userDisplayId:
+          currentUser.display_id || `USR-${user.id.slice(0, 8).toUpperCase()}`,
+        staffDisplayId:
+          doctorProfile?.display_id || `DOC-${user.id.slice(0, 8).toUpperCase()}`,
+        firstName: doctorProfile?.first_name || "",
+        lastName: doctorProfile?.last_name || "",
+        phone: doctorProfile?.phone || "",
+        specialization: doctorProfile?.specialization || "-",
+        licenseNumber: doctorProfile?.license_number || "-",
+        scheduleLabel: `${scheduleStart} - ${scheduleEnd}`,
+        availableDays: doctorProfile?.available_days || [],
+      },
+    });
+  } catch (error) {
+    return NextResponse.json(
+      {
+        success: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : "Failed to fetch doctor settings",
+      },
+      { status: 500 },
+    );
+  }
+}
+
 export async function PATCH(request: NextRequest) {
   try {
     const supabase = await createServerSupabaseClient();

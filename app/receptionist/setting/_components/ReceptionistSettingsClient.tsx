@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 
 type ReceptionistSettingsProfile = {
@@ -21,15 +21,93 @@ type SettingsPreferences = {
 };
 
 const PREFERENCES_STORAGE_KEY = "receptionist-settings-preferences";
+const RECEPTIONIST_SETTINGS_CACHE_TTL_MS = 60_000;
+const RECEPTIONIST_SETTINGS_CACHE_INVALIDATED_KEY =
+  "receptionist-settings-cache-invalidated";
+
+const receptionistSettingsCache = new Map<
+  string,
+  {
+    data: ReceptionistSettingsProfile;
+    fetchedAt: number;
+  }
+>();
+const receptionistSettingsRequestInFlight = new Map<
+  string,
+  Promise<ReceptionistSettingsProfile>
+>();
+
+function mergeReceptionistSettingsCache(
+  cacheKey: string,
+  data: ReceptionistSettingsProfile,
+) {
+  receptionistSettingsCache.set(cacheKey, {
+    data,
+    fetchedAt: Date.now(),
+  });
+}
+
+function isReceptionistSettingsCacheInvalidatedAfter(fetchedAt: number) {
+  if (typeof window === "undefined") {
+    return false;
+  }
+
+  const raw = localStorage.getItem(RECEPTIONIST_SETTINGS_CACHE_INVALIDATED_KEY);
+  const ts = raw ? Number(raw) : 0;
+  return Number.isFinite(ts) && ts > fetchedAt;
+}
+
+function notifyReceptionistSettingsCacheInvalidated() {
+  if (typeof window !== "undefined") {
+    localStorage.setItem(
+      RECEPTIONIST_SETTINGS_CACHE_INVALIDATED_KEY,
+      Date.now().toString(),
+    );
+  }
+}
+
+async function fetchReceptionistSettingsProfile(): Promise<ReceptionistSettingsProfile> {
+  const response = await fetch("/api/receptionist/settings", {
+    method: "GET",
+    cache: "no-store",
+  });
+
+  const payload = (await response.json()) as {
+    success?: boolean;
+    data?: ReceptionistSettingsProfile;
+    error?: string;
+  };
+
+  if (!response.ok || !payload.success || !payload.data) {
+    throw new Error(payload.error || "Failed to fetch receptionist settings.");
+  }
+
+  return payload.data;
+}
 
 export default function ReceptionistSettingsClient({
   initialProfile,
 }: {
   initialProfile: ReceptionistSettingsProfile;
 }) {
-  const [firstName, setFirstName] = useState(initialProfile.firstName);
-  const [lastName, setLastName] = useState(initialProfile.lastName);
-  const [phone, setPhone] = useState(initialProfile.phone);
+  const cacheKey = useMemo(
+    () => `receptionist-settings|${initialProfile.userDisplayId}`,
+    [initialProfile.userDisplayId],
+  );
+
+  if (!receptionistSettingsCache.has(cacheKey)) {
+    mergeReceptionistSettingsCache(cacheKey, initialProfile);
+  }
+
+  const cachedProfile =
+    receptionistSettingsCache.get(cacheKey)?.data || initialProfile;
+
+  const [profile, setProfile] =
+    useState<ReceptionistSettingsProfile>(cachedProfile);
+  const [firstName, setFirstName] = useState(cachedProfile.firstName);
+  const [lastName, setLastName] = useState(cachedProfile.lastName);
+  const [phone, setPhone] = useState(cachedProfile.phone);
+  const [isRefreshingProfile, setIsRefreshingProfile] = useState(false);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState("");
@@ -61,14 +139,87 @@ export default function ReceptionistSettingsClient({
     );
   }, [preferences]);
 
+  const applyProfile = useCallback((nextProfile: ReceptionistSettingsProfile) => {
+    setProfile(nextProfile);
+    setFirstName(nextProfile.firstName);
+    setLastName(nextProfile.lastName);
+    setPhone(nextProfile.phone);
+  }, []);
+
+  const loadProfile = useCallback(
+    async (options?: { forceRefresh?: boolean }) => {
+      const forceRefresh = options?.forceRefresh === true;
+      const cached = receptionistSettingsCache.get(cacheKey);
+      const hasFreshCache =
+        !forceRefresh &&
+        !!cached &&
+        Date.now() - cached.fetchedAt < RECEPTIONIST_SETTINGS_CACHE_TTL_MS &&
+        !isReceptionistSettingsCacheInvalidatedAfter(cached.fetchedAt);
+
+      if (hasFreshCache && cached) {
+        applyProfile(cached.data);
+        return;
+      }
+
+      try {
+        setIsRefreshingProfile(true);
+
+        if (!receptionistSettingsRequestInFlight.has(cacheKey)) {
+          const request = fetchReceptionistSettingsProfile().finally(() => {
+            receptionistSettingsRequestInFlight.delete(cacheKey);
+          });
+
+          receptionistSettingsRequestInFlight.set(cacheKey, request);
+        }
+
+        const nextProfile =
+          await receptionistSettingsRequestInFlight.get(cacheKey)!;
+        mergeReceptionistSettingsCache(cacheKey, nextProfile);
+        applyProfile(nextProfile);
+      } catch {
+        // Keep existing profile view if refresh fails.
+      } finally {
+        setIsRefreshingProfile(false);
+      }
+    },
+    [applyProfile, cacheKey],
+  );
+
+  const renderOverviewValue = (value: string) => {
+    if (!isRefreshingProfile) {
+      return <>{value}</>;
+    }
+
+    return <span className="block h-5 w-28 animate-pulse rounded bg-slate-200" />;
+  };
+
+  useEffect(() => {
+    void loadProfile();
+  }, [loadProfile]);
+
+  useEffect(() => {
+    const handleStorageChange = (event: StorageEvent) => {
+      if (event.key !== RECEPTIONIST_SETTINGS_CACHE_INVALIDATED_KEY) {
+        return;
+      }
+
+      receptionistSettingsCache.delete(cacheKey);
+      receptionistSettingsRequestInFlight.delete(cacheKey);
+      void loadProfile({ forceRefresh: true });
+    };
+
+    window.addEventListener("storage", handleStorageChange);
+    return () => window.removeEventListener("storage", handleStorageChange);
+  }, [cacheKey, loadProfile]);
+
   const hireDateLabel = useMemo(() => {
-    if (!initialProfile.hireDate) {
+    if (!profile.hireDate) {
       return "Not set";
     }
 
-    const date = new Date(initialProfile.hireDate);
+    const date = new Date(profile.hireDate);
     if (Number.isNaN(date.getTime())) {
-      return initialProfile.hireDate;
+      return profile.hireDate;
     }
 
     return date.toLocaleDateString("en-PH", {
@@ -76,7 +227,7 @@ export default function ReceptionistSettingsClient({
       month: "short",
       day: "numeric",
     });
-  }, [initialProfile.hireDate]);
+  }, [profile.hireDate]);
 
   async function handleSaveProfile(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -113,6 +264,16 @@ export default function ReceptionistSettingsClient({
         return;
       }
 
+      const nextProfile: ReceptionistSettingsProfile = {
+        ...profile,
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        phone: phone.trim(),
+      };
+
+      mergeReceptionistSettingsCache(cacheKey, nextProfile);
+      applyProfile(nextProfile);
+      notifyReceptionistSettingsCacheInvalidated();
       toast.success(payload?.message || "Profile updated successfully");
     } catch {
       toast.error("Unexpected error while saving profile");
@@ -201,7 +362,7 @@ export default function ReceptionistSettingsClient({
               Email
             </p>
             <p className="text-sm sm:text-base font-medium text-slate-900 mt-1 break-all">
-              {initialProfile.email}
+              {renderOverviewValue(profile.email)}
             </p>
           </div>
 
@@ -210,7 +371,7 @@ export default function ReceptionistSettingsClient({
               Role
             </p>
             <p className="text-sm sm:text-base font-medium text-slate-900 mt-1 capitalize">
-              {initialProfile.role}
+              {renderOverviewValue(profile.role)}
             </p>
           </div>
 
@@ -219,7 +380,7 @@ export default function ReceptionistSettingsClient({
               User ID
             </p>
             <p className="text-sm sm:text-base font-medium text-slate-900 mt-1">
-              {initialProfile.userDisplayId}
+              {renderOverviewValue(profile.userDisplayId)}
             </p>
           </div>
 
@@ -228,7 +389,7 @@ export default function ReceptionistSettingsClient({
               Receptionist ID
             </p>
             <p className="text-sm sm:text-base font-medium text-slate-900 mt-1">
-              {initialProfile.staffDisplayId}
+              {renderOverviewValue(profile.staffDisplayId)}
             </p>
           </div>
 
@@ -237,7 +398,7 @@ export default function ReceptionistSettingsClient({
               Hire Date
             </p>
             <p className="text-sm sm:text-base font-medium text-slate-900 mt-1">
-              {hireDateLabel}
+              {renderOverviewValue(hireDateLabel)}
             </p>
           </div>
         </div>

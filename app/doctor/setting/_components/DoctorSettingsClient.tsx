@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import CreateStaffAccountCard from "./CreateStaffAccountCard";
 
@@ -25,6 +25,65 @@ type SettingsPreferences = {
 };
 
 const PREFERENCES_STORAGE_KEY = "doctor-settings-preferences";
+const DOCTOR_SETTINGS_CACHE_TTL_MS = 60_000;
+const DOCTOR_SETTINGS_CACHE_INVALIDATED_KEY = "doctor-settings-cache-invalidated";
+
+const doctorSettingsCache = new Map<
+  string,
+  {
+    data: DoctorSettingsProfile;
+    fetchedAt: number;
+  }
+>();
+const doctorSettingsRequestInFlight = new Map<
+  string,
+  Promise<DoctorSettingsProfile>
+>();
+
+function mergeDoctorSettingsCache(cacheKey: string, data: DoctorSettingsProfile) {
+  doctorSettingsCache.set(cacheKey, {
+    data,
+    fetchedAt: Date.now(),
+  });
+}
+
+function isDoctorSettingsCacheInvalidatedAfter(fetchedAt: number) {
+  if (typeof window === "undefined") {
+    return false;
+  }
+
+  const raw = localStorage.getItem(DOCTOR_SETTINGS_CACHE_INVALIDATED_KEY);
+  const ts = raw ? Number(raw) : 0;
+  return Number.isFinite(ts) && ts > fetchedAt;
+}
+
+function notifyDoctorSettingsCacheInvalidated() {
+  if (typeof window !== "undefined") {
+    localStorage.setItem(
+      DOCTOR_SETTINGS_CACHE_INVALIDATED_KEY,
+      Date.now().toString(),
+    );
+  }
+}
+
+async function fetchDoctorSettingsProfile(): Promise<DoctorSettingsProfile> {
+  const response = await fetch("/api/doctor/settings", {
+    method: "GET",
+    cache: "no-store",
+  });
+
+  const payload = (await response.json()) as {
+    success?: boolean;
+    data?: DoctorSettingsProfile;
+    error?: string;
+  };
+
+  if (!response.ok || !payload.success || !payload.data) {
+    throw new Error(payload.error || "Failed to fetch doctor settings.");
+  }
+
+  return payload.data;
+}
 
 export default function DoctorSettingsClient({
   initialProfile,
@@ -33,9 +92,22 @@ export default function DoctorSettingsClient({
   initialProfile: DoctorSettingsProfile;
   isAdminDoctor: boolean;
 }) {
-  const [firstName, setFirstName] = useState(initialProfile.firstName);
-  const [lastName, setLastName] = useState(initialProfile.lastName);
-  const [phone, setPhone] = useState(initialProfile.phone);
+  const cacheKey = useMemo(
+    () => `doctor-settings|${initialProfile.userDisplayId}`,
+    [initialProfile.userDisplayId],
+  );
+
+  if (!doctorSettingsCache.has(cacheKey)) {
+    mergeDoctorSettingsCache(cacheKey, initialProfile);
+  }
+
+  const cachedProfile = doctorSettingsCache.get(cacheKey)?.data || initialProfile;
+
+  const [profile, setProfile] = useState<DoctorSettingsProfile>(cachedProfile);
+  const [firstName, setFirstName] = useState(cachedProfile.firstName);
+  const [lastName, setLastName] = useState(cachedProfile.lastName);
+  const [phone, setPhone] = useState(cachedProfile.phone);
+  const [isRefreshingProfile, setIsRefreshingProfile] = useState(false);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState("");
@@ -67,12 +139,84 @@ export default function DoctorSettingsClient({
     );
   }, [preferences]);
 
+  const applyProfile = useCallback((nextProfile: DoctorSettingsProfile) => {
+    setProfile(nextProfile);
+    setFirstName(nextProfile.firstName);
+    setLastName(nextProfile.lastName);
+    setPhone(nextProfile.phone);
+  }, []);
+
+  const loadProfile = useCallback(
+    async (options?: { forceRefresh?: boolean }) => {
+      const forceRefresh = options?.forceRefresh === true;
+      const cached = doctorSettingsCache.get(cacheKey);
+      const hasFreshCache =
+        !forceRefresh &&
+        !!cached &&
+        Date.now() - cached.fetchedAt < DOCTOR_SETTINGS_CACHE_TTL_MS &&
+        !isDoctorSettingsCacheInvalidatedAfter(cached.fetchedAt);
+
+      if (hasFreshCache && cached) {
+        applyProfile(cached.data);
+        return;
+      }
+
+      try {
+        setIsRefreshingProfile(true);
+
+        if (!doctorSettingsRequestInFlight.has(cacheKey)) {
+          const request = fetchDoctorSettingsProfile().finally(() => {
+            doctorSettingsRequestInFlight.delete(cacheKey);
+          });
+
+          doctorSettingsRequestInFlight.set(cacheKey, request);
+        }
+
+        const nextProfile = await doctorSettingsRequestInFlight.get(cacheKey)!;
+        mergeDoctorSettingsCache(cacheKey, nextProfile);
+        applyProfile(nextProfile);
+      } catch {
+        // Keep existing profile view if refresh fails.
+      } finally {
+        setIsRefreshingProfile(false);
+      }
+    },
+    [applyProfile, cacheKey],
+  );
+
+  const renderOverviewValue = (value: string) => {
+    if (!isRefreshingProfile) {
+      return <>{value}</>;
+    }
+
+    return <span className="block h-5 w-28 animate-pulse rounded bg-slate-200" />;
+  };
+
+  useEffect(() => {
+    void loadProfile();
+  }, [loadProfile]);
+
+  useEffect(() => {
+    const handleStorageChange = (event: StorageEvent) => {
+      if (event.key !== DOCTOR_SETTINGS_CACHE_INVALIDATED_KEY) {
+        return;
+      }
+
+      doctorSettingsCache.delete(cacheKey);
+      doctorSettingsRequestInFlight.delete(cacheKey);
+      void loadProfile({ forceRefresh: true });
+    };
+
+    window.addEventListener("storage", handleStorageChange);
+    return () => window.removeEventListener("storage", handleStorageChange);
+  }, [cacheKey, loadProfile]);
+
   const availableDaysLabel = useMemo(() => {
-    if (initialProfile.availableDays.length === 0) {
+    if (profile.availableDays.length === 0) {
       return "No days set";
     }
-    return initialProfile.availableDays.join(", ");
-  }, [initialProfile.availableDays]);
+    return profile.availableDays.join(", ");
+  }, [profile.availableDays]);
 
   async function handleSaveProfile(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -109,6 +253,16 @@ export default function DoctorSettingsClient({
         return;
       }
 
+      const nextProfile: DoctorSettingsProfile = {
+        ...profile,
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        phone: phone.trim(),
+      };
+
+      mergeDoctorSettingsCache(cacheKey, nextProfile);
+      applyProfile(nextProfile);
+      notifyDoctorSettingsCacheInvalidated();
       toast.success(payload?.message || "Profile updated successfully");
     } catch {
       toast.error("Unexpected error while saving profile");
@@ -197,7 +351,7 @@ export default function DoctorSettingsClient({
               Email
             </p>
             <p className="text-sm sm:text-base font-medium text-slate-900 mt-1 break-all">
-              {initialProfile.email}
+              {renderOverviewValue(profile.email)}
             </p>
           </div>
 
@@ -206,7 +360,7 @@ export default function DoctorSettingsClient({
               Role
             </p>
             <p className="text-sm sm:text-base font-medium text-slate-900 mt-1 capitalize">
-              {initialProfile.role}
+              {renderOverviewValue(profile.role)}
             </p>
           </div>
 
@@ -215,7 +369,7 @@ export default function DoctorSettingsClient({
               User ID
             </p>
             <p className="text-sm sm:text-base font-medium text-slate-900 mt-1">
-              {initialProfile.userDisplayId}
+              {renderOverviewValue(profile.userDisplayId)}
             </p>
           </div>
 
@@ -224,7 +378,7 @@ export default function DoctorSettingsClient({
               Doctor ID
             </p>
             <p className="text-sm sm:text-base font-medium text-slate-900 mt-1">
-              {initialProfile.staffDisplayId}
+              {renderOverviewValue(profile.staffDisplayId)}
             </p>
           </div>
 
@@ -233,7 +387,7 @@ export default function DoctorSettingsClient({
               Specialization
             </p>
             <p className="text-sm sm:text-base font-medium text-slate-900 mt-1">
-              {initialProfile.specialization}
+              {renderOverviewValue(profile.specialization)}
             </p>
           </div>
 
@@ -242,7 +396,7 @@ export default function DoctorSettingsClient({
               License Number
             </p>
             <p className="text-sm sm:text-base font-medium text-slate-900 mt-1">
-              {initialProfile.licenseNumber}
+              {renderOverviewValue(profile.licenseNumber)}
             </p>
           </div>
 
@@ -251,7 +405,7 @@ export default function DoctorSettingsClient({
               Clinic Schedule
             </p>
             <p className="text-sm sm:text-base font-medium text-slate-900 mt-1">
-              {initialProfile.scheduleLabel}
+              {renderOverviewValue(profile.scheduleLabel)}
             </p>
           </div>
 
@@ -260,7 +414,7 @@ export default function DoctorSettingsClient({
               Available Days
             </p>
             <p className="text-sm sm:text-base font-medium text-slate-900 mt-1">
-              {availableDaysLabel}
+              {renderOverviewValue(availableDaysLabel)}
             </p>
           </div>
         </div>

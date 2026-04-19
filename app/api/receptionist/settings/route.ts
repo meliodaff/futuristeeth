@@ -17,6 +17,105 @@ type UserSettingsRow = {
   password_hash: string | null;
 };
 
+type ReceptionistSettingsUserRow = {
+  role: "doctor" | "receptionist" | "patient";
+  email: string;
+  display_id: string | null;
+};
+
+type ReceptionistSettingsStaffRow = {
+  display_id: string | null;
+  first_name: string | null;
+  last_name: string | null;
+  phone: string | null;
+  hire_date: string | null;
+};
+
+export async function GET() {
+  try {
+    const supabase = await createServerSupabaseClient();
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError || !user) {
+      return NextResponse.json(
+        { success: false, error: "Unauthorized" },
+        { status: 401 },
+      );
+    }
+
+    const { data: userData, error: userDataError } = await supabase
+      .from("users")
+      .select("role, email, display_id")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (userDataError) {
+      return NextResponse.json(
+        { success: false, error: userDataError.message },
+        { status: 400 },
+      );
+    }
+
+    const currentUser = userData as ReceptionistSettingsUserRow | null;
+
+    if (!currentUser || currentUser.role !== "receptionist") {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Only receptionist accounts can use this endpoint",
+        },
+        { status: 403 },
+      );
+    }
+
+    const { data: receptionistData, error: receptionistDataError } = await supabase
+      .from("receptionists")
+      .select("display_id, first_name, last_name, phone, hire_date")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (receptionistDataError) {
+      return NextResponse.json(
+        { success: false, error: receptionistDataError.message },
+        { status: 400 },
+      );
+    }
+
+    const receptionistProfile = receptionistData as ReceptionistSettingsStaffRow | null;
+
+    return NextResponse.json({
+      success: true,
+      data: {
+        email: currentUser.email,
+        role: currentUser.role,
+        userDisplayId:
+          currentUser.display_id || `USR-${user.id.slice(0, 8).toUpperCase()}`,
+        staffDisplayId:
+          receptionistProfile?.display_id ||
+          `REC-${user.id.slice(0, 8).toUpperCase()}`,
+        firstName: receptionistProfile?.first_name || "",
+        lastName: receptionistProfile?.last_name || "",
+        phone: receptionistProfile?.phone || "",
+        hireDate: receptionistProfile?.hire_date || null,
+      },
+    });
+  } catch (error) {
+    return NextResponse.json(
+      {
+        success: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : "Failed to fetch receptionist settings",
+      },
+      { status: 500 },
+    );
+  }
+}
+
 export async function PATCH(request: NextRequest) {
   try {
     const supabase = await createServerSupabaseClient();

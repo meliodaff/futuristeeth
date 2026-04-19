@@ -52,6 +52,10 @@ export default function Header({
   const notificationRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLDivElement>(null);
 
+  useEffect(() => {
+    router.prefetch("/receptionist/setting");
+  }, [router]);
+
   const formatSuggestionName = (patient: {
     first_name?: string | null;
     last_name?: string | null;
@@ -571,6 +575,8 @@ export default function Header({
                   <div className="py-1">
                     <Link
                       href="/receptionist/setting"
+                      onMouseEnter={() => router.prefetch("/receptionist/setting")}
+                      onFocus={() => router.prefetch("/receptionist/setting")}
                       onClick={() => setIsDropdownOpen(false)}
                       className="flex items-center gap-2 px-3 py-1.5 text-xs text-black hover:bg-gray-100 transition-colors"
                     >

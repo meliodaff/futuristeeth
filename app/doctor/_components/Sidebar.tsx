@@ -129,6 +129,10 @@ export default function Sidebar({ isAdminDoctor }: { isAdminDoctor: boolean }) {
     return () => clearTimeout(timeoutId);
   }, [router, visibleSidebarItems]);
 
+  const prefetchRoute = (href: string) => {
+    router.prefetch(href);
+  };
+
   return (
     <>
       {/* Toggle button for mobile */}
@@ -203,6 +207,9 @@ export default function Sidebar({ isAdminDoctor }: { isAdminDoctor: boolean }) {
                 <li key={item.href}>
                   <Link
                     href={item.href}
+                    onMouseEnter={() => prefetchRoute(item.href)}
+                    onFocus={() => prefetchRoute(item.href)}
+                    onTouchStart={() => prefetchRoute(item.href)}
                     onClick={() => {
                       // Close sidebar on mobile after clicking
                       if (window.innerWidth < 768) {
@@ -237,6 +244,9 @@ export default function Sidebar({ isAdminDoctor }: { isAdminDoctor: boolean }) {
           <div className="space-y-2">
             <Link
               href="/doctor/setting"
+              onMouseEnter={() => prefetchRoute("/doctor/setting")}
+              onFocus={() => prefetchRoute("/doctor/setting")}
+              onTouchStart={() => prefetchRoute("/doctor/setting")}
               onClick={() => {
                 if (window.innerWidth < 768) {
                   setIsOpen(false);
