@@ -76,7 +76,7 @@ export const getCurrentUser = cache(async () => {
   // Fetch additional user data
   const { data: userData } = await supabase
     .from("users")
-    .select("*, doctors(*)")
+    .select("*, doctors(*), receptionists(*)")
     .eq("user_id", user.id)
     .single();
 

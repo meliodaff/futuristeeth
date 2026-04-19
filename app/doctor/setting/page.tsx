@@ -19,6 +19,8 @@ type DoctorRow = {
   schedule_start: string | null;
   schedule_end: string | null;
   available_days: string[] | null;
+  profile_photo_url?: string | null;
+  profile_image?: string | null;
 };
 
 export default async function SettingsPage() {
@@ -45,9 +47,7 @@ export default async function SettingsPage() {
 
   const { data: doctorData } = await supabase
     .from("doctors")
-    .select(
-      "display_id, first_name, last_name, phone, specialization, license_number, schedule_start, schedule_end, available_days",
-    )
+    .select("*")
     .eq("user_id", authUser.id)
     .maybeSingle();
 
@@ -88,6 +88,8 @@ export default async function SettingsPage() {
           licenseNumber: doctorProfile?.license_number || "-",
           scheduleLabel: `${scheduleStart} - ${scheduleEnd}`,
           availableDays: doctorProfile?.available_days || [],
+          profilePhotoUrl:
+            doctorProfile?.profile_photo_url || doctorProfile?.profile_image || null,
         }}
         isAdminDoctor={currentUser.is_admin_doctor === true}
       />

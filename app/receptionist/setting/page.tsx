@@ -14,6 +14,8 @@ type ReceptionistRow = {
   last_name: string | null;
   phone: string | null;
   hire_date: string | null;
+  profile_photo_url?: string | null;
+  profile_image?: string | null;
 };
 
 export default async function ReceptionistSettingsPage() {
@@ -40,7 +42,7 @@ export default async function ReceptionistSettingsPage() {
 
   const { data: receptionistData } = await supabase
     .from("receptionists")
-    .select("display_id, first_name, last_name, phone, hire_date")
+    .select("*")
     .eq("user_id", authUser.id)
     .maybeSingle();
 
@@ -71,6 +73,10 @@ export default async function ReceptionistSettingsPage() {
           lastName: receptionistProfile?.last_name || "",
           phone: receptionistProfile?.phone || "",
           hireDate: receptionistProfile?.hire_date || null,
+          profilePhotoUrl:
+            receptionistProfile?.profile_photo_url ||
+            receptionistProfile?.profile_image ||
+            null,
         }}
       />
     </div>

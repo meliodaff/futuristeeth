@@ -554,16 +554,18 @@ export default function Header({
                 aria-expanded={isDropdownOpen}
               >
                 <div className="w-8 h-8 rounded-full bg-gradient-to-br from-emerald-400 to-green-500 flex items-center justify-center text-white font-bold shadow-sm">
-                  {!profileImage ? (
+                  {profileImage ? (
+                    <img
+                      src={profileImage}
+                      alt={`Dr. ${doctorName}`}
+                      className="w-full h-full rounded-full object-cover"
+                    />
+                  ) : (
                     <img
                       src={"/dona.png"}
                       alt={`Dr. ${doctorName}`}
                       className="w-full h-full rounded-full object-cover"
                     />
-                  ) : (
-                    <span className="text-sm">
-                      {doctorName.charAt(0).toUpperCase()}
-                    </span>
                   )}
                 </div>
               </button>

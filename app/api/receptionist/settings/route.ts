@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
+import sharp from "sharp";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 
@@ -29,7 +30,48 @@ type ReceptionistSettingsStaffRow = {
   last_name: string | null;
   phone: string | null;
   hire_date: string | null;
+  profile_photo_url?: string | null;
+  profile_image?: string | null;
 };
+
+const PROFILE_PHOTO_BUCKET = "profile-photos";
+
+const resolveProfilePhotoUrl = (row: ReceptionistSettingsStaffRow | null) =>
+  row?.profile_photo_url || row?.profile_image || null;
+
+async function updateReceptionistProfilePhotoUrl(
+  adminSupabase: ReturnType<typeof createAdminSupabaseClient>,
+  userId: string,
+  publicUrl: string,
+) {
+  const updatedAt = new Date().toISOString();
+
+  const firstAttempt = await adminSupabase
+    .from("receptionists")
+    .update({
+      profile_photo_url: publicUrl,
+      updated_at: updatedAt,
+    })
+    .eq("user_id", userId);
+
+  if (!firstAttempt.error) {
+    return;
+  }
+
+  const secondAttempt = await adminSupabase
+    .from("receptionists")
+    .update({
+      profile_image: publicUrl,
+      updated_at: updatedAt,
+    })
+    .eq("user_id", userId);
+
+  if (!secondAttempt.error) {
+    return;
+  }
+
+  throw new Error(secondAttempt.error.message || firstAttempt.error.message);
+}
 
 export async function GET() {
   try {
@@ -73,7 +115,7 @@ export async function GET() {
 
     const { data: receptionistData, error: receptionistDataError } = await supabase
       .from("receptionists")
-      .select("display_id, first_name, last_name, phone, hire_date")
+      .select("*")
       .eq("user_id", user.id)
       .maybeSingle();
 
@@ -100,6 +142,7 @@ export async function GET() {
         lastName: receptionistProfile?.last_name || "",
         phone: receptionistProfile?.phone || "",
         hireDate: receptionistProfile?.hire_date || null,
+        profilePhotoUrl: resolveProfilePhotoUrl(receptionistProfile),
       },
     });
   } catch (error) {
@@ -334,6 +377,136 @@ export async function PATCH(request: NextRequest) {
         success: false,
         error:
           error instanceof Error ? error.message : "Failed to update settings",
+      },
+      { status: 500 },
+    );
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const supabase = await createServerSupabaseClient();
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError || !user) {
+      return NextResponse.json(
+        { success: false, error: "Unauthorized" },
+        { status: 401 },
+      );
+    }
+
+    const formData = await request.formData();
+    const file = formData.get("file");
+
+    if (!(file instanceof File)) {
+      return NextResponse.json(
+        { success: false, error: "No file selected." },
+        { status: 400 },
+      );
+    }
+
+    if (!file.type.startsWith("image/")) {
+      return NextResponse.json(
+        { success: false, error: "Only image files are allowed." },
+        { status: 400 },
+      );
+    }
+
+    const adminSupabase = createAdminSupabaseClient();
+    const { data: userRow, error: userRowError } = await adminSupabase
+      .from("users")
+      .select("role")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (userRowError) {
+      return NextResponse.json(
+        { success: false, error: userRowError.message },
+        { status: 400 },
+      );
+    }
+
+    if (!userRow || userRow.role !== "receptionist") {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Only receptionist accounts can use this endpoint",
+        },
+        { status: 403 },
+      );
+    }
+
+    const inputBuffer = Buffer.from(await file.arrayBuffer());
+    let webpBuffer: Buffer;
+
+    try {
+      webpBuffer = await sharp(inputBuffer)
+        .rotate()
+        .resize({
+          width: 1200,
+          height: 1200,
+          fit: "inside",
+          withoutEnlargement: true,
+        })
+        .webp({ quality: 80, effort: 4 })
+        .toBuffer();
+    } catch {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Failed to process image. Please upload a valid photo.",
+        },
+        { status: 400 },
+      );
+    }
+
+    const storagePath = `${user.id}/${Date.now()}.webp`;
+    const { error: uploadError } = await adminSupabase.storage
+      .from(PROFILE_PHOTO_BUCKET)
+      .upload(storagePath, webpBuffer, {
+        upsert: false,
+        contentType: "image/webp",
+      });
+
+    if (uploadError) {
+      return NextResponse.json(
+        { success: false, error: uploadError.message },
+        { status: 400 },
+      );
+    }
+
+    const { data: publicUrlData } = adminSupabase.storage
+      .from(PROFILE_PHOTO_BUCKET)
+      .getPublicUrl(storagePath);
+    const publicUrl = publicUrlData.publicUrl || null;
+
+    if (!publicUrl) {
+      return NextResponse.json(
+        { success: false, error: "Failed to generate image URL." },
+        { status: 500 },
+      );
+    }
+
+    await updateReceptionistProfilePhotoUrl(adminSupabase, user.id, publicUrl);
+
+    return NextResponse.json({
+      success: true,
+      message: "Profile photo updated successfully",
+      data: {
+        profilePhotoUrl: publicUrl,
+      },
+    });
+  } catch (error) {
+    return NextResponse.json(
+      {
+        success: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : "Failed to upload profile photo",
       },
       { status: 500 },
     );

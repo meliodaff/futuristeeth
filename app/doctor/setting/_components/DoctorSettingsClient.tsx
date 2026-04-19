@@ -16,6 +16,7 @@ type DoctorSettingsProfile = {
   licenseNumber: string;
   scheduleLabel: string;
   availableDays: string[];
+  profilePhotoUrl: string | null;
 };
 
 type SettingsPreferences = {
@@ -26,7 +27,8 @@ type SettingsPreferences = {
 
 const PREFERENCES_STORAGE_KEY = "doctor-settings-preferences";
 const DOCTOR_SETTINGS_CACHE_TTL_MS = 60_000;
-const DOCTOR_SETTINGS_CACHE_INVALIDATED_KEY = "doctor-settings-cache-invalidated";
+const DOCTOR_SETTINGS_CACHE_INVALIDATED_KEY =
+  "doctor-settings-cache-invalidated";
 
 const doctorSettingsCache = new Map<
   string,
@@ -40,7 +42,10 @@ const doctorSettingsRequestInFlight = new Map<
   Promise<DoctorSettingsProfile>
 >();
 
-function mergeDoctorSettingsCache(cacheKey: string, data: DoctorSettingsProfile) {
+function mergeDoctorSettingsCache(
+  cacheKey: string,
+  data: DoctorSettingsProfile,
+) {
   doctorSettingsCache.set(cacheKey, {
     data,
     fetchedAt: Date.now(),
@@ -97,17 +102,13 @@ export default function DoctorSettingsClient({
     [initialProfile.userDisplayId],
   );
 
-  if (!doctorSettingsCache.has(cacheKey)) {
-    mergeDoctorSettingsCache(cacheKey, initialProfile);
-  }
-
-  const cachedProfile = doctorSettingsCache.get(cacheKey)?.data || initialProfile;
-
-  const [profile, setProfile] = useState<DoctorSettingsProfile>(cachedProfile);
-  const [firstName, setFirstName] = useState(cachedProfile.firstName);
-  const [lastName, setLastName] = useState(cachedProfile.lastName);
-  const [phone, setPhone] = useState(cachedProfile.phone);
+  const [profile, setProfile] =
+    useState<DoctorSettingsProfile>(initialProfile);
+  const [firstName, setFirstName] = useState(initialProfile.firstName);
+  const [lastName, setLastName] = useState(initialProfile.lastName);
+  const [phone, setPhone] = useState(initialProfile.phone);
   const [isRefreshingProfile, setIsRefreshingProfile] = useState(false);
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState("");
@@ -138,6 +139,11 @@ export default function DoctorSettingsClient({
       JSON.stringify(preferences),
     );
   }, [preferences]);
+
+  useEffect(() => {
+    // Keep SSR snapshot as hydration source of truth before cache reads.
+    mergeDoctorSettingsCache(cacheKey, initialProfile);
+  }, [cacheKey, initialProfile]);
 
   const applyProfile = useCallback((nextProfile: DoctorSettingsProfile) => {
     setProfile(nextProfile);
@@ -189,7 +195,9 @@ export default function DoctorSettingsClient({
       return <>{value}</>;
     }
 
-    return <span className="block h-5 w-28 animate-pulse rounded bg-slate-200" />;
+    return (
+      <span className="block h-5 w-28 animate-pulse rounded bg-slate-200" />
+    );
   };
 
   useEffect(() => {
@@ -326,6 +334,59 @@ export default function DoctorSettingsClient({
     }
   }
 
+  async function handleUploadProfilePhoto(
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      toast.error("Only image files are allowed");
+      event.target.value = "";
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append("file", file);
+    setIsUploadingPhoto(true);
+
+    try {
+      const response = await fetch("/api/doctor/settings", {
+        method: "POST",
+        body: formData,
+      });
+
+      const payload = (await response.json()) as {
+        success?: boolean;
+        message?: string;
+        error?: string;
+        data?: {
+          profilePhotoUrl?: string | null;
+        };
+      };
+
+      if (!response.ok || !payload?.success) {
+        toast.error(payload?.error || "Failed to upload profile photo");
+        return;
+      }
+
+      const nextProfile: DoctorSettingsProfile = {
+        ...profile,
+        profilePhotoUrl: payload.data?.profilePhotoUrl || null,
+      };
+
+      mergeDoctorSettingsCache(cacheKey, nextProfile);
+      applyProfile(nextProfile);
+      notifyDoctorSettingsCacheInvalidated();
+      toast.success(payload?.message || "Profile photo updated successfully");
+    } catch {
+      toast.error("Unexpected error while uploading photo");
+    } finally {
+      setIsUploadingPhoto(false);
+      event.target.value = "";
+    }
+  }
+
   function togglePreference(key: keyof SettingsPreferences) {
     setPreferences((prev) => ({
       ...prev,
@@ -335,6 +396,61 @@ export default function DoctorSettingsClient({
 
   return (
     <div className="space-y-4 sm:space-y-6">
+      <section className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+        <div className="border-b border-slate-200 px-4 py-3 sm:px-6">
+          <h2 className="text-base sm:text-lg font-semibold text-slate-900">
+            Profile Photo
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-600 mt-1">
+            Upload a clear profile picture for your dashboard header.
+          </p>
+        </div>
+
+        <div className="p-4 sm:p-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="h-16 w-16 overflow-hidden rounded-full border border-slate-200 bg-slate-100">
+              {profile.profilePhotoUrl ? (
+                <img
+                  src={profile.profilePhotoUrl}
+                  alt="Doctor profile"
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center text-lg font-semibold text-slate-500">
+                  {String(profile.firstName || "D")
+                    .charAt(0)
+                    .toUpperCase()}
+                </div>
+              )}
+            </div>
+
+            <div>
+              <p className="text-sm font-medium text-slate-900">
+                {profile.firstName || "Doctor"} {profile.lastName || ""}
+              </p>
+              <p className="text-xs text-slate-500">JPG, PNG, or WEBP</p>
+            </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="doctor-profile-photo-input"
+              className="inline-flex h-10 cursor-pointer items-center justify-center rounded-lg bg-blue-600 px-4 text-sm font-medium text-white transition-colors hover:bg-blue-700"
+            >
+              {isUploadingPhoto ? "Uploading..." : "Upload Photo"}
+            </label>
+            <input
+              id="doctor-profile-photo-input"
+              type="file"
+              accept="image/*"
+              onChange={handleUploadProfilePhoto}
+              disabled={isUploadingPhoto}
+              className="hidden"
+            />
+          </div>
+        </div>
+      </section>
+
       <section className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
         <div className="border-b border-slate-200 px-4 py-3 sm:px-6">
           <h2 className="text-base sm:text-lg font-semibold text-slate-900">

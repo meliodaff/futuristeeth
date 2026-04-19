@@ -12,6 +12,7 @@ type ReceptionistSettingsProfile = {
   lastName: string;
   phone: string;
   hireDate: string | null;
+  profilePhotoUrl: string | null;
 };
 
 type SettingsPreferences = {
@@ -95,19 +96,13 @@ export default function ReceptionistSettingsClient({
     [initialProfile.userDisplayId],
   );
 
-  if (!receptionistSettingsCache.has(cacheKey)) {
-    mergeReceptionistSettingsCache(cacheKey, initialProfile);
-  }
-
-  const cachedProfile =
-    receptionistSettingsCache.get(cacheKey)?.data || initialProfile;
-
   const [profile, setProfile] =
-    useState<ReceptionistSettingsProfile>(cachedProfile);
-  const [firstName, setFirstName] = useState(cachedProfile.firstName);
-  const [lastName, setLastName] = useState(cachedProfile.lastName);
-  const [phone, setPhone] = useState(cachedProfile.phone);
+    useState<ReceptionistSettingsProfile>(initialProfile);
+  const [firstName, setFirstName] = useState(initialProfile.firstName);
+  const [lastName, setLastName] = useState(initialProfile.lastName);
+  const [phone, setPhone] = useState(initialProfile.phone);
   const [isRefreshingProfile, setIsRefreshingProfile] = useState(false);
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState("");
@@ -139,12 +134,20 @@ export default function ReceptionistSettingsClient({
     );
   }, [preferences]);
 
-  const applyProfile = useCallback((nextProfile: ReceptionistSettingsProfile) => {
-    setProfile(nextProfile);
-    setFirstName(nextProfile.firstName);
-    setLastName(nextProfile.lastName);
-    setPhone(nextProfile.phone);
-  }, []);
+  useEffect(() => {
+    // Keep SSR snapshot as hydration source of truth before cache reads.
+    mergeReceptionistSettingsCache(cacheKey, initialProfile);
+  }, [cacheKey, initialProfile]);
+
+  const applyProfile = useCallback(
+    (nextProfile: ReceptionistSettingsProfile) => {
+      setProfile(nextProfile);
+      setFirstName(nextProfile.firstName);
+      setLastName(nextProfile.lastName);
+      setPhone(nextProfile.phone);
+    },
+    [],
+  );
 
   const loadProfile = useCallback(
     async (options?: { forceRefresh?: boolean }) => {
@@ -190,7 +193,9 @@ export default function ReceptionistSettingsClient({
       return <>{value}</>;
     }
 
-    return <span className="block h-5 w-28 animate-pulse rounded bg-slate-200" />;
+    return (
+      <span className="block h-5 w-28 animate-pulse rounded bg-slate-200" />
+    );
   };
 
   useEffect(() => {
@@ -337,6 +342,59 @@ export default function ReceptionistSettingsClient({
     }
   }
 
+  async function handleUploadProfilePhoto(
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      toast.error("Only image files are allowed");
+      event.target.value = "";
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append("file", file);
+    setIsUploadingPhoto(true);
+
+    try {
+      const response = await fetch("/api/receptionist/settings", {
+        method: "POST",
+        body: formData,
+      });
+
+      const payload = (await response.json()) as {
+        success?: boolean;
+        message?: string;
+        error?: string;
+        data?: {
+          profilePhotoUrl?: string | null;
+        };
+      };
+
+      if (!response.ok || !payload?.success) {
+        toast.error(payload?.error || "Failed to upload profile photo");
+        return;
+      }
+
+      const nextProfile: ReceptionistSettingsProfile = {
+        ...profile,
+        profilePhotoUrl: payload.data?.profilePhotoUrl || null,
+      };
+
+      mergeReceptionistSettingsCache(cacheKey, nextProfile);
+      applyProfile(nextProfile);
+      notifyReceptionistSettingsCacheInvalidated();
+      toast.success(payload?.message || "Profile photo updated successfully");
+    } catch {
+      toast.error("Unexpected error while uploading photo");
+    } finally {
+      setIsUploadingPhoto(false);
+      event.target.value = "";
+    }
+  }
+
   function togglePreference(key: keyof SettingsPreferences) {
     setPreferences((prev) => ({
       ...prev,
@@ -346,6 +404,61 @@ export default function ReceptionistSettingsClient({
 
   return (
     <div className="space-y-4 sm:space-y-6">
+      <section className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+        <div className="border-b border-slate-200 px-4 py-3 sm:px-6">
+          <h2 className="text-base sm:text-lg font-semibold text-slate-900">
+            Profile Photo
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-600 mt-1">
+            Upload a clear profile picture for your dashboard header.
+          </p>
+        </div>
+
+        <div className="p-4 sm:p-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="h-16 w-16 overflow-hidden rounded-full border border-slate-200 bg-slate-100">
+              {profile.profilePhotoUrl ? (
+                <img
+                  src={profile.profilePhotoUrl}
+                  alt="Receptionist profile"
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center text-lg font-semibold text-slate-500">
+                  {String(profile.firstName || "R")
+                    .charAt(0)
+                    .toUpperCase()}
+                </div>
+              )}
+            </div>
+
+            <div>
+              <p className="text-sm font-medium text-slate-900">
+                {profile.firstName || "Receptionist"} {profile.lastName || ""}
+              </p>
+              <p className="text-xs text-slate-500">JPG, PNG, or WEBP</p>
+            </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="receptionist-profile-photo-input"
+              className="inline-flex h-10 cursor-pointer items-center justify-center rounded-lg bg-blue-600 px-4 text-sm font-medium text-white transition-colors hover:bg-blue-700"
+            >
+              {isUploadingPhoto ? "Uploading..." : "Upload Photo"}
+            </label>
+            <input
+              id="receptionist-profile-photo-input"
+              type="file"
+              accept="image/*"
+              onChange={handleUploadProfilePhoto}
+              disabled={isUploadingPhoto}
+              className="hidden"
+            />
+          </div>
+        </div>
+      </section>
+
       <section className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
         <div className="border-b border-slate-200 px-4 py-3 sm:px-6">
           <h2 className="text-base sm:text-lg font-semibold text-slate-900">
