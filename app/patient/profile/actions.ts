@@ -6,6 +6,47 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 const PROFILE_PHOTO_BUCKET = "profile-photos";
 
+function getStoragePathFromPublicUrl(publicUrl: string | null): string | null {
+  if (!publicUrl) {
+    return null;
+  }
+
+  try {
+    const parsed = new URL(publicUrl);
+    const prefix = `/storage/v1/object/public/${PROFILE_PHOTO_BUCKET}/`;
+    const path = parsed.pathname.startsWith(prefix)
+      ? parsed.pathname.slice(prefix.length)
+      : "";
+
+    return path ? decodeURIComponent(path) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function removeOldPatientProfilePhoto(
+  supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>,
+  photoUrl: string | null,
+) {
+  const oldStoragePath = getStoragePathFromPublicUrl(photoUrl);
+  if (!oldStoragePath) {
+    return;
+  }
+
+  const { error } = await supabase.storage
+    .from(PROFILE_PHOTO_BUCKET)
+    .remove([oldStoragePath]);
+
+  if (
+    error &&
+    !String(error.message || "")
+      .toLowerCase()
+      .includes("not found")
+  ) {
+    throw new Error(error.message);
+  }
+}
+
 export type PatientProfileRow = {
   patient_id: string;
   display_id: string | null;
@@ -263,7 +304,7 @@ export async function submitPatientConsentResponsesAction(input: {
 
   const { data: patient, error: patientLookupError } = await supabase
     .from("patients")
-    .select("patient_id")
+    .select("patient_id, profile_photo_url")
     .eq("user_id", user.id)
     .maybeSingle();
 
@@ -476,6 +517,18 @@ export async function uploadPatientProfilePhotoAction(
     return {
       ok: false,
       error: "Failed to process image. Please upload a valid photo.",
+    };
+  }
+
+  try {
+    await removeOldPatientProfilePhoto(supabase, patient.profile_photo_url || null);
+  } catch (removeError) {
+    return {
+      ok: false,
+      error:
+        removeError instanceof Error
+          ? removeError.message
+          : "Failed to remove previous profile photo.",
     };
   }
 

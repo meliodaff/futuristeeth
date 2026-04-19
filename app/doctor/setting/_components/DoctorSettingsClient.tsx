@@ -337,6 +337,11 @@ export default function DoctorSettingsClient({
   async function handleUploadProfilePhoto(
     event: React.ChangeEvent<HTMLInputElement>,
   ) {
+    if (isUploadingPhoto) {
+      event.target.value = "";
+      return;
+    }
+
     const file = event.target.files?.[0];
     if (!file) return;
 
@@ -434,8 +439,12 @@ export default function DoctorSettingsClient({
 
           <div>
             <label
-              htmlFor="doctor-profile-photo-input"
-              className="inline-flex h-10 cursor-pointer items-center justify-center rounded-lg bg-blue-600 px-4 text-sm font-medium text-white transition-colors hover:bg-blue-700"
+              htmlFor={isUploadingPhoto ? undefined : "doctor-profile-photo-input"}
+              className={`inline-flex h-10 items-center justify-center rounded-lg px-4 text-sm font-medium text-white transition-colors ${
+                isUploadingPhoto
+                  ? "cursor-not-allowed bg-blue-400 opacity-70 pointer-events-none"
+                  : "cursor-pointer bg-blue-600 hover:bg-blue-700"
+              }`}
             >
               {isUploadingPhoto ? "Uploading..." : "Upload Photo"}
             </label>
