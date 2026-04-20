@@ -520,7 +520,7 @@ export default function AppointmentDetailModal({
               key={label}
               className="flex items-start justify-between gap-4 text-sm"
             >
-              <span className="shrink-0 font-semibold">{label}</span>
+              <span className="shrink-0 font-semibold text-gray-700">{label}</span>
               <span className="text-right font-medium text-gray-800">
                 {value}
               </span>
@@ -528,7 +528,7 @@ export default function AppointmentDetailModal({
           ))}
 
           <div className="flex items-center justify-between text-sm">
-            <span className="font-semibold">Status</span>
+            <span className="font-semibold text-gray-700">Status</span>
             <span
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${statusStyle.bg} ${statusStyle.text}`}
             >
@@ -545,7 +545,7 @@ export default function AppointmentDetailModal({
           <div>
             {currentStatus === "cancelled" && (
               <div className="mb-3">
-                <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide">
+                <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-600">
                   Cancellation Reason
                 </p>
                 <p className="text-sm leading-relaxed text-gray-700">
@@ -555,7 +555,7 @@ export default function AppointmentDetailModal({
               </div>
             )}
 
-            <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide">
+            <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-600">
               Update Status
             </p>
             <div className="flex flex-wrap gap-2">
@@ -616,7 +616,7 @@ export default function AppointmentDetailModal({
 
           {appointment.notes ? (
             <div>
-              <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide">
+              <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-600">
                 Notes
               </p>
               <p className="text-sm leading-relaxed text-gray-700">
@@ -630,7 +630,7 @@ export default function AppointmentDetailModal({
           )}
 
           <div>
-            <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide">
+            <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-600">
               Clinical Note
             </p>
             {isLoadingDoctorNote ? (

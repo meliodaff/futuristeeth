@@ -11,6 +11,7 @@ export async function POST(request: Request) {
     const file = formData.get("file") as File | null;
     const patientId = String(formData.get("patientId") || "").trim();
     const appointmentId = String(formData.get("appointmentId") || "").trim();
+    const treatmentId = String(formData.get("treatmentId") || "").trim();
     const fileType = String(formData.get("fileType") || "document").trim();
     const toothCode = String(formData.get("toothCode") || "").trim();
     const description = String(formData.get("description") || "").trim();
@@ -29,6 +30,32 @@ export async function POST(request: Request) {
 
     if (!user) {
       return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+    }
+
+    if (treatmentId) {
+      const { data: treatment, error: treatmentError } = await supabase
+        .from("treatments")
+        .select("treatment_id, patient_id")
+        .eq("treatment_id", treatmentId)
+        .maybeSingle();
+
+      if (treatmentError) {
+        return NextResponse.json({ error: treatmentError.message }, { status: 400 });
+      }
+
+      if (!treatment) {
+        return NextResponse.json(
+          { error: "Selected treatment was not found." },
+          { status: 400 },
+        );
+      }
+
+      if (treatment.patient_id !== patientId) {
+        return NextResponse.json(
+          { error: "Selected treatment does not belong to this patient." },
+          { status: 400 },
+        );
+      }
     }
 
     const isJpegUpload =
@@ -88,6 +115,7 @@ export async function POST(request: Request) {
     const { error: insertError } = await supabase.from("patient_files").insert({
       patient_id: patientId,
       appointment_id: appointmentId || null,
+      treatment_id: treatmentId || null,
       file_name: uploadFileName,
       file_url: storagePath,
       file_type: fileType,

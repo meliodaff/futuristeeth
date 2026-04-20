@@ -12,6 +12,7 @@ type FileItem = {
   file_id: string;
   patient_id: string;
   appointment_id: string | null;
+  treatment_id: string | null;
   file_name: string;
   file_type: "xray" | "document" | "photo";
   file_url: string;
@@ -23,19 +24,29 @@ type FileItem = {
 
 type AppointmentRef = {
   appointmentId: string;
+  appointmentDisplayId: string;
   appointmentDate: string;
   appointmentType: string;
+};
+
+type TreatmentRef = {
+  treatmentId: string;
+  treatmentDate: string;
+  procedure: string;
+  displayId: string;
 };
 
 type FilesTabProps = {
   patientId: string;
   appointments: AppointmentRef[];
+  treatments: TreatmentRef[];
 };
 
 type UploadForm = {
   file: File | null;
   type: string;
   appointmentId: string;
+  treatmentId: string;
   toothCode: string;
   description: string;
 };
@@ -44,6 +55,7 @@ const BLANK_FORM: UploadForm = {
   file: null,
   type: "xray",
   appointmentId: "",
+  treatmentId: "",
   toothCode: "",
   description: "",
 };
@@ -70,6 +82,18 @@ const formatDateKey = (value: string) => {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "Unknown Date";
   return date.toLocaleDateString("en-CA"); // YYYY-MM-DD for sort
+};
+
+const formatAppointmentTypeLabel = (value: string) => {
+  const normalized = String(value || "").trim().toLowerCase();
+  if (!normalized) return "Appointment";
+  if (normalized === "checkup") return "CheckUp";
+
+  return normalized
+    .split(/[_\s-]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
 };
 
 const extractToothCode = (description: string | null) => {
@@ -104,7 +128,11 @@ function fileIconColors(type: string) {
   return "bg-slate-50 text-slate-600";
 }
 
-export default function FilesTab({ patientId, appointments }: FilesTabProps) {
+export default function FilesTab({
+  patientId,
+  appointments,
+  treatments,
+}: FilesTabProps) {
   const [files, setFiles] = useState<FileItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [groupBy, setGroupBy] = useState<"date" | "tooth">("date");
@@ -232,6 +260,7 @@ export default function FilesTab({ patientId, appointments }: FilesTabProps) {
     body.append("file", form.file);
     body.append("patientId", patientId);
     body.append("appointmentId", form.appointmentId);
+    body.append("treatmentId", form.treatmentId);
     body.append("fileType", form.type);
     body.append("toothCode", form.toothCode);
     body.append("description", form.description);
@@ -385,9 +414,14 @@ export default function FilesTab({ patientId, appointments }: FilesTabProps) {
                         <p className="truncate text-xs text-slate-400">
                           Linked:{" "}
                           <span className="text-slate-600">
-                            {linkedAppointment.appointmentType}
+                            {formatAppointmentTypeLabel(
+                              linkedAppointment.appointmentType,
+                            )}
                           </span>{" "}
-                          — {formatDate(linkedAppointment.appointmentDate)}
+                          ({
+                            linkedAppointment.appointmentDisplayId ||
+                            linkedAppointment.appointmentId
+                          }) {formatDate(linkedAppointment.appointmentDate)}
                         </p>
                       )}
 
@@ -524,6 +558,27 @@ export default function FilesTab({ patientId, appointments }: FilesTabProps) {
                   {appointments.map((a) => (
                     <option key={a.appointmentId} value={a.appointmentId}>
                       {a.appointmentType} — {formatDate(a.appointmentDate)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Linked treatment */}
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  Linked Treatment
+                </label>
+                <select
+                  value={form.treatmentId}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, treatmentId: e.target.value }))
+                  }
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-slate-300"
+                >
+                  <option value="">— None —</option>
+                  {treatments.map((t) => (
+                    <option key={t.treatmentId} value={t.treatmentId}>
+                      {t.displayId || t.procedure} — {formatDate(t.treatmentDate)}
                     </option>
                   ))}
                 </select>

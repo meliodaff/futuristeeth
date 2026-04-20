@@ -49,6 +49,7 @@ type ProfileTabsProps = {
   medicalHistoryUpdatedAt: string;
   appointments: Array<{
     appointmentId: string;
+    appointmentDisplayId: string;
     appointmentDate: string;
     appointmentTime: string;
     appointmentType: string;
@@ -419,8 +420,15 @@ export default function ProfileTabs({
             patientId={medicalPatientId}
             appointments={appointments.map((a) => ({
               appointmentId: a.appointmentId,
+              appointmentDisplayId: a.appointmentDisplayId,
               appointmentDate: a.appointmentDate,
               appointmentType: a.appointmentType,
+            }))}
+            treatments={treatments.map((t) => ({
+              treatmentId: t.treatmentId,
+              treatmentDate: t.treatmentDate,
+              procedure: t.procedure,
+              displayId: t.displayId,
             }))}
           />
         )}

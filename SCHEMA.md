@@ -138,8 +138,9 @@
 - **patient_files** — Attached documents/exports
   - PK: `file_id` (uuid)
   - Display ID: `PF-001`, `PF-002`, etc.
-  - FK: patient_id, appointment_id (optional), uploaded_by (user)
+  - FK: patient_id, appointment_id (optional), treatment_id (optional), uploaded_by (user)
   - Fields: file_name, file_url, file_type, file_size_kb, description, uploaded_at
+  - Notes: Option A linking supported via nullable `treatment_id` (one file belongs to at most one treatment)
 
 - **notifications** — In-app notification queue
   - PK: `notification_id` (uuid)

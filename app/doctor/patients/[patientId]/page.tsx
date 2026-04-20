@@ -77,6 +77,7 @@ type MedicalHistoryLoadResult = {
 
 type AppointmentRecord = {
   appointment_id?: string | null;
+  display_id?: string | null;
   patient_id?: string | null;
   appointment_date?: string | null;
   appointment_time?: string | null;
@@ -432,8 +433,8 @@ async function loadAppointments(
   const allRows: AppointmentRecord[] = [];
   let lastErrorMessage: string | null = null;
   const appointmentSelectVariants = [
-    "appointment_id,patient_id,appointment_date,appointment_time,type,status,reason,receptionist_notes,duration_minutes",
-    "appointment_id,patient_id,appointment_date,appointment_time,appointment_type,status,reason,receptionist_notes,duration_minutes",
+    "appointment_id,display_id,patient_id,appointment_date,appointment_time,type,status,reason,receptionist_notes,duration_minutes",
+    "appointment_id,display_id,patient_id,appointment_date,appointment_time,appointment_type,status,reason,receptionist_notes,duration_minutes",
   ];
 
   for (const key of patientKeys as string[]) {
@@ -909,6 +910,7 @@ export default async function PatientProfileDetailsPage({
 
   const appointments = appointmentRows.map((row) => ({
     appointmentId: String(row.appointment_id || ""),
+    appointmentDisplayId: String(row.display_id || ""),
     appointmentDate: row.appointment_date || "",
     appointmentTime: row.appointment_time || "",
     appointmentType: row.type || row.appointment_type || "-",
