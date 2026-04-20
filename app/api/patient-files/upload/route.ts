@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import sharp from "sharp";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 const FILE_BUCKET = "patient-files";
@@ -30,11 +31,48 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
     }
 
-    const storagePath = `${patientId}/${Date.now()}-${file.name}`;
+    const isJpegUpload =
+      file.type === "image/jpeg" || /\.jpe?g$/i.test(file.name);
+
+    let uploadPayload: File | Buffer = file;
+    let uploadFileName = file.name;
+    let uploadSizeBytes = file.size;
+    let uploadContentType = file.type || "application/octet-stream";
+
+    if (isJpegUpload) {
+      try {
+        const jpegBuffer = Buffer.from(await file.arrayBuffer());
+        const webpBuffer = await sharp(jpegBuffer)
+          .rotate()
+          .webp({ quality: 82, effort: 4 })
+          .toBuffer();
+
+        uploadPayload = webpBuffer;
+        uploadSizeBytes = webpBuffer.length;
+        uploadContentType = "image/webp";
+        uploadFileName = file.name.replace(/\.jpe?g$/i, ".webp");
+      } catch {
+        return NextResponse.json(
+          { error: "Failed to process JPEG file. Please try another image." },
+          { status: 400 },
+        );
+      }
+    }
+
+    const storagePath = `${patientId}/${Date.now()}-${uploadFileName}`;
+
+    const uploadOptions: {
+      upsert: false;
+      contentType?: string;
+    } = { upsert: false };
+
+    if (uploadContentType) {
+      uploadOptions.contentType = uploadContentType;
+    }
 
     const { error: uploadError } = await supabase.storage
       .from(FILE_BUCKET)
-      .upload(storagePath, file, { upsert: false });
+      .upload(storagePath, uploadPayload, uploadOptions);
 
     if (uploadError) {
       return NextResponse.json({ error: uploadError.message }, { status: 400 });
@@ -50,10 +88,10 @@ export async function POST(request: Request) {
     const { error: insertError } = await supabase.from("patient_files").insert({
       patient_id: patientId,
       appointment_id: appointmentId || null,
-      file_name: file.name,
+      file_name: uploadFileName,
       file_url: storagePath,
       file_type: fileType,
-      file_size_kb: Math.max(1, Math.round(file.size / 1024)),
+      file_size_kb: Math.max(1, Math.round(uploadSizeBytes / 1024)),
       description: normalizedDescription || null,
       uploaded_by: user.id,
     });
