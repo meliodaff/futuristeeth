@@ -520,15 +520,15 @@ export default function AppointmentDetailModal({
               key={label}
               className="flex items-start justify-between gap-4 text-sm"
             >
-              <span className="shrink-0 font-semibold text-gray-700">{label}</span>
-              <span className="text-right font-medium text-gray-800">
+              <span className="shrink-0 font-bold text-gray-900">{label}</span>
+              <span className="text-right font-semibold text-gray-900">
                 {value}
               </span>
             </div>
           ))}
 
           <div className="flex items-center justify-between text-sm">
-            <span className="font-semibold text-gray-700">Status</span>
+            <span className="font-bold text-gray-900">Status</span>
             <span
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${statusStyle.bg} ${statusStyle.text}`}
             >
@@ -545,7 +545,7 @@ export default function AppointmentDetailModal({
           <div>
             {currentStatus === "cancelled" && (
               <div className="mb-3">
-                <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-600">
+                <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-700">
                   Cancellation Reason
                 </p>
                 <p className="text-sm leading-relaxed text-gray-700">

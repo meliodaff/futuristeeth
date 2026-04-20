@@ -680,7 +680,7 @@ export default function ProfilePage() {
                           }))
                         }
                         placeholder="First name"
-                        className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                        className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-500"
                       />
                       <input
                         value={personalForm.last_name}
@@ -691,7 +691,7 @@ export default function ProfilePage() {
                           }))
                         }
                         placeholder="Last name"
-                        className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                        className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-500"
                       />
                       <input
                         type="date"
@@ -702,7 +702,7 @@ export default function ProfilePage() {
                             date_of_birth: e.target.value,
                           }))
                         }
-                        className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                        className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-500"
                       />
                       <select
                         value={personalForm.gender}
@@ -712,7 +712,7 @@ export default function ProfilePage() {
                             gender: e.target.value,
                           }))
                         }
-                        className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                        className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-500"
                       >
                         <option value="">Select gender</option>
                         <option value="male">Male</option>
@@ -756,7 +756,7 @@ export default function ProfilePage() {
                           setContactForm((prev) => ({ ...prev, phone: e.target.value }))
                         }
                         placeholder="Mobile number"
-                        className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                        className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-500"
                       />
                       <input
                         value={contactForm.email}
@@ -764,7 +764,7 @@ export default function ProfilePage() {
                           setContactForm((prev) => ({ ...prev, email: e.target.value }))
                         }
                         placeholder="Contact email"
-                        className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                        className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-500"
                       />
                       <input
                         value={contactForm.address}
@@ -775,7 +775,7 @@ export default function ProfilePage() {
                           }))
                         }
                         placeholder="Address"
-                        className="rounded-xl border border-slate-200 px-3 py-2 text-sm sm:col-span-2"
+                        className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-500 sm:col-span-2"
                       />
                       <input
                         value={contactForm.city}
@@ -783,7 +783,7 @@ export default function ProfilePage() {
                           setContactForm((prev) => ({ ...prev, city: e.target.value }))
                         }
                         placeholder="City"
-                        className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                        className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-500"
                       />
                       <input
                         value={contactForm.province}
@@ -794,7 +794,7 @@ export default function ProfilePage() {
                           }))
                         }
                         placeholder="Province"
-                        className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                        className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-500"
                       />
                       <input
                         value={contactForm.zip_code}
@@ -805,7 +805,7 @@ export default function ProfilePage() {
                           }))
                         }
                         placeholder="ZIP code"
-                        className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                        className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-500"
                       />
                       <input
                         value={contactForm.facebook_link}
@@ -816,7 +816,7 @@ export default function ProfilePage() {
                           }))
                         }
                         placeholder="Facebook profile link"
-                        className="rounded-xl border border-slate-200 px-3 py-2 text-sm sm:col-span-2"
+                        className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-500 sm:col-span-2"
                       />
                     </div>
                     <div className="mt-4">
@@ -862,7 +862,7 @@ export default function ProfilePage() {
                           }))
                         }
                         placeholder="Emergency contact name"
-                        className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                        className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-500"
                       />
                       <input
                         value={emergencyForm.emergency_contact_number}
@@ -873,7 +873,7 @@ export default function ProfilePage() {
                           }))
                         }
                         placeholder="Emergency contact number"
-                        className="rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                        className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-500"
                       />
                     </div>
                     <div className="mt-4">
@@ -993,7 +993,7 @@ export default function ProfilePage() {
                       Account & Security
                     </h3>
                     <div className="mt-4 rounded-xl border border-slate-200 p-3">
-                      <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                      <p className="text-xs font-bold uppercase tracking-wide text-slate-700">
                         Login Email
                       </p>
                       <p className="mt-1 text-sm font-semibold text-slate-800">
@@ -1013,7 +1013,7 @@ export default function ProfilePage() {
                             }))
                           }
                           placeholder="Current password"
-                          className="w-full rounded-xl border border-slate-200 px-3 py-2 pr-10 text-sm"
+                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 pr-10 text-sm text-slate-800 placeholder:text-slate-500"
                         />
                         <button
                           type="button"
@@ -1044,7 +1044,7 @@ export default function ProfilePage() {
                             }))
                           }
                           placeholder="New password"
-                          className="w-full rounded-xl border border-slate-200 px-3 py-2 pr-10 text-sm"
+                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 pr-10 text-sm text-slate-800 placeholder:text-slate-500"
                         />
                         <button
                           type="button"
@@ -1075,7 +1075,7 @@ export default function ProfilePage() {
                             }))
                           }
                           placeholder="Confirm new password"
-                          className="w-full rounded-xl border border-slate-200 px-3 py-2 pr-10 text-sm"
+                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 pr-10 text-sm text-slate-800 placeholder:text-slate-500"
                         />
                         <button
                           type="button"
