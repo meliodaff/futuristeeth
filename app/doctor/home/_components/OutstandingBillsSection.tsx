@@ -11,6 +11,41 @@ type OutstandingBillRow = {
   amount_paid: number;
   payment_status: string;
   days_old: number;
+  issued_at?: string | null;
+};
+
+const CLINIC_TIME_ZONE = "Asia/Manila";
+
+const getCurrentClinicMonthBounds = () => {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: CLINIC_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+  }).formatToParts(new Date());
+
+  const year = Number(parts.find((part) => part.type === "year")?.value || 0);
+  const month = Number(parts.find((part) => part.type === "month")?.value || 0);
+
+  if (!year || !month) {
+    const fallbackNow = new Date();
+    return {
+      monthStartIso: new Date(
+        Date.UTC(fallbackNow.getUTCFullYear(), fallbackNow.getUTCMonth(), 1),
+      ).toISOString(),
+      nextMonthStartIso: new Date(
+        Date.UTC(
+          fallbackNow.getUTCFullYear(),
+          fallbackNow.getUTCMonth() + 1,
+          1,
+        ),
+      ).toISOString(),
+    };
+  }
+
+  return {
+    monthStartIso: new Date(Date.UTC(year, month - 1, 1)).toISOString(),
+    nextMonthStartIso: new Date(Date.UTC(year, month, 1)).toISOString(),
+  };
 };
 
 const capitalizeFirstLetter = (value?: string | null) => {
@@ -53,14 +88,18 @@ export default async function OutstandingBillsSection({
 
   if (!outstandingBillsRequestInFlight.has(cacheKey)) {
     const request = (async () => {
+      const { monthStartIso, nextMonthStartIso } = getCurrentClinicMonthBounds();
+
       const { data: outstandingBillsData = [] } = await supabase
         .from("bills")
         .select(
           "bill_id, display_id, total_amount, amount_paid, payment_status, issued_at, patients(first_name, last_name), appointments(type, patients(first_name, last_name))",
         )
         .in("payment_status", ["unpaid", "partial"])
+        .gte("issued_at", monthStartIso)
+        .lt("issued_at", nextMonthStartIso)
         .order("issued_at", { ascending: false })
-        .limit(5);
+        .limit(50);
 
       return (outstandingBillsData || []).map(
         (bill: any) => ({
@@ -78,6 +117,7 @@ export default async function OutstandingBillsSection({
           total_amount: bill.total_amount,
           amount_paid: bill.amount_paid || 0,
           payment_status: bill.payment_status,
+          issued_at: bill.issued_at || null,
           days_old: Math.floor(
             (new Date().getTime() - new Date(bill.issued_at).getTime()) /
               (1000 * 60 * 60 * 24),

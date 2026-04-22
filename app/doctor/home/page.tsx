@@ -53,6 +53,7 @@ type OutstandingBillRow = {
   amount_paid: number;
   payment_status: string;
   days_old: number;
+  issued_at?: string | null;
 };
 
 type HomeDashboardData = {
@@ -255,6 +256,7 @@ export default async function HomePage({
         total_amount: bill.total_amount,
         amount_paid: bill.amount_paid || 0,
         payment_status: bill.payment_status,
+        issued_at: bill.issued_at || null,
         days_old: Math.floor(
           (new Date().getTime() - new Date(bill.issued_at).getTime()) /
             (1000 * 60 * 60 * 24),

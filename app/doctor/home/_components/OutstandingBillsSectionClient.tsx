@@ -13,6 +13,7 @@ type OutstandingBillRow = {
   amount_paid: number;
   payment_status: string;
   days_old: number;
+  issued_at?: string | null;
 };
 
 const OUTSTANDING_BILLS_TTL_MS = 60_000;

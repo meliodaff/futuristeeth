@@ -15,6 +15,7 @@ interface Bill {
   amount_paid: number;
   payment_status: string;
   days_old: number;
+  issued_at?: string | null;
 }
 
 interface OutstandingBillsProps {
@@ -61,21 +62,32 @@ export default function OutstandingBills({
   loading = false,
 }: OutstandingBillsProps) {
   const [currentPage, setCurrentPage] = useState(1);
+  const clinicMonthName = useMemo(
+    () =>
+      new Intl.DateTimeFormat("en-US", {
+        month: "long",
+        timeZone: "Asia/Manila",
+      }).format(new Date()),
+    [],
+  );
 
   if (loading) return <OutstandingBillsSkeleton />;
 
   const displayBills = bills || [];
   const sortedBills = useMemo(() => {
     return [...displayBills].sort((a, b) => {
+      const aIssuedAt = a.issued_at ? new Date(a.issued_at).getTime() : 0;
+      const bIssuedAt = b.issued_at ? new Date(b.issued_at).getTime() : 0;
+
+      if (aIssuedAt !== bIssuedAt) {
+        return bIssuedAt - aIssuedAt;
+      }
+
       const aOverdue = a.days_old > 7;
       const bOverdue = b.days_old > 7;
 
       if (aOverdue !== bOverdue) {
         return aOverdue ? -1 : 1;
-      }
-
-      if (a.days_old !== b.days_old) {
-        return b.days_old - a.days_old;
       }
 
       return b.amount_due - a.amount_due;
@@ -112,7 +124,7 @@ export default function OutstandingBills({
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-base font-bold text-emerald-900 flex items-center gap-2">
           <LuPhilippinePeso className="text-red-500 text-lg" />
-          Outstanding Bills
+          Outstanding Bills ({clinicMonthName})
         </h2>
         <Link
           href="/doctor/billing/invoices"
