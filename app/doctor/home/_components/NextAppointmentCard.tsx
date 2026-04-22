@@ -130,10 +130,8 @@ export default function NextAppointmentCard({
       return {
         hasDetails: false,
         withinWindow: false,
-        isPastWindow: false,
         appointmentDateTime: null,
         windowStart: null,
-        windowEnd: null,
         now: new Date(),
       };
     }
@@ -146,15 +144,12 @@ export default function NextAppointmentCard({
     // Calculate window: starts 15 mins before schedule and stays open after.
 
     const windowStart = new Date(appointmentDateTime.getTime() - 15 * 60000);
-    const windowEnd = appointmentDateTime;
 
     return {
       hasDetails: true,
       withinWindow: now >= windowStart,
-      isPastWindow: now > appointmentDateTime,
       appointmentDateTime,
       windowStart,
-      windowEnd,
       now,
     };
   };
@@ -183,15 +178,9 @@ export default function NextAppointmentCard({
 
     const minutesBeforeWindow =
       (windowState.windowStart!.getTime() - windowState.now.getTime()) / 60000;
-    const minutesAfterWindow =
-      (windowState.now.getTime() - windowState.windowEnd!.getTime()) / 60000;
 
     if (minutesBeforeWindow > 0) {
       return `Appointment window opens in ${Math.ceil(minutesBeforeWindow)} minutes`;
-    }
-
-    if (minutesAfterWindow > 0) {
-      return `Appointment time passed ${Math.ceil(minutesAfterWindow)} minutes ago`;
     }
 
     return "Button should be enabled";
@@ -436,7 +425,8 @@ export default function NextAppointmentCard({
               <IoArrowForward className="text-xs group-hover:translate-x-0.5 transition-transform" />
             </button>
 
-            {(showNearingNoShowAction || showConfirmedPastStartNoShowAction) && (
+            {(showNearingNoShowAction ||
+              showConfirmedPastStartNoShowAction) && (
               <button
                 onClick={handleMarkNoShow}
                 disabled={isUpdatingStatus || isStarting || isRefreshing}

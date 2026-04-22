@@ -347,31 +347,18 @@ export async function markAppointmentInProgress(appointmentId: string) {
     return { error: "You are not authorized to start this appointment." };
   }
 
-  // Validate time window: -15 minutes before start up to appointment end time
+  // Validate time window: opens 15 minutes before the scheduled start.
   const appointmentDateTime = new Date(
     `${appointment.appointment_date}T${appointment.appointment_time}`,
   );
   const now = new Date();
 
-  const durationMinutes = appointment.duration_minutes || 0;
-  const appointmentEndTime = new Date(
-    appointmentDateTime.getTime() + durationMinutes * 60000,
-  );
-
   const windowStart = new Date(appointmentDateTime.getTime() - 15 * 60000);
-  const windowEnd = appointmentEndTime;
 
   if (now < windowStart) {
     const minutesBeforeWindow = (windowStart.getTime() - now.getTime()) / 60000;
     return {
       error: `Appointment window opens in ${Math.ceil(minutesBeforeWindow)} minutes.`,
-    };
-  }
-
-  if (now > windowEnd) {
-    const minutesAfterWindow = (now.getTime() - windowEnd.getTime()) / 60000;
-    return {
-      error: `Appointment window ended ${Math.ceil(minutesAfterWindow)} minutes ago.`,
     };
   }
 

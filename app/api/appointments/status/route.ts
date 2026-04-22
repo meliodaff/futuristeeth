@@ -88,14 +88,36 @@ export async function POST(request: NextRequest) {
     const appointmentTimestamp = new Date(
       `${appointment.appointment_date}T${appointment.appointment_time}`,
     ).getTime();
+    const nowTimestamp = Date.now();
+    const windowStartTimestamp = appointmentTimestamp - 15 * 60 * 1000;
     const isFutureAppointment =
       Number.isFinite(appointmentTimestamp) &&
-      appointmentTimestamp > Date.now();
+      appointmentTimestamp > nowTimestamp;
+
+    const isPreStartWindowStatus =
+      requestedStatus === "in_progress" || requestedStatus === "no_show";
+
+    if (
+      isFutureAppointment &&
+      isPreStartWindowStatus &&
+      nowTimestamp < windowStartTimestamp
+    ) {
+      const minutesBeforeWindow =
+        (windowStartTimestamp - nowTimestamp) / (60 * 1000);
+
+      return NextResponse.json(
+        {
+          error: `Appointment window opens in ${Math.ceil(minutesBeforeWindow)} minutes.`,
+        },
+        { status: 400 },
+      );
+    }
 
     if (
       isFutureAppointment &&
       requestedStatus !== "cancelled" &&
-      requestedStatus !== "confirmed"
+      requestedStatus !== "confirmed" &&
+      !isPreStartWindowStatus
     ) {
       return NextResponse.json(
         {
