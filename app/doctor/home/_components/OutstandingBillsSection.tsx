@@ -88,7 +88,8 @@ export default async function OutstandingBillsSection({
 
   if (!outstandingBillsRequestInFlight.has(cacheKey)) {
     const request = (async () => {
-      const { monthStartIso, nextMonthStartIso } = getCurrentClinicMonthBounds();
+      const { monthStartIso, nextMonthStartIso } =
+        getCurrentClinicMonthBounds();
 
       const { data: outstandingBillsData = [] } = await supabase
         .from("bills")
@@ -101,29 +102,27 @@ export default async function OutstandingBillsSection({
         .order("issued_at", { ascending: false })
         .limit(50);
 
-      return (outstandingBillsData || []).map(
-        (bill: any) => ({
-          bill_id: bill.bill_id,
-          display_id: bill.display_id,
-          patient_name:
-            [
-              capitalizeFirstLetter(bill.patients?.first_name),
-              capitalizeFirstLetter(bill.patients?.last_name),
-            ]
-              .filter(Boolean)
-              .join(" ") || "Unknown Patient",
-          appointment_type: bill.appointments?.type || "Appointment",
-          amount_due: bill.total_amount - (bill.amount_paid || 0),
-          total_amount: bill.total_amount,
-          amount_paid: bill.amount_paid || 0,
-          payment_status: bill.payment_status,
-          issued_at: bill.issued_at || null,
-          days_old: Math.floor(
-            (new Date().getTime() - new Date(bill.issued_at).getTime()) /
-              (1000 * 60 * 60 * 24),
-          ),
-        }),
-      ) as OutstandingBillRow[];
+      return (outstandingBillsData || []).map((bill: any) => ({
+        bill_id: bill.bill_id,
+        display_id: bill.display_id,
+        patient_name:
+          [
+            capitalizeFirstLetter(bill.patients?.first_name),
+            capitalizeFirstLetter(bill.patients?.last_name),
+          ]
+            .filter(Boolean)
+            .join(" ") || "Unknown Patient",
+        appointment_type: bill.appointments?.type || "Appointment",
+        amount_due: bill.total_amount - (bill.amount_paid || 0),
+        total_amount: bill.total_amount,
+        amount_paid: bill.amount_paid || 0,
+        payment_status: bill.payment_status,
+        issued_at: bill.issued_at || null,
+        days_old: Math.floor(
+          (new Date().getTime() - new Date(bill.issued_at).getTime()) /
+            (1000 * 60 * 60 * 24),
+        ),
+      })) as OutstandingBillRow[];
     })();
 
     outstandingBillsRequestInFlight.set(cacheKey, request);

@@ -205,7 +205,8 @@ export default function OutstandingBills({
       {sortedBills.length > 0 && (
         <div className="mt-4 flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
           <div className="text-xs text-slate-600">
-            Showing {startIndex + 1}-{Math.min(endIndex, sortedBills.length)} of {sortedBills.length}
+            Showing {startIndex + 1}-{Math.min(endIndex, sortedBills.length)} of{" "}
+            {sortedBills.length}
           </div>
 
           <div className="flex gap-2">
@@ -232,7 +233,9 @@ export default function OutstandingBills({
             </div>
             <button
               type="button"
-              onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))}
+              onClick={() =>
+                setCurrentPage((page) => Math.min(totalPages, page + 1))
+              }
               disabled={safeCurrentPage === totalPages}
               className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
             >

@@ -56,13 +56,10 @@ export default function OutstandingBillsSectionClient() {
         }
 
         if (!outstandingBillsRequestInFlight.has(cacheKey)) {
-          const request = fetch(
-            "/api/billing/outstanding-bills",
-            {
-              method: "GET",
-              cache: "no-store",
-            },
-          ).then(async (res): Promise<OutstandingBillRow[]> => {
+          const request = fetch("/api/billing/outstanding-bills", {
+            method: "GET",
+            cache: "no-store",
+          }).then(async (res): Promise<OutstandingBillRow[]> => {
             if (!res.ok) throw new Error("Failed to fetch outstanding bills");
             return res.json();
           });
