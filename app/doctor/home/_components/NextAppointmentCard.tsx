@@ -7,6 +7,13 @@ import { IoArrowForward } from "react-icons/io5";
 import { FaClock, FaTooth } from "react-icons/fa";
 import { markAppointmentInProgress } from "@/app/actions/appointments";
 
+const ACTIONABLE_STATUSES = [
+  "pending",
+  "confirmed",
+  "re_scheduled",
+  "scheduled",
+];
+
 interface NextAppointmentProps {
   appointment?: {
     id: string;
@@ -136,19 +143,15 @@ export default function NextAppointmentCard({
     );
     const now = new Date();
 
-    // Calculate window: 15 mins before start up to appointment end time
-    const durationMinutes = appointment.duration_minutes || 0;
-    const appointmentEndTime = new Date(
-      appointmentDateTime.getTime() + durationMinutes * 60000,
-    );
+    // Calculate window: starts 15 mins before schedule and stays open after.
 
     const windowStart = new Date(appointmentDateTime.getTime() - 15 * 60000);
-    const windowEnd = appointmentEndTime;
+    const windowEnd = appointmentDateTime;
 
     return {
       hasDetails: true,
-      withinWindow: now >= windowStart && now <= windowEnd,
-      isPastWindow: now > windowEnd,
+      withinWindow: now >= windowStart,
+      isPastWindow: now > appointmentDateTime,
       appointmentDateTime,
       windowStart,
       windowEnd,
@@ -156,10 +159,9 @@ export default function NextAppointmentCard({
     };
   };
 
-  // Calculate if In Progress button should be enabled (15 mins before start up to appointment end time)
+  // Calculate if In Progress button should be enabled (from 15 mins before schedule onward)
   const isButtonEnabled = () => {
-    const actionableStatuses = ["pending", "confirmed", "re_scheduled"];
-    const isActionableStatus = actionableStatuses.includes(appointmentStatus);
+    const isActionableStatus = ACTIONABLE_STATUSES.includes(appointmentStatus);
 
     if (!isActionableStatus) {
       return false;
@@ -175,7 +177,7 @@ export default function NextAppointmentCard({
       return "Missing appointment details";
     }
 
-    if (!["pending", "confirmed", "re_scheduled"].includes(appointmentStatus)) {
+    if (!ACTIONABLE_STATUSES.includes(appointmentStatus)) {
       return `Cannot start appointment with status: ${appointmentStatus}`;
     }
 
@@ -189,7 +191,7 @@ export default function NextAppointmentCard({
     }
 
     if (minutesAfterWindow > 0) {
-      return `Appointment window ended ${Math.ceil(minutesAfterWindow)} minutes ago`;
+      return `Appointment time passed ${Math.ceil(minutesAfterWindow)} minutes ago`;
     }
 
     return "Button should be enabled";
@@ -308,12 +310,16 @@ export default function NextAppointmentCard({
     );
   }
 
-  const actionableStatuses = ["pending", "confirmed", "re_scheduled"];
-  const isActionableStatus = actionableStatuses.includes(appointmentStatus);
-  const isPastWindow = getAppointmentWindowState().isPastWindow;
-  const showPastActions = isActionableStatus && isPastWindow;
+  const isActionableStatus = ACTIONABLE_STATUSES.includes(appointmentStatus);
+  const appointmentWindowState = getAppointmentWindowState();
+  const showNearingNoShowAction = isButtonEnabled();
+  const showConfirmedPastStartNoShowAction =
+    appointmentStatus === "confirmed" &&
+    appointmentWindowState.hasDetails &&
+    !!appointmentWindowState.appointmentDateTime &&
+    appointmentWindowState.now >= appointmentWindowState.appointmentDateTime;
   const canRecordWhileInProgress = appointmentStatus === "in_progress";
-  const showRecordTreatmentAction = showPastActions || canRecordWhileInProgress;
+  const showRecordTreatmentAction = canRecordWhileInProgress;
 
   return (
     <>
@@ -405,39 +411,41 @@ export default function NextAppointmentCard({
                 Treatment already recorded for this appointment.
               </p>
             )}
-
-            <button
-              onClick={handleMarkNoShow}
-              disabled={
-                isRecordingTreatment || isUpdatingStatus || isRefreshing
-              }
-              className="px-3 py-2 rounded text-sm font-semibold w-full border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 transition-colors disabled:bg-gray-300 disabled:text-gray-600 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              Mark as No Show
-            </button>
           </div>
         ) : (
-          <button
-            onClick={handleStartAppointment}
-            disabled={!isButtonEnabled() || isStarting || isRefreshing}
-            title={
-              !isButtonEnabled()
-                ? getDisabledTooltip()
-                : "Mark appointment as in progress"
-            }
-            className={`px-3 py-2 rounded text-sm font-semibold flex items-center gap-1 group w-full justify-center relative z-10 transition-colors ${
-              isButtonEnabled()
-                ? "bg-white text-emerald-600 hover:bg-emerald-50"
-                : "bg-gray-300 text-gray-600 cursor-not-allowed opacity-60"
-            }`}
-          >
-            {isStarting
-              ? "Starting..."
-              : isRefreshing
-                ? "Refreshing..."
-                : "In Progress"}
-            <IoArrowForward className="text-xs group-hover:translate-x-0.5 transition-transform" />
-          </button>
+          <div className="space-y-2 relative z-10">
+            <button
+              onClick={handleStartAppointment}
+              disabled={!isButtonEnabled() || isStarting || isRefreshing}
+              title={
+                !isButtonEnabled()
+                  ? getDisabledTooltip()
+                  : "Mark appointment as in progress"
+              }
+              className={`px-3 py-2 rounded text-sm font-semibold flex items-center gap-1 group w-full justify-center transition-colors ${
+                isButtonEnabled()
+                  ? "bg-white text-emerald-600 hover:bg-emerald-50"
+                  : "bg-gray-300 text-gray-600 cursor-not-allowed opacity-60"
+              }`}
+            >
+              {isStarting
+                ? "Starting..."
+                : isRefreshing
+                  ? "Refreshing..."
+                  : "Set In Progress"}
+              <IoArrowForward className="text-xs group-hover:translate-x-0.5 transition-transform" />
+            </button>
+
+            {(showNearingNoShowAction || showConfirmedPastStartNoShowAction) && (
+              <button
+                onClick={handleMarkNoShow}
+                disabled={isUpdatingStatus || isStarting || isRefreshing}
+                className="px-3 py-2 rounded text-sm font-semibold w-full border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 transition-colors disabled:bg-gray-300 disabled:text-gray-600 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Mark as No Show
+              </button>
+            )}
+          </div>
         )}
 
         {isRefreshing && (
