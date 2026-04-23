@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 
 type TreatmentRecordModalProps = {
@@ -331,6 +332,7 @@ export default function TreatmentRecordModal({
   onClose,
   onSuccess,
 }: TreatmentRecordModalProps) {
+  const router = useRouter();
   const [cards, setCards] = useState<ProcedureCard[]>([createProcedureCard()]);
   const [inventoryLocationId, setInventoryLocationId] = useState("");
   const [stockRows, setStockRows] = useState<InventoryStockRow[]>([]);
@@ -1027,6 +1029,7 @@ export default function TreatmentRecordModal({
       toast.success("Treatments recorded successfully.");
       setAttachmentFilesByCardId({});
       setSaving(false);
+      router.refresh();
 
       setTimeout(() => {
         // Parent handles full modal stack teardown (treatment + detail modal).

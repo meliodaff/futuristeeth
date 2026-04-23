@@ -217,6 +217,15 @@ type ToothSurfaceConditionRecord = {
   filling_material?: string | null;
 };
 
+type ToothProcedureRecord = {
+  tooth_record_id?: string | null;
+  surface?: string | null;
+  filling_material?: string | null;
+  treatment_id?: string | null;
+  treatment_name?: string | null;
+  performed_at?: string | null;
+};
+
 type OralChartFindingRecord = {
   tooth_code?: number | null;
   surface?: string | null;
@@ -228,6 +237,7 @@ type OralChartLoadResult = {
   chart: OralChartRecord | null;
   teeth: ToothRecord[];
   surfaceConditions: ToothSurfaceConditionRecord[];
+  procedures: ToothProcedureRecord[];
   findings: OralChartFindingRecord[];
   errorMessage: string | null;
 };
@@ -699,6 +709,7 @@ async function loadOralChartData(
       chart: null,
       teeth: [],
       surfaceConditions: [],
+      procedures: [],
       findings: [],
       errorMessage: null,
     };
@@ -713,6 +724,7 @@ async function loadOralChartData(
       chart: null,
       teeth: [],
       surfaceConditions: [],
+      procedures: [],
       findings: [],
       errorMessage: "Missing patient identifier.",
     };
@@ -743,6 +755,7 @@ async function loadOralChartData(
       chart: null,
       teeth: [],
       surfaceConditions: [],
+      procedures: [],
       findings: [],
       errorMessage: lastErrorMessage,
     };
@@ -761,6 +774,7 @@ async function loadOralChartData(
       chart,
       teeth: [],
       surfaceConditions: [],
+      procedures: [],
       findings: [],
       errorMessage: teethError.message,
     };
@@ -772,6 +786,7 @@ async function loadOralChartData(
     .filter(Boolean) as string[];
 
   let surfaceConditions: ToothSurfaceConditionRecord[] = [];
+  let procedures: ToothProcedureRecord[] = [];
   if (toothRecordIds.length > 0) {
     const { data: surfaceData, error: surfaceError } = await supabase
       .from("tooth_surface_conditions")
@@ -783,6 +798,7 @@ async function loadOralChartData(
         chart,
         teeth,
         surfaceConditions: [],
+        procedures: [],
         findings: [],
         errorMessage: surfaceError.message,
       };
@@ -790,6 +806,94 @@ async function loadOralChartData(
 
     surfaceConditions =
       (surfaceData as ToothSurfaceConditionRecord[] | null) ?? [];
+
+    const { data: linkRows, error: linkError } = await supabase
+      .from("treatment_tooth_links")
+      .select("tooth_record_id,surface,filling_material,treatment_id")
+      .in("tooth_record_id", toothRecordIds);
+
+    if (linkError) {
+      return {
+        chart,
+        teeth,
+        surfaceConditions,
+        procedures: [],
+        findings: [],
+        errorMessage: linkError.message,
+      };
+    }
+
+    const treatmentIds = Array.from(
+      new Set(
+        ((linkRows as
+          | { treatment_id?: string | null }[]
+          | null) ?? []
+        )
+          .map((row) => String(row?.treatment_id || "").trim())
+          .filter(Boolean),
+      ),
+    );
+
+    const treatmentNameById = new Map<string, string>();
+    const treatmentDateById = new Map<string, string>();
+    if (treatmentIds.length > 0) {
+      const { data: treatmentRows, error: treatmentError } = await supabase
+        .from("treatments")
+        .select("treatment_id,treatment_name,performed_at")
+        .in("treatment_id", treatmentIds);
+
+      if (treatmentError) {
+        return {
+          chart,
+          teeth,
+          surfaceConditions,
+          procedures: [],
+          findings: [],
+          errorMessage: treatmentError.message,
+        };
+      }
+
+      (treatmentRows as
+        | {
+            treatment_id?: string | null;
+            treatment_name?: string | null;
+            performed_at?: string | null;
+          }[]
+        | null
+      )?.forEach((row) => {
+        const id = String(row?.treatment_id || "").trim();
+        if (!id) return;
+        treatmentNameById.set(id, String(row?.treatment_name || "").trim());
+        if (row?.performed_at) {
+          treatmentDateById.set(id, row.performed_at);
+        }
+      });
+    }
+
+    procedures = ((linkRows as
+      | {
+          tooth_record_id?: string | null;
+          surface?: string | null;
+          filling_material?: string | null;
+          treatment_id?: string | null;
+        }[]
+      | null) ?? [])
+      .map((row) => {
+        const treatmentId = String(row?.treatment_id || "").trim();
+        return {
+          tooth_record_id: row?.tooth_record_id ?? null,
+          surface: row?.surface ?? null,
+          filling_material: row?.filling_material ?? null,
+          treatment_id: treatmentId || null,
+          treatment_name: treatmentId
+            ? treatmentNameById.get(treatmentId) || null
+            : null,
+          performed_at: treatmentId
+            ? treatmentDateById.get(treatmentId) || null
+            : null,
+        };
+      })
+      .filter((row) => row.tooth_record_id && row.treatment_name);
   }
 
   const { data: findingsData, error: findingsError } = await supabase
@@ -806,6 +910,7 @@ async function loadOralChartData(
     chart,
     teeth,
     surfaceConditions,
+    procedures,
     findings,
     errorMessage: findingsError
       ? "Oral chart findings table is not available yet."
@@ -895,6 +1000,7 @@ export default async function PatientProfileDetailsPage({
       chart: oralChart,
       teeth: oralTeeth,
       surfaceConditions: oralSurfaceConditions,
+      procedures: oralProcedures,
       findings: oralFindings,
       errorMessage: oralChartError,
     },
@@ -1193,6 +1299,14 @@ export default async function PatientProfileDetailsPage({
             surface: normalizeMedicalValue(item.surface),
             condition: normalizeMedicalValue(item.condition),
             fillingMaterial: normalizeMedicalValue(item.filling_material),
+          }))}
+          oralProcedures={oralProcedures.map((item) => ({
+            toothRecordId: String(item.tooth_record_id || ""),
+            surface: normalizeMedicalValue(item.surface),
+            fillingMaterial: normalizeMedicalValue(item.filling_material),
+            treatmentId: normalizeMedicalValue(item.treatment_id),
+            treatmentName: normalizeMedicalValue(item.treatment_name),
+            performedAt: normalizeMedicalValue(item.performed_at),
           }))}
           oralFindings={oralFindings.map((item) => ({
             toothCode:

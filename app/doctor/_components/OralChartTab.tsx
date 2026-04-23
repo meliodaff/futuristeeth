@@ -45,6 +45,15 @@ type Surface = {
   fillingMaterial: string;
 };
 
+type Procedure = {
+  toothRecordId: string;
+  surface: string;
+  fillingMaterial: string;
+  treatmentId: string;
+  treatmentName: string;
+  performedAt: string;
+};
+
 type Finding = {
   toothCode: number | null;
   surface: string;
@@ -71,6 +80,7 @@ type OralChartTabProps = {
   oralChart: OralChart | null;
   oralTeeth: Tooth[];
   oralSurfaceConditions: Surface[];
+  oralProcedures: Procedure[];
   oralFindings: Finding[];
 };
 
@@ -444,6 +454,7 @@ export default function OralChartTab({
   oralChart,
   oralTeeth,
   oralSurfaceConditions,
+  oralProcedures,
   oralFindings,
 }: OralChartTabProps) {
   const [chartState, setChartState] = useState<OralChart | null>(oralChart);
@@ -536,24 +547,53 @@ export default function OralChartTab({
     return map;
   }, [teethState]);
 
-  const surfacesByRecordId = useMemo(() => {
+  const procedureLabelsByRecordId = useMemo(() => {
     const map = new Map<string, string[]>();
 
-    for (const item of surfaceState) {
-      if (!item.toothRecordId) continue;
-      const next = map.get(item.toothRecordId) || [];
-      const material =
-        item.fillingMaterial && item.fillingMaterial !== "none"
-          ? ` (${prettify(item.fillingMaterial)})`
+    if (oralProcedures.length > 0) {
+      for (const item of oralProcedures) {
+        if (!item.toothRecordId) continue;
+        const treatmentName = String(item.treatmentName || "").trim();
+        if (!treatmentName) continue;
+
+        const next = map.get(item.toothRecordId) || [];
+        const surface = item.surface ? `${prettify(item.surface)}: ` : "";
+        const material =
+          item.fillingMaterial && item.fillingMaterial !== "none"
+            ? ` (${prettify(item.fillingMaterial)})`
+            : "";
+        const performedLabel = item.performedAt
+          ? ` · ${formatDate(item.performedAt)}`
           : "";
-      next.push(
-        `${prettify(item.surface)}: ${prettify(item.condition)}${material}`,
-      );
-      map.set(item.toothRecordId, next);
+        next.push(
+          `${surface}${prettify(treatmentName)}${material}${performedLabel}`,
+        );
+        map.set(item.toothRecordId, next);
+      }
+    } else {
+      for (const item of surfaceState) {
+        if (!item.toothRecordId) continue;
+        const condition = String(item.condition || "").trim().toLowerCase();
+        if (!condition || condition === "healthy") continue;
+
+        const next = map.get(item.toothRecordId) || [];
+        const material =
+          item.fillingMaterial && item.fillingMaterial !== "none"
+            ? ` (${prettify(item.fillingMaterial)})`
+            : "";
+        next.push(
+          `${prettify(item.surface)}: ${prettify(condition)}${material}`,
+        );
+        map.set(item.toothRecordId, next);
+      }
+    }
+
+    for (const [key, list] of map.entries()) {
+      map.set(key, Array.from(new Set(list)));
     }
 
     return map;
-  }, [surfaceState]);
+  }, [oralProcedures, surfaceState]);
 
   const findingsByTooth = useMemo(() => {
     const map = new Map<number, string[]>();
@@ -1410,11 +1450,17 @@ export default function OralChartTab({
                   {prettify(tooth.status || "unknown")}
                   {tooth.chartCode ? ` | ${tooth.chartCode}` : ""}
                 </p>
-                {surfacesByRecordId.get(tooth.toothRecordId)?.length ? (
-                  <p className="text-xs text-slate-600 mt-1 truncate">
-                    {surfacesByRecordId.get(tooth.toothRecordId)?.join(", ")}
+                {procedureLabelsByRecordId.get(tooth.toothRecordId)?.length ? (
+                  <p className="text-xs text-slate-700 mt-1 truncate">
+                    Procedures: {procedureLabelsByRecordId
+                      .get(tooth.toothRecordId)
+                      ?.join(", ")}
                   </p>
-                ) : null}
+                ) : (
+                  <p className="text-xs text-slate-500 mt-1">
+                    Procedures: None
+                  </p>
+                )}
                 {tooth.toothCode &&
                 findingsByTooth.get(tooth.toothCode)?.length ? (
                   <p className="text-xs text-slate-600 mt-1 truncate">
@@ -1992,6 +2038,27 @@ export default function OralChartTab({
                   className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
                 />
               </label>
+
+              <div>
+                <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Recorded Procedures
+                  </p>
+                  {toothForm.toothRecordId &&
+                  procedureLabelsByRecordId.get(toothForm.toothRecordId)
+                    ?.length ? (
+                    <p className="mt-1 text-sm text-slate-800">
+                      {procedureLabelsByRecordId
+                        .get(toothForm.toothRecordId)
+                        ?.join(", ")}
+                    </p>
+                  ) : (
+                    <p className="mt-1 text-sm text-slate-500">
+                      No procedures recorded yet.
+                    </p>
+                  )}
+                </div>
+              </div>
 
               <div>
                 <p className="text-sm font-semibold text-slate-900">

@@ -828,6 +828,12 @@ export async function POST(request: NextRequest) {
     }
 
     const insertedTreatments = (data as InsertedTreatmentRow[] | null) ?? [];
+    const compositeTreatmentIds = new Set(
+      insertedTreatments
+        .filter((treatment) => treatment.treatment_name === "composite_filling")
+        .map((treatment) => treatment.treatment_id)
+        .filter(Boolean),
+    );
 
     const requestedToothCodes = [
       ...new Set(
@@ -962,6 +968,15 @@ export async function POST(request: NextRequest) {
       surface: string | null;
       filling_material: string | null;
     }[] = [];
+    const compositeSurfaceConditionMap = new Map<
+      string,
+      {
+        tooth_record_id: string;
+        surface: string;
+        condition: string;
+        filling_material: string;
+      }
+    >();
 
     for (let index = 0; index < insertedTreatments.length; index += 1) {
       const insertedTreatment = insertedTreatments[index];
@@ -1011,6 +1026,19 @@ export async function POST(request: NextRequest) {
             surface,
             filling_material: fillingMaterial,
           });
+
+          if (
+            insertedTreatment.treatment_name === "composite_filling" &&
+            fillingMaterial
+          ) {
+            const key = `${toothRecordId}:${surface}`;
+            compositeSurfaceConditionMap.set(key, {
+              tooth_record_id: toothRecordId,
+              surface,
+              condition: "filling",
+              filling_material: fillingMaterial,
+            });
+          }
         }
       }
     }
@@ -1029,6 +1057,121 @@ export async function POST(request: NextRequest) {
           },
           { status: 400 },
         );
+      }
+    }
+
+    if (compositeTreatmentIds.size > 0) {
+      const compositeTreatmentIdList = Array.from(compositeTreatmentIds);
+      const { data: linkRows, error: linkRowsError } = await supabase
+        .from("treatment_tooth_links")
+        .select("tooth_record_id,surface,filling_material")
+        .in("treatment_id", compositeTreatmentIdList);
+
+      if (linkRowsError) {
+        return NextResponse.json(
+          { error: linkRowsError.message },
+          { status: 400 },
+        );
+      }
+
+      (linkRows as
+        | {
+            tooth_record_id: string;
+            surface: string | null;
+            filling_material: string | null;
+          }[]
+        | null
+      )
+        ?.forEach((link) => {
+          const surface = String(link.surface || "").trim();
+          const fillingMaterial = normalizeFillingMaterial(
+            link.filling_material,
+          );
+          const toothRecordId = String(link.tooth_record_id || "").trim();
+          if (!toothRecordId || !surface || !fillingMaterial) return;
+          const key = `${toothRecordId}:${surface}`;
+          compositeSurfaceConditionMap.set(key, {
+            tooth_record_id: toothRecordId,
+            surface,
+            condition: "filling",
+            filling_material: fillingMaterial,
+          });
+        });
+    }
+
+    const compositeSurfaceConditions = Array.from(
+      compositeSurfaceConditionMap.values(),
+    );
+
+    if (compositeSurfaceConditions.length > 0) {
+      const { error: surfaceConditionError } = await supabase
+        .from("tooth_surface_conditions")
+        .upsert(compositeSurfaceConditions, {
+          onConflict: "tooth_record_id,surface",
+        });
+
+      if (surfaceConditionError) {
+        return NextResponse.json(
+          {
+            error:
+              surfaceConditionError.message ||
+              "Failed to update tooth surface conditions for composite filling.",
+          },
+          { status: 400 },
+        );
+      }
+
+      const compositeToothRecordIds = [
+        ...new Set(
+          compositeSurfaceConditions
+            .map((row) => String(row.tooth_record_id || "").trim())
+            .filter(Boolean),
+        ),
+      ];
+
+      if (compositeToothRecordIds.length > 0) {
+        const { data: toothRows, error: toothLookupError } = await supabase
+          .from("tooth_records")
+          .select("tooth_record_id,status")
+          .in("tooth_record_id", compositeToothRecordIds);
+
+        if (toothLookupError) {
+          return NextResponse.json(
+            { error: toothLookupError.message },
+            { status: 400 },
+          );
+        }
+
+        const updatableIds = (toothRows as
+          | { tooth_record_id: string; status: string | null }[]
+          | null
+          | undefined
+        )
+          ?.filter((row) => {
+            const status = String(row.status || "").toLowerCase();
+            return (
+              status === "" ||
+              status === "healthy" ||
+              status === "decayed" ||
+              status === "filled"
+            );
+          })
+          .map((row) => String(row.tooth_record_id || "").trim())
+          .filter(Boolean) ?? [];
+
+        if (updatableIds.length > 0) {
+          const { error: toothUpdateError } = await supabase
+            .from("tooth_records")
+            .update({ status: "filled" })
+            .in("tooth_record_id", updatableIds);
+
+          if (toothUpdateError) {
+            return NextResponse.json(
+              { error: toothUpdateError.message },
+              { status: 400 },
+            );
+          }
+        }
       }
     }
 

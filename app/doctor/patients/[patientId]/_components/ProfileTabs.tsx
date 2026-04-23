@@ -132,6 +132,14 @@ type ProfileTabsProps = {
     condition: string;
     fillingMaterial: string;
   }>;
+  oralProcedures: Array<{
+    toothRecordId: string;
+    surface: string;
+    fillingMaterial: string;
+    treatmentId: string;
+    treatmentName: string;
+    performedAt: string;
+  }>;
   oralFindings: Array<{
     toothCode: number | null;
     surface: string;
@@ -209,6 +217,7 @@ export default function ProfileTabs({
   oralChart,
   oralTeeth,
   oralSurfaceConditions,
+  oralProcedures,
   oralFindings,
 }: ProfileTabsProps) {
   const normalizedInitialTab = useMemo<TabKey>(
@@ -411,6 +420,7 @@ export default function ProfileTabs({
             oralChart={oralChart}
             oralTeeth={oralTeeth}
             oralSurfaceConditions={oralSurfaceConditions}
+            oralProcedures={oralProcedures}
             oralFindings={oralFindings}
           />
         ) : activeTab === "billing" ? (
