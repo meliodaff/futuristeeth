@@ -315,7 +315,7 @@ export default function PatientsPageClient({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [searchText, setSearchText] = useState(initialSearchText);
   const [currentPage, setCurrentPage] = useState(1);
-  const [sortKey, setSortKey] = useState<SortKey>("patient_id");
+  const [sortKey, setSortKey] = useState<SortKey>("patient_name");
   const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
   const [showCreateAccountModal, setShowCreateAccountModal] = useState(false);
   const pageSize = 10;
