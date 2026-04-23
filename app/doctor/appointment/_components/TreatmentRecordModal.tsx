@@ -617,7 +617,8 @@ export default function TreatmentRecordModal({
     updateCard(cardId, (card) => ({
       ...card,
       procedure,
-      fillingMaterial: procedure === "composite_filling" ? card.fillingMaterial : "",
+      fillingMaterial:
+        procedure === "composite_filling" ? card.fillingMaterial : "",
       price: meta ? String(meta.defaultPrice) : "",
       toothSurfaces: meta?.requiresSurface ? card.toothSurfaces : {},
     }));
@@ -1067,9 +1068,8 @@ export default function TreatmentRecordModal({
 
       const insertedTreatments = Array.isArray(data.data) ? data.data : [];
 
-      const { uploadedCount, failedNames } = await uploadEncounterAttachments(
-        insertedTreatments,
-      );
+      const { uploadedCount, failedNames } =
+        await uploadEncounterAttachments(insertedTreatments);
 
       if (uploadedCount > 0) {
         toast.success(`Uploaded ${uploadedCount} attachment(s).`);
@@ -1191,91 +1191,118 @@ export default function TreatmentRecordModal({
             </div>
           )}
 
-          {!success && (
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-600">
-                <span className="rounded-full border border-slate-200 bg-white px-3 py-1">
-                  {completionSummary.procedureCount} procedures
-                </span>
-                <span className="rounded-full border border-slate-200 bg-white px-3 py-1">
-                  {completionSummary.toothCount} teeth
-                </span>
-                <span className="rounded-full border border-slate-200 bg-white px-3 py-1">
-                  {completionSummary.inventoryUsageCount} usage items
-                </span>
-                <span className="rounded-full border border-slate-200 bg-white px-3 py-1">
-                  {completionSummary.attachmentCount} attachments
-                </span>
-              </div>
-              {(() => {
-                const missingParts: string[] = [];
-                if (completionSummary.missingProcedure > 0) {
-                  missingParts.push(
-                    `procedure ${completionSummary.missingProcedure}`,
-                  );
-                }
-                if (completionSummary.missingMaterial > 0) {
-                  missingParts.push(
-                    `material ${completionSummary.missingMaterial}`,
-                  );
-                }
-                if (completionSummary.missingPrice > 0) {
-                  missingParts.push(
-                    `price ${completionSummary.missingPrice}`,
-                  );
-                }
-                if (completionSummary.missingTeeth > 0) {
-                  missingParts.push(`teeth ${completionSummary.missingTeeth}`);
-                }
-                if (completionSummary.missingSurfaces > 0) {
-                  missingParts.push(
-                    `surfaces ${completionSummary.missingSurfaces}`,
-                  );
-                }
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+            <div className="space-y-6">
+              {!success && (
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-600">
+                    <span className="rounded-full border border-slate-200 bg-white px-3 py-1">
+                      {completionSummary.procedureCount} procedures
+                    </span>
+                    <span className="rounded-full border border-slate-200 bg-white px-3 py-1">
+                      {completionSummary.toothCount} teeth
+                    </span>
+                    <span className="rounded-full border border-slate-200 bg-white px-3 py-1">
+                      {completionSummary.inventoryUsageCount} usage items
+                    </span>
+                    <span className="rounded-full border border-slate-200 bg-white px-3 py-1">
+                      {completionSummary.attachmentCount} attachments
+                    </span>
+                  </div>
+                  {(() => {
+                    const missingParts: string[] = [];
+                    if (completionSummary.missingProcedure > 0) {
+                      missingParts.push(
+                        `procedure ${completionSummary.missingProcedure}`,
+                      );
+                    }
+                    if (completionSummary.missingMaterial > 0) {
+                      missingParts.push(
+                        `material ${completionSummary.missingMaterial}`,
+                      );
+                    }
+                    if (completionSummary.missingPrice > 0) {
+                      missingParts.push(
+                        `price ${completionSummary.missingPrice}`,
+                      );
+                    }
+                    if (completionSummary.missingTeeth > 0) {
+                      missingParts.push(
+                        `teeth ${completionSummary.missingTeeth}`,
+                      );
+                    }
+                    if (completionSummary.missingSurfaces > 0) {
+                      missingParts.push(
+                        `surfaces ${completionSummary.missingSurfaces}`,
+                      );
+                    }
 
-                if (missingParts.length === 0) {
-                  return (
-                    <p className="mt-2 text-xs font-medium text-emerald-700">
-                      All required fields look good. You can save now.
+                    if (missingParts.length === 0) {
+                      return (
+                        <p className="mt-2 text-xs font-medium text-emerald-700">
+                          All required fields look good. You can save now.
+                        </p>
+                      );
+                    }
+
+                    return (
+                      <p className="mt-2 text-xs font-medium text-amber-700">
+                        {validationError
+                          ? `Next: ${validationError}`
+                          : `Missing: ${missingParts.join(" • ")}.`}
+                      </p>
+                    );
+                  })()}
+                </div>
+              )}
+
+              <div className="rounded-xl border border-gray-200 bg-white p-4">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400">
+                      Inventory Location
+                    </label>
+                    <p className="text-xs text-gray-500">
+                      Usage entries will deduct stock from this location.
                     </p>
-                  );
-                }
-
-                return (
-                  <p className="mt-2 text-xs font-medium text-amber-700">
-                    {validationError
-                      ? `Next: ${validationError}`
-                      : `Missing: ${missingParts.join(" • ")}.`}
-                  </p>
-                );
-              })()}
-            </div>
-          )}
-
-          <div className="rounded-xl border border-gray-200 bg-white p-4">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400">
-                  Inventory Location
-                </label>
-                <p className="text-xs text-gray-500">
-                  Usage entries will deduct stock from this location.
-                </p>
+                  </div>
+                </div>
+                <select
+                  value={inventoryLocationId}
+                  onChange={(event) =>
+                    setInventoryLocationId(event.target.value)
+                  }
+                  className={`${inputCls} mt-3`}
+                  disabled={saving || inventoryLoading}
+                >
+                  <option value="">Select inventory location...</option>
+                  {inventoryLocations.map((location) => (
+                    <option
+                      key={location.location_id}
+                      value={location.location_id}
+                    >
+                      {location.location_name}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
-            <select
-              value={inventoryLocationId}
-              onChange={(event) => setInventoryLocationId(event.target.value)}
-              className={`${inputCls} mt-3`}
-              disabled={saving || inventoryLoading}
-            >
-              <option value="">Select inventory location...</option>
-              {inventoryLocations.map((location) => (
-                <option key={location.location_id} value={location.location_id}>
-                  {location.location_name}
-                </option>
-              ))}
-            </select>
+
+            <div className="space-y-6">
+              <div className="rounded-xl border border-gray-200 bg-white p-4">
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400">
+                  Encounter Clinical Note
+                </label>
+                <textarea
+                  value={encounterNote}
+                  onChange={(event) => setEncounterNote(event.target.value)}
+                  className={inputCls}
+                  placeholder="Overall clinical summary for this appointment."
+                  rows={6}
+                  disabled={saving}
+                />
+              </div>
+            </div>
           </div>
 
           <div className="rounded-xl border border-gray-200 bg-white p-4">
@@ -1429,20 +1456,6 @@ export default function TreatmentRecordModal({
             </button>
           </div>
 
-          <div className="rounded-xl border border-gray-200 bg-white p-4">
-            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400">
-              Encounter Clinical Note
-            </label>
-            <textarea
-              value={encounterNote}
-              onChange={(event) => setEncounterNote(event.target.value)}
-              className={inputCls}
-              placeholder="Overall clinical summary for this appointment."
-              rows={3}
-              disabled={saving}
-            />
-          </div>
-
           <div className="space-y-4">
             {cards.map((card, index) => {
               const meta = getProcedureMeta(card.procedure);
@@ -1502,283 +1515,316 @@ export default function TreatmentRecordModal({
 
                   {!card.isCollapsed && (
                     <div className="space-y-5 bg-white px-5 py-5">
-                      <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_220px]">
-                        <div>
-                          <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400">
-                            Procedure
-                          </label>
-                          <select
-                            value={card.procedure}
-                            onChange={(event) =>
-                              handleProcedureChange(card.id, event.target.value)
-                            }
-                            className={inputCls}
-                            disabled={saving}
-                          >
-                            <option value="">Select a procedure...</option>
-                            <optgroup label="Surface-relevant">
-                              {groupedProcedures.surface.map((option) => (
-                                <option key={option.value} value={option.value}>
-                                  {option.label}
-                                </option>
-                              ))}
-                            </optgroup>
-                            <optgroup label="No surface needed">
-                              {groupedProcedures.plain.map((option) => (
-                                <option key={option.value} value={option.value}>
-                                  {option.label}
-                                </option>
-                              ))}
-                            </optgroup>
-                          </select>
-                        </div>
-
-                        <div>
-                          <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400">
-                            Price
-                          </label>
-                          <input
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            value={card.price}
-                            onChange={(event) =>
-                              handlePriceChange(card.id, event.target.value)
-                            }
-                            className={inputCls}
-                            placeholder="0.00"
-                            disabled={saving}
-                          />
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400">
-                          Notes
-                        </label>
-                        <textarea
-                          value={card.notes}
-                          onChange={(event) =>
-                            handleNotesChange(card.id, event.target.value)
-                          }
-                          className={inputCls}
-                          placeholder="Add notes for this procedure (optional)"
-                          rows={3}
-                          disabled={saving}
-                        />
-                      </div>
-
-                      {card.procedure === "composite_filling" && (
-                        <div>
-                          <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400">
-                            Filling Material
-                          </label>
-                          <select
-                            value={card.fillingMaterial}
-                            onChange={(event) =>
-                              handleFillingMaterialChange(
-                                card.id,
-                                event.target.value,
-                              )
-                            }
-                            className={inputCls}
-                            disabled={saving}
-                          >
-                            <option value="">Select material...</option>
-                            {FILLING_MATERIAL_OPTIONS.map((option) => (
-                              <option key={option} value={option}>
-                                {option
-                                  .split("_")
-                                  .map(
-                                    (part) =>
-                                      part.charAt(0).toUpperCase() + part.slice(1),
+                      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
+                        <div className="space-y-4">
+                          <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_220px]">
+                            <div>
+                              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400">
+                                Procedure
+                              </label>
+                              <select
+                                value={card.procedure}
+                                onChange={(event) =>
+                                  handleProcedureChange(
+                                    card.id,
+                                    event.target.value,
                                   )
-                                  .join(" ")}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      )}
-
-                      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-gray-100 bg-gray-50 px-4 py-3">
-                        <span
-                          className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                            meta?.requiresSurface
-                              ? "bg-emerald-100 text-emerald-800"
-                              : "bg-rose-100 text-rose-700"
-                          }`}
-                        >
-                          {meta?.requiresSurface
-                            ? "Surfaces required"
-                            : "No surfaces"}
-                        </span>
-                        <span className="text-sm text-gray-500">
-                          {card.selectedTeeth.length > 0
-                            ? `Selected teeth: ${card.selectedTeeth.join(", ")}`
-                            : "Select teeth from the grid below."}
-                        </span>
-                      </div>
-
-                      <div className="rounded-xl border border-gray-200 bg-white p-4">
-                        <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-400">
-                          Upper arch
-                        </p>
-                        <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
-                          {UPPER_TEETH.map((tooth) => {
-                            const active = card.selectedTeeth.includes(tooth);
-                            return (
-                              <button
-                                key={tooth}
-                                type="button"
-                                onClick={() =>
-                                  toggleToothSelection(card.id, tooth)
                                 }
+                                className={inputCls}
                                 disabled={saving}
-                                className={`rounded-lg border px-3 py-2 text-sm font-semibold transition-colors ${
-                                  active
-                                    ? "border-emerald-600 bg-emerald-600 text-white"
-                                    : "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-50"
-                                }`}
                               >
-                                {tooth}
-                              </button>
-                            );
-                          })}
-                        </div>
+                                <option value="">Select a procedure...</option>
+                                <optgroup label="Surface-relevant">
+                                  {groupedProcedures.surface.map((option) => (
+                                    <option
+                                      key={option.value}
+                                      value={option.value}
+                                    >
+                                      {option.label}
+                                    </option>
+                                  ))}
+                                </optgroup>
+                                <optgroup label="No surface needed">
+                                  {groupedProcedures.plain.map((option) => (
+                                    <option
+                                      key={option.value}
+                                      value={option.value}
+                                    >
+                                      {option.label}
+                                    </option>
+                                  ))}
+                                </optgroup>
+                              </select>
+                            </div>
 
-                        <p className="mb-3 mt-5 text-xs font-semibold uppercase tracking-wide text-gray-400">
-                          Lower arch
-                        </p>
-                        <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
-                          {LOWER_TEETH.map((tooth) => {
-                            const active = card.selectedTeeth.includes(tooth);
-                            return (
-                              <button
-                                key={tooth}
-                                type="button"
-                                onClick={() =>
-                                  toggleToothSelection(card.id, tooth)
+                            <div>
+                              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400">
+                                Price
+                              </label>
+                              <input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                value={card.price}
+                                onChange={(event) =>
+                                  handlePriceChange(card.id, event.target.value)
                                 }
+                                className={inputCls}
+                                placeholder="0.00"
                                 disabled={saving}
-                                className={`rounded-lg border px-3 py-2 text-sm font-semibold transition-colors ${
-                                  active
-                                    ? "border-emerald-600 bg-emerald-600 text-white"
-                                    : "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-50"
-                                }`}
-                              >
-                                {tooth}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      <div className="rounded-xl border border-gray-200 bg-white p-4">
-                        <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
-                          Attach Files (Optional)
-                        </p>
-                        <p className="mt-1 text-sm text-gray-500">
-                          Upload files for this specific procedure.
-                        </p>
-
-                        <div className="mt-3">
-                          <input
-                            type="file"
-                            multiple
-                            accept="image/*,.pdf,.doc,.docx"
-                            onChange={(event) => {
-                              const files = Array.from(event.target.files || []);
-                              setAttachmentFilesByCardId((prev) => ({
-                                ...prev,
-                                [card.id]: files,
-                              }));
-                            }}
-                            className={inputCls}
-                            disabled={saving}
-                          />
-                        </div>
-
-                        {attachmentFiles.length > 0 ? (
-                          <div className="mt-3 rounded-lg border border-gray-100 bg-gray-50 p-3">
-                            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                              Selected files ({attachmentFiles.length})
-                            </p>
-                            <div className="space-y-1">
-                              {attachmentFiles.map((file) => (
-                                <p
-                                  key={`${file.name}-${file.size}-${file.lastModified}`}
-                                  className="truncate text-xs text-gray-600"
-                                >
-                                  {file.name}
-                                </p>
-                              ))}
+                              />
                             </div>
                           </div>
-                        ) : null}
-                      </div>
 
-                      {meta?.requiresSurface &&
-                        card.selectedTeeth.length > 0 && (
+                          <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_220px]">
+                            <div>
+                              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400">
+                                Notes
+                              </label>
+                              <textarea
+                                value={card.notes}
+                                onChange={(event) =>
+                                  handleNotesChange(card.id, event.target.value)
+                                }
+                                className={inputCls}
+                                placeholder="Add notes for this procedure (optional)"
+                                rows={4}
+                                disabled={saving}
+                              />
+                            </div>
+
+                            {card.procedure === "composite_filling" && (
+                              <div>
+                                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400">
+                                  Filling Material
+                                </label>
+                                <select
+                                  value={card.fillingMaterial}
+                                  onChange={(event) =>
+                                    handleFillingMaterialChange(
+                                      card.id,
+                                      event.target.value,
+                                    )
+                                  }
+                                  className={inputCls}
+                                  disabled={saving}
+                                >
+                                  <option value="">Select material...</option>
+                                  {FILLING_MATERIAL_OPTIONS.map((option) => (
+                                    <option key={option} value={option}>
+                                      {option
+                                        .split("_")
+                                        .map(
+                                          (part) =>
+                                            part.charAt(0).toUpperCase() +
+                                            part.slice(1),
+                                        )
+                                        .join(" ")}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-gray-100 bg-gray-50 px-4 py-3">
+                            <span
+                              className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                                meta?.requiresSurface
+                                  ? "bg-emerald-100 text-emerald-800"
+                                  : "bg-rose-100 text-rose-700"
+                              }`}
+                            >
+                              {meta?.requiresSurface
+                                ? "Surfaces required"
+                                : "No surfaces"}
+                            </span>
+                            <span className="text-sm text-gray-500">
+                              {card.selectedTeeth.length > 0
+                                ? `Selected teeth: ${card.selectedTeeth.join(", ")}`
+                                : "Select teeth from the grid below."}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="space-y-4">
                           <div className="rounded-xl border border-gray-200 bg-white p-4">
                             <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
-                              Surface selectors
+                              Attach Files
+                            </p>
+                            <p className="mt-1 text-sm text-gray-500">
+                              Upload files for this specific procedure.
                             </p>
 
-                            <div className="mt-4 space-y-3">
-                              {card.selectedTeeth.map((tooth) => {
-                                const surfaces =
-                                  card.toothSurfaces[tooth] ?? [];
-                                return (
-                                  <div
-                                    key={tooth}
-                                    className="rounded-xl border border-gray-100 bg-gray-50 p-3"
-                                  >
-                                    <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                                      <div>
-                                        <p className="text-sm font-semibold text-gray-900">
-                                          Tooth {tooth}
-                                        </p>
-                                        <p className="text-xs text-gray-400">
-                                          {formatSurfaceLabel(surfaces)}
-                                        </p>
-                                      </div>
-
-                                      <div className="flex flex-wrap gap-2">
-                                        {getSurfaceOptions(tooth).map(
-                                          (surface) => {
-                                            const active =
-                                              surfaces.includes(surface);
-                                            return (
-                                              <button
-                                                key={surface}
-                                                type="button"
-                                                onClick={() =>
-                                                  toggleSurface(
-                                                    card.id,
-                                                    tooth,
-                                                    surface,
-                                                  )
-                                                }
-                                                disabled={saving}
-                                                className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
-                                                  active
-                                                    ? "border-emerald-600 bg-emerald-600 text-white"
-                                                    : "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-100"
-                                                }`}
-                                              >
-                                                {surface}
-                                              </button>
-                                            );
-                                          },
-                                        )}
-                                      </div>
-                                    </div>
-                                  </div>
-                                );
-                              })}
+                            <div className="mt-3">
+                              <input
+                                type="file"
+                                multiple
+                                accept="image/*,.pdf,.doc,.docx"
+                                onChange={(event) => {
+                                  const files = Array.from(
+                                    event.target.files || [],
+                                  );
+                                  setAttachmentFilesByCardId((prev) => ({
+                                    ...prev,
+                                    [card.id]: files,
+                                  }));
+                                }}
+                                className={inputCls}
+                                disabled={saving}
+                              />
                             </div>
+
+                            {attachmentFiles.length > 0 ? (
+                              <div className="mt-3 rounded-lg border border-gray-100 bg-gray-50 p-3">
+                                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                                  Selected files ({attachmentFiles.length})
+                                </p>
+                                <div className="space-y-1">
+                                  {attachmentFiles.map((file) => (
+                                    <p
+                                      key={`${file.name}-${file.size}-${file.lastModified}`}
+                                      className="truncate text-xs text-gray-600"
+                                    >
+                                      {file.name}
+                                    </p>
+                                  ))}
+                                </div>
+                              </div>
+                            ) : null}
                           </div>
-                        )}
+
+                          {meta?.requiresSurface &&
+                            card.selectedTeeth.length > 0 && (
+                              <div className="rounded-xl border border-gray-200 bg-white p-4">
+                                <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                                  Surface selectors
+                                </p>
+
+                                <div className="mt-4 space-y-3">
+                                  {card.selectedTeeth.map((tooth) => {
+                                    const surfaces =
+                                      card.toothSurfaces[tooth] ?? [];
+                                    return (
+                                      <div
+                                        key={tooth}
+                                        className="rounded-xl border border-gray-100 bg-gray-50 p-3"
+                                      >
+                                        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                                          <div>
+                                            <p className="text-sm font-semibold text-gray-900">
+                                              Tooth {tooth}
+                                            </p>
+                                            <p className="text-xs text-gray-400">
+                                              {formatSurfaceLabel(surfaces)}
+                                            </p>
+                                          </div>
+
+                                          <div className="flex flex-wrap gap-2">
+                                            {getSurfaceOptions(tooth).map(
+                                              (surface) => {
+                                                const active =
+                                                  surfaces.includes(surface);
+                                                return (
+                                                  <button
+                                                    key={surface}
+                                                    type="button"
+                                                    onClick={() =>
+                                                      toggleSurface(
+                                                        card.id,
+                                                        tooth,
+                                                        surface,
+                                                      )
+                                                    }
+                                                    disabled={saving}
+                                                    className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                                                      active
+                                                        ? "border-emerald-600 bg-emerald-600 text-white"
+                                                        : "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-100"
+                                                    }`}
+                                                  >
+                                                    {surface}
+                                                  </button>
+                                                );
+                                              },
+                                            )}
+                                          </div>
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            )}
+                        </div>
+                      </div>
+
+                      <div className="rounded-xl border border-gray-200 bg-white p-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                            Teeth selection
+                          </p>
+                          <span className="text-xs text-gray-400">
+                            {card.selectedTeeth.length} selected
+                          </span>
+                        </div>
+
+                        <div className="mt-3">
+                          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+                            Upper arch
+                          </p>
+                          <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
+                            {UPPER_TEETH.map((tooth) => {
+                              const active = card.selectedTeeth.includes(tooth);
+                              return (
+                                <button
+                                  key={tooth}
+                                  type="button"
+                                  onClick={() =>
+                                    toggleToothSelection(card.id, tooth)
+                                  }
+                                  disabled={saving}
+                                  className={`rounded-lg border px-3 py-2 text-sm font-semibold transition-colors ${
+                                    active
+                                      ? "border-emerald-600 bg-emerald-600 text-white"
+                                      : "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-50"
+                                  }`}
+                                >
+                                  {tooth}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div className="mt-4">
+                          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+                            Lower arch
+                          </p>
+                          <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
+                            {LOWER_TEETH.map((tooth) => {
+                              const active = card.selectedTeeth.includes(tooth);
+                              return (
+                                <button
+                                  key={tooth}
+                                  type="button"
+                                  onClick={() =>
+                                    toggleToothSelection(card.id, tooth)
+                                  }
+                                  disabled={saving}
+                                  className={`rounded-lg border px-3 py-2 text-sm font-semibold transition-colors ${
+                                    active
+                                      ? "border-emerald-600 bg-emerald-600 text-white"
+                                      : "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-50"
+                                  }`}
+                                >
+                                  {tooth}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </div>
                     </div>
                   )}
                 </section>
