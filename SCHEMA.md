@@ -125,7 +125,14 @@
   - PK: `treatment_id` (uuid)
   - Display ID: `TREAT-001`, `TREAT-002`, etc.
   - FK: appointment_id, patient_id, doctor_id
-  - Fields: treatment_name, description, tooth_codes[], surfaces[], cost, duration_minutes, notes, performed_at
+  - Fields: treatment_name, filling_material (for composite_filling), description, tooth_codes[], surfaces[], cost, duration_minutes, notes, performed_at
+
+- **treatment_tooth_links** — Bridge table linking treatments to specific tooth records/surfaces
+  - PK: `link_id` (uuid)
+  - FK: treatment_id → treatments, tooth_record_id → tooth_records
+  - Fields: surface (nullable for whole-tooth links), filling_material (nullable), created_at
+  - Constraint: UNIQUE(treatment_id, tooth_record_id, surface)
+  - RLS: authenticated users with `doctor` role only (SELECT/INSERT/UPDATE/DELETE)
 
 - **prescriptions** — Medications prescribed with status tracking
   - PK: `prescription_id` (uuid)

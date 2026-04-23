@@ -11,6 +11,7 @@ type IncomingTreatmentPayload = {
   appointment_id?: string | number | null;
   procedure?: string | null;
   treatment_name?: string | null;
+  filling_material?: string | null;
   teeth?: IncomingToothSelection[] | null;
   tooth_codes?: string[] | null;
   price?: number | null;
@@ -53,9 +54,37 @@ const ALLOWED_SURFACES = new Set([
   "occlusal",
   "incisal",
 ]);
+const ALLOWED_FILLING_MATERIALS = new Set([
+  "composite",
+  "amalgam",
+  "gold",
+  "ceramic",
+  "glass_ionomer",
+]);
 const RECORDABLE_APPOINTMENT_STATUSES = new Set(["in_progress", "completed"]);
 const REUSABLE_BILL_STATUSES = new Set(["unpaid", "partial"]);
 const CLINIC_TIME_ZONE = "Asia/Manila";
+
+const normalizeFillingMaterial = (value: unknown) => {
+  const normalized = String(value || "").trim().toLowerCase();
+  if (!normalized) {
+    return null;
+  }
+
+  return ALLOWED_FILLING_MATERIALS.has(normalized) ? normalized : null;
+};
+
+const normalizeToothCodeText = (value: unknown) => String(value ?? "").trim();
+
+const parseToothCodeInt = (value: string) => {
+  const parsed = Number.parseInt(value, 10);
+  return Number.isInteger(parsed) ? parsed : null;
+};
+
+const inferIsPrimaryTooth = (toothCode: number) => {
+  const quadrant = Math.floor(toothCode / 10);
+  return quadrant >= 5 && quadrant <= 8;
+};
 
 const toIsoDate = (value: Date) => {
   const year = value.getUTCFullYear();
@@ -595,12 +624,22 @@ export async function POST(request: NextRequest) {
               .filter(Boolean)
               .join("; ")
           : null;
+      const treatmentName = String(
+        treatment.procedure || treatment.treatment_name || "",
+      )
+        .trim()
+        .toLowerCase();
+      const fillingMaterial =
+        treatmentName === "composite_filling"
+          ? normalizeFillingMaterial(treatment.filling_material)
+          : null;
 
       return {
         appointment_id: String(treatment.appointment_id || "").trim() || null,
         patient_id,
         doctor_id,
-        treatment_name: treatment.procedure,
+        treatment_name: treatmentName,
+        filling_material: fillingMaterial,
         description: treatment.description || humanReadableTeeth,
         tooth_codes: toothCodes,
         surfaces: flattenedSurfaces.length > 0 ? flattenedSurfaces : null,
@@ -653,10 +692,26 @@ export async function POST(request: NextRequest) {
       (treatment) => !treatment.treatment_name,
     );
 
+    const hasInvalidCompositeFillingMaterial = treatmentsToInsert.some(
+      (treatment) =>
+        treatment.treatment_name === "composite_filling" &&
+        !treatment.filling_material,
+    );
+
     if (hasInvalidTreatment) {
       return NextResponse.json(
         {
           error: "Each treatment must include a procedure.",
+        },
+        { status: 400 },
+      );
+    }
+
+    if (hasInvalidCompositeFillingMaterial) {
+      return NextResponse.json(
+        {
+          error:
+            "Composite filling procedures require a valid filling material.",
         },
         { status: 400 },
       );
@@ -774,6 +829,209 @@ export async function POST(request: NextRequest) {
 
     const insertedTreatments = (data as InsertedTreatmentRow[] | null) ?? [];
 
+    const requestedToothCodes = [
+      ...new Set(
+        incomingTreatments
+          .flatMap((treatment) =>
+            Array.isArray(treatment?.teeth)
+              ? treatment.teeth
+                  .map((entry) =>
+                    parseToothCodeInt(normalizeToothCodeText(entry?.tooth)),
+                  )
+                  .filter((value): value is number => value !== null)
+              : [],
+          )
+          .filter((value) => Number.isInteger(value)),
+      ),
+    ];
+
+    const toothRecordIdByCode = new Map<string, string>();
+
+    if (requestedToothCodes.length > 0) {
+      const { data: existingToothRows, error: existingToothRowsError } =
+        await supabase
+          .from("tooth_records")
+          .select("tooth_record_id,tooth_code")
+          .eq("patient_id", patient_id)
+          .in("tooth_code", requestedToothCodes);
+
+      if (existingToothRowsError) {
+        return NextResponse.json(
+          { error: existingToothRowsError.message },
+          { status: 400 },
+        );
+      }
+
+      for (const row of
+        (existingToothRows as
+          | { tooth_record_id: string; tooth_code: number | null }[]
+          | null) ?? []) {
+        const codeText = normalizeToothCodeText(row.tooth_code);
+        if (!codeText || !row.tooth_record_id) continue;
+        toothRecordIdByCode.set(codeText, row.tooth_record_id);
+      }
+
+      const missingToothCodes = requestedToothCodes.filter(
+        (code) => !toothRecordIdByCode.has(String(code)),
+      );
+
+      if (missingToothCodes.length > 0) {
+        let chartId = "";
+
+        const { data: existingChart, error: existingChartError } = await supabase
+          .from("oral_charts")
+          .select("chart_id")
+          .eq("patient_id", patient_id)
+          .maybeSingle();
+
+        if (existingChartError) {
+          return NextResponse.json(
+            { error: existingChartError.message },
+            { status: 400 },
+          );
+        }
+
+        chartId = String(existingChart?.chart_id || "").trim();
+
+        if (!chartId) {
+          const { data: createdChart, error: createdChartError } = await supabase
+            .from("oral_charts")
+            .upsert(
+              {
+                patient_id,
+                numbering_sys: "fdi",
+              },
+              { onConflict: "patient_id" },
+            )
+            .select("chart_id")
+            .single();
+
+          if (createdChartError) {
+            return NextResponse.json(
+              { error: createdChartError.message },
+              { status: 400 },
+            );
+          }
+
+          chartId = String(createdChart?.chart_id || "").trim();
+        }
+
+        if (!chartId) {
+          return NextResponse.json(
+            { error: "Unable to resolve oral chart for tooth linking." },
+            { status: 400 },
+          );
+        }
+
+        const missingToothRows = missingToothCodes.map((toothCode) => ({
+          chart_id: chartId,
+          patient_id,
+          tooth_code: toothCode,
+          tooth_name: String(toothCode),
+          is_primary: inferIsPrimaryTooth(toothCode),
+          status: "healthy",
+        }));
+
+        const { data: insertedToothRows, error: insertedToothRowsError } =
+          await supabase
+            .from("tooth_records")
+            .upsert(missingToothRows, { onConflict: "chart_id,tooth_code" })
+            .select("tooth_record_id,tooth_code");
+
+        if (insertedToothRowsError) {
+          return NextResponse.json(
+            { error: insertedToothRowsError.message },
+            { status: 400 },
+          );
+        }
+
+        for (const row of
+          (insertedToothRows as
+            | { tooth_record_id: string; tooth_code: number | null }[]
+            | null) ?? []) {
+          const codeText = normalizeToothCodeText(row.tooth_code);
+          if (!codeText || !row.tooth_record_id) continue;
+          toothRecordIdByCode.set(codeText, row.tooth_record_id);
+        }
+      }
+    }
+
+    const treatmentToothLinks: {
+      treatment_id: string;
+      tooth_record_id: string;
+      surface: string | null;
+      filling_material: string | null;
+    }[] = [];
+
+    for (let index = 0; index < insertedTreatments.length; index += 1) {
+      const insertedTreatment = insertedTreatments[index];
+      const sourceTreatment = incomingTreatments[index];
+      const normalizedTeeth = Array.isArray(sourceTreatment?.teeth)
+        ? sourceTreatment.teeth
+        : [];
+
+      const fillingMaterial = normalizeFillingMaterial(
+        sourceTreatment?.filling_material,
+      );
+
+      for (const toothEntry of normalizedTeeth) {
+        const toothCodeText = normalizeToothCodeText(toothEntry?.tooth);
+        if (!toothCodeText) continue;
+
+        const toothCodeNumeric = parseToothCodeInt(toothCodeText);
+        if (toothCodeNumeric === null) continue;
+
+        const toothRecordId = toothRecordIdByCode.get(String(toothCodeNumeric));
+        if (!toothRecordId) continue;
+
+        const normalizedSurfaces = [
+          ...new Set(
+            Array.isArray(toothEntry?.surfaces)
+              ? toothEntry.surfaces
+                  .map((surface) => String(surface || "").trim().toLowerCase())
+                  .filter((surface) => ALLOWED_SURFACES.has(surface))
+              : [],
+          ),
+        ];
+
+        if (normalizedSurfaces.length === 0) {
+          treatmentToothLinks.push({
+            treatment_id: insertedTreatment.treatment_id,
+            tooth_record_id: toothRecordId,
+            surface: null,
+            filling_material: fillingMaterial,
+          });
+          continue;
+        }
+
+        for (const surface of normalizedSurfaces) {
+          treatmentToothLinks.push({
+            treatment_id: insertedTreatment.treatment_id,
+            tooth_record_id: toothRecordId,
+            surface,
+            filling_material: fillingMaterial,
+          });
+        }
+      }
+    }
+
+    if (treatmentToothLinks.length > 0) {
+      const { error: treatmentLinksError } = await supabase
+        .from("treatment_tooth_links")
+        .insert(treatmentToothLinks);
+
+      if (treatmentLinksError) {
+        return NextResponse.json(
+          {
+            error:
+              treatmentLinksError.message ||
+              "Failed to link treatments to tooth records.",
+          },
+          { status: 400 },
+        );
+      }
+    }
+
     for (let index = 0; index < insertedTreatments.length; index += 1) {
       const insertedTreatment = insertedTreatments[index];
       const sourceTreatment = incomingTreatments[index];
@@ -848,13 +1106,6 @@ export async function POST(request: NextRequest) {
     const normalizeBooleanArray = (value: unknown): boolean[] =>
       Array.isArray(value) ? value.map((entry) => Boolean(entry)) : [];
 
-    const toCanonicalToothCode = (value: unknown) => String(value ?? "").trim();
-
-    const toNumericToothCode = (value: string) => {
-      const parsed = Number.parseInt(value, 10);
-      return Number.isInteger(parsed) ? parsed : null;
-    };
-
     const perioRequestedCount = incomingPerioRecords.length;
     let perioCreatedCount = 0;
     let autoCreatedToothRecords = 0;
@@ -865,14 +1116,14 @@ export async function POST(request: NextRequest) {
         ...new Set(
           incomingPerioRecords
             .map((record) =>
-              toCanonicalToothCode(record.tooth_code ?? record.toothCode),
+              normalizeToothCodeText(record.tooth_code ?? record.toothCode),
             )
             .filter(Boolean),
         ),
       ];
 
       const numericToothCodes = normalizedToothCodes
-        .map((code) => toNumericToothCode(code))
+        .map((code) => parseToothCodeInt(code))
         .filter((code): code is number => code !== null);
 
       let toothRows:

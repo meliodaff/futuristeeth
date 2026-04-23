@@ -96,6 +96,7 @@ const USAGE_ALLOWED_CATEGORY_NAMES = new Set([
 type ProcedureCard = {
   id: string;
   procedure: string;
+  fillingMaterial: string;
   price: string;
   notes: string;
   selectedTeeth: string[];
@@ -224,12 +225,21 @@ const PROCEDURE_OPTIONS: ProcedureOption[] = [
   },
 ];
 
+const FILLING_MATERIAL_OPTIONS = [
+  "composite",
+  "amalgam",
+  "gold",
+  "ceramic",
+  "glass_ionomer",
+];
+
 const makeCardId = () =>
   `card-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
 const createProcedureCard = (): ProcedureCard => ({
   id: makeCardId(),
   procedure: "",
+  fillingMaterial: "",
   price: "",
   notes: "",
   selectedTeeth: [],
@@ -452,9 +462,14 @@ export default function TreatmentRecordModal({
     updateCard(cardId, (card) => ({
       ...card,
       procedure,
+      fillingMaterial: procedure === "composite_filling" ? card.fillingMaterial : "",
       price: meta ? String(meta.defaultPrice) : "",
       toothSurfaces: meta?.requiresSurface ? card.toothSurfaces : {},
     }));
+  };
+
+  const handleFillingMaterialChange = (cardId: string, value: string) => {
+    updateCard(cardId, (card) => ({ ...card, fillingMaterial: value }));
   };
 
   const handlePriceChange = (cardId: string, value: string) => {
@@ -521,6 +536,10 @@ export default function TreatmentRecordModal({
         return `Procedure ${index + 1}: select a procedure.`;
       }
 
+      if (card.procedure === "composite_filling" && !card.fillingMaterial) {
+        return `Procedure ${index + 1}: select a filling material.`;
+      }
+
       if (!card.price || parsePrice(card.price) <= 0) {
         return `Procedure ${index + 1}: enter a valid price.`;
       }
@@ -580,6 +599,8 @@ export default function TreatmentRecordModal({
       return {
         appointment_id: appointment.appointment_id,
         procedure: card.procedure,
+        filling_material:
+          card.procedure === "composite_filling" ? card.fillingMaterial : null,
         teeth,
         price: parsePrice(card.price),
         notes: card.notes.trim() || null,
@@ -1180,6 +1201,38 @@ export default function TreatmentRecordModal({
                           disabled={saving}
                         />
                       </div>
+
+                      {card.procedure === "composite_filling" && (
+                        <div>
+                          <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400">
+                            Filling Material
+                          </label>
+                          <select
+                            value={card.fillingMaterial}
+                            onChange={(event) =>
+                              handleFillingMaterialChange(
+                                card.id,
+                                event.target.value,
+                              )
+                            }
+                            className={inputCls}
+                            disabled={saving}
+                          >
+                            <option value="">Select material...</option>
+                            {FILLING_MATERIAL_OPTIONS.map((option) => (
+                              <option key={option} value={option}>
+                                {option
+                                  .split("_")
+                                  .map(
+                                    (part) =>
+                                      part.charAt(0).toUpperCase() + part.slice(1),
+                                  )
+                                  .join(" ")}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
 
                       <div className="flex flex-wrap items-center gap-2 rounded-lg border border-gray-100 bg-gray-50 px-4 py-3">
                         <span

@@ -18,6 +18,24 @@ const toNullableText = (value: unknown) => {
   return text === "" ? null : text;
 };
 
+const ALLOWED_FILLING_MATERIALS = new Set([
+  "none",
+  "composite",
+  "amalgam",
+  "gold",
+  "ceramic",
+  "glass_ionomer",
+]);
+
+const normalizeFillingMaterial = (value: unknown) => {
+  const normalized = String(value || "none").trim().toLowerCase();
+  if (ALLOWED_FILLING_MATERIALS.has(normalized)) {
+    return normalized;
+  }
+
+  return "none";
+};
+
 const formatDbError = (
   operation: string,
   error: {
@@ -159,7 +177,7 @@ export async function POST(request: Request) {
         tooth_record_id: toothRecordId,
         surface: String(row.surface),
         condition: String(row.condition),
-        filling_material: String(row.fillingMaterial || "none"),
+        filling_material: normalizeFillingMaterial(row.fillingMaterial),
       }));
 
     if (normalizedSurfaces.length > 0) {
