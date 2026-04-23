@@ -42,6 +42,11 @@ type ToothSelection = {
   surfaces: SurfaceValue[] | null;
 };
 
+type InsertedTreatmentResult = {
+  treatment_id: string;
+  appointment_id: string | null;
+};
+
 type InventoryUsageEntry = {
   id: string;
   item_id: string;
@@ -272,6 +277,9 @@ export default function TreatmentRecordModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const [attachmentFilesByCardId, setAttachmentFilesByCardId] = useState<
+    Record<string, File[]>
+  >({});
 
   useEffect(() => {
     const loadInventoryOptions = async () => {
@@ -389,9 +397,7 @@ export default function TreatmentRecordModal({
     );
   }, [inventoryLocationId, stockRows]);
 
-  const validationError = useMemo(() => {
-    return validateCards();
-  }, [cards]);
+  const validationError = validateCards();
 
   const canSaveAll = !saving && !validationError;
 
@@ -412,16 +418,23 @@ export default function TreatmentRecordModal({
   };
 
   const removeProcedureCard = (cardId: string) => {
-    setCards((prev) => {
-      if (prev.length === 1) {
-        return [createProcedureCard()];
-      }
+    if (cards.length === 1) {
+      setCards([createProcedureCard()]);
+      setAttachmentFilesByCardId({});
+      return;
+    }
 
-      return prev
+    setCards((prev) =>
+      prev
         .filter((card) => card.id !== cardId)
         .map((card, index, arr) =>
           index === arr.length - 1 ? { ...card, isCollapsed: false } : card,
-        );
+        ),
+    );
+    setAttachmentFilesByCardId((prev) => {
+      const next = { ...prev };
+      delete next[cardId];
+      return next;
     });
   };
 
@@ -622,6 +635,77 @@ export default function TreatmentRecordModal({
     );
   };
 
+  const inferUploadFileType = (file: File): "xray" | "document" | "photo" => {
+    const fileName = file.name.toLowerCase();
+    if (fileName.includes("xray") || fileName.includes("x-ray")) {
+      return "xray";
+    }
+
+    if (file.type.startsWith("image/")) {
+      return "photo";
+    }
+
+    return "document";
+  };
+
+  const uploadEncounterAttachments = async (
+    insertedTreatments: InsertedTreatmentResult[],
+  ) => {
+    if (insertedTreatments.length === 0) {
+      return { uploadedCount: 0, failedNames: [] as string[] };
+    }
+
+    let uploadedCount = 0;
+    const failedNames: string[] = [];
+
+    for (let index = 0; index < cards.length; index += 1) {
+      const fileList = attachmentFilesByCardId[cards[index].id] ?? [];
+      if (fileList.length === 0) {
+        continue;
+      }
+
+      const matchedTreatment = insertedTreatments[index];
+      const treatmentId = String(matchedTreatment?.treatment_id || "").trim();
+      const appointmentId = String(
+        matchedTreatment?.appointment_id || appointment.appointment_id || "",
+      ).trim();
+
+      if (!treatmentId) {
+        failedNames.push(...fileList.map((file) => file.name));
+        continue;
+      }
+
+      for (const file of fileList) {
+        try {
+          const body = new FormData();
+          body.append("file", file);
+          body.append("patientId", appointment.patient_id);
+          body.append("appointmentId", appointmentId);
+          body.append("treatmentId", treatmentId);
+          body.append("fileType", inferUploadFileType(file));
+          body.append("toothCode", "");
+          body.append("description", "Uploaded during treatment record flow");
+
+          const uploadResponse = await fetch("/api/patient-files/upload", {
+            method: "POST",
+            body,
+          });
+
+          if (!uploadResponse.ok) {
+            failedNames.push(file.name);
+            continue;
+          }
+
+          uploadedCount += 1;
+        } catch {
+          failedNames.push(file.name);
+        }
+      }
+    }
+
+    return { uploadedCount, failedNames };
+  };
+
   const handleSave = async () => {
     const validationError = validateCards();
     if (validationError) {
@@ -646,6 +730,7 @@ export default function TreatmentRecordModal({
       }
 
       const data = (await response.json()) as {
+        data?: InsertedTreatmentResult[];
         appointmentIds?: string[];
         completedAppointmentIds?: string[];
       };
@@ -655,8 +740,25 @@ export default function TreatmentRecordModal({
           ? "completed"
           : undefined;
 
+      const insertedTreatments = Array.isArray(data.data) ? data.data : [];
+
+      const { uploadedCount, failedNames } = await uploadEncounterAttachments(
+        insertedTreatments,
+      );
+
+      if (uploadedCount > 0) {
+        toast.success(`Uploaded ${uploadedCount} attachment(s).`);
+      }
+
+      if (failedNames.length > 0) {
+        toast.error(
+          `Some attachments failed to upload: ${failedNames.join(", ")}`,
+        );
+      }
+
       setSuccess(true);
       toast.success("Treatments recorded successfully.");
+      setAttachmentFilesByCardId({});
       setSaving(false);
 
       setTimeout(() => {
@@ -958,6 +1060,7 @@ export default function TreatmentRecordModal({
             {cards.map((card, index) => {
               const meta = getProcedureMeta(card.procedure);
               const summary = cardSummary(card);
+              const attachmentFiles = attachmentFilesByCardId[card.id] ?? [];
 
               return (
                 <section
@@ -1149,6 +1252,50 @@ export default function TreatmentRecordModal({
                             );
                           })}
                         </div>
+                      </div>
+
+                      <div className="rounded-xl border border-gray-200 bg-white p-4">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                          Attach Files (Optional)
+                        </p>
+                        <p className="mt-1 text-sm text-gray-500">
+                          Upload files for this specific procedure.
+                        </p>
+
+                        <div className="mt-3">
+                          <input
+                            type="file"
+                            multiple
+                            accept="image/*,.pdf,.doc,.docx"
+                            onChange={(event) => {
+                              const files = Array.from(event.target.files || []);
+                              setAttachmentFilesByCardId((prev) => ({
+                                ...prev,
+                                [card.id]: files,
+                              }));
+                            }}
+                            className={inputCls}
+                            disabled={saving}
+                          />
+                        </div>
+
+                        {attachmentFiles.length > 0 ? (
+                          <div className="mt-3 rounded-lg border border-gray-100 bg-gray-50 p-3">
+                            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
+                              Selected files ({attachmentFiles.length})
+                            </p>
+                            <div className="space-y-1">
+                              {attachmentFiles.map((file) => (
+                                <p
+                                  key={`${file.name}-${file.size}-${file.lastModified}`}
+                                  className="truncate text-xs text-gray-600"
+                                >
+                                  {file.name}
+                                </p>
+                              ))}
+                            </div>
+                          </div>
+                        ) : null}
                       </div>
 
                       {meta?.requiresSurface &&
