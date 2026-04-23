@@ -81,6 +81,19 @@ const parseToothCodeInt = (value: string) => {
   return Number.isInteger(parsed) ? parsed : null;
 };
 
+const toCanonicalToothCode = (value: unknown) => {
+  const normalized = normalizeToothCodeText(value);
+  if (!normalized) return "";
+  const numeric = parseToothCodeInt(normalized);
+  return numeric !== null ? String(numeric) : normalized;
+};
+
+const toNumericToothCode = (value: unknown) => {
+  const normalized = normalizeToothCodeText(value);
+  if (!normalized) return null;
+  return parseToothCodeInt(normalized);
+};
+
 const inferIsPrimaryTooth = (toothCode: number) => {
   const quadrant = Math.floor(toothCode / 10);
   return quadrant >= 5 && quadrant <= 8;
