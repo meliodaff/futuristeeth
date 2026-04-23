@@ -1598,7 +1598,7 @@ export default function OralChartTab({
                         examDate: e.target.value,
                       }))
                     }
-                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-700 placeholder:text-slate-400 disabled:bg-slate-50 disabled:text-slate-500 disabled:opacity-100"
                   />
                 </label>
                 <label className="text-sm text-slate-700">
@@ -1611,7 +1611,7 @@ export default function OralChartTab({
                         periodontalStatus: e.target.value,
                       }))
                     }
-                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-700 placeholder:text-slate-400 disabled:bg-slate-50 disabled:text-slate-500 disabled:opacity-100"
                   >
                     {PERIO_OPTIONS.map((option) => (
                       <option key={option || "none"} value={option}>
@@ -1630,7 +1630,7 @@ export default function OralChartTab({
                         occlusionClassification: e.target.value,
                       }))
                     }
-                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-700 placeholder:text-slate-400 disabled:bg-slate-50 disabled:text-slate-500 disabled:opacity-100"
                   >
                     {OCCLUSION_OPTIONS.map((option) => (
                       <option key={option || "none"} value={option}>
@@ -1652,7 +1652,7 @@ export default function OralChartTab({
                         overjetMm: e.target.value,
                       }))
                     }
-                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-700 placeholder:text-slate-400 disabled:bg-slate-50 disabled:text-slate-500 disabled:opacity-100"
                   />
                 </label>
                 <label className="text-sm text-slate-700">
@@ -1668,7 +1668,7 @@ export default function OralChartTab({
                         overbiteMm: e.target.value,
                       }))
                     }
-                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-700 placeholder:text-slate-400 disabled:bg-slate-50 disabled:text-slate-500 disabled:opacity-100"
                   />
                 </label>
                 <label className="text-sm text-slate-700">
@@ -1684,7 +1684,7 @@ export default function OralChartTab({
                         midlineDeviationMm: e.target.value,
                       }))
                     }
-                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-700 placeholder:text-slate-400 disabled:bg-slate-50 disabled:text-slate-500 disabled:opacity-100"
                   />
                 </label>
               </div>
@@ -1793,7 +1793,7 @@ export default function OralChartTab({
                       applianceOther: e.target.value,
                     }))
                   }
-                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-700 placeholder:text-slate-400 disabled:bg-slate-50 disabled:text-slate-500 disabled:opacity-100"
                 />
               </label>
 
@@ -2030,7 +2030,7 @@ export default function OralChartTab({
                             return { ...prev, surfaces: next };
                           })
                         }
-                        className="rounded-md border border-slate-300 px-2 py-1 text-sm"
+                        className="rounded-md border border-slate-300 px-2 py-1 text-sm text-slate-700 placeholder:text-slate-400 disabled:bg-slate-50 disabled:text-slate-500 disabled:opacity-100"
                         disabled={!row.enabled}
                       >
                         {SURFACE_CONDITION_OPTIONS.map((option) => (
@@ -2052,7 +2052,7 @@ export default function OralChartTab({
                             return { ...prev, surfaces: next };
                           })
                         }
-                        className="rounded-md border border-slate-300 px-2 py-1 text-sm"
+                        className="rounded-md border border-slate-300 px-2 py-1 text-sm text-slate-700 placeholder:text-slate-400 disabled:bg-slate-50 disabled:text-slate-500 disabled:opacity-100"
                         disabled={!row.enabled}
                       >
                         {FILLING_MATERIAL_OPTIONS.map((option) => (
@@ -2100,7 +2100,7 @@ export default function OralChartTab({
                             return { ...prev, findings: next };
                           })
                         }
-                        className="rounded-md border border-slate-300 px-2 py-1 text-sm"
+                        className="rounded-md border border-slate-300 px-2 py-1 text-sm text-slate-700 placeholder:text-slate-400 disabled:bg-slate-50 disabled:text-slate-500 disabled:opacity-100"
                       >
                         <option value="">-</option>
                         {CODE_OPTIONS.map((code) => (
@@ -2119,7 +2119,7 @@ export default function OralChartTab({
                             return { ...prev, findings: next };
                           })
                         }
-                        className="rounded-md border border-slate-300 px-2 py-1 text-sm"
+                        className="rounded-md border border-slate-300 px-2 py-1 text-sm text-slate-700 placeholder:text-slate-400 disabled:bg-slate-50 disabled:text-slate-500 disabled:opacity-100"
                       >
                         <option value="">No surface</option>
                         {SURFACE_OPTIONS.map((surface) => (
@@ -2139,7 +2139,7 @@ export default function OralChartTab({
                           })
                         }
                         placeholder="Note"
-                        className="rounded-md border border-slate-300 px-2 py-1 text-sm"
+                        className="rounded-md border border-slate-300 px-2 py-1 text-sm text-slate-700 placeholder:text-slate-400 disabled:bg-slate-50 disabled:text-slate-500 disabled:opacity-100"
                       />
 
                       <button
