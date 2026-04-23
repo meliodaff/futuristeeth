@@ -345,6 +345,67 @@ export default function TreatmentRecordModal({
     return { subtotal, grandTotal: subtotal };
   }, [cards]);
 
+  const completionSummary = useMemo(() => {
+    let missingProcedure = 0;
+    let missingMaterial = 0;
+    let missingPrice = 0;
+    let missingTeeth = 0;
+    let missingSurfaces = 0;
+    let inventoryUsageCount = 0;
+    let attachmentCount = 0;
+    const treatedTeeth = new Set<string>();
+
+    for (const card of cards) {
+      const meta = getProcedureMeta(card.procedure);
+
+      if (!meta) {
+        missingProcedure += 1;
+      }
+
+      if (card.procedure === "composite_filling" && !card.fillingMaterial) {
+        missingMaterial += 1;
+      }
+
+      if (!card.price || parsePrice(card.price) <= 0) {
+        missingPrice += 1;
+      }
+
+      if (card.selectedTeeth.length === 0) {
+        missingTeeth += 1;
+      }
+
+      for (const tooth of card.selectedTeeth) {
+        treatedTeeth.add(String(tooth || "").trim());
+      }
+
+      if (meta?.requiresSurface && card.selectedTeeth.length > 0) {
+        const hasMissingSurface = card.selectedTeeth.some((tooth) => {
+          const surfaces = card.toothSurfaces[tooth] ?? [];
+          return surfaces.length === 0;
+        });
+
+        if (hasMissingSurface) {
+          missingSurfaces += 1;
+        }
+      }
+
+      inventoryUsageCount += card.inventoryUsage.length;
+      attachmentCount += (attachmentFilesByCardId[card.id] ?? []).length;
+    }
+
+    return {
+      procedureCount: cards.length,
+      toothCount: Array.from(treatedTeeth).filter(Boolean).length,
+      inventoryUsageCount,
+      attachmentCount,
+      missingProcedure,
+      missingMaterial,
+      missingPrice,
+      missingTeeth,
+      missingSurfaces,
+    };
+  }, [attachmentFilesByCardId, cards]);
+
   const inventoryLocations = useMemo(() => {
     const map = new Map<string, string>();
 
@@ -886,6 +947,67 @@ export default function TreatmentRecordModal({
             </div>
           )}
 
+          {!success && (
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-600">
+                <span className="rounded-full border border-slate-200 bg-white px-3 py-1">
+                  {completionSummary.procedureCount} procedures
+                </span>
+                <span className="rounded-full border border-slate-200 bg-white px-3 py-1">
+                  {completionSummary.toothCount} teeth
+                </span>
+                <span className="rounded-full border border-slate-200 bg-white px-3 py-1">
+                  {completionSummary.inventoryUsageCount} usage items
+                </span>
+                <span className="rounded-full border border-slate-200 bg-white px-3 py-1">
+                  {completionSummary.attachmentCount} attachments
+                </span>
+              </div>
+              {(() => {
+                const missingParts: string[] = [];
+                if (completionSummary.missingProcedure > 0) {
+                  missingParts.push(
+                    `procedure ${completionSummary.missingProcedure}`,
+                  );
+                }
+                if (completionSummary.missingMaterial > 0) {
+                  missingParts.push(
+                    `material ${completionSummary.missingMaterial}`,
+                  );
+                }
+                if (completionSummary.missingPrice > 0) {
+                  missingParts.push(
+                    `price ${completionSummary.missingPrice}`,
+                  );
+                }
+                if (completionSummary.missingTeeth > 0) {
+                  missingParts.push(`teeth ${completionSummary.missingTeeth}`);
+                }
+                if (completionSummary.missingSurfaces > 0) {
+                  missingParts.push(
+                    `surfaces ${completionSummary.missingSurfaces}`,
+                  );
+                }
+
+                if (missingParts.length === 0) {
+                  return (
+                    <p className="mt-2 text-xs font-medium text-emerald-700">
+                      All required fields look good. You can save now.
+                    </p>
+                  );
+                }
+
+                return (
+                  <p className="mt-2 text-xs font-medium text-amber-700">
+                    {validationError
+                      ? `Next: ${validationError}`
+                      : `Missing: ${missingParts.join(" • ")}.`}
+                  </p>
+                );
+              })()}
+            </div>
+          )}
+
           <div className="rounded-xl border border-gray-200 bg-white p-4">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
               <div>
@@ -938,7 +1060,7 @@ export default function TreatmentRecordModal({
                       type="button"
                       onClick={() => addUsageItem(card.id)}
                       disabled={saving || !inventoryLocationId}
-                      className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 transition-colors hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       + Add used item
                     </button>
@@ -963,7 +1085,7 @@ export default function TreatmentRecordModal({
                               type="button"
                               onClick={() => removeUsageItem(card.id, usage.id)}
                               disabled={saving}
-                              className="rounded border border-gray-200 px-2 py-1 text-xs font-semibold text-gray-500 hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
+                              className="rounded border border-red-200 bg-red-50 px-2 py-1 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
                             >
                               Remove
                             </button>
@@ -1057,7 +1179,7 @@ export default function TreatmentRecordModal({
               type="button"
               onClick={addProcedureCard}
               disabled={saving}
-              className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               + Add procedure
             </button>
