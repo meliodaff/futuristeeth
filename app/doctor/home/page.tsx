@@ -39,6 +39,8 @@ type HomeAppointmentRow = {
 type PendingNoteRow = {
   appointment_id: string;
   patient_name: string;
+  patient_display_id?: string | null;
+  appointment_display_id?: string | null;
   appointment_type: string;
   appointment_time: string;
 };
@@ -104,6 +106,9 @@ const capitalizeFirstLetter = (value?: string | null) => {
   if (!trimmed) return "";
   return trimmed.charAt(0).toUpperCase() + trimmed.slice(1).toLowerCase();
 };
+
+const resolveRelationRow = <T,>(value: T | T[] | null | undefined) =>
+  (Array.isArray(value) ? value[0] : value) ?? null;
 
 export default async function HomePage({
   searchParams,
@@ -184,7 +189,9 @@ export default async function HomePage({
 
     const pendingNotesQuery = supabase
       .from("appointments")
-      .select("appointment_id, type, appointment_time, patients(first_name)")
+      .select(
+        "appointment_id, display_id, type, appointment_time, patients(first_name, last_name, display_id)",
+      )
       .eq("status", "completed")
       .eq("appointment_date", clinicToday)
       .limit(50);
@@ -233,12 +240,28 @@ export default async function HomePage({
       .filter(
         (apt: any) => !completedNoteAppointmentIds.has(apt.appointment_id),
       )
-      .map((apt: any) => ({
-        appointment_id: apt.appointment_id,
-        patient_name: apt.patients?.first_name || "Unknown Patient",
-        appointment_type: apt.type,
-        appointment_time: apt.appointment_time,
-      })) as PendingNoteRow[];
+      .map((apt: any) => {
+        const patient = resolveRelationRow<{
+          first_name?: string | null;
+          last_name?: string | null;
+          display_id?: string | null;
+        }>(apt.patients);
+
+        return {
+          appointment_id: apt.appointment_id,
+          appointment_display_id: String(apt.display_id || "").trim() || null,
+          patient_name:
+            [
+              capitalizeFirstLetter(patient?.first_name),
+              capitalizeFirstLetter(patient?.last_name),
+            ]
+              .filter(Boolean)
+              .join(" ") || "Unknown Patient",
+          patient_display_id: String(patient?.display_id || "").trim() || null,
+          appointment_type: apt.type,
+          appointment_time: apt.appointment_time,
+        };
+      }) as PendingNoteRow[];
 
     const outstandingBillsAll = (outstandingBillsList || []).map(
       (bill: any) => ({

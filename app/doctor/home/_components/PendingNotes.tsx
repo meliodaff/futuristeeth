@@ -6,6 +6,8 @@ import { FaExclamationCircle, FaFileAlt } from "react-icons/fa";
 interface PendingNote {
   appointment_id: string;
   patient_name: string;
+  patient_display_id?: string | null;
+  appointment_display_id?: string | null;
   appointment_type: string;
   appointment_time: string;
 }
@@ -152,9 +154,20 @@ export default function PendingNotes({ appointments = [], loading = false }: Pen
                   className="w-full flex items-center justify-between px-3 py-2.5 bg-white border border-amber-200 rounded-lg hover:bg-amber-50 hover:border-amber-300 transition-colors group text-left"
                 >
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-gray-900 truncate">{apt.patient_name}</p>
+                    <p className="text-sm font-medium text-gray-900 truncate">
+                      {apt.patient_name}
+                      {apt.patient_display_id ? (
+                        <span className="text-gray-500">
+                          {" "}
+                          ({apt.patient_display_id})
+                        </span>
+                      ) : null}
+                    </p>
                     <p className="text-xs text-gray-500 mt-0.5">
-                      {formatType(apt.appointment_type)} · {formatTime(apt.appointment_time)}
+                      {apt.appointment_display_id
+                        ? `${apt.appointment_display_id} - `
+                        : ""}
+                      {formatType(apt.appointment_type)} - {formatTime(apt.appointment_time)}
                     </p>
                   </div>
                   <div className="shrink-0 ml-3 flex items-center gap-1.5 text-amber-600 group-hover:text-amber-700">
@@ -188,7 +201,15 @@ export default function PendingNotes({ appointments = [], loading = false }: Pen
             <div className="px-5 py-4 space-y-1.5 text-sm">
               <p className="font-semibold text-gray-900 truncate">
                 {selectedAppointment.patient_name}
+                {selectedAppointment.patient_display_id
+                  ? ` (${selectedAppointment.patient_display_id})`
+                  : ""}
               </p>
+              {selectedAppointment.appointment_display_id && (
+                <p className="text-gray-600">
+                  Appointment ID: {selectedAppointment.appointment_display_id}
+                </p>
+              )}
               <p className="text-gray-600">
                 {formatType(selectedAppointment.appointment_type)}
               </p>

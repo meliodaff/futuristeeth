@@ -42,7 +42,7 @@ export default function SuccessStep() {
         </p>
       </div>
 
-      <div className="bg-emerald-50 border border-emerald-200 p-3 rounded-lg text-sm text-emerald-800">
+      <div className="bg-blue-50 border border-blue-200 p-3 rounded-lg text-sm text-blue-800">
         <p>Redirecting to your dashboard...</p>
       </div>
     </div>

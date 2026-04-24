@@ -80,7 +80,7 @@ export default function OtpStep({
           onChange={(e) => onOtpChange(e.target.value.replace(/\D/g, "").slice(0, 6))}
           placeholder="000000"
           autoComplete="one-time-code"
-          className="w-full px-6 py-4 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-center text-3xl tracking-[12px] font-mono bg-white text-gray-900" // ✅ clean white input
+          className="w-full px-6 py-4 border border-blue-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-center text-3xl tracking-[12px] font-mono bg-white text-gray-900"
           disabled={isLoading || isExpired}
         />
         <p className="text-xs text-gray-400 mt-2 text-center">
