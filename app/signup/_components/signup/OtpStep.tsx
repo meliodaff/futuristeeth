@@ -59,7 +59,7 @@ export default function OtpStep({
         </p>
         <p className="text-xs text-gray-500 mt-1">
           Valid for{" "}
-          <strong className="text-emerald-600">{formatTimeLeft(otpTimeLeft)}</strong> 
+          <strong className="text-blue-600">{formatTimeLeft(otpTimeLeft)}</strong>
           {isExpired && <span className="text-red-600"> (Expired)</span>}
         </p>
       </div>
@@ -108,7 +108,7 @@ export default function OtpStep({
           <button
             onClick={onResend}
             disabled={!canResendOtp || isLoading}
-            className="text-emerald-600 hover:text-emerald-700 font-medium disabled:text-gray-400 text-sm underline underline-offset-2"
+            className="text-blue-600 hover:text-blue-700 font-medium disabled:text-gray-400 text-sm underline underline-offset-2"
           >
             Resend OTP
           </button>
