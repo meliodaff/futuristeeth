@@ -213,6 +213,23 @@ export async function createPatientAccountAction(
   const supabase = await createServerSupabaseClient();
 
   try {
+    const normalizedDateOfBirth = String(formData.dateOfBirth || "").trim();
+    const parsedDateOfBirth = new Date(`${normalizedDateOfBirth}T00:00:00`);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    if (!normalizedDateOfBirth) {
+      return { error: "Date of birth is required" };
+    }
+
+    if (Number.isNaN(parsedDateOfBirth.getTime())) {
+      return { error: "Please enter a valid date of birth" };
+    }
+
+    if (parsedDateOfBirth > today) {
+      return { error: "Date of birth cannot be in the future" };
+    }
+
     // Double-check email not already registered in users table
     const { data: existingUser } = await supabase
       .from("users")
@@ -302,7 +319,7 @@ export async function createPatientAccountAction(
         last_name: formData.lastName,
         email,
         phone,
-        date_of_birth: formData.dateOfBirth,
+        date_of_birth: normalizedDateOfBirth,
         gender: normalizedGender,
         address: formData.address,
         city: formData.city,

@@ -55,6 +55,7 @@ export default function DetailsStep({
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isPasswordFocused, setIsPasswordFocused] = useState(false);
+  const todayIso = new Date().toISOString().split("T")[0];
 
   useEffect(() => {
     setProvinces(getProvinces());
@@ -251,6 +252,7 @@ export default function DetailsStep({
           name="dateOfBirth"
           value={formData.dateOfBirth}
           onChange={onInputChange}
+          max={todayIso}
           className={inputClass("dateOfBirth")}
           disabled={isLoading}
         />

@@ -128,11 +128,15 @@ export default function SignupForm({ onSuccess, onStepChange }: SignupFormProps)
     if (!data.dateOfBirth) {
       errs.dateOfBirth = "Date of birth is required";
     } else {
-      const birth = new Date(data.dateOfBirth);
+      const birth = new Date(`${data.dateOfBirth}T00:00:00`);
       const today = new Date();
-      let age = today.getFullYear() - birth.getFullYear();
-      if (today < new Date(birth.setFullYear(today.getFullYear()))) age--;
-      if (age < 0) errs.dateOfBirth = "You must be at least 0 years old to register";
+      today.setHours(0, 0, 0, 0);
+
+      if (Number.isNaN(birth.getTime())) {
+        errs.dateOfBirth = "Please enter a valid date of birth";
+      } else if (birth > today) {
+        errs.dateOfBirth = "Date of birth cannot be in the future";
+      }
     }
 
     if (!data.gender || data.gender === "-- Select Gender --")
