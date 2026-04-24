@@ -109,6 +109,220 @@ const toNumericToothCode = (value: unknown) => {
   return parseToothCodeInt(normalized);
 };
 
+const collectCompositeMaterialLinkQuantities = (
+  incomingTreatments: IncomingTreatmentPayload[],
+) => {
+  const quantitiesByMaterial = new Map<string, number[]>();
+
+  for (const treatment of incomingTreatments) {
+    const treatmentName = String(
+      treatment?.procedure || treatment?.treatment_name || "",
+    )
+      .trim()
+      .toLowerCase();
+
+    if (treatmentName !== "composite_filling") {
+      continue;
+    }
+
+    const teeth = Array.isArray(treatment?.teeth) ? treatment.teeth : [];
+    const toothMaterialPayload =
+      treatment?.tooth_filling_materials ?? treatment?.toothFillingMaterials;
+    const toothQuantityPayload =
+      treatment?.tooth_filling_quantities ?? treatment?.toothFillingQuantities;
+    const toothMaterialMap = new Map<string, string>();
+    const toothQuantityMap = new Map<string, number>();
+
+    if (toothMaterialPayload && typeof toothMaterialPayload === "object") {
+      for (const [toothCode, materialValue] of Object.entries(
+        toothMaterialPayload,
+      )) {
+        const normalizedTooth = toCanonicalToothCode(toothCode);
+        const normalizedMaterial = normalizeFillingMaterial(materialValue);
+        if (!normalizedTooth || !normalizedMaterial) continue;
+        toothMaterialMap.set(normalizedTooth, normalizedMaterial);
+      }
+    }
+
+    if (toothQuantityPayload && typeof toothQuantityPayload === "object") {
+      for (const [toothCode, quantityValue] of Object.entries(
+        toothQuantityPayload,
+      )) {
+        const normalizedTooth = toCanonicalToothCode(toothCode);
+        const normalizedQuantity = normalizePositiveQuantity(quantityValue);
+        if (!normalizedTooth || normalizedQuantity === null) continue;
+        toothQuantityMap.set(normalizedTooth, normalizedQuantity);
+      }
+    }
+
+    const defaultMaterial = normalizeFillingMaterial(treatment?.filling_material);
+
+    for (const toothEntry of teeth) {
+      const toothCode = toCanonicalToothCode(toothEntry?.tooth);
+      if (!toothCode) continue;
+
+      const material = toothMaterialMap.get(toothCode) ?? defaultMaterial;
+      const quantity = toothQuantityMap.get(toothCode) ?? null;
+
+      if (!material || quantity === null) {
+        continue;
+      }
+
+      const normalizedSurfaces = [
+        ...new Set(
+          Array.isArray(toothEntry?.surfaces)
+            ? toothEntry.surfaces
+                .map((surface) => String(surface || "").trim().toLowerCase())
+                .filter((surface) => ALLOWED_SURFACES.has(surface))
+            : [],
+        ),
+      ];
+
+      const linkCount = normalizedSurfaces.length > 0 ? normalizedSurfaces.length : 1;
+      const existing = quantitiesByMaterial.get(material) ?? [];
+
+      for (let linkIndex = 0; linkIndex < linkCount; linkIndex += 1) {
+        existing.push(quantity);
+      }
+
+      quantitiesByMaterial.set(material, existing);
+    }
+  }
+
+  return quantitiesByMaterial;
+};
+
+async function validateCompositeInventoryStock({
+  supabase,
+  incomingTreatments,
+}: {
+  supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>;
+  incomingTreatments: IncomingTreatmentPayload[];
+}) {
+  const requiredByMaterial = collectCompositeMaterialLinkQuantities(incomingTreatments);
+
+  if (requiredByMaterial.size === 0) {
+    return { error: null };
+  }
+
+  const materials = Array.from(requiredByMaterial.keys());
+
+  const { data: mappingRows, error: mappingError } = await supabase
+    .from("inventory_items")
+    .select(
+      "item_id,filling_material,filling_quantity_per_unit,category:inventory_categories(category_name)",
+    )
+    .in("filling_material", materials)
+    .eq("is_active", true);
+
+  if (mappingError) {
+    return { error: mappingError.message };
+  }
+
+  const typedMappings =
+    (mappingRows as
+      | {
+          item_id: string;
+          filling_material: string | null;
+          filling_quantity_per_unit: number | null;
+          category?:
+            | { category_name?: string | null }
+            | Array<{ category_name?: string | null }>
+            | null;
+        }[]
+      | null) ?? [];
+
+  const mappingByMaterial = new Map<
+    string,
+    {
+      itemId: string;
+      quantityPerUnit: number;
+      categoryName: string;
+    }
+  >();
+
+  for (const row of typedMappings) {
+    const material = normalizeFillingMaterial(row.filling_material);
+    if (!material || mappingByMaterial.has(material)) continue;
+
+    const categoryRow = Array.isArray(row.category)
+      ? row.category[0]
+      : row.category;
+    const categoryName = String(categoryRow?.category_name || "")
+      .trim()
+      .toLowerCase();
+
+    mappingByMaterial.set(material, {
+      itemId: String(row.item_id || "").trim(),
+      quantityPerUnit:
+        Number.isFinite(Number(row.filling_quantity_per_unit)) &&
+        Number(row.filling_quantity_per_unit) > 0
+          ? Number(row.filling_quantity_per_unit)
+          : 1,
+      categoryName,
+    });
+  }
+
+  const mappedItemIds = Array.from(mappingByMaterial.values())
+    .map((entry) => entry.itemId)
+    .filter(Boolean);
+
+  const stockByItemId = new Map<string, number>();
+
+  if (mappedItemIds.length > 0) {
+    const { data: stockRows, error: stockError } = await supabase
+      .from("inventory_stock")
+      .select("item_id,quantity_on_hand")
+      .in("item_id", mappedItemIds);
+
+    if (stockError) {
+      return { error: stockError.message };
+    }
+
+    for (const row of
+      (stockRows as { item_id: string; quantity_on_hand: number | null }[] | null) ??
+      []) {
+      const itemId = String(row.item_id || "").trim();
+      if (!itemId) continue;
+      stockByItemId.set(
+        itemId,
+        (stockByItemId.get(itemId) || 0) + (Number(row.quantity_on_hand) || 0),
+      );
+    }
+  }
+
+  for (const [material, requiredLinkQuantities] of requiredByMaterial.entries()) {
+    const mapping = mappingByMaterial.get(material);
+
+    if (!mapping || !mapping.itemId) {
+      return {
+        error: `No active inventory mapping found for filling material \"${material}\".`,
+      };
+    }
+
+    if (mapping.categoryName !== "materials") {
+      return {
+        error: `Mapped inventory item for filling material \"${material}\" must belong to Materials category.`,
+      };
+    }
+
+    const requiredUnits = requiredLinkQuantities.reduce(
+      (sum, quantity) =>
+        sum + Math.max(1, Math.ceil(Number(quantity) * mapping.quantityPerUnit)),
+      0,
+    );
+    const availableUnits = Math.max(0, Number(stockByItemId.get(mapping.itemId) || 0));
+
+    if (availableUnits < requiredUnits) {
+      return {
+        error: `Insufficient stock for filling material \"${material}\" (required: ${requiredUnits}, available: ${availableUnits}).`,
+      };
+    }
+  }
+
+  return { error: null };
+}
+
 const inferIsPrimaryTooth = (toothCode: number) => {
   const quadrant = Math.floor(toothCode / 10);
   return quadrant >= 5 && quadrant <= 8;
@@ -863,6 +1077,18 @@ export async function POST(request: NextRequest) {
           error:
             "Treatments can only be recorded for appointments that are In Progress or Completed.",
         },
+        { status: 400 },
+      );
+    }
+
+    const stockValidationResult = await validateCompositeInventoryStock({
+      supabase,
+      incomingTreatments,
+    });
+
+    if (stockValidationResult.error) {
+      return NextResponse.json(
+        { error: stockValidationResult.error },
         { status: 400 },
       );
     }
