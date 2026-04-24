@@ -138,6 +138,9 @@ export default function InventoryDashboardClient({
     unit_cost: "",
     preferred_supplier_id: "",
     notes: "",
+    filling_material: "",
+    filling_quantity_per_unit: "1",
+    is_pos_sellable: true,
   });
 
   const [poForm, setPoForm] = useState<{
@@ -178,6 +181,14 @@ export default function InventoryDashboardClient({
 
   const totalItems = itemsState.length;
   const totalSuppliers = suppliers.length;
+  const approvedSuppliers = useMemo(
+    () =>
+      suppliers.filter(
+        (supplier) =>
+          supplier.approval_status === "approved" && supplier.is_active !== false,
+      ),
+    [suppliers],
+  );
   const pendingItemApprovals = itemsState.filter(
     (item) => item.approval_status === "pending",
   ).length;
@@ -187,6 +198,17 @@ export default function InventoryDashboardClient({
   const pendingPurchaseOrderApprovals = purchaseOrdersState.filter(
     (po) => po.approval_status === "pending",
   ).length;
+
+  const isMaterialsCategorySelected = useMemo(() => {
+    if (!itemForm.category_id) return false;
+    const selectedCategory = categories.find(
+      (category) => category.category_id === itemForm.category_id,
+    );
+    return (
+      String(selectedCategory?.category_name || "").trim().toLowerCase() ===
+      "materials"
+    );
+  }, [categories, itemForm.category_id]);
 
   const todayLocalDate = useMemo(() => {
     const now = new Date();
@@ -203,6 +225,40 @@ export default function InventoryDashboardClient({
     categories.length > 0 ||
     purchaseOrdersState.length > 0 ||
     locations.length > 0;
+
+  const isItemNameMissing = itemSubmitAttempted && !itemForm.item_name.trim();
+  const isCategoryMissing = itemSubmitAttempted && !itemForm.category_id;
+  const isSkuMissing = itemSubmitAttempted && !itemForm.sku.trim();
+  const isUnitOfMeasureMissing =
+    itemSubmitAttempted && !itemForm.unit_of_measure.trim();
+  const isReorderLevelMissing =
+    itemSubmitAttempted &&
+    (!itemForm.reorder_level.trim() ||
+      !Number.isFinite(Number(itemForm.reorder_level)) ||
+      Number(itemForm.reorder_level) <= 0);
+  const isReorderQuantityMissing =
+    itemSubmitAttempted &&
+    (!itemForm.reorder_quantity.trim() ||
+      !Number.isFinite(Number(itemForm.reorder_quantity)) ||
+      Number(itemForm.reorder_quantity) <= 0);
+  const isUnitCostMissing =
+    itemSubmitAttempted &&
+    (!itemForm.unit_cost.trim() ||
+      !Number.isFinite(Number(itemForm.unit_cost)) ||
+      Number(itemForm.unit_cost) < 0);
+  const isPreferredSupplierMissing =
+    itemSubmitAttempted && !itemForm.preferred_supplier_id;
+  const isFillingMaterialMissing =
+    itemSubmitAttempted &&
+    isMaterialsCategorySelected &&
+    !itemForm.filling_material.trim();
+  const isFillingQuantityMissing =
+    itemSubmitAttempted &&
+    isMaterialsCategorySelected &&
+    Boolean(itemForm.filling_material.trim()) &&
+    (!itemForm.filling_quantity_per_unit.trim() ||
+      !Number.isFinite(Number(itemForm.filling_quantity_per_unit)) ||
+      Number(itemForm.filling_quantity_per_unit) <= 0);
 
   const applyInventoryData = (data: InventoryDashboardData) => {
     setCurrentUserRole(data.currentUserRole || null);
@@ -426,6 +482,27 @@ export default function InventoryDashboardClient({
     locations,
     hasLoadedData,
   ]);
+
+  useEffect(() => {
+    if (isMaterialsCategorySelected) return;
+
+    setItemForm((prev) => {
+      if (
+        prev.filling_material === "" &&
+        prev.filling_quantity_per_unit === "1" &&
+        prev.is_pos_sellable
+      ) {
+        return prev;
+      }
+
+      return {
+        ...prev,
+        filling_material: "",
+        filling_quantity_per_unit: "1",
+        is_pos_sellable: true,
+      };
+    });
+  }, [isMaterialsCategorySelected]);
 
   if (loading && !hasLoadedData) {
     return <InventoryDashboardSkeleton />;
@@ -750,6 +827,7 @@ export default function InventoryDashboardClient({
                 </label>
                 <input
                   type="text"
+                  required
                   value={itemForm.item_name}
                   onChange={(e) =>
                     setItemForm((prev) => ({
@@ -757,9 +835,9 @@ export default function InventoryDashboardClient({
                       item_name: e.target.value,
                     }))
                   }
-                  className={`w-full rounded-md px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500 ${
-                    itemSubmitAttempted && !itemForm.item_name.trim()
-                      ? "border border-rose-400"
+                  className={`w-full rounded-md px-3 py-2 text-sm text-slate-800 outline-none ${
+                    isItemNameMissing
+                      ? "border border-red-500 focus:border-red-500"
                       : "border border-slate-300"
                   }`}
                 />
@@ -770,6 +848,7 @@ export default function InventoryDashboardClient({
                   Category
                 </label>
                 <select
+                  required
                   value={itemForm.category_id}
                   onChange={(e) =>
                     setItemForm((prev) => ({
@@ -777,9 +856,9 @@ export default function InventoryDashboardClient({
                       category_id: e.target.value,
                     }))
                   }
-                  className={`w-full rounded-md px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500 ${
-                    itemSubmitAttempted && !itemForm.category_id
-                      ? "border border-rose-400"
+                  className={`w-full rounded-md px-3 py-2 text-sm text-slate-800 outline-none ${
+                    isCategoryMissing
+                      ? "border border-red-500 focus:border-red-500"
                       : "border border-slate-300"
                   }`}
                 >
@@ -801,11 +880,16 @@ export default function InventoryDashboardClient({
                 </label>
                 <input
                   type="text"
+                  required
                   value={itemForm.sku}
                   onChange={(e) =>
                     setItemForm((prev) => ({ ...prev, sku: e.target.value }))
                   }
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
+                  className={`w-full rounded-md px-3 py-2 text-sm text-slate-800 outline-none ${
+                    isSkuMissing
+                      ? "border border-red-500 focus:border-red-500"
+                      : "border border-slate-300"
+                  }`}
                 />
               </div>
 
@@ -814,6 +898,7 @@ export default function InventoryDashboardClient({
                   Unit of Measure
                 </label>
                 <select
+                  required
                   value={itemForm.unit_of_measure}
                   onChange={(e) =>
                     setItemForm((prev) => ({
@@ -821,9 +906,15 @@ export default function InventoryDashboardClient({
                       unit_of_measure: e.target.value,
                     }))
                   }
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
+                  className={`w-full rounded-md px-3 py-2 text-sm text-slate-800 outline-none ${
+                    isUnitOfMeasureMissing
+                      ? "border border-red-500 focus:border-red-500"
+                      : "border border-slate-300"
+                  }`}
                 >
                   <option value="pcs">Pieces (pcs)</option>
+                  <option value="capsule">Capsule</option>
+                  <option value="unit">Unit</option>
                   <option value="box">Box</option>
                   <option value="pack">Pack</option>
                   <option value="set">Set</option>
@@ -845,6 +936,7 @@ export default function InventoryDashboardClient({
                 </label>
                 <input
                   type="number"
+                  required
                   min={1}
                   value={itemForm.reorder_level}
                   onChange={(e) =>
@@ -853,7 +945,11 @@ export default function InventoryDashboardClient({
                       reorder_level: e.target.value,
                     }))
                   }
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
+                  className={`w-full rounded-md px-3 py-2 text-sm text-slate-800 outline-none ${
+                    isReorderLevelMissing
+                      ? "border border-red-500 focus:border-red-500"
+                      : "border border-slate-300"
+                  }`}
                 />
               </div>
 
@@ -863,6 +959,7 @@ export default function InventoryDashboardClient({
                 </label>
                 <input
                   type="number"
+                  required
                   min={1}
                   value={itemForm.reorder_quantity}
                   onChange={(e) =>
@@ -871,7 +968,11 @@ export default function InventoryDashboardClient({
                       reorder_quantity: e.target.value,
                     }))
                   }
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
+                  className={`w-full rounded-md px-3 py-2 text-sm text-slate-800 outline-none ${
+                    isReorderQuantityMissing
+                      ? "border border-red-500 focus:border-red-500"
+                      : "border border-slate-300"
+                  }`}
                 />
               </div>
 
@@ -881,6 +982,7 @@ export default function InventoryDashboardClient({
                 </label>
                 <input
                   type="number"
+                  required
                   min={0}
                   step="0.01"
                   value={itemForm.unit_cost}
@@ -890,7 +992,11 @@ export default function InventoryDashboardClient({
                       unit_cost: e.target.value,
                     }))
                   }
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
+                  className={`w-full rounded-md px-3 py-2 text-sm text-slate-800 outline-none ${
+                    isUnitCostMissing
+                      ? "border border-red-500 focus:border-red-500"
+                      : "border border-slate-300"
+                  }`}
                 />
               </div>
 
@@ -899,6 +1005,7 @@ export default function InventoryDashboardClient({
                   Preferred Supplier
                 </label>
                 <select
+                  required
                   value={itemForm.preferred_supplier_id}
                   onChange={(e) =>
                     setItemForm((prev) => ({
@@ -906,10 +1013,14 @@ export default function InventoryDashboardClient({
                       preferred_supplier_id: e.target.value,
                     }))
                   }
-                  className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
+                  className={`w-full rounded-md px-3 py-2 text-sm text-slate-800 outline-none ${
+                    isPreferredSupplierMissing
+                      ? "border border-red-500 focus:border-red-500"
+                      : "border border-slate-300"
+                  }`}
                 >
                   <option value="">Select supplier</option>
-                  {suppliers.map((supplier) => (
+                  {approvedSuppliers.map((supplier) => (
                     <option
                       key={supplier.supplier_id}
                       value={supplier.supplier_id}
@@ -933,6 +1044,90 @@ export default function InventoryDashboardClient({
                   className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 outline-none focus:border-blue-500"
                 />
               </div>
+
+              {isMaterialsCategorySelected && (
+                <>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                      Filling Material Mapping
+                    </label>
+                    <select
+                      required
+                      value={itemForm.filling_material}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        setItemForm((prev) => ({
+                          ...prev,
+                          filling_material: value,
+                          is_pos_sellable: value ? false : prev.is_pos_sellable,
+                        }));
+                      }}
+                      className={`w-full rounded-md px-3 py-2 text-sm text-slate-800 outline-none ${
+                        isFillingMaterialMissing
+                          ? "border border-red-500 focus:border-red-500"
+                          : "border border-slate-300"
+                      }`}
+                    >
+                      <option value="">None (regular materials item)</option>
+                      <option value="composite">Composite</option>
+                      <option value="amalgam">Amalgam</option>
+                      <option value="gold">Gold</option>
+                      <option value="ceramic">Ceramic</option>
+                      <option value="glass_ionomer">Glass Ionomer</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                      Filling Qty Per Unit
+                    </label>
+                    <input
+                      type="number"
+                      required
+                      min={0.01}
+                      step="0.01"
+                      value={itemForm.filling_quantity_per_unit}
+                      onChange={(e) =>
+                        setItemForm((prev) => ({
+                          ...prev,
+                          filling_quantity_per_unit: e.target.value,
+                        }))
+                      }
+                      className={`w-full rounded-md px-3 py-2 text-sm text-slate-800 outline-none ${
+                        isFillingQuantityMissing
+                          ? "border border-red-500 focus:border-red-500"
+                          : "border border-slate-300"
+                      }`}
+                      disabled={!itemForm.filling_material}
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+                      <input
+                        type="checkbox"
+                        checked={
+                          itemForm.filling_material ? false : itemForm.is_pos_sellable
+                        }
+                        onChange={(e) =>
+                          setItemForm((prev) => ({
+                            ...prev,
+                            is_pos_sellable: e.target.checked,
+                          }))
+                        }
+                        disabled={Boolean(itemForm.filling_material)}
+                        className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                      />
+                      POS sellable
+                    </label>
+                    {itemForm.filling_material && (
+                      <p className="mt-1 text-xs text-slate-500">
+                        Filling-mapped items are automatically hidden from POS.
+                      </p>
+                    )}
+                  </div>
+                </>
+              )}
             </div>
 
             {itemError && (
@@ -974,6 +1169,52 @@ export default function InventoryDashboardClient({
                   const unitCost = itemForm.unit_cost
                     ? Number(itemForm.unit_cost)
                     : null;
+                  const sku = itemForm.sku.trim();
+                  const unitOfMeasure = itemForm.unit_of_measure.trim();
+                  const preferredSupplierId =
+                    itemForm.preferred_supplier_id || null;
+                  const normalizedFillingMaterial = itemForm.filling_material
+                    .trim()
+                    .toLowerCase();
+                  const fillingQuantityPerUnitRaw =
+                    itemForm.filling_quantity_per_unit.trim();
+                  const fillingQuantityPerUnit = Number(fillingQuantityPerUnitRaw);
+
+                  const hasMissingRequiredField =
+                    !itemForm.item_name.trim() ||
+                    !itemForm.category_id ||
+                    !sku ||
+                    !unitOfMeasure ||
+                    !Number.isFinite(reorderLevel) ||
+                    reorderLevel <= 0 ||
+                    !Number.isFinite(reorderQuantity) ||
+                    reorderQuantity <= 0 ||
+                    unitCost === null ||
+                    !Number.isFinite(unitCost) ||
+                    unitCost < 0 ||
+                    !preferredSupplierId ||
+                    (isMaterialsCategorySelected && !normalizedFillingMaterial);
+
+                  if (hasMissingRequiredField) {
+                    setItemError(
+                      "Please complete all required fields. Notes is optional.",
+                    );
+                    setIsSavingItem(false);
+                    return;
+                  }
+
+                  if (
+                    normalizedFillingMaterial &&
+                    (!fillingQuantityPerUnitRaw ||
+                      !Number.isFinite(fillingQuantityPerUnit) ||
+                      fillingQuantityPerUnit <= 0)
+                  ) {
+                    setItemError(
+                      "Filling qty per unit must be greater than zero.",
+                    );
+                    setIsSavingItem(false);
+                    return;
+                  }
 
                   try {
                     const response = await fetch("/api/inventory/items", {
@@ -982,9 +1223,8 @@ export default function InventoryDashboardClient({
                       body: JSON.stringify({
                         item_name: itemForm.item_name.trim(),
                         category_id: itemForm.category_id,
-                        sku: itemForm.sku.trim() || null,
-                        unit_of_measure:
-                          itemForm.unit_of_measure.trim() || null,
+                        sku,
+                        unit_of_measure: unitOfMeasure,
                         reorder_level:
                           Number.isFinite(reorderLevel) && reorderLevel > 0
                             ? reorderLevel
@@ -995,9 +1235,15 @@ export default function InventoryDashboardClient({
                             ? reorderQuantity
                             : null,
                         unit_cost: unitCost,
-                        preferred_supplier_id:
-                          itemForm.preferred_supplier_id || null,
+                        preferred_supplier_id: preferredSupplierId,
                         notes: itemForm.notes.trim() || null,
+                        filling_material: normalizedFillingMaterial || null,
+                        filling_quantity_per_unit: normalizedFillingMaterial
+                          ? fillingQuantityPerUnit
+                          : 1,
+                        is_pos_sellable: normalizedFillingMaterial
+                          ? false
+                          : itemForm.is_pos_sellable,
                       }),
                     });
 
@@ -1041,6 +1287,9 @@ export default function InventoryDashboardClient({
                       unit_cost: "",
                       preferred_supplier_id: "",
                       notes: "",
+                      filling_material: "",
+                      filling_quantity_per_unit: "1",
+                      is_pos_sellable: true,
                     });
                   } catch {
                     setItemError("Failed to reach server. Please try again.");

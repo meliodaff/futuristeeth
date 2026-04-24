@@ -9,6 +9,8 @@ type POSItem = {
   image_url?: string | null;
   unit_cost: number | null;
   unit_of_measure: string | null;
+  is_pos_sellable?: boolean | null;
+  filling_material?: string | null;
 };
 
 type POSStockRow = {
@@ -162,7 +164,12 @@ export default async function POSPageServer({
       },
     );
 
-    items = (itemsResult.data ?? []) as POSItem[];
+    const rawItems = (itemsResult.data ?? []) as POSItem[];
+    items = rawItems.filter(
+      (item) =>
+        (item.is_pos_sellable ?? true) === true &&
+        !String(item.filling_material || "").trim(),
+    );
     stockRows = mappedStockRows as POSStockRow[];
     patients = (patientsResult.data ?? []) as POSPatient[];
 

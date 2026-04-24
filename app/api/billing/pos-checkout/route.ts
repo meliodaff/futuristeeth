@@ -155,6 +155,81 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const cartItemIds = Array.from(
+      new Set(
+        lines.map((line) => String(line.item_id || "").trim()).filter(Boolean),
+      ),
+    );
+
+    const { data: itemRows, error: itemRowsError } = await supabase
+      .from("inventory_items")
+      .select("*")
+      .in("item_id", cartItemIds);
+
+    if (itemRowsError) {
+      return NextResponse.json(
+        { success: false, error: itemRowsError.message },
+        { status: 400 },
+      );
+    }
+
+    const itemById = new Map(
+      ((itemRows as Array<Record<string, unknown>> | null) ?? []).map((row) => [
+        String(row.item_id || ""),
+        row,
+      ]),
+    );
+
+    const missingItem = cartItemIds.find((itemId) => !itemById.has(itemId));
+    if (missingItem) {
+      return NextResponse.json(
+        { success: false, error: "One or more cart items were not found." },
+        { status: 400 },
+      );
+    }
+
+    const inactiveItem = cartItemIds.find((itemId) => {
+      const row = itemById.get(itemId);
+      return row && row.is_active !== true;
+    });
+
+    if (inactiveItem) {
+      return NextResponse.json(
+        { success: false, error: "One or more cart items are inactive." },
+        { status: 400 },
+      );
+    }
+
+    const disallowedFillingItem = cartItemIds.find((itemId) => {
+      const row = itemById.get(itemId);
+      return Boolean(String(row?.filling_material || "").trim());
+    });
+
+    if (disallowedFillingItem) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Filling material inventory items are not sellable in POS.",
+        },
+        { status: 400 },
+      );
+    }
+
+    const nonSellableItem = cartItemIds.find((itemId) => {
+      const row = itemById.get(itemId);
+      return row?.is_pos_sellable === false;
+    });
+
+    if (nonSellableItem) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "One or more cart items are not allowed in POS checkout.",
+        },
+        { status: 400 },
+      );
+    }
+
     // Validate appointment_id if provided
     if (appointmentId) {
       const { data: appointmentRow, error: appointmentError } = await supabase

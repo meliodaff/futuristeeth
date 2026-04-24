@@ -130,7 +130,7 @@
 - **treatment_tooth_links** — Bridge table linking treatments to specific tooth records/surfaces
   - PK: `link_id` (uuid)
   - FK: treatment_id → treatments, tooth_record_id → tooth_records
-  - Fields: surface (nullable for whole-tooth links), filling_material (nullable), created_at
+  - Fields: surface (nullable for whole-tooth links), filling_material (nullable), filling_quantity (nullable), created_at
   - Constraint: UNIQUE(treatment_id, tooth_record_id, surface)
   - RLS: authenticated users with `doctor` role only (SELECT/INSERT/UPDATE/DELETE)
 

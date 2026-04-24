@@ -141,6 +141,9 @@ export async function POST(request: NextRequest) {
       unit_cost,
       preferred_supplier_id,
       notes,
+      filling_material,
+      filling_quantity_per_unit,
+      is_pos_sellable,
     } = body;
 
     if (!item_name || !category_id) {
@@ -152,6 +155,59 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
+
+    const allowedFillingMaterials = new Set([
+      "composite",
+      "amalgam",
+      "gold",
+      "ceramic",
+      "glass_ionomer",
+    ]);
+
+    const normalizedFillingMaterial = String(filling_material || "")
+      .trim()
+      .toLowerCase();
+
+    if (
+      normalizedFillingMaterial &&
+      !allowedFillingMaterials.has(normalizedFillingMaterial)
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            "filling_material must be one of composite, amalgam, gold, ceramic, or glass_ionomer.",
+        },
+        { status: 400 },
+      );
+    }
+
+    const resolvedFillingMaterial =
+      normalizedFillingMaterial || null;
+
+    const parsedFillingQuantityPerUnit = Number(filling_quantity_per_unit);
+    const resolvedFillingQuantityPerUnit = resolvedFillingMaterial
+      ? Number.isFinite(parsedFillingQuantityPerUnit) &&
+        parsedFillingQuantityPerUnit > 0
+        ? parsedFillingQuantityPerUnit
+        : null
+      : 1;
+
+    if (resolvedFillingMaterial && resolvedFillingQuantityPerUnit === null) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "filling_quantity_per_unit must be greater than zero.",
+        },
+        { status: 400 },
+      );
+    }
+
+    const resolvedPosSellable = resolvedFillingMaterial
+      ? false
+      : typeof is_pos_sellable === "boolean"
+        ? is_pos_sellable
+        : true;
 
     const { data, error } = await supabase
       .from("inventory_items")
@@ -166,6 +222,9 @@ export async function POST(request: NextRequest) {
         unit_cost,
         preferred_supplier_id,
         notes,
+        filling_material: resolvedFillingMaterial,
+        filling_quantity_per_unit: resolvedFillingQuantityPerUnit,
+        is_pos_sellable: resolvedPosSellable,
         created_by: user.id,
         created_by_role: role,
         approval_status: role === "doctor" ? "approved" : "pending",
@@ -189,6 +248,31 @@ export async function POST(request: NextRequest) {
     const createdItem = data?.[0];
     const approvalStatus = createdItem?.approval_status;
     const resolvedCategoryId = createdItem?.category_id || category_id;
+
+    if (createdItem?.item_id) {
+      const { data: activeLocations, error: activeLocationsError } =
+        await supabase
+          .from("inventory_locations")
+          .select("location_id")
+          .eq("is_active", true);
+
+      if (!activeLocationsError && (activeLocations?.length || 0) > 0) {
+        const stockRows = activeLocations!.map((location) => ({
+          item_id: createdItem.item_id,
+          location_id: location.location_id,
+          quantity_on_hand: 0,
+          quantity_reserved: 0,
+          last_updated_by: user.id,
+        }));
+
+        await supabase
+          .from("inventory_stock")
+          .upsert(stockRows, {
+            onConflict: "item_id,location_id",
+            ignoreDuplicates: true,
+          });
+      }
+    }
 
     const { data: categoryRow } = await supabase
       .from("inventory_categories")

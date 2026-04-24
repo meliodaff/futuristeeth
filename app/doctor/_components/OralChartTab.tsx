@@ -49,6 +49,7 @@ type Procedure = {
   toothRecordId: string;
   surface: string;
   fillingMaterial: string;
+  fillingQuantity: number | null;
   treatmentId: string;
   treatmentName: string;
   performedAt: string;
@@ -562,18 +563,24 @@ export default function OralChartTab({
           item.fillingMaterial && item.fillingMaterial !== "none"
             ? ` (${prettify(item.fillingMaterial)})`
             : "";
+        const quantity =
+          typeof item.fillingQuantity === "number" && item.fillingQuantity > 0
+            ? ` x${item.fillingQuantity}`
+            : "";
         const performedLabel = item.performedAt
           ? ` · ${formatDate(item.performedAt)}`
           : "";
         next.push(
-          `${surface}${prettify(treatmentName)}${material}${performedLabel}`,
+          `${surface}${prettify(treatmentName)}${material}${quantity}${performedLabel}`,
         );
         map.set(item.toothRecordId, next);
       }
     } else {
       for (const item of surfaceState) {
         if (!item.toothRecordId) continue;
-        const condition = String(item.condition || "").trim().toLowerCase();
+        const condition = String(item.condition || "")
+          .trim()
+          .toLowerCase();
         if (!condition || condition === "healthy") continue;
 
         const next = map.get(item.toothRecordId) || [];
@@ -1452,7 +1459,8 @@ export default function OralChartTab({
                 </p>
                 {procedureLabelsByRecordId.get(tooth.toothRecordId)?.length ? (
                   <p className="text-xs text-slate-700 mt-1 truncate">
-                    Procedures: {procedureLabelsByRecordId
+                    Procedures:{" "}
+                    {procedureLabelsByRecordId
                       .get(tooth.toothRecordId)
                       ?.join(", ")}
                   </p>

@@ -17,6 +17,15 @@ export type InventoryItem = {
   unit_cost: number | null;
   reorder_level: number | null;
   unit_of_measure: string | null;
+  filling_material?:
+    | "composite"
+    | "amalgam"
+    | "gold"
+    | "ceramic"
+    | "glass_ionomer"
+    | null;
+  filling_quantity_per_unit?: number | null;
+  is_pos_sellable?: boolean | null;
   is_active?: boolean | null;
   created_by?: string | null;
   created_by_role?: "doctor" | "receptionist" | "patient" | null;

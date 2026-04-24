@@ -136,6 +136,7 @@ type ProfileTabsProps = {
     toothRecordId: string;
     surface: string;
     fillingMaterial: string;
+    fillingQuantity: number | null;
     treatmentId: string;
     treatmentName: string;
     performedAt: string;

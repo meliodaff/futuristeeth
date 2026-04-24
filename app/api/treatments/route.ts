@@ -12,6 +12,10 @@ type IncomingTreatmentPayload = {
   procedure?: string | null;
   treatment_name?: string | null;
   filling_material?: string | null;
+  tooth_filling_materials?: Record<string, string> | null;
+  toothFillingMaterials?: Record<string, string> | null;
+  tooth_filling_quantities?: Record<string, number | string> | null;
+  toothFillingQuantities?: Record<string, number | string> | null;
   teeth?: IncomingToothSelection[] | null;
   tooth_codes?: string[] | null;
   price?: number | null;
@@ -66,12 +70,23 @@ const REUSABLE_BILL_STATUSES = new Set(["unpaid", "partial"]);
 const CLINIC_TIME_ZONE = "Asia/Manila";
 
 const normalizeFillingMaterial = (value: unknown) => {
-  const normalized = String(value || "").trim().toLowerCase();
+  const normalized = String(value || "")
+    .trim()
+    .toLowerCase();
   if (!normalized) {
     return null;
   }
 
   return ALLOWED_FILLING_MATERIALS.has(normalized) ? normalized : null;
+};
+
+const normalizePositiveQuantity = (value: unknown) => {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return null;
+  }
+
+  return parsed;
 };
 
 const normalizeToothCodeText = (value: unknown) => String(value ?? "").trim();
@@ -642,10 +657,55 @@ export async function POST(request: NextRequest) {
       )
         .trim()
         .toLowerCase();
+
+      const toothMaterialPayload =
+        treatment.tooth_filling_materials ?? treatment.toothFillingMaterials;
+      const toothQuantityPayload =
+        treatment.tooth_filling_quantities ?? treatment.toothFillingQuantities;
+      const toothMaterialMap = new Map<string, string>();
+      const toothQuantityMap = new Map<string, number>();
+
+      if (
+        treatmentName === "composite_filling" &&
+        toothMaterialPayload &&
+        typeof toothMaterialPayload === "object"
+      ) {
+        for (const [toothCode, materialValue] of Object.entries(
+          toothMaterialPayload,
+        )) {
+          const normalizedTooth = toCanonicalToothCode(toothCode);
+          const normalizedMaterial = normalizeFillingMaterial(materialValue);
+          if (!normalizedTooth || !normalizedMaterial) continue;
+          toothMaterialMap.set(normalizedTooth, normalizedMaterial);
+        }
+      }
+
+      if (
+        treatmentName === "composite_filling" &&
+        toothQuantityPayload &&
+        typeof toothQuantityPayload === "object"
+      ) {
+        for (const [toothCode, quantityValue] of Object.entries(
+          toothQuantityPayload,
+        )) {
+          const normalizedTooth = toCanonicalToothCode(toothCode);
+          const normalizedQuantity = normalizePositiveQuantity(quantityValue);
+          if (!normalizedTooth || normalizedQuantity === null) continue;
+          toothQuantityMap.set(normalizedTooth, normalizedQuantity);
+        }
+      }
+
       const fillingMaterial =
         treatmentName === "composite_filling"
-          ? normalizeFillingMaterial(treatment.filling_material)
+          ? toothCodes
+              .map((toothCode) =>
+                toothMaterialMap.get(toCanonicalToothCode(toothCode)),
+              )
+              .find((value): value is string => Boolean(value)) ||
+            normalizeFillingMaterial(treatment.filling_material)
           : null;
+
+      const finalNotes = String(treatment.notes || "").trim() || null;
 
       return {
         appointment_id: String(treatment.appointment_id || "").trim() || null,
@@ -666,7 +726,7 @@ export async function POST(request: NextRequest) {
           typeof treatment.duration_minutes === "number"
             ? treatment.duration_minutes
             : null,
-        notes: treatment.notes || null,
+        notes: finalNotes,
         performed_at: new Date().toISOString(),
       };
     });
@@ -706,9 +766,37 @@ export async function POST(request: NextRequest) {
     );
 
     const hasInvalidCompositeFillingMaterial = treatmentsToInsert.some(
-      (treatment) =>
-        treatment.treatment_name === "composite_filling" &&
-        !treatment.filling_material,
+      (treatment, index) => {
+        if (treatment.treatment_name !== "composite_filling") {
+          return false;
+        }
+
+        const sourceTreatment = incomingTreatments[index];
+        const teeth = Array.isArray(sourceTreatment?.teeth)
+          ? sourceTreatment.teeth
+          : [];
+        const normalizedToothCodes = teeth
+          .map((entry) => toCanonicalToothCode(entry?.tooth))
+          .filter(Boolean);
+        const toothMaterialPayload =
+          sourceTreatment?.tooth_filling_materials ??
+          sourceTreatment?.toothFillingMaterials;
+
+        if (
+          normalizedToothCodes.length > 0 &&
+          toothMaterialPayload &&
+          typeof toothMaterialPayload === "object"
+        ) {
+          return normalizedToothCodes.some((toothCode) => {
+            const material = normalizeFillingMaterial(
+              (toothMaterialPayload as Record<string, unknown>)[toothCode],
+            );
+            return !material;
+          });
+        }
+
+        return !treatment.filling_material;
+      },
     );
 
     if (hasInvalidTreatment) {
@@ -881,10 +969,9 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      for (const row of
-        (existingToothRows as
-          | { tooth_record_id: string; tooth_code: number | null }[]
-          | null) ?? []) {
+      for (const row of (existingToothRows as
+        | { tooth_record_id: string; tooth_code: number | null }[]
+        | null) ?? []) {
         const codeText = normalizeToothCodeText(row.tooth_code);
         if (!codeText || !row.tooth_record_id) continue;
         toothRecordIdByCode.set(codeText, row.tooth_record_id);
@@ -897,11 +984,12 @@ export async function POST(request: NextRequest) {
       if (missingToothCodes.length > 0) {
         let chartId = "";
 
-        const { data: existingChart, error: existingChartError } = await supabase
-          .from("oral_charts")
-          .select("chart_id")
-          .eq("patient_id", patient_id)
-          .maybeSingle();
+        const { data: existingChart, error: existingChartError } =
+          await supabase
+            .from("oral_charts")
+            .select("chart_id")
+            .eq("patient_id", patient_id)
+            .maybeSingle();
 
         if (existingChartError) {
           return NextResponse.json(
@@ -913,17 +1001,18 @@ export async function POST(request: NextRequest) {
         chartId = String(existingChart?.chart_id || "").trim();
 
         if (!chartId) {
-          const { data: createdChart, error: createdChartError } = await supabase
-            .from("oral_charts")
-            .upsert(
-              {
-                patient_id,
-                numbering_sys: "fdi",
-              },
-              { onConflict: "patient_id" },
-            )
-            .select("chart_id")
-            .single();
+          const { data: createdChart, error: createdChartError } =
+            await supabase
+              .from("oral_charts")
+              .upsert(
+                {
+                  patient_id,
+                  numbering_sys: "fdi",
+                },
+                { onConflict: "patient_id" },
+              )
+              .select("chart_id")
+              .single();
 
           if (createdChartError) {
             return NextResponse.json(
@@ -964,10 +1053,9 @@ export async function POST(request: NextRequest) {
           );
         }
 
-        for (const row of
-          (insertedToothRows as
-            | { tooth_record_id: string; tooth_code: number | null }[]
-            | null) ?? []) {
+        for (const row of (insertedToothRows as
+          | { tooth_record_id: string; tooth_code: number | null }[]
+          | null) ?? []) {
           const codeText = normalizeToothCodeText(row.tooth_code);
           if (!codeText || !row.tooth_record_id) continue;
           toothRecordIdByCode.set(codeText, row.tooth_record_id);
@@ -980,6 +1068,7 @@ export async function POST(request: NextRequest) {
       tooth_record_id: string;
       surface: string | null;
       filling_material: string | null;
+      filling_quantity: number | null;
     }[] = [];
     const compositeSurfaceConditionMap = new Map<
       string,
@@ -997,8 +1086,38 @@ export async function POST(request: NextRequest) {
       const normalizedTeeth = Array.isArray(sourceTreatment?.teeth)
         ? sourceTreatment.teeth
         : [];
+      const toothMaterialPayload =
+        sourceTreatment?.tooth_filling_materials ??
+        sourceTreatment?.toothFillingMaterials;
+      const toothQuantityPayload =
+        sourceTreatment?.tooth_filling_quantities ??
+        sourceTreatment?.toothFillingQuantities;
+      const toothMaterialMap = new Map<string, string>();
+      const toothQuantityMap = new Map<string, number>();
 
-      const fillingMaterial = normalizeFillingMaterial(
+      if (toothMaterialPayload && typeof toothMaterialPayload === "object") {
+        for (const [toothCode, materialValue] of Object.entries(
+          toothMaterialPayload,
+        )) {
+          const normalizedTooth = toCanonicalToothCode(toothCode);
+          const normalizedMaterial = normalizeFillingMaterial(materialValue);
+          if (!normalizedTooth || !normalizedMaterial) continue;
+          toothMaterialMap.set(normalizedTooth, normalizedMaterial);
+        }
+      }
+
+      if (toothQuantityPayload && typeof toothQuantityPayload === "object") {
+        for (const [toothCode, quantityValue] of Object.entries(
+          toothQuantityPayload,
+        )) {
+          const normalizedTooth = toCanonicalToothCode(toothCode);
+          const normalizedQuantity = normalizePositiveQuantity(quantityValue);
+          if (!normalizedTooth || normalizedQuantity === null) continue;
+          toothQuantityMap.set(normalizedTooth, normalizedQuantity);
+        }
+      }
+
+      const defaultFillingMaterial = normalizeFillingMaterial(
         sourceTreatment?.filling_material,
       );
 
@@ -1012,11 +1131,25 @@ export async function POST(request: NextRequest) {
         const toothRecordId = toothRecordIdByCode.get(String(toothCodeNumeric));
         if (!toothRecordId) continue;
 
+        const toothCode = String(toothCodeNumeric);
+        const fillingMaterial =
+          insertedTreatment.treatment_name === "composite_filling"
+            ? (toothMaterialMap.get(toothCode) ?? defaultFillingMaterial)
+            : null;
+        const fillingQuantity =
+          insertedTreatment.treatment_name === "composite_filling"
+            ? (toothQuantityMap.get(toothCode) ?? null)
+            : null;
+
         const normalizedSurfaces = [
           ...new Set(
             Array.isArray(toothEntry?.surfaces)
               ? toothEntry.surfaces
-                  .map((surface) => String(surface || "").trim().toLowerCase())
+                  .map((surface) =>
+                    String(surface || "")
+                      .trim()
+                      .toLowerCase(),
+                  )
                   .filter((surface) => ALLOWED_SURFACES.has(surface))
               : [],
           ),
@@ -1028,6 +1161,7 @@ export async function POST(request: NextRequest) {
             tooth_record_id: toothRecordId,
             surface: null,
             filling_material: fillingMaterial,
+            filling_quantity: fillingQuantity,
           });
           continue;
         }
@@ -1038,6 +1172,7 @@ export async function POST(request: NextRequest) {
             tooth_record_id: toothRecordId,
             surface,
             filling_material: fillingMaterial,
+            filling_quantity: fillingQuantity,
           });
 
           if (
@@ -1087,29 +1222,27 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      (linkRows as
-        | {
-            tooth_record_id: string;
-            surface: string | null;
-            filling_material: string | null;
-          }[]
-        | null
-      )
-        ?.forEach((link) => {
-          const surface = String(link.surface || "").trim();
-          const fillingMaterial = normalizeFillingMaterial(
-            link.filling_material,
-          );
-          const toothRecordId = String(link.tooth_record_id || "").trim();
-          if (!toothRecordId || !surface || !fillingMaterial) return;
-          const key = `${toothRecordId}:${surface}`;
-          compositeSurfaceConditionMap.set(key, {
-            tooth_record_id: toothRecordId,
-            surface,
-            condition: "filling",
-            filling_material: fillingMaterial,
-          });
+      (
+        linkRows as
+          | {
+              tooth_record_id: string;
+              surface: string | null;
+              filling_material: string | null;
+            }[]
+          | null
+      )?.forEach((link) => {
+        const surface = String(link.surface || "").trim();
+        const fillingMaterial = normalizeFillingMaterial(link.filling_material);
+        const toothRecordId = String(link.tooth_record_id || "").trim();
+        if (!toothRecordId || !surface || !fillingMaterial) return;
+        const key = `${toothRecordId}:${surface}`;
+        compositeSurfaceConditionMap.set(key, {
+          tooth_record_id: toothRecordId,
+          surface,
+          condition: "filling",
+          filling_material: fillingMaterial,
         });
+      });
     }
 
     const compositeSurfaceConditions = Array.from(
@@ -1155,22 +1288,24 @@ export async function POST(request: NextRequest) {
           );
         }
 
-        const updatableIds = (toothRows as
-          | { tooth_record_id: string; status: string | null }[]
-          | null
-          | undefined
-        )
-          ?.filter((row) => {
-            const status = String(row.status || "").toLowerCase();
-            return (
-              status === "" ||
-              status === "healthy" ||
-              status === "decayed" ||
-              status === "filled"
-            );
-          })
-          .map((row) => String(row.tooth_record_id || "").trim())
-          .filter(Boolean) ?? [];
+        const updatableIds =
+          (
+            toothRows as
+              | { tooth_record_id: string; status: string | null }[]
+              | null
+              | undefined
+          )
+            ?.filter((row) => {
+              const status = String(row.status || "").toLowerCase();
+              return (
+                status === "" ||
+                status === "healthy" ||
+                status === "decayed" ||
+                status === "filled"
+              );
+            })
+            .map((row) => String(row.tooth_record_id || "").trim())
+            .filter(Boolean) ?? [];
 
         if (updatableIds.length > 0) {
           const { error: toothUpdateError } = await supabase
@@ -1203,12 +1338,16 @@ export async function POST(request: NextRequest) {
         entityId: insertedTreatment.treatment_id,
         actorUserId: user.id,
         actorRole: String(currentUser?.role || "") || null,
-        patientId: String(insertedTreatment.patient_id || patient_id || "") || null,
+        patientId:
+          String(insertedTreatment.patient_id || patient_id || "") || null,
         appointmentId: insertedTreatment.appointment_id || null,
         severity: "info",
         summary: "Treatment record created",
         metadata: {
-          procedure: insertedTreatment.treatment_name || sourceTreatment?.procedure || null,
+          procedure:
+            insertedTreatment.treatment_name ||
+            sourceTreatment?.procedure ||
+            null,
           cost: Number(insertedTreatment.cost || 0),
           selectedTeethCount,
           source: "treatment_record_modal",

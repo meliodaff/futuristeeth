@@ -119,6 +119,8 @@ type ProcedureCard = {
   id: string;
   procedure: string;
   fillingMaterial: string;
+  toothFillingMaterials: Record<string, string>;
+  toothFillingQuantities: Record<string, string>;
   price: string;
   notes: string;
   selectedTeeth: string[];
@@ -262,6 +264,8 @@ const createProcedureCard = (): ProcedureCard => ({
   id: makeCardId(),
   procedure: "",
   fillingMaterial: "",
+  toothFillingMaterials: {},
+  toothFillingQuantities: {},
   price: "",
   notes: "",
   selectedTeeth: [],
@@ -282,6 +286,12 @@ const formatCurrency = (amount: number) =>
 
 const formatSurfaceLabel = (surfaces: SurfaceCode[] | undefined) =>
   surfaces && surfaces.length > 0 ? surfaces.join(", ") : "No surfaces";
+
+const formatFillingMaterialLabel = (value: string) =>
+  value
+    .split("_")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
 
 const parsePrice = (value: string) => {
   const parsed = Number.parseFloat(value);
@@ -436,8 +446,20 @@ export default function TreatmentRecordModal({
         missingProcedure += 1;
       }
 
-      if (card.procedure === "composite_filling" && !card.fillingMaterial) {
-        missingMaterial += 1;
+      if (card.procedure === "composite_filling") {
+        const hasMissingCompositeDetails =
+          card.selectedTeeth.length === 0 ||
+          card.selectedTeeth.some((tooth) => {
+            const material = String(
+              card.toothFillingMaterials[tooth] || "",
+            ).trim();
+            const quantity = Number(card.toothFillingQuantities[tooth]);
+            return !material || !Number.isFinite(quantity) || quantity <= 0;
+          });
+
+        if (hasMissingCompositeDetails) {
+          missingMaterial += 1;
+        }
       }
 
       if (!card.price || parsePrice(card.price) <= 0) {
@@ -619,13 +641,13 @@ export default function TreatmentRecordModal({
       procedure,
       fillingMaterial:
         procedure === "composite_filling" ? card.fillingMaterial : "",
+      toothFillingMaterials:
+        procedure === "composite_filling" ? card.toothFillingMaterials : {},
+      toothFillingQuantities:
+        procedure === "composite_filling" ? card.toothFillingQuantities : {},
       price: meta ? String(meta.defaultPrice) : "",
       toothSurfaces: meta?.requiresSurface ? card.toothSurfaces : {},
     }));
-  };
-
-  const handleFillingMaterialChange = (cardId: string, value: string) => {
-    updateCard(cardId, (card) => ({ ...card, fillingMaterial: value }));
   };
 
   const handlePriceChange = (cardId: string, value: string) => {
@@ -636,6 +658,34 @@ export default function TreatmentRecordModal({
     updateCard(cardId, (card) => ({ ...card, notes: value }));
   };
 
+  const handleToothFillingMaterialChange = (
+    cardId: string,
+    tooth: string,
+    value: string,
+  ) => {
+    updateCard(cardId, (card) => ({
+      ...card,
+      toothFillingMaterials: {
+        ...card.toothFillingMaterials,
+        [tooth]: value,
+      },
+    }));
+  };
+
+  const handleToothFillingQuantityChange = (
+    cardId: string,
+    tooth: string,
+    value: string,
+  ) => {
+    updateCard(cardId, (card) => ({
+      ...card,
+      toothFillingQuantities: {
+        ...card.toothFillingQuantities,
+        [tooth]: value,
+      },
+    }));
+  };
+
   const toggleToothSelection = (cardId: string, tooth: string) => {
     updateCard(cardId, (card) => {
       const isSelected = card.selectedTeeth.includes(tooth);
@@ -644,13 +694,23 @@ export default function TreatmentRecordModal({
         : [...card.selectedTeeth, tooth].sort((a, b) => a.localeCompare(b));
 
       const toothSurfaces = { ...card.toothSurfaces };
+      const toothFillingMaterials = { ...card.toothFillingMaterials };
+      const toothFillingQuantities = { ...card.toothFillingQuantities };
       if (isSelected) {
         delete toothSurfaces[tooth];
+        delete toothFillingMaterials[tooth];
+        delete toothFillingQuantities[tooth];
       } else if (getProcedureMeta(card.procedure)?.requiresSurface) {
         toothSurfaces[tooth] = toothSurfaces[tooth] ?? [];
       }
 
-      return { ...card, selectedTeeth, toothSurfaces };
+      return {
+        ...card,
+        selectedTeeth,
+        toothSurfaces,
+        toothFillingMaterials,
+        toothFillingQuantities,
+      };
     });
   };
 
@@ -692,8 +752,23 @@ export default function TreatmentRecordModal({
         return `Procedure ${index + 1}: select a procedure.`;
       }
 
-      if (card.procedure === "composite_filling" && !card.fillingMaterial) {
-        return `Procedure ${index + 1}: select a filling material.`;
+      if (card.procedure === "composite_filling") {
+        const missingMaterialTooth = card.selectedTeeth.find(
+          (tooth) => !String(card.toothFillingMaterials[tooth] || "").trim(),
+        );
+
+        if (missingMaterialTooth) {
+          return `Procedure ${index + 1}: select a filling material for tooth ${missingMaterialTooth}.`;
+        }
+
+        const missingQuantityTooth = card.selectedTeeth.find((tooth) => {
+          const quantity = Number(card.toothFillingQuantities[tooth]);
+          return !Number.isFinite(quantity) || quantity <= 0;
+        });
+
+        if (missingQuantityTooth) {
+          return `Procedure ${index + 1}: enter filling quantity for tooth ${missingQuantityTooth}.`;
+        }
       }
 
       if (!card.price || parsePrice(card.price) <= 0) {
@@ -792,7 +867,41 @@ export default function TreatmentRecordModal({
         appointment_id: appointment.appointment_id,
         procedure: card.procedure,
         filling_material:
-          card.procedure === "composite_filling" ? card.fillingMaterial : null,
+          card.procedure === "composite_filling"
+            ? card.selectedTeeth
+                .map((tooth) =>
+                  String(card.toothFillingMaterials[tooth] || "").trim(),
+                )
+                .find(Boolean) || null
+            : null,
+        tooth_filling_materials:
+          card.procedure === "composite_filling"
+            ? card.selectedTeeth.reduce<Record<string, string>>(
+                (acc, tooth) => {
+                  const material = String(
+                    card.toothFillingMaterials[tooth] || "",
+                  ).trim();
+                  if (material) {
+                    acc[tooth] = material;
+                  }
+                  return acc;
+                },
+                {},
+              )
+            : null,
+        tooth_filling_quantities:
+          card.procedure === "composite_filling"
+            ? card.selectedTeeth.reduce<Record<string, number>>(
+                (acc, tooth) => {
+                  const quantity = Number(card.toothFillingQuantities[tooth]);
+                  if (Number.isFinite(quantity) && quantity > 0) {
+                    acc[tooth] = quantity;
+                  }
+                  return acc;
+                },
+                {},
+              )
+            : null,
         teeth,
         price: parsePrice(card.price),
         notes: card.notes.trim() || null,
@@ -1596,33 +1705,76 @@ export default function TreatmentRecordModal({
                             {card.procedure === "composite_filling" && (
                               <div>
                                 <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-gray-400">
-                                  Filling Material
+                                  Composite Details
                                 </label>
-                                <select
-                                  value={card.fillingMaterial}
-                                  onChange={(event) =>
-                                    handleFillingMaterialChange(
-                                      card.id,
-                                      event.target.value,
-                                    )
-                                  }
-                                  className={inputCls}
-                                  disabled={saving}
-                                >
-                                  <option value="">Select material...</option>
-                                  {FILLING_MATERIAL_OPTIONS.map((option) => (
-                                    <option key={option} value={option}>
-                                      {option
-                                        .split("_")
-                                        .map(
-                                          (part) =>
-                                            part.charAt(0).toUpperCase() +
-                                            part.slice(1),
-                                        )
-                                        .join(" ")}
-                                    </option>
-                                  ))}
-                                </select>
+                                {card.selectedTeeth.length === 0 ? (
+                                  <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
+                                    Select teeth first to set per-tooth filling
+                                    material and quantity used.
+                                  </p>
+                                ) : (
+                                  <div className="space-y-2">
+                                    {card.selectedTeeth.map((tooth) => (
+                                      <div
+                                        key={`material-${card.id}-${tooth}`}
+                                        className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_120px]"
+                                      >
+                                        <select
+                                          value={
+                                            card.toothFillingMaterials[tooth] ||
+                                            ""
+                                          }
+                                          onChange={(event) =>
+                                            handleToothFillingMaterialChange(
+                                              card.id,
+                                              tooth,
+                                              event.target.value,
+                                            )
+                                          }
+                                          className={inputCls}
+                                          disabled={saving}
+                                        >
+                                          <option value="">
+                                            Tooth {tooth}: select material...
+                                          </option>
+                                          {FILLING_MATERIAL_OPTIONS.map(
+                                            (option) => (
+                                              <option
+                                                key={option}
+                                                value={option}
+                                              >
+                                                {formatFillingMaterialLabel(
+                                                  option,
+                                                )}
+                                              </option>
+                                            ),
+                                          )}
+                                        </select>
+
+                                        <input
+                                          type="number"
+                                          min="1"
+                                          step="1"
+                                          value={
+                                            card.toothFillingQuantities[
+                                              tooth
+                                            ] || ""
+                                          }
+                                          onChange={(event) =>
+                                            handleToothFillingQuantityChange(
+                                              card.id,
+                                              tooth,
+                                              event.target.value,
+                                            )
+                                          }
+                                          className={inputCls}
+                                          placeholder={`Tooth ${tooth} qty`}
+                                          disabled={saving}
+                                        />
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
                               </div>
                             )}
                           </div>

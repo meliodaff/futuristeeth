@@ -221,6 +221,7 @@ type ToothProcedureRecord = {
   tooth_record_id?: string | null;
   surface?: string | null;
   filling_material?: string | null;
+  filling_quantity?: number | null;
   treatment_id?: string | null;
   treatment_name?: string | null;
   performed_at?: string | null;
@@ -809,7 +810,9 @@ async function loadOralChartData(
 
     const { data: linkRows, error: linkError } = await supabase
       .from("treatment_tooth_links")
-      .select("tooth_record_id,surface,filling_material,treatment_id")
+      .select(
+        "tooth_record_id,surface,filling_material,filling_quantity,treatment_id",
+      )
       .in("tooth_record_id", toothRecordIds);
 
     if (linkError) {
@@ -825,10 +828,7 @@ async function loadOralChartData(
 
     const treatmentIds = Array.from(
       new Set(
-        ((linkRows as
-          | { treatment_id?: string | null }[]
-          | null) ?? []
-        )
+        ((linkRows as { treatment_id?: string | null }[] | null) ?? [])
           .map((row) => String(row?.treatment_id || "").trim())
           .filter(Boolean),
       ),
@@ -853,13 +853,14 @@ async function loadOralChartData(
         };
       }
 
-      (treatmentRows as
-        | {
-            treatment_id?: string | null;
-            treatment_name?: string | null;
-            performed_at?: string | null;
-          }[]
-        | null
+      (
+        treatmentRows as
+          | {
+              treatment_id?: string | null;
+              treatment_name?: string | null;
+              performed_at?: string | null;
+            }[]
+          | null
       )?.forEach((row) => {
         const id = String(row?.treatment_id || "").trim();
         if (!id) return;
@@ -870,20 +871,27 @@ async function loadOralChartData(
       });
     }
 
-    procedures = ((linkRows as
-      | {
-          tooth_record_id?: string | null;
-          surface?: string | null;
-          filling_material?: string | null;
-          treatment_id?: string | null;
-        }[]
-      | null) ?? [])
+    procedures = (
+      (linkRows as
+        | {
+            tooth_record_id?: string | null;
+            surface?: string | null;
+            filling_material?: string | null;
+            filling_quantity?: number | null;
+            treatment_id?: string | null;
+          }[]
+        | null) ?? []
+    )
       .map((row) => {
         const treatmentId = String(row?.treatment_id || "").trim();
         return {
           tooth_record_id: row?.tooth_record_id ?? null,
           surface: row?.surface ?? null,
           filling_material: row?.filling_material ?? null,
+          filling_quantity:
+            typeof row?.filling_quantity === "number"
+              ? row.filling_quantity
+              : null,
           treatment_id: treatmentId || null,
           treatment_name: treatmentId
             ? treatmentNameById.get(treatmentId) || null
@@ -1304,6 +1312,10 @@ export default async function PatientProfileDetailsPage({
             toothRecordId: String(item.tooth_record_id || ""),
             surface: normalizeMedicalValue(item.surface),
             fillingMaterial: normalizeMedicalValue(item.filling_material),
+            fillingQuantity:
+              typeof item.filling_quantity === "number"
+                ? item.filling_quantity
+                : null,
             treatmentId: normalizeMedicalValue(item.treatment_id),
             treatmentName: normalizeMedicalValue(item.treatment_name),
             performedAt: normalizeMedicalValue(item.performed_at),
