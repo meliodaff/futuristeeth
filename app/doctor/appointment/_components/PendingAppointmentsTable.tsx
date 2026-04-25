@@ -338,42 +338,42 @@ export default function AllAppointmentsTable({
           <h3 className="text-sm font-semibold text-slate-900">Search</h3>
 
           <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,460px)_180px_180px] lg:items-end">
-            <input
-              type="text"
-              placeholder="Search appointment ID, patient, doctor, type, date..."
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setCurrentPage(1);
-              }}
-              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
+              <input
+                type="text"
+                placeholder="Search appointment ID, patient, doctor, type, date..."
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-slate-300 dark:bg-white dark:text-slate-900 dark:placeholder:text-slate-500"
+              />
 
             <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
               From
-              <input
-                type="month"
-                value={monthFrom}
-                onChange={(e) => {
-                  setMonthFrom(e.target.value);
-                  setCurrentPage(1);
-                }}
-                className="px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </label>
+                <input
+                  type="month"
+                  value={monthFrom}
+                  onChange={(e) => {
+                    setMonthFrom(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                  className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-slate-300 dark:bg-white dark:text-slate-900"
+                />
+              </label>
 
             <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
               To
-              <input
-                type="month"
-                value={monthTo}
-                onChange={(e) => {
-                  setMonthTo(e.target.value);
-                  setCurrentPage(1);
-                }}
-                className="px-3 py-2 text-sm border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </label>
+                <input
+                  type="month"
+                  value={monthTo}
+                  onChange={(e) => {
+                    setMonthTo(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                  className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-slate-300 dark:bg-white dark:text-slate-900"
+                />
+              </label>
           </div>
 
           {(searchQuery || monthFrom || monthTo) && (

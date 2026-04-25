@@ -7,6 +7,12 @@ import { IoSettings, IoLogOut, IoNotifications, IoMoon } from "react-icons/io5";
 import { FaSearch, FaSun } from "react-icons/fa";
 import { MdWarningAmber } from "react-icons/md";
 import { logoutUser } from "@/app/actions/auth";
+import {
+  type AppNotification,
+  fetchNotifications,
+  formatRelativeTime,
+  markAllNotificationsRead,
+} from "@/lib/notifications/client";
 
 interface InventoryAlert {
   id: number;
@@ -47,6 +53,8 @@ export default function Header({
   const [currentTime, setCurrentTime] = useState("");
   const [inventoryAlerts, setInventoryAlerts] = useState<InventoryAlert[]>([]);
   const [isLoadingAlerts, setIsLoadingAlerts] = useState(true);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [isLoadingNotifications, setIsLoadingNotifications] = useState(true);
   const router = useRouter();
   const dropdownRef = useRef<HTMLDivElement>(null);
   const notificationRef = useRef<HTMLDivElement>(null);
@@ -79,29 +87,7 @@ export default function Header({
     return parts || "Unknown Patient";
   };
 
-  // Mock notifications data
-  const mockNotifications = [
-    {
-      id: "1",
-      message: "New appointment request from Juan dela Cruz",
-      time: "5 minutes ago",
-      read: false,
-    },
-    {
-      id: "2",
-      message: "Patient Maria Santos has an outstanding bill",
-      time: "1 hour ago",
-      read: false,
-    },
-    {
-      id: "3",
-      message: "Appointment APT-010 confirmed for tomorrow",
-      time: "3 hours ago",
-      read: true,
-    },
-  ];
-
-  const unreadCount = mockNotifications.filter((n) => !n.read).length;
+  const unreadCount = notifications.filter((n) => !n.is_read).length;
   const alertCount = inventoryAlerts.length;
   const hasOutOfStock = inventoryAlerts.some(
     (alert) => alert.type === "out_of_stock",
@@ -149,6 +135,52 @@ export default function Header({
     const interval = setInterval(fetchInventoryAlerts, 5 * 60 * 1000);
     return () => clearInterval(interval);
   }, []);
+
+  useEffect(() => {
+    const loadNotifications = async () => {
+      try {
+        const rows = await fetchNotifications(20);
+        setNotifications(rows);
+      } catch (error) {
+        console.error("Failed to fetch notifications:", error);
+        setNotifications([]);
+      } finally {
+        setIsLoadingNotifications(false);
+      }
+    };
+
+    void loadNotifications();
+    const interval = setInterval(() => {
+      void loadNotifications();
+    }, 60 * 1000);
+
+    return () => clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    if (!isNotificationOpen || unreadCount === 0) return;
+
+    const markRead = async () => {
+      try {
+        await markAllNotificationsRead();
+        setNotifications((prev) =>
+          prev.map((notification) =>
+            notification.is_read
+              ? notification
+              : {
+                  ...notification,
+                  is_read: true,
+                  read_at: notification.read_at || new Date().toISOString(),
+                },
+          ),
+        );
+      } catch (error) {
+        console.error("Failed to mark notifications as read:", error);
+      }
+    };
+
+    void markRead();
+  }, [isNotificationOpen, unreadCount]);
 
   // Update time every second
   useEffect(() => {
@@ -508,28 +540,37 @@ export default function Header({
                     </p>
                   </div>
                   <div className="overflow-y-auto max-h-72">
-                    {mockNotifications.length === 0 ? (
+                    {isLoadingNotifications ? (
+                      <div className="px-4 py-4 text-center text-xs text-gray-500">
+                        Loading notifications...
+                      </div>
+                    ) : notifications.length === 0 ? (
                       <div className="px-4 py-4 text-center text-xs text-gray-500">
                         No notifications
                       </div>
                     ) : (
-                      mockNotifications.map((notification) => (
+                      notifications.map((notification) => (
                         <div
-                          key={notification.id}
+                          key={notification.notification_id}
                           className={`px-3 py-2 border-b border-gray-100 hover:bg-gray-50 transition-colors cursor-pointer ${
-                            !notification.read ? "bg-gray-50" : ""
+                            !notification.is_read ? "bg-gray-50" : ""
                           }`}
                         >
                           <div className="flex items-start gap-2">
-                            {!notification.read && (
+                            {!notification.is_read && (
                               <div className="w-1.5 h-1.5 rounded-full bg-black mt-1 flex-shrink-0" />
                             )}
                             <div className="flex-1 min-w-0">
+                              {notification.title && (
+                                <p className="text-xs text-black font-semibold">
+                                  {notification.title}
+                                </p>
+                              )}
                               <p className="text-xs text-black font-medium">
                                 {notification.message}
                               </p>
                               <p className="text-xs text-gray-600 mt-0.5">
-                                {notification.time}
+                                {formatRelativeTime(notification.created_at)}
                               </p>
                             </div>
                           </div>

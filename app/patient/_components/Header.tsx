@@ -4,6 +4,12 @@ import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { IoSettings, IoLogOut, IoNotifications, IoMoon } from "react-icons/io5";
 import { FaSun } from "react-icons/fa";
+import {
+  type AppNotification,
+  fetchNotifications,
+  formatRelativeTime,
+  markAllNotificationsRead,
+} from "@/lib/notifications/client";
 
 interface HeaderProps {
   patientName?: string;
@@ -21,16 +27,11 @@ export default function Header({
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [currentTime, setCurrentTime] = useState("");
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [isLoadingNotifications, setIsLoadingNotifications] = useState(true);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const notificationRef = useRef<HTMLDivElement>(null);
-
-  const mockNotifications = [
-    { id: "1", message: "Your appointment is confirmed for tomorrow", time: "5 minutes ago", read: false },
-    { id: "2", message: "Reminder: Dental checkup next Monday", time: "2 hours ago", read: false },
-    { id: "3", message: "Your dental record has been updated", time: "1 day ago", read: true },
-  ];
-
-  const unreadCount = mockNotifications.filter((n) => !n.read).length;
+  const unreadCount = notifications.filter((n) => !n.is_read).length;
 
   useEffect(() => {
     const updateTime = () => {
@@ -41,6 +42,52 @@ export default function Header({
     const interval = setInterval(updateTime, 1000);
     return () => clearInterval(interval);
   }, []);
+
+  useEffect(() => {
+    const loadNotifications = async () => {
+      try {
+        const rows = await fetchNotifications(20);
+        setNotifications(rows);
+      } catch (error) {
+        console.error("Failed to fetch notifications:", error);
+        setNotifications([]);
+      } finally {
+        setIsLoadingNotifications(false);
+      }
+    };
+
+    void loadNotifications();
+    const interval = setInterval(() => {
+      void loadNotifications();
+    }, 60 * 1000);
+
+    return () => clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    if (!isNotificationOpen || unreadCount === 0) return;
+
+    const markRead = async () => {
+      try {
+        await markAllNotificationsRead();
+        setNotifications((prev) =>
+          prev.map((notification) =>
+            notification.is_read
+              ? notification
+              : {
+                  ...notification,
+                  is_read: true,
+                  read_at: notification.read_at || new Date().toISOString(),
+                },
+          ),
+        );
+      } catch (error) {
+        console.error("Failed to mark notifications as read:", error);
+      }
+    };
+
+    void markRead();
+  }, [isNotificationOpen, unreadCount]);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -87,17 +134,27 @@ export default function Header({
                     <p className="text-xs sm:text-sm font-semibold text-black">Notifications</p>
                   </div>
                   <div className="overflow-y-auto max-h-80">
-                    {mockNotifications.map((n) => (
-                      <div key={n.id} className={`px-3 sm:px-4 py-2 sm:py-3 border-b border-gray-100 hover:bg-gray-50 cursor-pointer transition-colors ${!n.read ? "bg-gray-50" : ""}`}>
+                    {isLoadingNotifications ? (
+                      <div className="px-3 sm:px-4 py-3 text-xs text-gray-500">
+                        Loading notifications...
+                      </div>
+                    ) : notifications.length === 0 ? (
+                      <div className="px-3 sm:px-4 py-3 text-xs text-gray-500">
+                        No notifications
+                      </div>
+                    ) : (
+                      notifications.map((n) => (
+                      <div key={n.notification_id} className={`px-3 sm:px-4 py-2 sm:py-3 border-b border-gray-100 hover:bg-gray-50 cursor-pointer transition-colors ${!n.is_read ? "bg-gray-50" : ""}`}>
                         <div className="flex items-start gap-2 sm:gap-3">
-                          {!n.read && <div className="w-2 h-2 rounded-full bg-blue-500 mt-1.5 flex-shrink-0" />}
+                          {!n.is_read && <div className="w-2 h-2 rounded-full bg-blue-500 mt-1.5 flex-shrink-0" />}
                           <div className="flex-1 min-w-0">
+                            {n.title && <p className="text-xs sm:text-sm text-black font-semibold">{n.title}</p>}
                             <p className="text-xs sm:text-sm text-black font-medium">{n.message}</p>
-                            <p className="text-xs text-gray-500 mt-1">{n.time}</p>
+                            <p className="text-xs text-gray-500 mt-1">{formatRelativeTime(n.created_at)}</p>
                           </div>
                         </div>
                       </div>
-                    ))}
+                    )))}
                   </div>
                 </div>
               )}

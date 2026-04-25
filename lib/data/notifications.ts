@@ -1,0 +1,215 @@
+import "server-only";
+
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+
+type NotificationType =
+  | "appointment_confirmed"
+  | "appointment_cancelled"
+  | "general";
+
+type AppointmentNotificationInput = {
+  appointmentId: string;
+  appointmentDisplayId?: string | null;
+  patientId?: string | null;
+  doctorId?: string | null;
+  type: NotificationType;
+  title: string;
+  message: string;
+  patientTitle?: string;
+  patientMessage?: string;
+  doctorTitle?: string;
+  doctorMessage?: string;
+};
+
+function formatReference(displayId?: string | null, appointmentId?: string | null) {
+  if (displayId && displayId.trim()) return displayId.trim();
+  if (appointmentId && appointmentId.trim()) return appointmentId.trim().slice(0, 8);
+  return "appointment";
+}
+
+export function buildAppointmentStatusNotificationCopy(input: {
+  appointmentDisplayId?: string | null;
+  appointmentId?: string | null;
+  previousStatus?: string | null;
+  nextStatus: string;
+  patientName?: string | null;
+  appointmentDate?: string | null;
+  appointmentTime?: string | null;
+  appointmentType?: string | null;
+}) {
+  const reference = formatReference(input.appointmentDisplayId, input.appointmentId);
+  const toLabel = (value?: string | null) =>
+    String(value || "")
+      .replaceAll("_", " ")
+      .trim()
+      .replace(/\b\w/g, (char) => char.toUpperCase());
+
+  const nextLabel = toLabel(input.nextStatus) || "Updated";
+  const previousLabel = toLabel(input.previousStatus);
+  const prettyType = toLabel(input.appointmentType);
+
+  const formatDate = (value?: string | null) => {
+    const raw = String(value || "").trim();
+    if (!raw) return "";
+    const parsed = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!parsed) return raw;
+    const year = Number(parsed[1]);
+    const month = Number(parsed[2]) - 1;
+    const day = Number(parsed[3]);
+    const date = new Date(Date.UTC(year, month, day));
+    return new Intl.DateTimeFormat("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      timeZone: "UTC",
+    }).format(date);
+  };
+
+  const formatTime = (value?: string | null) => {
+    const raw = String(value || "").trim();
+    if (!raw) return "";
+    const parsed = raw.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+    if (!parsed) return raw;
+    const hour = Number(parsed[1]);
+    const minute = Number(parsed[2]);
+    if (!Number.isFinite(hour) || !Number.isFinite(minute)) return raw;
+    const suffix = hour >= 12 ? "PM" : "AM";
+    const hour12 = hour % 12 || 12;
+    return `${hour12}:${String(minute).padStart(2, "0")} ${suffix}`;
+  };
+
+  const prettyDate = formatDate(input.appointmentDate);
+  const prettyTime = formatTime(input.appointmentTime);
+
+  let type: NotificationType = "general";
+  let title = "Appointment Updated";
+
+  if (String(input.nextStatus || "").toLowerCase() === "confirmed") {
+    type = "appointment_confirmed";
+    title = "Appointment Confirmed";
+  } else if (String(input.nextStatus || "").toLowerCase() === "cancelled") {
+    type = "appointment_cancelled";
+    title = "Appointment Cancelled";
+  }
+
+  const message = previousLabel
+    ? `${reference} status changed from ${previousLabel} to ${nextLabel}.`
+    : `${reference} status changed to ${nextLabel}.`;
+
+  const details: string[] = [];
+
+  if (input.patientName && input.patientName.trim()) {
+    details.push(`Patient: ${input.patientName.trim()}`);
+  }
+  if (input.appointmentDate && input.appointmentDate.trim()) {
+    details.push(`Date: ${prettyDate || input.appointmentDate.trim()}`);
+  }
+  if (input.appointmentTime && input.appointmentTime.trim()) {
+    details.push(`Time: ${prettyTime || input.appointmentTime.trim()}`);
+  }
+  if (input.appointmentType && input.appointmentType.trim()) {
+    details.push(`Type: ${prettyType || input.appointmentType.trim()}`);
+  }
+
+  const detailedMessage =
+    details.length > 0 ? `${message} ${details.join(" | ")}` : message;
+
+  return { type, title, message: detailedMessage };
+}
+
+export async function writeAppointmentNotifications(
+  supabase: SupabaseClient,
+  input: AppointmentNotificationInput,
+): Promise<void> {
+  const [patientResult, doctorResult] = await Promise.all([
+    input.patientId
+      ? supabase
+          .from("patients")
+          .select("user_id")
+          .eq("patient_id", input.patientId)
+          .maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+    input.doctorId
+      ? supabase
+          .from("doctors")
+          .select("user_id")
+          .eq("doctor_id", input.doctorId)
+          .maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+  ]);
+
+  if (patientResult.error || doctorResult.error) {
+    console.error("[notifications] failed to resolve appointment recipients", {
+      appointmentId: input.appointmentId,
+      patientError: patientResult.error?.message || null,
+      doctorError: doctorResult.error?.message || null,
+    });
+    return;
+  }
+
+  const patientUserId = String(patientResult.data?.user_id || "").trim();
+  const doctorUserId = String(doctorResult.data?.user_id || "").trim();
+
+  const payload: Array<{
+    user_id: string;
+    type: NotificationType;
+    title: string;
+    message: string;
+    related_id: string;
+    related_type: string;
+  }> = [];
+
+  if (patientUserId) {
+    payload.push({
+      user_id: patientUserId,
+      type: input.type,
+      title: input.patientTitle || input.title,
+      message: input.patientMessage || input.message,
+      related_id: input.appointmentId,
+      related_type: "appointment",
+    });
+  }
+
+  if (doctorUserId && doctorUserId !== patientUserId) {
+    payload.push({
+      user_id: doctorUserId,
+      type: input.type,
+      title: input.doctorTitle || input.title,
+      message: input.doctorMessage || input.message,
+      related_id: input.appointmentId,
+      related_type: "appointment",
+    });
+  }
+
+  if (payload.length === 0) return;
+
+  const { error } = await supabase.from("notifications").insert(payload);
+
+  if (!error) return;
+
+  const shouldRetryAsAdmin =
+    process.env.SUPABASE_SECRET_KEY &&
+    (error.code === "42501" ||
+      /row-level security|permission denied/i.test(error.message));
+
+  if (shouldRetryAsAdmin) {
+    const adminSupabase = createAdminSupabaseClient();
+    const { error: adminError } = await adminSupabase
+      .from("notifications")
+      .insert(payload);
+
+    if (!adminError) return;
+
+    console.error("[notifications] failed to write with admin fallback", {
+      appointmentId: input.appointmentId,
+      message: adminError.message,
+    });
+    return;
+  }
+
+  console.error("[notifications] failed to write", {
+    appointmentId: input.appointmentId,
+    message: error.message,
+  });
+}

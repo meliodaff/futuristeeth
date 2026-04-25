@@ -1,6 +1,10 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 import { writeAuditLog } from "@/lib/data/auditLogs";
+import {
+  buildAppointmentStatusNotificationCopy,
+  writeAppointmentNotifications,
+} from "@/lib/data/notifications";
 
 export async function POST(request: NextRequest) {
   try {
@@ -58,7 +62,7 @@ export async function POST(request: NextRequest) {
       await supabase
         .from("appointments")
         .select(
-          "appointment_id,patient_id,doctor_id,status,appointment_date,appointment_time,duration_minutes,type,reason,receptionist_notes",
+          "appointment_id,display_id,patient_id,doctor_id,status,appointment_date,appointment_time,duration_minutes,type,reason,receptionist_notes",
         )
         .eq("appointment_id", appointmentId)
         .maybeSingle();
@@ -212,6 +216,20 @@ export async function POST(request: NextRequest) {
       .eq("user_id", user.id)
       .maybeSingle();
 
+    const { data: patientRow } = existingAppointment.patient_id
+      ? await supabase
+          .from("patients")
+          .select("first_name,last_name")
+          .eq("patient_id", existingAppointment.patient_id)
+          .maybeSingle()
+      : { data: null };
+
+    const patientName = [patientRow?.first_name, patientRow?.last_name]
+      .map((value) => String(value || "").trim())
+      .filter(Boolean)
+      .join(" ")
+      .trim();
+
     await writeAuditLog(supabase, {
       action: "appointment_rescheduled",
       entityType: "appointment",
@@ -236,6 +254,29 @@ export async function POST(request: NextRequest) {
         rescheduleReason,
         source,
       },
+    });
+
+    const notificationCopy = buildAppointmentStatusNotificationCopy({
+      appointmentId,
+      appointmentDisplayId: existingAppointment.display_id,
+      previousStatus: existingAppointment.status,
+      nextStatus: "re_scheduled",
+      patientName,
+      appointmentDate: appointmentDate,
+      appointmentTime: normalizedTime,
+      appointmentType: type,
+    });
+
+    await writeAppointmentNotifications(supabase, {
+      appointmentId,
+      appointmentDisplayId: existingAppointment.display_id,
+      patientId: existingAppointment.patient_id || null,
+      doctorId: effectiveDoctorId || null,
+      type: notificationCopy.type,
+      title: notificationCopy.title,
+      message: notificationCopy.message,
+      patientTitle: "Appointment Rescheduled",
+      patientMessage: "Your appointment has been rescheduled.",
     });
 
     return NextResponse.json({

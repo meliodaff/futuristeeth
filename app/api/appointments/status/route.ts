@@ -2,6 +2,10 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { writeAuditLog } from "@/lib/data/auditLogs";
+import {
+  buildAppointmentStatusNotificationCopy,
+  writeAppointmentNotifications,
+} from "@/lib/data/notifications";
 
 const ALLOWED_STATUSES = new Set([
   "confirmed",
@@ -21,6 +25,11 @@ const DB_STATUS_BY_NORMALIZED: Record<string, string> = {
   in_progress: "in_progress",
   completed: "completed",
   no_show: "no_show",
+};
+
+type SlotAppointmentRow = {
+  appointment_id: string;
+  status: string | null;
 };
 
 export async function POST(request: NextRequest) {
@@ -66,7 +75,7 @@ export async function POST(request: NextRequest) {
     const { data: appointment, error: appointmentError } = await supabase
       .from("appointments")
       .select(
-        "appointment_id,display_id,doctor_id,patient_id,appointment_date,appointment_time,status",
+        "appointment_id,display_id,doctor_id,patient_id,appointment_date,appointment_time,type,status",
       )
       .eq("appointment_id", appointmentId)
       .maybeSingle();
@@ -147,13 +156,13 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      const slotRows = sameSlotAppointments || [];
+      const slotRows = (sameSlotAppointments || []) as SlotAppointmentRow[];
       const blockingStatuses = new Set([
         "confirmed",
         "in_progress",
         "re_scheduled",
       ]);
-      const hasBlockingConflict = slotRows.some((row: any) =>
+      const hasBlockingConflict = slotRows.some((row) =>
         blockingStatuses.has(String(row.status || "").toLowerCase()),
       );
 
@@ -169,10 +178,8 @@ export async function POST(request: NextRequest) {
       }
 
       const pendingConflictIds = slotRows
-        .filter(
-          (row: any) => String(row.status || "").toLowerCase() === "pending",
-        )
-        .map((row: any) => row.appointment_id)
+        .filter((row) => String(row.status || "").toLowerCase() === "pending")
+        .map((row) => row.appointment_id)
         .filter(Boolean);
 
       if (pendingConflictIds.length > 0) {
@@ -224,6 +231,20 @@ export async function POST(request: NextRequest) {
       .eq("user_id", user.id)
       .maybeSingle();
 
+    const { data: patientRow } = appointment.patient_id
+      ? await supabase
+          .from("patients")
+          .select("first_name,last_name")
+          .eq("patient_id", appointment.patient_id)
+          .maybeSingle()
+      : { data: null };
+
+    const patientName = [patientRow?.first_name, patientRow?.last_name]
+      .map((value) => String(value || "").trim())
+      .filter(Boolean)
+      .join(" ")
+      .trim();
+
     await writeAuditLog(supabase, {
       action: "appointment_status_changed",
       entityType: "appointment",
@@ -243,6 +264,39 @@ export async function POST(request: NextRequest) {
         autoCancelledConflicts,
         source,
       },
+    });
+
+    const notificationCopy = buildAppointmentStatusNotificationCopy({
+      appointmentId,
+      appointmentDisplayId: appointment.display_id,
+      previousStatus: appointment.status,
+      nextStatus: DB_STATUS_BY_NORMALIZED[requestedStatus],
+      patientName,
+      appointmentDate: appointment.appointment_date,
+      appointmentTime: appointment.appointment_time,
+      appointmentType: appointment.type,
+    });
+
+    await writeAppointmentNotifications(supabase, {
+      appointmentId,
+      appointmentDisplayId: appointment.display_id,
+      patientId: appointment.patient_id || null,
+      doctorId: appointment.doctor_id || null,
+      type: notificationCopy.type,
+      title: notificationCopy.title,
+      message: notificationCopy.message,
+      patientTitle:
+        requestedStatus === "confirmed"
+          ? "Appointment Confirmed"
+          : requestedStatus === "cancelled"
+            ? "Appointment Cancelled"
+            : "Appointment Updated",
+      patientMessage:
+        requestedStatus === "confirmed"
+          ? "Your appointment is confirmed."
+          : requestedStatus === "cancelled"
+            ? "Your appointment has been cancelled."
+            : "Your appointment details were updated.",
     });
 
     revalidatePath("/doctor/home");
