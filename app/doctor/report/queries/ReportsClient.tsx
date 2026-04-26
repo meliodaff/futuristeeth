@@ -65,6 +65,7 @@ import {
 import {
   ProcedureProductionReport,
   InventoryUsageReport,
+  InventoryExpiryRiskReport,
   AuditLogReport,
 } from './AdministrativeReports';
 
@@ -79,10 +80,26 @@ function getRange(range: DateRange) {
   return { from: fmt(new Date(now.getFullYear(), 0, 1)), to: fmt(now) };
 }
 
+function normalizeAppointmentStatus(status: unknown): string {
+  const value = String(status ?? '').toLowerCase().trim();
+  return value.replace(/[-\s]+/g, '_');
+}
+
+type ExpenseGroupBy = 'supplier' | 'category' | 'month';
+
+const EXPENSE_GROUP_LABELS: Record<ExpenseGroupBy, string> = {
+  supplier: 'Supplier',
+  category: 'Category',
+  month: 'Month',
+};
+
 // ── Component ─────────────────────────────────────────────────────────────────
-export default function ReportsClient({ doctorId }: { doctorId: string }) {
+export default function ReportsClient() {
   const [tab,   setTab]   = useState<ReportTab>('financial');
   const [range, setRange] = useState<DateRange>('month');
+  const expenseGroupBy: ExpenseGroupBy = 'supplier';
+  const reportLocale = 'en-PH';
+  const reportCurrency = 'PHP';
   const [loading, setLoading] = useState(true);
   const [error,   setError]   = useState<string | null>(null);
 
@@ -106,6 +123,7 @@ export default function ReportsClient({ doctorId }: { doctorId: string }) {
   // Admin
   const [procedures,   setProcedures]   = useState<any[]>([]);
   const [inventory,    setInventory]    = useState<any[]>([]);
+  const [expiryRisk,   setExpiryRisk]   = useState<any[]>([]);
   const [auditLog,     setAuditLog]     = useState<any[]>([]);
 
   const load = useCallback(async () => {
@@ -115,16 +133,16 @@ export default function ReportsClient({ doctorId }: { doctorId: string }) {
       const { from, to } = getRange(range);
 
       // ── Appointments + Financial + Inventory in parallel ──────────────────
-      const [aptsResult, financialRes, inventoryRes] = await Promise.all([
+      const [aptsResult, financialRes, inventoryRes, administrativeRes] = await Promise.all([
         supabase
           .from('appointments')
           .select('appointment_id, patient_id, appointment_date, appointment_time, type, status, reason')
-          .eq('doctor_id', doctorId)
           .gte('appointment_date', from)
           .lte('appointment_date', to)
           .order('appointment_date', { ascending: true }),
         fetch(`/api/reports/financial?from=${from}&to=${to}`),
         fetch(`/api/reports/inventory?from=${from}&to=${to}`),
+        fetch(`/api/reports/administrative?from=${from}&to=${to}&expenseGroupBy=${expenseGroupBy}`),
       ]);
 
       if (aptsResult.error) throw new Error(aptsResult.error.message);
@@ -132,18 +150,29 @@ export default function ReportsClient({ doctorId }: { doctorId: string }) {
       const patientIds   = [...new Set(appointments.map((a: any) => a.patient_id))];
 
       // ── 1. Scheduling section ──────────────────────────────────────────────
+      const statusCounts = appointments.reduce<Record<string, number>>((acc, appointment: any) => {
+        const status = normalizeAppointmentStatus(appointment.status);
+        acc[status] = (acc[status] ?? 0) + 1;
+        return acc;
+      }, {});
+
       const statusSummary = {
-        scheduled: appointments.filter((a: any) => a.status === 'scheduled').length,
-        completed: appointments.filter((a: any) => a.status === 'completed').length,
-        cancelled: appointments.filter((a: any) => a.status === 'cancelled').length,
-        noShow:    appointments.filter((a: any) => a.status === 'no-show').length,
+        scheduled:
+          (statusCounts.scheduled ?? 0) +
+          (statusCounts.pending ?? 0) +
+          (statusCounts.confirmed ?? 0) +
+          (statusCounts.in_progress ?? 0) +
+          (statusCounts.re_scheduled ?? 0),
+        completed: statusCounts.completed ?? 0,
+        cancelled: (statusCounts.cancelled ?? 0) + (statusCounts.canceled ?? 0),
+        noShow:    statusCounts.no_show ?? 0,
         total:     appointments.length,
       };
       setAptStatus(statusSummary);
 
       // No-shows per patient
       const noShowMap: Record<string, { count: number; last: string }> = {};
-      appointments.filter((a: any) => a.status === 'no-show').forEach((a: any) => {
+      appointments.filter((a: any) => normalizeAppointmentStatus(a.status) === 'no_show').forEach((a: any) => {
         if (!noShowMap[a.patient_id]) noShowMap[a.patient_id] = { count: 0, last: a.appointment_date };
         noShowMap[a.patient_id].count++;
         if (a.appointment_date > noShowMap[a.patient_id].last) noShowMap[a.patient_id].last = a.appointment_date;
@@ -268,8 +297,15 @@ export default function ReportsClient({ doctorId }: { doctorId: string }) {
         setInventory(inventory);
       }
 
-      setExpenses([]);     // wire up to expenses table
-      setAuditLog([]);     // wire up to audit_logs table
+      if (!administrativeRes.ok) {
+        const { error: msg } = await administrativeRes.json().catch(() => ({ error: 'Failed to fetch administrative data' }));
+        setError(msg ?? 'Failed to fetch administrative data');
+      } else {
+        const { expenses, auditLog, expiryRisk } = await administrativeRes.json();
+        setExpenses(expenses ?? []);
+        setAuditLog(auditLog ?? []);
+        setExpiryRisk(expiryRisk ?? []);
+      }
 
     } catch (err: any) {
       console.error('[Reports]', err);
@@ -277,7 +313,7 @@ export default function ReportsClient({ doctorId }: { doctorId: string }) {
     } finally {
       setLoading(false);
     }
-  }, [range, doctorId]);
+  }, [range, expenseGroupBy]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -288,7 +324,7 @@ export default function ReportsClient({ doctorId }: { doctorId: string }) {
     if (tab === 'financial')      return deposits.length > 0 || collections.length > 0 || arAging.length > 0 || prodVsColl.length > 0;
     if (tab === 'scheduling')     return aptStatus.total > 0 || noShows.length > 0;
     if (tab === 'patients')       return newPatients.length > 0 || demographics != null;
-    if (tab === 'administrative') return procedures.length > 0 || inventory.length > 0 || auditLog.length > 0;
+    if (tab === 'administrative') return procedures.length > 0 || inventory.length > 0 || expiryRisk.length > 0 || auditLog.length > 0;
     return false;
   })();
 
@@ -430,9 +466,9 @@ export default function ReportsClient({ doctorId }: { doctorId: string }) {
           </tr>`).join('')}
         </tbody></table>`;
 
-      body += `<h2 style="font-size:16px;margin:0 0 8px;">Expenses</h2>
+      body += `<h2 style="font-size:16px;margin:0 0 8px;">Expenses by ${esc(EXPENSE_GROUP_LABELS[expenseGroupBy])}</h2>
         <table style="${tableStyle}"><thead><tr>
-          <th style="${thStyle}">Category</th><th style="${thStyle}">Amount</th><th style="${thStyle}">Date</th>
+          <th style="${thStyle}">${esc(EXPENSE_GROUP_LABELS[expenseGroupBy])}</th><th style="${thStyle}">Amount</th><th style="${thStyle}">Date</th>
         </tr></thead><tbody>
         ${expenses.length === 0 ? `<tr><td colspan="3" style="${tdStyle}color:#9ca3af;">No expense data for this period</td></tr>` :
           expenses.map((e: any) => `<tr>
@@ -545,6 +581,21 @@ export default function ReportsClient({ doctorId }: { doctorId: string }) {
           }).join('')}
         </tbody></table>`;
 
+      body += `<h2 style="font-size:16px;margin:0 0 8px;">Inventory Expiry Risk</h2>
+        <table style="${tableStyle}"><thead><tr>
+          <th style="${thStyle}">Item</th><th style="${thStyle}">Lot</th>
+          <th style="${thStyle}">Expiry</th><th style="${thStyle}">Remaining</th><th style="${thStyle}">Risk</th>
+        </tr></thead><tbody>
+        ${expiryRisk.length === 0 ? `<tr><td colspan="5" style="${tdStyle}color:#9ca3af;">No at-risk inventory batches</td></tr>` :
+          expiryRisk.map((row: any) => `<tr>
+            <td style="${tdStyle}">${esc(row.itemName)}</td>
+            <td style="${tdStyle}">${esc(row.lotNumber || '—')}</td>
+            <td style="${tdStyle}">${esc(row.expiryDate)}</td>
+            <td style="${tdRStyle}">${esc(row.quantityRemaining)} ${esc(row.unit)}</td>
+            <td style="${tdStyle}">${esc(row.riskLevel)}</td>
+          </tr>`).join('')}
+        </tbody></table>`;
+
       body += `<h2 style="font-size:16px;margin:0 0 8px;">Audit Log</h2>
         <table style="${tableStyle}"><thead><tr>
           <th style="${thStyle}">User</th><th style="${thStyle}">Action</th>
@@ -649,7 +700,13 @@ export default function ReportsClient({ doctorId }: { doctorId: string }) {
           <CollectionsReport          data={collections} loading={loading} />
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             <ARAgingReport            data={arAging}    loading={loading} />
-            <ExpenseReport            data={expenses}   loading={loading} />
+            <ExpenseReport
+              data={expenses}
+              loading={loading}
+              locale={reportLocale}
+              currency={reportCurrency}
+              groupLabel={EXPENSE_GROUP_LABELS[expenseGroupBy]}
+            />
           </div>
           <ProductionVsCollectionReport data={prodVsColl} loading={loading} />
         </div>
@@ -684,6 +741,9 @@ export default function ReportsClient({ doctorId }: { doctorId: string }) {
           <ProcedureProductionReport  data={procedures} loading={loading} />
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             <InventoryUsageReport     data={inventory}  loading={loading} />
+            <InventoryExpiryRiskReport data={expiryRisk} loading={loading} />
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             <AuditLogReport           data={auditLog}   loading={loading} />
           </div>
         </div>

@@ -287,9 +287,34 @@ export function ProductionVsCollectionReport({ data, loading }: { data: Producti
 }
 
 // ── 1e. Expense Report ────────────────────────────────────────────────────────
-export function ExpenseReport({ data, loading }: { data: ExpenseRecord[]; loading: boolean }) {
+export function ExpenseReport({
+  data,
+  loading,
+  locale = 'en-PH',
+  currency = 'PHP',
+  groupLabel = 'Category',
+}: {
+  data: ExpenseRecord[];
+  loading: boolean;
+  locale?: string;
+  currency?: string;
+  groupLabel?: string;
+}) {
   const total = data.reduce((s, d) => s + d.amount, 0);
   const max   = Math.max(...data.map(d => d.amount), 1);
+
+  const formatCurrency = (value: number) => {
+    try {
+      return new Intl.NumberFormat(locale, {
+        style: 'currency',
+        currency,
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }).format(value);
+    } catch {
+      return fmt(value);
+    }
+  };
 
   return (
     <Card>
@@ -305,16 +330,16 @@ export function ExpenseReport({ data, loading }: { data: ExpenseRecord[]; loadin
           <>
             <div className="bg-gray-50 rounded-xl p-4 flex justify-between items-center">
               <p className="text-sm text-gray-500 font-medium">Total Expenses</p>
-              <p className="text-xl font-bold text-gray-800">{fmt(total)}</p>
+              <p className="text-xl font-bold text-gray-800">{formatCurrency(total)}</p>
             </div>
             <div className="space-y-2.5">
               {data.sort((a,b) => b.amount - a.amount).map((d, i) => (
                 <div key={i} className="flex items-center gap-3">
-                  <span className="text-xs text-gray-500 w-32 flex-shrink-0 truncate">{d.category}</span>
+                  <span className="text-xs text-gray-500 w-32 flex-shrink-0 truncate" title={`${groupLabel}: ${d.category}`}>{d.category}</span>
                   <div className="flex-1 h-2 bg-gray-100 rounded-full overflow-hidden">
                     <div className="h-full bg-gray-400 rounded-full transition-all duration-500" style={{ width: `${(d.amount / max) * 100}%` }} />
                   </div>
-                  <span className="text-xs font-semibold text-gray-700 w-20 text-right">{fmt(d.amount)}</span>
+                  <span className="text-xs font-semibold text-gray-700 w-24 text-right">{formatCurrency(d.amount)}</span>
                 </div>
               ))}
             </div>

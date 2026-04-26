@@ -93,6 +93,16 @@ export type InventoryItem = {
   unit: string;
 };
 
+export type InventoryExpiryRiskItem = {
+  itemName: string;
+  lotNumber: string;
+  expiryDate: string;
+  quantityRemaining: number;
+  unit: string;
+  daysUntilExpiry: number;
+  riskLevel: 'expired' | 'critical' | 'warning' | 'upcoming';
+};
+
 export type AuditLogEntry = {
   user: string;
   action: string;

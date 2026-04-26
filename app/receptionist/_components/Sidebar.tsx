@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { FaHome, FaCalendar, FaFileInvoiceDollar } from "react-icons/fa";
-import { FaChartLine } from "react-icons/fa6";
 import { IoMdPeople } from "react-icons/io";
 import {
   IoCubeOutline,
@@ -39,11 +38,6 @@ const sidebarItems = [
     name: "Inventory",
     href: "/receptionist/inventory",
     icon: <IoCubeOutline />,
-  },
-  {
-    name: "Reports",
-    href: "/receptionist/report",
-    icon: <FaChartLine />,
   },
 ];
 

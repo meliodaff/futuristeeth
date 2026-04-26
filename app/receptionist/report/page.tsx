@@ -1,11 +1,5 @@
-import { Suspense } from 'react';
-import ReportsClient from './queries/ReportsClient';
-import ReportsSkeleton from './queries/ReportsSkeleton';
+import { redirect } from 'next/navigation';
 
 export default function ReceptionistReportPage() {
-  return (
-    <Suspense fallback={<ReportsSkeleton />}>
-      <ReportsClient />
-    </Suspense>
-  );
+  redirect('/receptionist/home');
 }

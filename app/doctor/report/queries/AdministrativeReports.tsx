@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Card, CardHeader, EmptyState, Shimmer, BarRow } from '../_components/ui';
-import { ProcedureProduction, InventoryItem, AuditLogEntry } from '../_components/types';
+import { ProcedureProduction, InventoryItem, InventoryExpiryRiskItem, AuditLogEntry } from '../_components/types';
 
 function formatProcedureType(type: string) {
   return type.replace(/[_-]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
@@ -136,7 +136,110 @@ export function InventoryUsageReport({ data, loading }: { data: InventoryItem[];
   );
 }
 
-// ── 4c. Audit Log ─────────────────────────────────────────────────────────────
+// ── 4c. Inventory Expiry Risk ───────────────────────────────────────────────
+export function InventoryExpiryRiskReport({ data, loading }: { data: InventoryExpiryRiskItem[]; loading: boolean }) {
+  const ITEMS_PER_PAGE = 10;
+  const [currentPage, setCurrentPage] = useState(1);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [data]);
+
+  const totalPages = Math.max(1, Math.ceil(data.length / ITEMS_PER_PAGE));
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+  const startIndex = (safeCurrentPage - 1) * ITEMS_PER_PAGE;
+  const endIndex = startIndex + ITEMS_PER_PAGE;
+  const pageData = data.slice(startIndex, endIndex);
+
+  const riskBadgeClass: Record<InventoryExpiryRiskItem['riskLevel'], string> = {
+    expired: 'bg-red-50 text-red-700',
+    critical: 'bg-rose-50 text-rose-700',
+    warning: 'bg-amber-50 text-amber-700',
+    upcoming: 'bg-blue-50 text-blue-700',
+  };
+
+  const riskLabel: Record<InventoryExpiryRiskItem['riskLevel'], string> = {
+    expired: 'Expired',
+    critical: '< 30d',
+    warning: '< 60d',
+    upcoming: 'Upcoming',
+  };
+
+  return (
+    <Card>
+      <CardHeader
+        icon={<svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4m0 4h.01M10.29 3.86l-8.2 14.2A1 1 0 003 19h18a1 1 0 00.87-1.5l-8.2-14.2a1 1 0 00-1.74 0z" /></svg>}
+        title="Inventory Expiry Risk"
+        subtitle="Batches nearing or past expiry"
+      />
+      <div className="p-5">
+        {loading ? (
+          <div className="space-y-3">{[1,2,3,4].map(i => <Shimmer key={i} className="h-12 w-full" />)}</div>
+        ) : data.length === 0 ? <EmptyState message="No at-risk inventory batches" /> : (
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-gray-100">
+                    {['Item','Lot','Expiry','Remaining','Risk'].map(h => (
+                      <th key={h} className={`text-xs font-semibold text-gray-400 pb-2 pr-4 ${h === 'Item' || h === 'Lot' || h === 'Expiry' ? 'text-left' : 'text-right'}`}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-50">
+                  {pageData.map((row, i) => (
+                    <tr key={`${row.itemName}-${row.lotNumber}-${i}`} className="hover:bg-gray-50">
+                      <td className="py-2.5 pr-4 text-gray-700 font-medium">{row.itemName}</td>
+                      <td className="py-2.5 pr-4 text-gray-500">{row.lotNumber || '—'}</td>
+                      <td className="py-2.5 pr-4 text-gray-700">{row.expiryDate}</td>
+                      <td className="py-2.5 pr-4 text-right text-gray-700">{row.quantityRemaining} {row.unit}</td>
+                      <td className="py-2.5 text-right">
+                        <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${riskBadgeClass[row.riskLevel]}`}>{riskLabel[row.riskLevel]}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3 mt-3">
+              <span className="text-xs text-gray-500">
+                Showing {data.length === 0 ? 0 : startIndex + 1}–{Math.min(endIndex, data.length)} of {data.length}
+              </span>
+              <div className="flex gap-1.5">
+                <button
+                  onClick={() => setCurrentPage(1)}
+                  disabled={safeCurrentPage === 1}
+                  className="px-2 py-1 text-xs border border-gray-200 rounded-md text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                >First</button>
+                <button
+                  onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
+                  disabled={safeCurrentPage === 1}
+                  className="px-2 py-1 text-xs border border-gray-200 rounded-md text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                >Previous</button>
+                <span className="px-2 py-1 text-xs text-gray-500">
+                  Page {safeCurrentPage} of {totalPages}
+                </span>
+                <button
+                  onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))}
+                  disabled={safeCurrentPage === totalPages}
+                  className="px-2 py-1 text-xs border border-gray-200 rounded-md text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                >Next</button>
+                <button
+                  onClick={() => setCurrentPage(totalPages)}
+                  disabled={safeCurrentPage === totalPages}
+                  className="px-2 py-1 text-xs border border-gray-200 rounded-md text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                >Last</button>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+// ── 4d. Audit Log ─────────────────────────────────────────────────────────────
 export function AuditLogReport({ data, loading }: { data: AuditLogEntry[]; loading: boolean }) {
   return (
     <Card>
