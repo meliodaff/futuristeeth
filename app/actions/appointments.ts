@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { writeAuditLog } from "@/lib/data/auditLogs";
+import { writeRoleNotifications } from "@/lib/data/notifications";
 
 interface CreateAppointmentInput {
   patient_id: string;
@@ -267,24 +268,50 @@ export async function createPatientAppointment(
   }
 
   // Insert appointment with pending status
-  const { error: insertErr } = await supabase.from("appointments").insert([
-    {
-      patient_id: input.patient_id.trim(),
-      doctor_id: input.doctor_id.trim(),
-      booked_by: user.id,
-      appointment_date: input.appointment_date,
-      appointment_time: appointmentTime,
-      duration_minutes: input.duration_minutes,
-      type: input.type,
-      status: "pending",
-      reason: input.reason?.trim() || null,
-      receptionist_notes: null,
-    },
-  ]);
+  const { data: insertedAppointment, error: insertErr } = await supabase
+    .from("appointments")
+    .insert([
+      {
+        patient_id: input.patient_id.trim(),
+        doctor_id: input.doctor_id.trim(),
+        booked_by: user.id,
+        appointment_date: input.appointment_date,
+        appointment_time: appointmentTime,
+        duration_minutes: input.duration_minutes,
+        type: input.type,
+        status: "pending",
+        reason: input.reason?.trim() || null,
+        receptionist_notes: null,
+      },
+    ])
+    .select("appointment_id, display_id")
+    .single();
 
   if (insertErr) {
     return { error: insertErr.message };
   }
+
+  const { data: patientRow } = await supabase
+    .from("patients")
+    .select("first_name,last_name")
+    .eq("patient_id", input.patient_id)
+    .maybeSingle();
+
+  const patientName = [patientRow?.first_name, patientRow?.last_name]
+    .map((value) => String(value || "").trim())
+    .filter(Boolean)
+    .join(" ")
+    .trim();
+  const appointmentRef = String(insertedAppointment?.display_id || "").trim();
+
+  await writeRoleNotifications(supabase, {
+    role: "receptionist",
+    type: "appointment_reminder",
+    title: "Pending Appointment Request",
+    message: `New pending appointment${appointmentRef ? ` (${appointmentRef})` : ""} needs confirmation.${patientName ? ` Patient: ${patientName}` : ""} | Date: ${input.appointment_date} | Time: ${appointmentTime} | Type: ${input.type}.`,
+    relatedId: insertedAppointment.appointment_id,
+    relatedType: "appointment",
+  });
 
   // Revalidate cache
   revalidatePath("/patient/appointment");

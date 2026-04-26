@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { writeAuditLog } from "@/lib/data/auditLogs";
+import { writeRoleNotifications } from "@/lib/data/notifications";
 
 type AppRole = "doctor" | "receptionist" | "patient";
 type ApprovalAction = "approve" | "reject";
@@ -156,6 +157,16 @@ export async function PATCH(request: NextRequest) {
         approvalNotes: approvalNotes,
         source: "purchase_orders_tab",
       },
+    });
+
+    await writeRoleNotifications(supabase, {
+      role: "receptionist",
+      type: "general",
+      title: isApprove ? "Purchase Order Approved" : "Purchase Order Rejected",
+      message: `Purchase order${data.display_id ? ` (${data.display_id})` : ""} was ${isApprove ? "approved" : "rejected"}${data.supplier?.supplier_name ? ` for supplier ${data.supplier.supplier_name}` : ""}${approvalNotes ? `. Note: ${approvalNotes}` : "."}`,
+      relatedId: data.order_id,
+      relatedType: "inventory_purchase_order",
+      excludeUserId: user.id,
     });
 
     return NextResponse.json({

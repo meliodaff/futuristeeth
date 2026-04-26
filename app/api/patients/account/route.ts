@@ -2,6 +2,7 @@ import bcrypt from "bcryptjs";
 import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { writeRoleNotifications } from "@/lib/data/notifications";
 
 type CreatePatientAccountPayload = {
   firstName?: string;
@@ -337,6 +338,23 @@ export async function POST(request: NextRequest) {
         },
         { status: 400 },
       );
+    }
+
+    if (patientData?.patient_id) {
+      const patientDisplayId = String(patientData.display_id || "").trim();
+      const patientLabel = patientDisplayId
+        ? `${firstName} ${lastName} (${patientDisplayId})`
+        : `${firstName} ${lastName}`;
+
+      await writeRoleNotifications(supabase, {
+        role: "receptionist",
+        type: "new_patient",
+        title: "New Patient Registered",
+        message: `A new patient account was created: ${patientLabel}.`,
+        relatedId: patientData.patient_id,
+        relatedType: "patient",
+        excludeUserId: user.id,
+      });
     }
 
     return NextResponse.json({

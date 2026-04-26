@@ -1,6 +1,7 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 import { writeAuditLog } from "@/lib/data/auditLogs";
+import { writeRoleNotifications } from "@/lib/data/notifications";
 
 const ALLOWED_PAYMENT_METHODS = new Set([
   "cash",
@@ -260,6 +261,20 @@ export async function POST(request: NextRequest) {
         source: paymentSource,
       },
     });
+
+    const updatedStatus = String(updatedBill.payment_status || "").toLowerCase();
+    if (updatedStatus === "partial" || updatedStatus === "unpaid") {
+      const balanceAfter = Number(updatedBill.balance) || 0;
+      await writeRoleNotifications(supabase, {
+        role: "receptionist",
+        type: "billing_alert",
+        title: "Outstanding Bill Alert",
+        message: `Bill ${bill.display_id || bill.bill_id} still has an outstanding balance of ${balanceAfter.toFixed(2)} (${updatedStatus}).`,
+        relatedId: bill.bill_id,
+        relatedType: "bill",
+        excludeUserId: user.id,
+      });
+    }
 
     return NextResponse.json({
       success: true,

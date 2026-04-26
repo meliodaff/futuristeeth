@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { writeAuditLog } from "@/lib/data/auditLogs";
+import { writeRoleNotifications } from "@/lib/data/notifications";
 
 type AppRole = "doctor" | "receptionist" | "patient";
 type ApprovalAction = "approve" | "reject";
@@ -285,6 +286,18 @@ export async function PATCH(request: NextRequest) {
         status: data.status,
         source: "stock_levels_tab",
       },
+    });
+
+    await writeRoleNotifications(supabase, {
+      role: "receptionist",
+      type: "general",
+      title: isApprove
+        ? "Restock Request Approved"
+        : "Restock Request Rejected",
+      message: `Restock request${data.display_id ? ` (${data.display_id})` : ""} for ${data.item?.item_name || "an inventory item"} was ${isApprove ? "approved" : "rejected"}${approvalNotes ? `. Note: ${approvalNotes}` : "."}`,
+      relatedId: data.request_id,
+      relatedType: "inventory_restock_request",
+      excludeUserId: user.id,
     });
 
     return NextResponse.json({

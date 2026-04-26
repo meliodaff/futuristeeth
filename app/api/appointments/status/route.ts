@@ -5,6 +5,7 @@ import { writeAuditLog } from "@/lib/data/auditLogs";
 import {
   buildAppointmentStatusNotificationCopy,
   buildDoctorAppointmentNotificationMessage,
+  writeRoleNotifications,
   writeAppointmentNotifications,
 } from "@/lib/data/notifications";
 
@@ -308,6 +309,26 @@ export async function POST(request: NextRequest) {
         appointmentTime: appointment.appointment_time,
         appointmentType: appointment.type,
       }),
+    });
+
+    await writeRoleNotifications(supabase, {
+      role: "receptionist",
+      type:
+        requestedStatus === "confirmed"
+          ? "appointment_confirmed"
+          : requestedStatus === "cancelled"
+            ? "appointment_cancelled"
+            : "general",
+      title:
+        requestedStatus === "confirmed"
+          ? "Appointment Confirmed"
+          : requestedStatus === "cancelled"
+            ? "Appointment Cancelled"
+            : "Appointment Updated",
+      message: notificationCopy.message,
+      relatedId: appointmentId,
+      relatedType: "appointment",
+      excludeUserId: user.id,
     });
 
     revalidatePath("/doctor/home");

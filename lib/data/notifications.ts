@@ -4,8 +4,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 
 type NotificationType =
+  | "appointment_reminder"
   | "appointment_confirmed"
   | "appointment_cancelled"
+  | "new_patient"
+  | "prescription_due"
+  | "billing_alert"
+  | "report_ready"
   | "general";
 
 type AppointmentNotificationInput = {
@@ -197,15 +202,7 @@ export async function writeAppointmentNotifications(
 
   const patientUserId = String(patientResult.data?.user_id || "").trim();
   const doctorUserId = String(doctorResult.data?.user_id || "").trim();
-
-  const payload: Array<{
-    user_id: string;
-    type: NotificationType;
-    title: string;
-    message: string;
-    related_id: string;
-    related_type: string;
-  }> = [];
+  const payload: NotificationInsertRow[] = [];
 
   if (patientUserId) {
     payload.push({
@@ -230,9 +227,29 @@ export async function writeAppointmentNotifications(
   }
 
   if (payload.length === 0) return;
+  await insertNotificationRows(supabase, payload, {
+    context: "appointment",
+    relatedId: input.appointmentId,
+  });
+}
 
-  const { error } = await supabase.from("notifications").insert(payload);
+type NotificationInsertRow = {
+  user_id: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  related_id: string;
+  related_type: string;
+};
 
+async function insertNotificationRows(
+  supabase: SupabaseClient,
+  rows: NotificationInsertRow[],
+  meta?: { context?: string; relatedId?: string | null },
+) {
+  if (rows.length === 0) return;
+
+  const { error } = await supabase.from("notifications").insert(rows);
   if (!error) return;
 
   const shouldRetryAsAdmin =
@@ -240,23 +257,71 @@ export async function writeAppointmentNotifications(
     (error.code === "42501" ||
       /row-level security|permission denied/i.test(error.message));
 
-  if (shouldRetryAsAdmin) {
-    const adminSupabase = createAdminSupabaseClient();
-    const { error: adminError } = await adminSupabase
-      .from("notifications")
-      .insert(payload);
-
-    if (!adminError) return;
-
-    console.error("[notifications] failed to write with admin fallback", {
-      appointmentId: input.appointmentId,
-      message: adminError.message,
+  if (!shouldRetryAsAdmin) {
+    console.error("[notifications] failed to write", {
+      context: meta?.context || null,
+      relatedId: meta?.relatedId || null,
+      message: error.message,
     });
     return;
   }
 
-  console.error("[notifications] failed to write", {
-    appointmentId: input.appointmentId,
-    message: error.message,
+  const adminSupabase = createAdminSupabaseClient();
+  const { error: adminError } = await adminSupabase
+    .from("notifications")
+    .insert(rows);
+
+  if (!adminError) return;
+
+  console.error("[notifications] failed to write with admin fallback", {
+    context: meta?.context || null,
+    relatedId: meta?.relatedId || null,
+    message: adminError.message,
+  });
+}
+
+export async function writeRoleNotifications(
+  supabase: SupabaseClient,
+  input: {
+    role: "doctor" | "receptionist" | "patient";
+    type: NotificationType;
+    title: string;
+    message: string;
+    relatedId: string;
+    relatedType: string;
+    excludeUserId?: string | null;
+  },
+): Promise<void> {
+  const { data: users, error } = await supabase
+    .from("users")
+    .select("user_id")
+    .eq("role", input.role)
+    .eq("is_active", true);
+
+  if (error) {
+    console.error("[notifications] failed to resolve role recipients", {
+      role: input.role,
+      relatedId: input.relatedId,
+      message: error.message,
+    });
+    return;
+  }
+
+  const excluded = String(input.excludeUserId || "").trim();
+  const rows: NotificationInsertRow[] = ((users as { user_id?: string }[] | null) ?? [])
+    .map((row) => String(row.user_id || "").trim())
+    .filter((userId) => Boolean(userId) && userId !== excluded)
+    .map((userId) => ({
+      user_id: userId,
+      type: input.type,
+      title: input.title,
+      message: input.message,
+      related_id: input.relatedId,
+      related_type: input.relatedType,
+    }));
+
+  await insertNotificationRows(supabase, rows, {
+    context: `role:${input.role}`,
+    relatedId: input.relatedId,
   });
 }

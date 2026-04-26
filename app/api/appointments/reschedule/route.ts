@@ -4,6 +4,7 @@ import { writeAuditLog } from "@/lib/data/auditLogs";
 import {
   buildAppointmentStatusNotificationCopy,
   buildDoctorAppointmentNotificationMessage,
+  writeRoleNotifications,
   writeAppointmentNotifications,
 } from "@/lib/data/notifications";
 
@@ -288,6 +289,16 @@ export async function POST(request: NextRequest) {
         appointmentTime: normalizedTime,
         appointmentType: type,
       }),
+    });
+
+    await writeRoleNotifications(supabase, {
+      role: "receptionist",
+      type: "general",
+      title: "Appointment Rescheduled",
+      message: notificationCopy.message,
+      relatedId: appointmentId,
+      relatedType: "appointment",
+      excludeUserId: user.id,
     });
 
     return NextResponse.json({

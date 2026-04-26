@@ -1,6 +1,7 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 import { writeAuditLog } from "@/lib/data/auditLogs";
+import { writeRoleNotifications } from "@/lib/data/notifications";
 
 type CheckoutLine = {
   item_id: string;
@@ -498,6 +499,19 @@ export async function POST(request: NextRequest) {
         source: "pos_checkout",
       },
     });
+
+    const finalStatus = String(finalBill.payment_status || "").toLowerCase();
+    if (finalStatus === "partial" || finalStatus === "unpaid") {
+      await writeRoleNotifications(supabase, {
+        role: "receptionist",
+        type: "billing_alert",
+        title: "Outstanding Bill Alert",
+        message: `Bill ${finalBill.display_id || finalBill.bill_id} is ${finalStatus} after POS checkout.`,
+        relatedId: finalBill.bill_id,
+        relatedType: "bill",
+        excludeUserId: user.id,
+      });
+    }
 
     return NextResponse.json(
       {
