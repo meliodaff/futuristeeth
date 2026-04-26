@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { writeAuditLog } from "@/lib/data/auditLogs";
 import {
   buildAppointmentStatusNotificationCopy,
+  buildDoctorAppointmentNotificationMessage,
   writeAppointmentNotifications,
 } from "@/lib/data/notifications";
 
@@ -297,6 +298,16 @@ export async function POST(request: NextRequest) {
           : requestedStatus === "cancelled"
             ? "Your appointment has been cancelled."
             : "Your appointment details were updated.",
+      doctorTitle: "Appointment Update",
+      doctorMessage: buildDoctorAppointmentNotificationMessage({
+        appointmentId,
+        appointmentDisplayId: appointment.display_id,
+        nextStatus: DB_STATUS_BY_NORMALIZED[requestedStatus],
+        patientName,
+        appointmentDate: appointment.appointment_date,
+        appointmentTime: appointment.appointment_time,
+        appointmentType: appointment.type,
+      }),
     });
 
     revalidatePath("/doctor/home");

@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { writeAuditLog } from "@/lib/data/auditLogs";
 import {
   buildAppointmentStatusNotificationCopy,
+  buildDoctorAppointmentNotificationMessage,
   writeAppointmentNotifications,
 } from "@/lib/data/notifications";
 
@@ -277,6 +278,16 @@ export async function POST(request: NextRequest) {
       message: notificationCopy.message,
       patientTitle: "Appointment Rescheduled",
       patientMessage: "Your appointment has been rescheduled.",
+      doctorTitle: "Appointment Rescheduled",
+      doctorMessage: buildDoctorAppointmentNotificationMessage({
+        appointmentId,
+        appointmentDisplayId: existingAppointment.display_id,
+        nextStatus: "re_scheduled",
+        patientName,
+        appointmentDate: appointmentDate,
+        appointmentTime: normalizedTime,
+        appointmentType: type,
+      }),
     });
 
     return NextResponse.json({

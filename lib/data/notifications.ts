@@ -28,6 +28,89 @@ function formatReference(displayId?: string | null, appointmentId?: string | nul
   return "appointment";
 }
 
+function toLabel(value?: string | null) {
+  return String(value || "")
+    .replaceAll("_", " ")
+    .trim()
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+}
+
+function formatDate(value?: string | null) {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  const parsed = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!parsed) return raw;
+  const year = Number(parsed[1]);
+  const month = Number(parsed[2]) - 1;
+  const day = Number(parsed[3]);
+  const date = new Date(Date.UTC(year, month, day));
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(date);
+}
+
+function formatTime(value?: string | null) {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  const parsed = raw.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+  if (!parsed) return raw;
+  const hour = Number(parsed[1]);
+  const minute = Number(parsed[2]);
+  if (!Number.isFinite(hour) || !Number.isFinite(minute)) return raw;
+  const suffix = hour >= 12 ? "PM" : "AM";
+  const hour12 = hour % 12 || 12;
+  return `${hour12}:${String(minute).padStart(2, "0")} ${suffix}`;
+}
+
+function toDoctorStatusPhrase(nextStatus: string) {
+  const normalized = String(nextStatus || "").trim().toLowerCase();
+  if (normalized === "confirmed") return "is now confirmed";
+  if (normalized === "cancelled") return "has been cancelled";
+  if (normalized === "re_scheduled") return "has been rescheduled";
+  if (normalized === "in_progress") return "is now in progress";
+  if (normalized === "completed") return "is now completed";
+  if (normalized === "no_show") return "is now marked as no show";
+  if (normalized === "pending") return "is now pending";
+  return "was updated";
+}
+
+export function buildDoctorAppointmentNotificationMessage(input: {
+  appointmentDisplayId?: string | null;
+  appointmentId?: string | null;
+  nextStatus: string;
+  patientName?: string | null;
+  appointmentDate?: string | null;
+  appointmentTime?: string | null;
+  appointmentType?: string | null;
+}) {
+  const reference = formatReference(input.appointmentDisplayId, input.appointmentId);
+  const phrase = toDoctorStatusPhrase(input.nextStatus);
+  const details: string[] = [];
+  const prettyDate = formatDate(input.appointmentDate);
+  const prettyTime = formatTime(input.appointmentTime);
+  const prettyType = toLabel(input.appointmentType);
+
+  if (input.patientName && input.patientName.trim()) {
+    details.push(`Patient: ${input.patientName.trim()}`);
+  }
+  if (input.appointmentDate && input.appointmentDate.trim()) {
+    details.push(`Date: ${prettyDate || input.appointmentDate.trim()}`);
+  }
+  if (input.appointmentTime && input.appointmentTime.trim()) {
+    details.push(`Time: ${prettyTime || input.appointmentTime.trim()}`);
+  }
+  if (input.appointmentType && input.appointmentType.trim()) {
+    details.push(`Type: ${prettyType || input.appointmentType.trim()}`);
+  }
+
+  const firstSentence = `You have an appointment (${reference}) that ${phrase}.`;
+  if (details.length === 0) return firstSentence;
+  return `${firstSentence} ${details.join(" | ")}.`;
+}
+
 export function buildAppointmentStatusNotificationCopy(input: {
   appointmentDisplayId?: string | null;
   appointmentId?: string | null;
@@ -39,45 +122,9 @@ export function buildAppointmentStatusNotificationCopy(input: {
   appointmentType?: string | null;
 }) {
   const reference = formatReference(input.appointmentDisplayId, input.appointmentId);
-  const toLabel = (value?: string | null) =>
-    String(value || "")
-      .replaceAll("_", " ")
-      .trim()
-      .replace(/\b\w/g, (char) => char.toUpperCase());
-
   const nextLabel = toLabel(input.nextStatus) || "Updated";
   const previousLabel = toLabel(input.previousStatus);
   const prettyType = toLabel(input.appointmentType);
-
-  const formatDate = (value?: string | null) => {
-    const raw = String(value || "").trim();
-    if (!raw) return "";
-    const parsed = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    if (!parsed) return raw;
-    const year = Number(parsed[1]);
-    const month = Number(parsed[2]) - 1;
-    const day = Number(parsed[3]);
-    const date = new Date(Date.UTC(year, month, day));
-    return new Intl.DateTimeFormat("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-      timeZone: "UTC",
-    }).format(date);
-  };
-
-  const formatTime = (value?: string | null) => {
-    const raw = String(value || "").trim();
-    if (!raw) return "";
-    const parsed = raw.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
-    if (!parsed) return raw;
-    const hour = Number(parsed[1]);
-    const minute = Number(parsed[2]);
-    if (!Number.isFinite(hour) || !Number.isFinite(minute)) return raw;
-    const suffix = hour >= 12 ? "PM" : "AM";
-    const hour12 = hour % 12 || 12;
-    return `${hour12}:${String(minute).padStart(2, "0")} ${suffix}`;
-  };
 
   const prettyDate = formatDate(input.appointmentDate);
   const prettyTime = formatTime(input.appointmentTime);
