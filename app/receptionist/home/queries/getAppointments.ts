@@ -93,12 +93,30 @@ export async function getTodayAppointments(supabase: SupabaseClient): Promise<To
 
 export async function getPendingAppointments(supabase: SupabaseClient): Promise<PendingAppointmentRow[]> {
   try {
+    const now = new Date();
+    const clinicToday = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Manila",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(now);
+    const clinicNowTime = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Manila",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false,
+    }).format(now);
+
     const { data, error } = await supabase
       .from("appointments")
       .select(
         "appointment_id, display_id, appointment_date, appointment_time, type, status, patient_id, patients(first_name, last_name, patient_id)",
       )
       .eq("status", "pending")
+      .or(
+        `appointment_date.gt.${clinicToday},and(appointment_date.eq.${clinicToday},appointment_time.gt.${clinicNowTime})`,
+      )
       .order("appointment_date", { ascending: true })
       .order("appointment_time", { ascending: true })
       .limit(11);

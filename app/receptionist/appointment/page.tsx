@@ -5,6 +5,7 @@ import AppointmentsSkeleton from "@/app/receptionist/appointment/_components/App
 interface AppointmentsPageProps {
   searchParams: Promise<{
     appointmentId?: string;
+    view?: string;
   }>;
 }
 
@@ -15,7 +16,10 @@ export default async function AppointmentsPage({
 
   return (
     <Suspense fallback={<AppointmentsSkeleton />}>
-      <AppointmentsClient initialAppointmentId={params.appointmentId} />
+      <AppointmentsClient
+        initialAppointmentId={params.appointmentId}
+        initialViewMode={params.view === "pending" ? "table" : "calendar"}
+      />
     </Suspense>
   );
 }

@@ -1,8 +1,7 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
-import { FaCalendarAlt, FaChevronDown, FaChevronUp } from "react-icons/fa";
+import { FaCalendarAlt } from "react-icons/fa";
 import type { PendingAppointmentRow } from "./types";
 
 function formatTime(time: string): string {
@@ -32,16 +31,14 @@ type Props = {
 };
 
 export default function PendingAppointmentsSection({ appointments, totalCount }: Props) {
-  const [isExpanded, setIsExpanded] = useState(false);
-  const displayed = isExpanded ? appointments : appointments.slice(0, 3);
+  const displayed = appointments.slice(0, 3);
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-      {/* Header — clickable to toggle */}
-      <button
-        onClick={() => setIsExpanded((prev) => !prev)}
-        className="cursor-pointer w-full px-5 py-4 flex items-center justify-between hover:bg-gray-50/60 transition-colors"
-      >
+    <Link
+      href="/receptionist/appointment?view=pending"
+      className="block bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden"
+    >
+      <div className="cursor-pointer w-full px-5 py-4 flex items-center justify-between hover:bg-gray-50/60 transition-colors">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-lg bg-orange-50 flex items-center justify-center shrink-0">
             <FaCalendarAlt className="text-orange-500 text-sm" />
@@ -56,24 +53,11 @@ export default function PendingAppointmentsSection({ appointments, totalCount }:
             </span>
           )}
         </div>
-        <div className="flex items-center gap-3 shrink-0">
-          {isExpanded && totalCount > 10 && (
-            <Link
-              href="/receptionist/appointment"
-              onClick={(e) => e.stopPropagation()}
-              className="text-xs font-medium text-[#045458] hover:text-[#0a6b70] transition-colors"
-            >
-              View all →
-            </Link>
-          )}
-          {isExpanded
-            ? <FaChevronUp className="text-gray-400 text-xs" />
-            : <FaChevronDown className="text-gray-400 text-xs" />
-          }
-        </div>
-      </button>
+        <span className="text-xs font-medium text-[#045458] hover:text-[#0a6b70] transition-colors">
+          View pending -&gt;
+        </span>
+      </div>
 
-      {/* List — always visible, capped at 3 when collapsed, full when expanded */}
       <div className="border-t border-gray-100 divide-y divide-gray-50">
         {displayed.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-8 text-center">
@@ -99,7 +83,7 @@ export default function PendingAppointmentsSection({ appointments, totalCount }:
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-gray-800 truncate">{appt.patient_name}</p>
                 <p className="text-xs text-gray-400 mt-0.5 truncate">
-                  {formatType(appt.type)} · {formatTime(appt.appointment_time)}
+                  {formatType(appt.type)} - {formatTime(appt.appointment_time)}
                 </p>
               </div>
               <span className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-600">
@@ -110,6 +94,6 @@ export default function PendingAppointmentsSection({ appointments, totalCount }:
           ))
         )}
       </div>
-    </div>
+    </Link>
   );
 }

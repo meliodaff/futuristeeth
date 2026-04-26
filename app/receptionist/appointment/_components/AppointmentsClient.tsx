@@ -346,8 +346,10 @@ function useBreakpoint(): Breakpoint | null {
 
 export default function AppointmentsClient({
   initialAppointmentId,
+  initialViewMode = "calendar",
 }: {
   initialAppointmentId?: string;
+  initialViewMode?: "calendar" | "table";
 }) {
   const breakpoint = useBreakpoint();
 
@@ -362,7 +364,9 @@ export default function AppointmentsClient({
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [selectedAppointment, setSelectedAppointment] =
     useState<AppointmentView | null>(null);
-  const [viewMode, setViewMode] = useState<"calendar" | "table">("calendar");
+  const [viewMode, setViewMode] = useState<"calendar" | "table">(
+    initialViewMode,
+  );
 
   const [showAddModal, setShowAddModal] = useState(false);
   const [form, setForm] = useState<NewAppointmentForm>(BLANK_FORM);
