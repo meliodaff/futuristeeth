@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { Card, CardHeader, StatCard, EmptyState, Shimmer, BarRow, fmt, Badge } from '../_components/ui';
 import {
   DepositRecord, CollectionRecord, ARAgingRecord,
@@ -8,6 +9,19 @@ import {
 
 // ── 1a. Daily Deposit / Reconciliation ───────────────────────────────────────
 export function DepositReconciliation({ data, loading }: { data: DepositRecord[]; loading: boolean }) {
+  const ITEMS_PER_PAGE = 10;
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const totalPages = Math.max(1, Math.ceil(data.length / ITEMS_PER_PAGE));
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+  const startIndex = (safeCurrentPage - 1) * ITEMS_PER_PAGE;
+  const endIndex = startIndex + ITEMS_PER_PAGE;
+  const pageData = data.slice(startIndex, endIndex);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [data]);
+
   return (
     <Card>
       <CardHeader
@@ -30,7 +44,7 @@ export function DepositReconciliation({ data, loading }: { data: DepositRecord[]
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
-                {data.map((r, i) => (
+                {pageData.map((r, i) => (
                   <tr key={i} className="hover:bg-gray-50 transition-colors">
                     <td className="py-2.5 text-gray-700">{r.date}</td>
                     <td className="py-2.5 text-right text-gray-700">{fmt(r.expected)}</td>
@@ -42,6 +56,37 @@ export function DepositReconciliation({ data, loading }: { data: DepositRecord[]
                 ))}
               </tbody>
             </table>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3 mt-3">
+              <span className="text-xs text-gray-500">
+                Showing {data.length === 0 ? 0 : startIndex + 1}–{Math.min(endIndex, data.length)} of {data.length}
+              </span>
+              <div className="flex gap-1.5">
+                <button
+                  onClick={() => setCurrentPage(1)}
+                  disabled={safeCurrentPage === 1}
+                  className="px-2 py-1 text-xs border border-gray-200 rounded-md text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                >First</button>
+                <button
+                  onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
+                  disabled={safeCurrentPage === 1}
+                  className="px-2 py-1 text-xs border border-gray-200 rounded-md text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                >Previous</button>
+                <span className="px-2 py-1 text-xs text-gray-500">
+                  Page {safeCurrentPage} of {totalPages}
+                </span>
+                <button
+                  onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))}
+                  disabled={safeCurrentPage === totalPages}
+                  className="px-2 py-1 text-xs border border-gray-200 rounded-md text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                >Next</button>
+                <button
+                  onClick={() => setCurrentPage(totalPages)}
+                  disabled={safeCurrentPage === totalPages}
+                  className="px-2 py-1 text-xs border border-gray-200 rounded-md text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                >Last</button>
+              </div>
+            </div>
           </div>
         )}
       </div>
@@ -89,9 +134,22 @@ const BUCKET_COLORS: Record<string, string> = {
 };
 
 export function ARAgingReport({ data, loading }: { data: ARAgingRecord[]; loading: boolean }) {
+  const ITEMS_PER_PAGE = 10;
+  const [currentPage, setCurrentPage] = useState(1);
+
   const bucketTotals = data.reduce<Record<string, number>>((acc, r) => {
     acc[r.bucket] = (acc[r.bucket] ?? 0) + r.balance; return acc;
   }, {});
+
+  const totalPages = Math.max(1, Math.ceil(data.length / ITEMS_PER_PAGE));
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+  const startIndex = (safeCurrentPage - 1) * ITEMS_PER_PAGE;
+  const endIndex = startIndex + ITEMS_PER_PAGE;
+  const pageData = data.slice(startIndex, endIndex);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [data]);
 
   return (
     <Card>
@@ -125,7 +183,7 @@ export function ARAgingReport({ data, loading }: { data: ARAgingRecord[]; loadin
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-50">
-                  {data.map((r, i) => (
+                  {pageData.map((r, i) => (
                     <tr key={i} className="hover:bg-gray-50 transition-colors">
                       <td className="py-2.5 text-gray-700">{r.patient_name}</td>
                       <td className="py-2.5 text-center">
@@ -136,6 +194,37 @@ export function ARAgingReport({ data, loading }: { data: ARAgingRecord[]; loadin
                   ))}
                 </tbody>
               </table>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3 mt-3">
+              <span className="text-xs text-gray-500">
+                Showing {data.length === 0 ? 0 : startIndex + 1}–{Math.min(endIndex, data.length)} of {data.length}
+              </span>
+              <div className="flex gap-1.5">
+                <button
+                  onClick={() => setCurrentPage(1)}
+                  disabled={safeCurrentPage === 1}
+                  className="px-2 py-1 text-xs border border-gray-200 rounded-md text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                >First</button>
+                <button
+                  onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
+                  disabled={safeCurrentPage === 1}
+                  className="px-2 py-1 text-xs border border-gray-200 rounded-md text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                >Previous</button>
+                <span className="px-2 py-1 text-xs text-gray-500">
+                  Page {safeCurrentPage} of {totalPages}
+                </span>
+                <button
+                  onClick={() => setCurrentPage((page) => Math.min(totalPages, page + 1))}
+                  disabled={safeCurrentPage === totalPages}
+                  className="px-2 py-1 text-xs border border-gray-200 rounded-md text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                >Next</button>
+                <button
+                  onClick={() => setCurrentPage(totalPages)}
+                  disabled={safeCurrentPage === totalPages}
+                  className="px-2 py-1 text-xs border border-gray-200 rounded-md text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                >Last</button>
+              </div>
             </div>
           </>
         )}

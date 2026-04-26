@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Card, CardHeader, EmptyState, Shimmer, BarRow } from '../_components/ui';
 import { ProcedureProduction, InventoryItem, AuditLogEntry } from '../_components/types';
 
@@ -45,9 +45,13 @@ export function InventoryUsageReport({ data, loading }: { data: InventoryItem[];
   const ITEMS_PER_PAGE = 10;
   const [currentPage, setCurrentPage] = useState(1);
 
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [data]);
+
   const totalPages = Math.max(1, Math.ceil(data.length / ITEMS_PER_PAGE));
-  const safePage = Math.min(currentPage, totalPages);
-  const startIndex = (safePage - 1) * ITEMS_PER_PAGE;
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+  const startIndex = (safeCurrentPage - 1) * ITEMS_PER_PAGE;
   const endIndex = startIndex + ITEMS_PER_PAGE;
   const pageData = data.slice(startIndex, endIndex);
 
@@ -95,32 +99,32 @@ export function InventoryUsageReport({ data, loading }: { data: InventoryItem[];
             </div>
 
             {/* Pagination */}
-            <div className="flex items-center justify-between border-t border-gray-100 pt-3 mt-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3 mt-3">
               <span className="text-xs text-gray-500">
                 Showing {data.length === 0 ? 0 : startIndex + 1}–{Math.min(endIndex, data.length)} of {data.length}
               </span>
               <div className="flex gap-1.5">
                 <button
                   onClick={() => setCurrentPage(1)}
-                  disabled={safePage === 1}
+                  disabled={safeCurrentPage === 1}
                   className="px-2 py-1 text-xs border border-gray-200 rounded-md text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
                 >First</button>
                 <button
                   onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                  disabled={safePage === 1}
+                  disabled={safeCurrentPage === 1}
                   className="px-2 py-1 text-xs border border-gray-200 rounded-md text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
                 >Previous</button>
                 <span className="px-2 py-1 text-xs text-gray-500">
-                  Page {safePage} of {totalPages}
+                  Page {safeCurrentPage} of {totalPages}
                 </span>
                 <button
                   onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                  disabled={safePage === totalPages}
+                  disabled={safeCurrentPage === totalPages}
                   className="px-2 py-1 text-xs border border-gray-200 rounded-md text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
                 >Next</button>
                 <button
                   onClick={() => setCurrentPage(totalPages)}
-                  disabled={safePage === totalPages}
+                  disabled={safeCurrentPage === totalPages}
                   className="px-2 py-1 text-xs border border-gray-200 rounded-md text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
                 >Last</button>
               </div>
