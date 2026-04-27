@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { FaCalendarAlt } from "react-icons/fa";
 import type { PendingAppointmentRow } from "./types";
+import { GrFormNextLink } from "react-icons/gr";
 
 function formatTime(time: string): string {
   const [hourStr, minuteStr] = time.split(":");
@@ -30,7 +31,10 @@ type Props = {
   totalCount: number;
 };
 
-export default function PendingAppointmentsSection({ appointments, totalCount }: Props) {
+export default function PendingAppointmentsSection({
+  appointments,
+  totalCount,
+}: Props) {
   const displayed = appointments.slice(0, 3);
 
   return (
@@ -44,7 +48,9 @@ export default function PendingAppointmentsSection({ appointments, totalCount }:
             <FaCalendarAlt className="text-orange-500 text-sm" />
           </div>
           <div className="text-left">
-            <h2 className="text-sm font-semibold text-gray-900 leading-none">Pending Follow-up</h2>
+            <h2 className="text-sm font-semibold text-gray-900 leading-none">
+              Pending Follow-up
+            </h2>
             <p className="text-xs text-gray-400 mt-0.5">Needs confirmation</p>
           </div>
           {totalCount > 0 && (
@@ -53,8 +59,8 @@ export default function PendingAppointmentsSection({ appointments, totalCount }:
             </span>
           )}
         </div>
-        <span className="text-xs font-medium text-[#045458] hover:text-[#0a6b70] transition-colors">
-          View pending -&gt;
+        <span className="text-xs font-medium text-[#045458] hover:text-[#0a6b70] transition-colors flex items-center">
+          View pending <GrFormNextLink />
         </span>
       </div>
 
@@ -81,7 +87,9 @@ export default function PendingAppointmentsSection({ appointments, totalCount }:
                 </p>
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium text-gray-800 truncate">{appt.patient_name}</p>
+                <p className="text-sm font-medium text-gray-800 truncate">
+                  {appt.patient_name}
+                </p>
                 <p className="text-xs text-gray-400 mt-0.5 truncate">
                   {formatType(appt.type)} - {formatTime(appt.appointment_time)}
                 </p>
