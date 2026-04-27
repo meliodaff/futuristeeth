@@ -26,6 +26,7 @@ type PatientOption = {
   display_id?: string | null;
   first_name: string;
   last_name: string;
+  profile_photo_url?: string | null;
 };
 
 type DoctorOption = {
@@ -33,6 +34,7 @@ type DoctorOption = {
   display_id?: string | null;
   first_name: string;
   last_name: string;
+  profile_photo_url?: string | null;
   schedule_start?: string | null;
   schedule_end?: string | null;
   available_days?: string[] | null;
@@ -154,7 +156,7 @@ export default function AddAppointmentModal({
   useEffect(() => {
     supabase
       .from("patients")
-      .select("patient_id, display_id, first_name, last_name")
+      .select("patient_id, display_id, first_name, last_name, profile_photo_url")
       .order("first_name")
       .then(({ data, error }) => {
         if (error) {
@@ -170,7 +172,7 @@ export default function AddAppointmentModal({
     supabase
       .from("doctors")
       .select(
-        "doctor_id, display_id, first_name, last_name, schedule_start, schedule_end, available_days, slot_duration",
+        "doctor_id, display_id, first_name, last_name, profile_photo_url, schedule_start, schedule_end, available_days, slot_duration",
       )
       .order("first_name")
       .then(({ data, error }) => {
@@ -185,6 +187,7 @@ export default function AddAppointmentModal({
               display_id: doctor.display_id ?? null,
               first_name: doctor.first_name ?? "",
               last_name: doctor.last_name ?? "",
+              profile_photo_url: doctor.profile_photo_url ?? null,
               schedule_start: doctor.schedule_start ?? null,
               schedule_end: doctor.schedule_end ?? null,
               available_days: Array.isArray(doctor.available_days)
@@ -239,12 +242,14 @@ export default function AddAppointmentModal({
     id: patient.patient_id,
     primary: `${patient.first_name} ${patient.last_name}`,
     secondary: patient.display_id || patient.patient_id.slice(0, 8),
+    imageUrl: patient.profile_photo_url ?? null,
   }));
 
   const doctorOptions = doctors.map((doctor) => ({
     id: doctor.doctor_id,
     primary: `${doctor.first_name} ${doctor.last_name}`.trim(),
     secondary: doctor.display_id || doctor.doctor_id.slice(0, 8),
+    imageUrl: doctor.profile_photo_url ?? null,
   }));
 
   const todayDate = useMemo(() => {
@@ -455,7 +460,7 @@ export default function AddAppointmentModal({
                         onClick={() => onChange("duration_minutes", duration)}
                         className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-all ${
                           active
-                            ? "border-emerald-500 bg-emerald-50 text-emerald-700 shadow-sm"
+                            ? "border-blue-500 bg-blue-50 text-blue-700 shadow-sm"
                             : "border-gray-200 bg-white text-gray-600 shadow-sm hover:border-gray-300 hover:text-gray-800"
                         }`}
                       >
@@ -529,7 +534,7 @@ export default function AddAppointmentModal({
                                 className={`rounded-lg border-2 px-3 py-2 text-xs font-semibold transition-all ${
                                   active
                                     ? "border-blue-500 bg-blue-50 text-blue-700 shadow-md"
-                                    : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:border-emerald-400 hover:shadow-sm"
+                                    : "border-blue-200 bg-blue-50 text-blue-700 hover:border-blue-400 hover:shadow-sm"
                                 }`}
                               >
                                 {option.label}
@@ -649,7 +654,7 @@ export default function AddAppointmentModal({
           <button
             onClick={handleSaveClick}
             disabled={saving || saveSuccess}
-            className="flex-1 rounded-xl bg-blue-600 py-2.5 text-sm font-semibold text-white transition-all hover:bg-blue-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex-1 rounded-xl bg-emerald-600 py-2.5 text-sm font-semibold text-white transition-all hover:bg-emerald-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {saving ? "Saving..." : saveSuccess ? "Saved!" : "Save Appointment"}
           </button>

@@ -6,6 +6,7 @@ export type SearchOption = {
   id: string;
   primary: string;
   secondary?: string;
+  imageUrl?: string | null;
 };
 
 type Props = {
@@ -23,7 +24,27 @@ type Props = {
 const labelCls =
   "mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600";
 
-function Avatar({ name }: { name: string }) {
+function Avatar({
+  name,
+  imageUrl,
+}: {
+  name: string;
+  imageUrl?: string | null;
+}) {
+  const [imageErrored, setImageErrored] = useState(false);
+  const normalizedImageUrl = typeof imageUrl === "string" ? imageUrl.trim() : "";
+
+  if (normalizedImageUrl && !imageErrored) {
+    return (
+      <img
+        src={normalizedImageUrl}
+        alt={name}
+        onError={() => setImageErrored(true)}
+        className="h-5 w-5 flex-shrink-0 rounded-full object-cover"
+      />
+    );
+  }
+
   const initials = name
     .split(" ")
     .map((word) => word[0])
@@ -206,7 +227,10 @@ export function SearchDropdown({
         <span className="flex-1 truncate">
           {selected ? (
             <span className="flex items-center gap-2">
-              <Avatar name={selected.primary} />
+              <Avatar
+                name={selected.primary}
+                imageUrl={selected.imageUrl}
+              />
               <span className="truncate font-medium text-slate-900">
                 {selected.primary}
               </span>
@@ -371,7 +395,7 @@ export function SearchDropdown({
                     option.id === value ? "bg-teal-50" : "hover:bg-slate-50",
                   ].join(" ")}
                 >
-                  <Avatar name={option.primary} />
+                  <Avatar name={option.primary} imageUrl={option.imageUrl} />
                   <div className="min-w-0 flex-1">
                     <p
                       className={`truncate text-sm ${

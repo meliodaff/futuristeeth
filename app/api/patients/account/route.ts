@@ -346,15 +346,26 @@ export async function POST(request: NextRequest) {
         ? `${firstName} ${lastName} (${patientDisplayId})`
         : `${firstName} ${lastName}`;
 
-      await writeRoleNotifications(supabase, {
-        role: "receptionist",
-        type: "new_patient",
-        title: "New Patient Registered",
-        message: `A new patient account was created: ${patientLabel}.`,
-        relatedId: patientData.patient_id,
-        relatedType: "patient",
-        excludeUserId: user.id,
-      });
+      await Promise.all([
+        writeRoleNotifications(supabase, {
+          role: "receptionist",
+          type: "new_patient",
+          title: "New Patient Registered",
+          message: `A new patient account was created: ${patientLabel}.`,
+          relatedId: patientData.patient_id,
+          relatedType: "patient",
+          excludeUserId: user.id,
+        }),
+        writeRoleNotifications(supabase, {
+          role: "doctor",
+          type: "new_patient",
+          title: "New Patient Registered",
+          message: `A new patient account was created: ${patientLabel}.`,
+          relatedId: patientData.patient_id,
+          relatedType: "patient",
+          excludeUserId: user.id,
+        }),
+      ]);
     }
 
     return NextResponse.json({

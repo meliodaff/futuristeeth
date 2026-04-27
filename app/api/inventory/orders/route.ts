@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { InventoryPurchaseOrderItem } from "@/lib/types/inventory";
 import { writeAuditLog } from "@/lib/data/auditLogs";
+import { writeRoleNotifications } from "@/lib/data/notifications";
 
 type AppRole = "doctor" | "receptionist" | "patient";
 
@@ -258,6 +259,18 @@ export async function POST(request: NextRequest) {
         source: "purchase_orders_tab",
       },
     });
+
+    if (poData?.[0]?.approval_status === "pending" && role !== "doctor") {
+      await writeRoleNotifications(supabase, {
+        role: "doctor",
+        type: "general",
+        title: "New Purchase Order for Approval",
+        message: `A new purchase order for "${supplierRow?.supplier_name || "Unknown Supplier"}" (${poData?.[0]?.display_id || "Pending ID"}) has been submitted and requires your approval.`,
+        relatedId: orderId || "",
+        relatedType: "purchase_order",
+        excludeUserId: user.id,
+      });
+    }
 
     return NextResponse.json(
       {

@@ -4,6 +4,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createClient } from "@supabase/supabase-js";
 import bcrypt from "bcryptjs";
 import { sendOtpEmail } from "@/lib/email/mailer";
+import { writeRoleNotifications } from "@/lib/data/notifications";
 
 export interface SignupFormData {
   firstName: string;

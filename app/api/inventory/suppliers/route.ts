@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { writeAuditLog } from "@/lib/data/auditLogs";
+import { writeRoleNotifications } from "@/lib/data/notifications";
 
 type AppRole = "doctor" | "receptionist" | "patient";
 
@@ -211,6 +212,18 @@ export async function POST(request: NextRequest) {
         source: "suppliers_tab",
       },
     });
+
+    if (data?.approval_status === "pending" && role !== "doctor") {
+      await writeRoleNotifications(supabase, {
+        role: "doctor",
+        type: "general",
+        title: "New Supplier for Approval",
+        message: `A new supplier "${data.supplier_name}" (${data.display_id || "Pending ID"}) has been submitted and requires your approval.`,
+        relatedId: data.supplier_id,
+        relatedType: "inventory_supplier",
+        excludeUserId: user.id,
+      });
+    }
 
     return NextResponse.json(
       {

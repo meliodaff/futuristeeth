@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { writeRoleNotifications } from "@/lib/data/notifications";
+import { writeAuditLog } from "@/lib/data/auditLogs";
 
 export type SaveMedicalHistoryInput = {
   patientId: string;
@@ -116,6 +118,53 @@ export async function saveMedicalHistory(input: SaveMedicalHistoryInput) {
   if (upsertResult.error) {
     return { error: upsertResult.error.message };
   }
+
+  // Get user role for audit log
+  const { data: userData } = await supabase
+    .from("users")
+    .select("role")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  const actorRole = userData?.role || "patient";
+
+  // Get patient name for the notification
+  const { data: nameData } = await supabase
+    .from("patients")
+    .select("first_name, last_name, display_id")
+    .eq("patient_id", input.patientId)
+    .maybeSingle();
+
+  const patientName = nameData
+    ? `${nameData.first_name} ${nameData.last_name}`.trim()
+    : "A patient";
+  const patientDisplayId = nameData?.display_id || input.patientId;
+
+  // Notify all doctors
+  await writeRoleNotifications(supabase, {
+    role: "doctor",
+    type: "general",
+    title: "Medical History Updated",
+    message: `${patientName} (${patientDisplayId}) has updated their medical history.`,
+    relatedId: input.patientId,
+    relatedType: "patient",
+    excludeUserId: user.id,
+  });
+
+  // Write audit log
+  await writeAuditLog(supabase, {
+    action: "medical_history_updated",
+    entityType: "patient",
+    entityId: input.patientId,
+    actorUserId: user.id,
+    actorRole: actorRole,
+    patientId: input.patientId,
+    severity: "info",
+    summary: "Medical history updated",
+    metadata: {
+      patientDisplayId,
+    },
+  });
 
   revalidatePath(`/doctor/patients/${input.patientId}`);
   return { success: true, updatedAt: upsertResult.data?.updated_at ?? now };

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { writeAuditLog } from "@/lib/data/auditLogs";
+import { writeRoleNotifications } from "@/lib/data/notifications";
 
 type AppRole = "doctor" | "receptionist" | "patient";
 
@@ -287,6 +288,18 @@ export async function POST(request: NextRequest) {
       approvalStatus === "pending"
         ? "Item submitted for doctor approval"
         : "Item created and approved successfully";
+
+    if (approvalStatus === "pending" && role !== "doctor") {
+      await writeRoleNotifications(supabase, {
+        role: "doctor",
+        type: "general",
+        title: "New Item for Approval",
+        message: `A new inventory item "${createdItem?.item_name || item_name}" (${createdItem?.display_id || "Pending ID"}) has been submitted and requires your approval.`,
+        relatedId: createdItem?.item_id || "",
+        relatedType: "inventory_item",
+        excludeUserId: user.id,
+      });
+    }
 
     await writeAuditLog(supabase, {
       action: "inventory_item_created",

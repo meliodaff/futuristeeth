@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { writeRoleNotifications } from "@/lib/data/notifications";
+import { writeAuditLog } from "@/lib/data/auditLogs";
 
 interface MedicalHistoryInput {
   patient_id: string;
@@ -198,6 +200,44 @@ export async function saveMedicalHistory(input: MedicalHistoryInput) {
     revalidatePath("/patient/records");
     revalidatePath("/patient/appointment");
     revalidatePath("/patient/home");
+
+    // Get patient name for the notification
+    const { data: nameData } = await supabase
+      .from("patients")
+      .select("first_name, last_name, display_id")
+      .eq("patient_id", input.patient_id)
+      .maybeSingle();
+
+    const patientName = nameData
+      ? `${nameData.first_name} ${nameData.last_name}`.trim()
+      : "A patient";
+    const patientDisplayId = nameData?.display_id || input.patient_id;
+
+    // Notify all doctors
+    await writeRoleNotifications(supabase, {
+      role: "doctor",
+      type: "general",
+      title: "Medical History Updated",
+      message: `${patientName} (${patientDisplayId}) has updated their medical history.`,
+      relatedId: input.patient_id,
+      relatedType: "patient",
+      excludeUserId: user.id,
+    });
+
+    // Write audit log
+    await writeAuditLog(supabase, {
+      action: "medical_history_updated",
+      entityType: "patient",
+      entityId: input.patient_id,
+      actorUserId: user.id,
+      actorRole: "patient",
+      patientId: input.patient_id,
+      severity: "info",
+      summary: "Patient updated their medical history",
+      metadata: {
+        patientDisplayId,
+      },
+    });
 
     return { success: true };
   } catch (err) {
