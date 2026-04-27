@@ -7,10 +7,9 @@ import {
   FaHome,
   FaCalendar,
   FaTooth,
-  FaSignOutAlt,
   FaUser,
 } from "react-icons/fa";
-import { IoPersonOutline, IoHelpCircleOutline } from "react-icons/io5";
+import { IoHelpCircleOutline } from "react-icons/io5";
 import { MdChevronLeft, MdChevronRight } from "react-icons/md";
 import { useSidebar } from "@/app/patient/_contexts/SidebarContext";
 
@@ -23,25 +22,21 @@ const sidebarItems = [
     name: "Dashboard",
     href: "/patient/home",
     icon: <FaHome />,
-    color: "group-hover:text-[#10b981]",
   },
   {
     name: "Appointments",
     href: "/patient/appointment",
     icon: <FaCalendar />,
-    color: "group-hover:text-[#10b981]",
   },
   {
     name: "Medical History",
     href: "/patient/records",
     icon: <FaTooth />,
-    color: "group-hover:text-[#10b981]",
   },
   {
     name: "My Profile",
     href: "/patient/profile",
     icon: <FaUser />,
-    color: "group-hover:text-[#10b981]",
   },
 ];
 
@@ -212,47 +207,53 @@ export default function Sidebar() {
       </nav>
 
       {/* Desktop Sidebar */}
-
-      {/* Desktop Sidebar */}
       <aside
-        className={`hidden md:flex flex-col ${
+        className={`hidden md:fixed md:inset-y-4 md:left-4 md:z-40 md:flex md:flex-col ${
           isMinimized ? "md:w-20 lg:w-20" : "md:w-72 lg:w-80"
-        } h-[calc(100vh-2rem)] bg-white border-r border-gray-200 shadow-lg rounded-2xl transition-all duration-300 ease-in-out z-40 md:top-4 md:left-4 lg:top-4 lg:left-4 overflow-y-auto fixed`}
+        } overflow-hidden rounded-2xl border border-[#c8dbdd] bg-white shadow-[0_16px_40px_-20px_rgba(4,84,88,0.32)] transition-all duration-300 ease-in-out`}
       >
-        {/* Logo & Brand */}
-        <div className="p-4 sm:p-5 md:p-6 border-b border-gray-100">
-          {!isMinimized ? (
-            <div className="flex items-center justify-between">
-              <div>
-                <h1 className="text-xl sm:text-2xl font-bold text-[#10b981]">
-                  FuturisTeeth
-                </h1>
-                <p className="text-xs text-gray-500 mt-1">Patient Portal</p>
-              </div>
+        <div className="h-1 bg-gradient-to-r from-[#045458] via-[#0a6b70] to-[#ffcd08]" />
+        <div className="flex items-center justify-between border-b border-[#d6e6e7] px-4 py-5">
+          {isMinimized ? (
+            <div className="flex w-full items-center justify-center">
               <button
-                onClick={() => setIsMinimized(true)}
-                className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors h-9 w-9 min-h-9 min-w-9 flex items-center justify-center"
-                aria-label="Minimize sidebar"
-                title="Minimize"
+                onClick={() => setIsMinimized(false)}
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#c8dbdd] text-[#045458] transition-colors hover:bg-[#ecf7f7] hover:text-[#0a6b70]"
+                aria-label="Expand sidebar"
+                title="Expand"
               >
-                <MdChevronLeft className="w-5 h-5 text-gray-600" />
+                <MdChevronRight className="h-5 w-5" />
               </button>
             </div>
           ) : (
-            <button
-              onClick={() => setIsMinimized(false)}
-              className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors h-9 w-9 min-h-9 min-w-9 flex items-center justify-center"
-              aria-label="Expand sidebar"
-              title="Expand"
-            >
-              <MdChevronRight className="w-5 h-5 text-gray-600" />
-            </button>
+            <>
+              <div>
+                <h1 className="text-xl font-bold tracking-tight text-[#045458]">
+                  FuturisTeeth
+                </h1>
+                <p className="mt-1 text-xs font-medium uppercase tracking-[0.15em] text-[#045458]/65">
+                  Patient Portal
+                </p>
+              </div>
+              <button
+                onClick={() => setIsMinimized(true)}
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#c8dbdd] text-[#045458] transition-colors hover:bg-[#ecf7f7]"
+                aria-label="Minimize sidebar"
+                title="Minimize"
+              >
+                <MdChevronLeft className="h-5 w-5" />
+              </button>
+            </>
           )}
         </div>
 
-        {/* Navigation */}
-        <nav className="flex-1 overflow-y-auto py-6 px-3">
-          <ul className="space-y-2">
+        <nav className="flex-1 overflow-y-auto px-3 py-4">
+          {!isMinimized && (
+            <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#045458]/55">
+              Navigation
+            </p>
+          )}
+          <ul className="space-y-1.5">
             {sidebarItems.map((item) => {
               const isActive =
                 pathname === item.href || pathname.startsWith(item.href + "/");
@@ -267,30 +268,30 @@ export default function Sidebar() {
                     onMouseEnter={() => prefetchRoute(item.href)}
                     onTouchStart={() => prefetchRoute(item.href)}
                     onFocus={() => prefetchRoute(item.href)}
-                    className={`
-                      group flex items-center gap-3 sm:gap-4 px-2 sm:px-4 py-2 sm:py-3 rounded-xl transition-all duration-200 min-h-9 sm:min-h-10 ${
-                        isMinimized ? "justify-center px-2" : ""
-                      }
-                      ${
-                        isActive
-                          ? "bg-gradient-to-r from-[#10b981] to-[#059669] text-white shadow-md"
-                          : "text-gray-700 hover:bg-gray-50"
-                      }
-                    `}
+                    className={`group flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 transition-all duration-200 ${
+                      isMinimized ? "justify-center px-2" : ""
+                    } ${
+                      isActive
+                        ? "bg-gradient-to-r from-[#045458] to-[#0a6b70] text-white shadow-[0_12px_24px_-16px_rgba(4,84,88,0.9)]"
+                        : "text-[#4f777a] hover:bg-[#ecf7f7] hover:text-[#045458]"
+                    }`}
                     title={isMinimized ? item.name : ""}
                   >
                     <span
-                      className={`text-lg shrink-0 transition-transform group-hover:scale-110 ${
-                        isActive ? "text-white" : "text-[#10b981]"
+                      className={`shrink-0 text-lg transition-transform duration-200 group-hover:scale-110 ${
+                        isActive ? "text-[#ffcd08]" : "text-[#045458]"
                       }`}
                     >
                       {item.icon}
                     </span>
                     {!isMinimized && (
-                      <div className="flex-1">
-                        <span className="font-semibold text-sm">
+                      <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
+                        <span className="truncate text-sm font-semibold">
                           {item.name}
                         </span>
+                        {isActive && (
+                          <span className="h-2 w-2 shrink-0 rounded-full bg-[#ffcd08]" />
+                        )}
                       </div>
                     )}
                   </Link>
@@ -300,27 +301,18 @@ export default function Sidebar() {
           </ul>
         </nav>
 
-        {/* Divider */}
-        {!isMinimized && <div className="px-4 py-2 border-t border-gray-100" />}
-
-        {/* Help Section */}
-        <div className="p-4 space-y-2 border-t border-gray-100">
+        <div className="border-t border-[#d6e6e7] p-3">
           <a
             href="mailto:support@futuristeeth.com"
-            className={`
-              flex items-center gap-3 px-4 py-2.5 rounded-lg transition-all duration-200
-              text-gray-600 hover:bg-gray-50 hover:text-[#10b981] ${
-                isMinimized ? "justify-center px-2" : ""
-              }
-            `}
+            className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-[#4f777a] transition-colors hover:bg-[#ecf7f7] hover:text-[#045458] ${
+              isMinimized ? "justify-center px-2" : ""
+            }`}
             title={isMinimized ? "Help" : ""}
           >
-            <span className="text-lg shrink-0">
+            <span className="shrink-0 text-lg">
               <IoHelpCircleOutline />
             </span>
-            {!isMinimized && (
-              <span className="font-medium text-sm">Help & Support</span>
-            )}
+            {!isMinimized && <span>Help and Support</span>}
           </a>
         </div>
       </aside>
