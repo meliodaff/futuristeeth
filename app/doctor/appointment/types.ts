@@ -73,6 +73,8 @@ export type AppointmentView = {
   cancellationReason?: string;
   rescheduledBy?: string;
   rescheduledAt?: string;
+  appointmentDate: string;
+  appointmentTime: string;
   time: string;
   duration: string;
   durationMinutes: number;
@@ -124,6 +126,7 @@ export const APPOINTMENT_TYPES = [
   "whitening",
   "implant",
   "veneer",
+  "walk_in",
   "other",
 ];
 
@@ -345,6 +348,8 @@ export const toViewAppointment = (r: AppointmentRecord): AppointmentView => {
     cancellationReason: r.cancellation_reason ?? undefined,
     rescheduledBy: r.rescheduledBy,
     rescheduledAt: rescheduledAtDate,
+    appointmentDate: r.appointment_date,
+    appointmentTime: String(r.appointment_time || "").slice(0, 5),
     time: new Date(`${r.appointment_date}T${r.appointment_time}`).toISOString(),
     duration: `${r.duration_minutes} min`,
     durationMinutes: r.duration_minutes,

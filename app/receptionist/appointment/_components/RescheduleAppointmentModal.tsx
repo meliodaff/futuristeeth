@@ -6,7 +6,7 @@ import {
   APPOINTMENT_TYPES,
   DURATION_OPTIONS,
   formatLabel,
-} from "@/app/doctor/appointment/types";
+} from "@/app/receptionist/appointment/types";
 import { SearchDropdown } from "./SearchDropdown";
 
 type RescheduleAppointmentModalProps = {
@@ -373,6 +373,7 @@ export default function RescheduleAppointmentModal({
       duration_minutes: form.duration_minutes,
       type: form.type,
       validate_only: true,
+      source: "receptionist_appointment_page",
     };
 
     setIsCheckingAvailability(true);
@@ -481,6 +482,7 @@ export default function RescheduleAppointmentModal({
         duration_minutes: form.duration_minutes,
         type: form.type,
         reschedule_reason: normalizedRescheduleReason,
+        source: "receptionist_appointment_page",
       }),
     });
 

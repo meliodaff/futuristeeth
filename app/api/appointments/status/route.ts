@@ -355,6 +355,7 @@ export async function POST(request: NextRequest) {
         appointmentId,
         previousStatus: appointment.status,
         nextStatus: DB_STATUS_BY_NORMALIZED[requestedStatus],
+        cancellationReason,
         appointmentDate: appointment.appointment_date,
         appointmentTime: appointment.appointment_time,
         appointmentType: appointment.type,

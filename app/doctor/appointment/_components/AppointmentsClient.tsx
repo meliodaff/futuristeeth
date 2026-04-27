@@ -745,18 +745,24 @@ export default function AppointmentsClient({
 
   // Auto-open detail modal if appointmentId is in query params
   useEffect(() => {
-    if (!initialAppointmentId || loading || appointments.length === 0) {
+    if (!initialAppointmentId || loading) {
       return;
     }
 
-    const appointmentToOpen = appointments.find(
-      (apt) => apt.id === initialAppointmentId,
-    );
+    const appointmentToOpen =
+      appointments.find((apt) => apt.id === initialAppointmentId) ||
+      pendingAppointments.find((apt) => apt.id === initialAppointmentId);
     if (appointmentToOpen) {
       setSelectedAppointment(appointmentToOpen);
       setShouldAutoOpenTreatment(Boolean(initialOpenTreatment));
     }
-  }, [initialAppointmentId, initialOpenTreatment, appointments, loading]);
+  }, [
+    initialAppointmentId,
+    initialOpenTreatment,
+    appointments,
+    pendingAppointments,
+    loading,
+  ]);
 
   // ── Derived data ─────────────────────────────────────────────────────────
   const sidebarAppointments = useMemo(() => {

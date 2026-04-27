@@ -7,6 +7,7 @@ import {
   writeRoleNotifications,
   writeAppointmentNotifications,
 } from "@/lib/data/notifications";
+import { sendAppointmentStatusEmail } from "@/lib/email/mailer";
 
 export async function POST(request: NextRequest) {
   try {
@@ -221,12 +222,26 @@ export async function POST(request: NextRequest) {
     const { data: patientRow } = existingAppointment.patient_id
       ? await supabase
           .from("patients")
-          .select("first_name,last_name")
+          .select("first_name,last_name,email")
           .eq("patient_id", existingAppointment.patient_id)
           .maybeSingle()
       : { data: null };
 
+    const { data: doctorRow } = effectiveDoctorId
+      ? await supabase
+          .from("doctors")
+          .select("first_name,last_name")
+          .eq("doctor_id", effectiveDoctorId)
+          .maybeSingle()
+      : { data: null };
+
     const patientName = [patientRow?.first_name, patientRow?.last_name]
+      .map((value) => String(value || "").trim())
+      .filter(Boolean)
+      .join(" ")
+      .trim();
+
+    const doctorName = [doctorRow?.first_name, doctorRow?.last_name]
       .map((value) => String(value || "").trim())
       .filter(Boolean)
       .join(" ")
@@ -300,6 +315,34 @@ export async function POST(request: NextRequest) {
       relatedType: "appointment",
       excludeUserId: user.id,
     });
+
+    const patientEmail = String(
+      (patientRow as { email?: string | null } | null)?.email || "",
+    ).trim();
+    if (patientEmail) {
+      const emailResult = await sendAppointmentStatusEmail({
+        recipientEmail: patientEmail,
+        patientName,
+        appointmentDisplayId: existingAppointment.display_id,
+        appointmentId,
+        previousStatus: existingAppointment.status,
+        nextStatus: "re_scheduled",
+        appointmentDate: appointmentDate,
+        appointmentTime: normalizedTime,
+        appointmentType: type,
+        doctorName,
+        rescheduleReason,
+      });
+
+      if (!emailResult.success) {
+        console.error("[appointments/reschedule] failed to send patient reschedule email", {
+          appointmentId,
+          patientEmail,
+          error: emailResult.error,
+          details: (emailResult as { details?: string }).details,
+        });
+      }
+    }
 
     return NextResponse.json({
       success: true,

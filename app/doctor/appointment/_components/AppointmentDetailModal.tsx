@@ -120,8 +120,18 @@ export default function AppointmentDetailModal({
   >(appointment.cancellationReason || null);
 
   const statusStyle = getStatusStyle(currentStatus);
-  const isFutureAppointment = new Date(appointment.time).getTime() > Date.now();
-  const isPastAppointment = new Date(appointment.time).getTime() < Date.now();
+  const appointmentDateInput = appointment.appointmentDate;
+  const appointmentTimeInput = String(appointment.appointmentTime || "").slice(
+    0,
+    5,
+  );
+  const appointmentTimestamp = new Date(
+    `${appointmentDateInput}T${appointmentTimeInput}`,
+  ).getTime();
+  const isFutureAppointment =
+    Number.isFinite(appointmentTimestamp) && appointmentTimestamp > Date.now();
+  const isPastAppointment =
+    Number.isFinite(appointmentTimestamp) && appointmentTimestamp < Date.now();
   const isPastConfirmedAppointment =
     isPastAppointment && String(currentStatus || "").toLowerCase() === "confirmed";
   const canRecordTreatment =
@@ -220,15 +230,6 @@ export default function AppointmentDetailModal({
     : appointment.display_id || appointment.appointment_id;
   const statusDisplay =
     getStatusStyle(currentStatus).label || formatLabel(currentStatus) || "-";
-  const appointmentDate = new Date(appointment.time);
-  const appointmentDateInput = `${appointmentDate.getFullYear()}-${String(
-    appointmentDate.getMonth() + 1,
-  ).padStart(2, "0")}-${String(appointmentDate.getDate()).padStart(2, "0")}`;
-  const appointmentTimeInput = `${String(appointmentDate.getHours()).padStart(
-    2,
-    "0",
-  )}:${String(appointmentDate.getMinutes()).padStart(2, "0")}`;
-
   const rows = [
     { label: "Appointment ID", value: appointmentIdDisplay || "-" },
     { label: "Doctor", value: appointment.doctor || "-" },

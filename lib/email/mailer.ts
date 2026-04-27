@@ -572,6 +572,8 @@ export async function sendAppointmentStatusEmail(input: {
   appointmentId?: string | null;
   previousStatus?: string | null;
   nextStatus: string;
+  cancellationReason?: string | null;
+  rescheduleReason?: string | null;
   appointmentDate?: string | null;
   appointmentTime?: string | null;
   appointmentType?: string | null;
@@ -599,6 +601,8 @@ export async function sendAppointmentStatusEmail(input: {
     const appointmentDate = formatAppointmentDate(input.appointmentDate);
     const appointmentTime = formatAppointmentTime(input.appointmentTime);
     const appointmentType = formatStatusLabel(input.appointmentType);
+    const cancellationReason = String(input.cancellationReason || "").trim();
+    const rescheduleReason = String(input.rescheduleReason || "").trim();
     const doctorName = String(input.doctorName || "").trim();
 
     const normalizedNextStatus = String(input.nextStatus || "")
@@ -647,6 +651,12 @@ export async function sendAppointmentStatusEmail(input: {
       appointmentDate ? `Date: ${appointmentDate}` : "",
       appointmentTime ? `Time: ${appointmentTime}` : "",
       appointmentType ? `Type: ${appointmentType}` : "",
+      normalizedNextStatus === "cancelled" && cancellationReason
+        ? `Cancellation reason: ${cancellationReason}`
+        : "",
+      normalizedNextStatus === "re_scheduled" && rescheduleReason
+        ? `Reschedule reason: ${rescheduleReason}`
+        : "",
       doctorName ? `Doctor: ${doctorName}` : "",
       `Appointment ID: ${reference}`,
     ].filter(Boolean);

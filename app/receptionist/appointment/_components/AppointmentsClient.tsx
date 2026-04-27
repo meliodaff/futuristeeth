@@ -534,10 +534,12 @@ export default function AppointmentsClient({
   }, []);
 
   useEffect(() => {
-    if (!initialAppointmentId || loading || appointments.length === 0) return;
-    const apt = appointments.find((a) => a.id === initialAppointmentId);
+    if (!initialAppointmentId || loading) return;
+    const apt =
+      appointments.find((a) => a.id === initialAppointmentId) ||
+      pendingAppointments.find((a) => a.id === initialAppointmentId);
     if (apt) setSelectedAppointment(apt);
-  }, [initialAppointmentId, appointments, loading]);
+  }, [initialAppointmentId, appointments, pendingAppointments, loading]);
 
   const sidebarAppointments = useMemo(() => {
     if (selectedDate)
