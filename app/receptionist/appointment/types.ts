@@ -16,6 +16,10 @@ export type AppointmentRecord = {
   patient_id: string;
   doctor_id: string;
   booked_by?: string | null;
+  cancelled_by?: string | null;
+  cancelledBy?: string;
+  cancelled_at?: string | null;
+  cancellation_reason?: string | null;
   rescheduled_by?: string | null;
   rescheduledBy?: string;
   rescheduled_at?: string | null;
@@ -56,6 +60,9 @@ export type AppointmentView = {
   doctor_id: string;
   doctor: string;
   receptionist: string;
+  cancelledBy?: string;
+  cancelledAt?: string;
+  cancellationReason?: string;
   rescheduledBy?: string;
   rescheduledAt?: string;
   time: string;
@@ -281,6 +288,9 @@ export const toViewAppointment = (r: AppointmentRecord): AppointmentView => {
     "Unassigned";
   const statusKey = r.status?.toLowerCase() ?? "";
   const statusLabel = getStatusStyle(statusKey).label;
+  const cancelledAtDate = r.cancelled_at
+    ? new Date(r.cancelled_at).toLocaleString()
+    : undefined;
   const rescheduledAtDate = r.rescheduled_at
     ? new Date(r.rescheduled_at).toLocaleString()
     : undefined;
@@ -297,6 +307,9 @@ export const toViewAppointment = (r: AppointmentRecord): AppointmentView => {
     doctor_id: r.doctor_id,
     doctor: doctorName,
     receptionist: getBookedByName(r),
+    cancelledBy: r.cancelledBy,
+    cancelledAt: cancelledAtDate,
+    cancellationReason: r.cancellation_reason ?? undefined,
     rescheduledBy: r.rescheduledBy,
     rescheduledAt: rescheduledAtDate,
     time: new Date(`${r.appointment_date}T${r.appointment_time}`).toISOString(),

@@ -8,6 +8,7 @@ import {
   writeRoleNotifications,
   writeAppointmentNotifications,
 } from "@/lib/data/notifications";
+import { sendAppointmentStatusEmail } from "@/lib/email/mailer";
 
 const ALLOWED_STATUSES = new Set([
   "confirmed",
@@ -236,12 +237,26 @@ export async function POST(request: NextRequest) {
     const { data: patientRow } = appointment.patient_id
       ? await supabase
           .from("patients")
-          .select("first_name,last_name")
+          .select("first_name,last_name,email")
           .eq("patient_id", appointment.patient_id)
           .maybeSingle()
       : { data: null };
 
+    const { data: doctorRow } = appointment.doctor_id
+      ? await supabase
+          .from("doctors")
+          .select("first_name,last_name")
+          .eq("doctor_id", appointment.doctor_id)
+          .maybeSingle()
+      : { data: null };
+
     const patientName = [patientRow?.first_name, patientRow?.last_name]
+      .map((value) => String(value || "").trim())
+      .filter(Boolean)
+      .join(" ")
+      .trim();
+
+    const doctorName = [doctorRow?.first_name, doctorRow?.last_name]
       .map((value) => String(value || "").trim())
       .filter(Boolean)
       .join(" ")
@@ -330,6 +345,31 @@ export async function POST(request: NextRequest) {
       relatedType: "appointment",
       excludeUserId: user.id,
     });
+
+    const patientEmail = String((patientRow as { email?: string | null } | null)?.email || "").trim();
+    if (patientEmail) {
+      const emailResult = await sendAppointmentStatusEmail({
+        recipientEmail: patientEmail,
+        patientName,
+        appointmentDisplayId: appointment.display_id,
+        appointmentId,
+        previousStatus: appointment.status,
+        nextStatus: DB_STATUS_BY_NORMALIZED[requestedStatus],
+        appointmentDate: appointment.appointment_date,
+        appointmentTime: appointment.appointment_time,
+        appointmentType: appointment.type,
+        doctorName,
+      });
+
+      if (!emailResult.success) {
+        console.error("[appointments/status] failed to send patient status email", {
+          appointmentId,
+          patientId: appointment.patient_id,
+          error: emailResult.error,
+          details: "details" in emailResult ? emailResult.details : undefined,
+        });
+      }
+    }
 
     revalidatePath("/doctor/home");
     revalidatePath("/doctor/appointment");

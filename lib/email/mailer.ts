@@ -526,3 +526,188 @@ export async function sendPasswordResetEmail(
     };
   }
 }
+
+function formatAppointmentDate(dateValue?: string | null) {
+  const raw = String(dateValue || "").trim();
+  if (!raw) return "";
+
+  const date = new Date(`${raw}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return raw;
+
+  return date.toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+function formatAppointmentTime(timeValue?: string | null) {
+  const raw = String(timeValue || "").trim();
+  if (!raw) return "";
+
+  const parsed = raw.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+  if (!parsed) return raw;
+
+  const hour = Number(parsed[1]);
+  const minute = Number(parsed[2]);
+  if (!Number.isFinite(hour) || !Number.isFinite(minute)) return raw;
+
+  const suffix = hour >= 12 ? "PM" : "AM";
+  const hour12 = hour % 12 || 12;
+  return `${hour12}:${String(minute).padStart(2, "0")} ${suffix}`;
+}
+
+function formatStatusLabel(status?: string | null) {
+  return String(status || "")
+    .replace(/[_-]+/g, " ")
+    .trim()
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+}
+
+export async function sendAppointmentStatusEmail(input: {
+  recipientEmail: string;
+  patientName?: string | null;
+  appointmentDisplayId?: string | null;
+  appointmentId?: string | null;
+  previousStatus?: string | null;
+  nextStatus: string;
+  appointmentDate?: string | null;
+  appointmentTime?: string | null;
+  appointmentType?: string | null;
+  doctorName?: string | null;
+}) {
+  try {
+    if (!process.env.GMAIL_USER || !process.env.GMAIL_PASSWORD) {
+      throw new Error(
+        "Email service not configured. Please set GMAIL_USER and GMAIL_PASSWORD in .env.local",
+      );
+    }
+
+    const recipientEmail = String(input.recipientEmail || "").trim();
+    if (!recipientEmail) {
+      return { success: false, error: "Recipient email is required." };
+    }
+
+    const reference =
+      String(input.appointmentDisplayId || "").trim() ||
+      String(input.appointmentId || "").trim().slice(0, 8) ||
+      "appointment";
+    const patientName = String(input.patientName || "").trim() || "Patient";
+    const nextStatusLabel = formatStatusLabel(input.nextStatus) || "Updated";
+    const previousStatusLabel = formatStatusLabel(input.previousStatus);
+    const appointmentDate = formatAppointmentDate(input.appointmentDate);
+    const appointmentTime = formatAppointmentTime(input.appointmentTime);
+    const appointmentType = formatStatusLabel(input.appointmentType);
+    const doctorName = String(input.doctorName || "").trim();
+
+    const normalizedNextStatus = String(input.nextStatus || "")
+      .trim()
+      .toLowerCase();
+
+    const statusTitle =
+      normalizedNextStatus === "confirmed"
+        ? "Good news - your appointment is confirmed"
+        : normalizedNextStatus === "cancelled"
+          ? "Your appointment has been cancelled"
+          : normalizedNextStatus === "re_scheduled"
+            ? "Your appointment has been rescheduled"
+            : normalizedNextStatus === "completed"
+              ? "Your appointment is marked as completed"
+              : normalizedNextStatus === "no_show"
+                ? "Your appointment is marked as missed"
+                : normalizedNextStatus === "pending"
+                  ? "Your appointment is pending confirmation"
+                  : normalizedNextStatus === "in_progress"
+                    ? "Your appointment is now in progress"
+                    : "There is an update to your appointment";
+
+    const subject = `Futuristeeth: Appointment Update (${nextStatusLabel})`;
+    const statusLine = previousStatusLabel
+      ? `Status update: ${previousStatusLabel} -> ${nextStatusLabel}.`
+      : `Current status: ${nextStatusLabel}.`;
+
+    const nextStepMessage =
+      normalizedNextStatus === "confirmed"
+        ? "You are all set for your visit. Please arrive a few minutes early so we can assist you right away."
+        : normalizedNextStatus === "cancelled"
+          ? "If you still need this visit, you can book a new appointment anytime or contact the clinic for help."
+          : normalizedNextStatus === "re_scheduled"
+            ? "Please check your new schedule below. If this time does not work for you, contact the clinic and we will assist you."
+            : normalizedNextStatus === "completed"
+              ? "Thank you for visiting Futuristeeth. We are happy to have cared for your smile today."
+              : normalizedNextStatus === "no_show"
+                ? "If you still need treatment, please book a new appointment and we will be glad to help."
+                : normalizedNextStatus === "pending"
+                  ? "Your request has been received. We will notify you again once your appointment is confirmed."
+                  : "Please review the details below. If something looks incorrect, contact the clinic and we will help you update it.";
+
+    const detailRows = [
+      `Status: ${nextStatusLabel}`,
+      appointmentDate ? `Date: ${appointmentDate}` : "",
+      appointmentTime ? `Time: ${appointmentTime}` : "",
+      appointmentType ? `Type: ${appointmentType}` : "",
+      doctorName ? `Doctor: ${doctorName}` : "",
+      `Appointment ID: ${reference}`,
+    ].filter(Boolean);
+
+    const mailOptions = {
+      from: `Futuristeeth <${process.env.GMAIL_USER}>`,
+      to: recipientEmail,
+      subject,
+      html: `
+        <!DOCTYPE html>
+        <html lang="en">
+          <head>
+            <meta charset="UTF-8" />
+            <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+          </head>
+          <body style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background:#f5f5f5; margin:0; padding:20px; color:#111827;">
+            <div style="max-width:600px; margin:0 auto; background:#ffffff; border-radius:12px; overflow:hidden; box-shadow:0 4px 6px rgba(0,0,0,0.08);">
+              <div style="background:linear-gradient(135deg,#0d6b6b 0%, #14b8a6 100%); color:#ffffff; padding:24px 28px;">
+                <h1 style="margin:0; font-size:24px;">Futuristeeth</h1>
+                <p style="margin:6px 0 0; font-size:13px; opacity:0.95;">Update on Your Appointment</p>
+              </div>
+              <div style="padding:28px;">
+                <p style="margin:0 0 12px;">Hi ${patientName},</p>
+                <p style="margin:0 0 10px; font-size:18px; font-weight:700; color:#0f172a;">${statusTitle}</p>
+                <p style="margin:0 0 10px;">${statusLine}</p>
+                <p style="margin:0 0 18px; color:#334155;">${nextStepMessage}</p>
+                <div style="border:1px solid #e5e7eb; border-radius:10px; padding:14px 16px; background:#f9fafb;">
+                  ${detailRows.map((row) => `<p style="margin:6px 0; font-size:14px;">${row}</p>`).join("")}
+                </div>
+                <p style="margin:20px 0 0; font-size:13px; color:#4b5563;">Need help? Reply to this email or contact the clinic and we will gladly assist you.</p>
+              </div>
+              <div style="padding:14px 20px; border-top:1px solid #e5e7eb; font-size:12px; color:#6b7280; background:#f9fafb;">
+                This is an automated message from Futuristeeth.
+              </div>
+            </div>
+          </body>
+        </html>
+      `,
+      text: [
+        `Hi ${patientName},`,
+        "",
+        statusTitle,
+        "",
+        statusLine,
+        "",
+        nextStepMessage,
+        "",
+        ...detailRows,
+        "",
+        "Need help? Contact the clinic and we will gladly assist you.",
+      ].join("\n"),
+    };
+
+    const info = await transporter.sendMail(mailOptions);
+    return { success: true, messageId: info.messageId };
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    return {
+      success: false,
+      error: "Failed to send appointment status email.",
+      details: errorMessage,
+    };
+  }
+}

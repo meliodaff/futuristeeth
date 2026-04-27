@@ -122,6 +122,8 @@ export default function AppointmentDetailModal({
   const statusStyle = getStatusStyle(currentStatus);
   const isFutureAppointment = new Date(appointment.time).getTime() > Date.now();
   const isPastAppointment = new Date(appointment.time).getTime() < Date.now();
+  const isPastConfirmedAppointment =
+    isPastAppointment && String(currentStatus || "").toLowerCase() === "confirmed";
   const canRecordTreatment =
     currentStatus === "in_progress" || currentStatus === "completed";
   const canRescheduleAppointment =
@@ -212,6 +214,10 @@ export default function AppointmentDetailModal({
 
   const typeDisplay =
     appointment.typeLabel || formatLabel(appointment.type) || "-";
+  const isWalkIn = String(appointment.type || "").toLowerCase() === "walk_in";
+  const appointmentIdDisplay = isWalkIn
+    ? `WALK-IN • ${appointment.display_id || appointment.appointment_id}`
+    : appointment.display_id || appointment.appointment_id;
   const statusDisplay =
     getStatusStyle(currentStatus).label || formatLabel(currentStatus) || "-";
   const appointmentDate = new Date(appointment.time);
@@ -224,6 +230,7 @@ export default function AppointmentDetailModal({
   )}:${String(appointmentDate.getMinutes()).padStart(2, "0")}`;
 
   const rows = [
+    { label: "Appointment ID", value: appointmentIdDisplay || "-" },
     { label: "Doctor", value: appointment.doctor || "-" },
     ...(currentStatus === "cancelled"
       ? [
@@ -563,10 +570,17 @@ export default function AppointmentDetailModal({
                 const normalizedStatus = status.toLowerCase();
                 const style = getStatusStyle(normalizedStatus);
                 const active = normalizedStatus === currentStatus;
+                const disabledForCompleted =
+                  String(currentStatus || "").toLowerCase() === "completed";
                 const disabledForFuture =
                   isFutureAppointment &&
                   normalizedStatus !== "cancelled" &&
                   normalizedStatus !== "confirmed";
+                const disabledForPastConfirmed =
+                  isPastConfirmedAppointment &&
+                  !["completed", "no_show", "cancelled"].includes(
+                    normalizedStatus,
+                  );
 
                 return (
                   <button
@@ -582,7 +596,13 @@ export default function AppointmentDetailModal({
 
                       handleStatusUpdate(status);
                     }}
-                    disabled={isUpdatingStatus || active || disabledForFuture}
+                    disabled={
+                      isUpdatingStatus ||
+                      active ||
+                      disabledForCompleted ||
+                      disabledForFuture ||
+                      disabledForPastConfirmed
+                    }
                     className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold transition-all ${
                       active
                         ? `${style.bg} ${style.text} border-transparent ring-2 shadow-sm ${style.ring}`
@@ -606,10 +626,17 @@ export default function AppointmentDetailModal({
               </div>
             )}
 
-            {isFutureAppointment && (
+            {isFutureAppointment && !isPastConfirmedAppointment && (
               <div className="mt-3 rounded-lg border border-amber-100 bg-amber-50 px-3 py-2.5 text-xs text-amber-700">
                 For future appointments, you can select Confirmed or Cancelled
                 status.
+              </div>
+            )}
+
+            {isPastConfirmedAppointment && (
+              <div className="mt-3 rounded-lg border border-amber-100 bg-amber-50 px-3 py-2.5 text-xs text-amber-700">
+                This confirmed appointment is already in the past. You can only
+                change it to Completed, No Show, or Cancelled.
               </div>
             )}
           </div>
