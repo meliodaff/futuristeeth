@@ -502,8 +502,8 @@ export default function PatientDashboard({ patient }: Props) {
       <div className="pointer-events-none absolute -left-24 -top-24 h-64 w-64 rounded-full bg-[#ffcd08]/25 blur-3xl" />
       <div className="pointer-events-none absolute -right-20 top-24 h-56 w-56 rounded-full bg-[#045458]/20 blur-3xl" />
 
-      <div className="relative mx-auto w-full max-w-md space-y-4 font-['Sora',_'Nunito_Sans',_sans-serif]">
-        <section className="rounded-[2rem] border border-white/70 bg-white/70 p-3 shadow-[0_18px_45px_-30px_rgba(4,84,88,0.45)] backdrop-blur-xl">
+      <div className="relative mx-auto w-full max-w-md space-y-4 font-['Sora',_'Nunito_Sans',_sans-serif] md:max-w-4xl lg:max-w-7xl lg:grid lg:grid-cols-12 lg:gap-5 lg:space-y-0">
+        <section className="rounded-[2rem] border border-white/70 bg-white/70 p-3 shadow-[0_18px_45px_-30px_rgba(4,84,88,0.45)] backdrop-blur-xl lg:col-span-7 xl:col-span-8">
           <div className="rounded-[1.5rem] bg-gradient-to-br from-[#045458] via-[#0a6b70] to-[#0b7f85] p-4 text-white">
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -543,14 +543,14 @@ export default function PatientDashboard({ patient }: Props) {
           </div>
         </section>
 
-        <section className="rounded-3xl border border-[#b6d0d2]/70 bg-white/85 p-3 shadow-[0_18px_40px_-35px_rgba(4,84,88,0.5)] backdrop-blur">
+        <section className="rounded-3xl border border-[#b6d0d2]/70 bg-white/85 p-3 shadow-[0_18px_40px_-35px_rgba(4,84,88,0.5)] backdrop-blur lg:col-span-5 xl:col-span-4">
           <div className="mb-2 flex items-center justify-between px-1">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
               Quick Access
             </p>
             <IoSparklesOutline className="text-[#0a6b70]" />
           </div>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-3 gap-2 lg:gap-3">
             <Link
               href="/patient/appointment"
               className="group rounded-2xl bg-[#edf6f6] px-2 py-3 text-center ring-1 ring-[#c8dbdd] transition-all duration-300 hover:-translate-y-0.5"
@@ -586,12 +586,12 @@ export default function PatientDashboard({ patient }: Props) {
         </section>
 
         {loadError && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 lg:col-span-12">
             {loadError}
           </div>
         )}
 
-        <section className="grid grid-cols-2 gap-3">
+        <section className="grid grid-cols-2 gap-3 lg:col-span-5 xl:col-span-4">
           <div className="rounded-2xl border border-[#c8dbdd]/80 bg-white/90 p-4 shadow-sm backdrop-blur-sm">
             <p className="text-[11px] uppercase tracking-wider text-slate-500">
               Upcoming
@@ -613,7 +613,7 @@ export default function PatientDashboard({ patient }: Props) {
         </section>
 
         {nextVisit ? (
-          <section className="overflow-hidden rounded-3xl border border-[#c8dbdd]/90 bg-white/90 p-4 shadow-[0_16px_35px_-30px_rgba(4,84,88,0.45)] backdrop-blur-sm">
+          <section className="overflow-hidden rounded-3xl border border-[#c8dbdd]/90 bg-white/90 p-4 shadow-[0_16px_35px_-30px_rgba(4,84,88,0.45)] backdrop-blur-sm lg:col-span-7 xl:col-span-8">
             <div className="mb-3 flex items-center justify-between gap-3">
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#045458]">
                 Next Visit
@@ -648,7 +648,7 @@ export default function PatientDashboard({ patient }: Props) {
             </div>
           </section>
         ) : (
-          <section className="rounded-3xl border border-dashed border-slate-300 bg-white/85 p-5 text-center shadow-sm backdrop-blur-sm">
+          <section className="rounded-3xl border border-dashed border-slate-300 bg-white/85 p-5 text-center shadow-sm backdrop-blur-sm lg:col-span-7 xl:col-span-8">
             <IoCalendarOutline size={30} className="mx-auto text-slate-400" />
             <p className="mt-2 text-sm font-semibold text-slate-800">
               No upcoming appointment yet
@@ -666,7 +666,7 @@ export default function PatientDashboard({ patient }: Props) {
           </section>
         )}
 
-        <section className="rounded-3xl border border-white/75 bg-white/90 p-2 shadow-[0_20px_50px_-36px_rgba(15,23,42,0.45)] backdrop-blur-sm">
+        <section className="rounded-3xl border border-white/75 bg-white/90 p-2 shadow-[0_20px_50px_-36px_rgba(15,23,42,0.45)] backdrop-blur-sm lg:col-span-12">
           <div className="grid grid-cols-2 gap-1 rounded-2xl bg-[#eaf2f2] p-1">
             <button
               onClick={() => setActiveTab("appointments")}
