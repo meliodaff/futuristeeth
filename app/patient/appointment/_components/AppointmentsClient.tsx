@@ -947,17 +947,18 @@ export default function AppointmentsClient({ patientId }: Props) {
               </div>
               <div className="flex-1 min-w-0">
                 <h3 className="text-sm font-bold text-amber-900">
-                  Action Required: Medical History
+                  Complete Medical History Before Booking
                 </h3>
                 <p className="mt-1 text-xs text-amber-700 sm:text-sm">
-                  Please complete your medical history profile before scheduling
-                  a new appointment.
+                  To keep your care safe and personalized, please complete your
+                  medical history first. You can book your appointment right
+                  away after that.
                 </p>
                 <Link
-                  href="/patient/records"
+                  href="/patient/records/medical-history"
                   className="mt-2 inline-flex text-xs font-semibold text-amber-800 underline underline-offset-2 hover:text-amber-900 sm:text-sm"
                 >
-                  Go to Medical History
+                  Complete Medical History
                 </Link>
               </div>
             </div>
@@ -1121,10 +1122,21 @@ export default function AppointmentsClient({ patientId }: Props) {
             </p>
             <button
               onClick={openBookingModal}
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#045458] to-[#0a6b70] px-5 py-2.5 text-sm font-bold text-white shadow-md hover:scale-105 hover:shadow-lg transition-all"
+              disabled={!hasMedicalHistory || medicalHistoryLoading}
+              title={
+                !medicalHistoryLoading && !hasMedicalHistory
+                  ? "Please complete your medical history first to book an appointment."
+                  : undefined
+              }
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#045458] to-[#0a6b70] px-5 py-2.5 text-sm font-bold text-white shadow-md transition-all hover:scale-105 hover:shadow-lg disabled:pointer-events-none disabled:opacity-50"
             >
               <IoAddOutline /> Book Your First Appointment
             </button>
+            {!medicalHistoryLoading && !hasMedicalHistory && (
+              <p className="mt-3 text-xs text-amber-700">
+                Please complete your medical history first before booking.
+              </p>
+            )}
           </div>
         )}
 
@@ -1232,7 +1244,13 @@ export default function AppointmentsClient({ patientId }: Props) {
                 {activeTab === "upcoming" && (
                   <button
                     onClick={openBookingModal}
-                    className="mt-4 flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-xs font-bold text-[#045458] shadow-sm ring-1 ring-[#c8dbdd] hover:bg-slate-50 transition"
+                    disabled={!hasMedicalHistory || medicalHistoryLoading}
+                    title={
+                      !medicalHistoryLoading && !hasMedicalHistory
+                        ? "Please complete your medical history first to book an appointment."
+                        : undefined
+                    }
+                    className="mt-4 flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-xs font-bold text-[#045458] shadow-sm ring-1 ring-[#c8dbdd] hover:bg-slate-50 transition disabled:pointer-events-none disabled:opacity-50"
                   >
                     <IoAddOutline />
                     <span>Book an Appointment</span>
