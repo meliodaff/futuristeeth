@@ -772,24 +772,170 @@ export async function sendAppointmentReminderEmail(input: {
           <head>
             <meta charset="UTF-8" />
             <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+            <style>
+              body {
+                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+                background-color: #f9fafb;
+                margin: 0;
+                padding: 20px;
+                color: #1f2937;
+              }
+              .container {
+                max-width: 600px;
+                margin: 0 auto;
+                background-color: #ffffff;
+                border-radius: 12px;
+                overflow: hidden;
+                box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+              }
+              .header {
+                background: linear-gradient(135deg, #0f766e 0%, #14b8a6 100%);
+                color: #ffffff;
+                padding: 32px 28px;
+                text-align: center;
+              }
+              .header-icon {
+                font-size: 32px;
+                margin-bottom: 12px;
+              }
+              .header h1 {
+                margin: 0;
+                font-size: 26px;
+                font-weight: 700;
+                letter-spacing: -0.025em;
+              }
+              .header p {
+                margin: 8px 0 0;
+                font-size: 15px;
+                opacity: 0.9;
+                font-weight: 500;
+                text-transform: uppercase;
+                letter-spacing: 0.05em;
+              }
+              .content {
+                padding: 36px 32px;
+              }
+              .greeting {
+                font-size: 18px;
+                margin: 0 0 16px;
+                color: #111827;
+              }
+              .title {
+                font-size: 22px;
+                font-weight: 700;
+                color: #111827;
+                margin: 0 0 12px;
+              }
+              .message {
+                font-size: 16px;
+                line-height: 1.6;
+                color: #4b5563;
+                margin: 0 0 24px;
+              }
+              .details-card {
+                background-color: #f8fafc;
+                border: 1px solid #e2e8f0;
+                border-radius: 12px;
+                padding: 20px 24px;
+                margin-bottom: 24px;
+              }
+              .detail-row {
+                display: flex;
+                margin-bottom: 12px;
+                font-size: 15px;
+              }
+              .detail-row:last-child {
+                margin-bottom: 0;
+              }
+              .detail-label {
+                font-weight: 600;
+                color: #475569;
+                width: 130px;
+                flex-shrink: 0;
+              }
+              .detail-value {
+                color: #0f172a;
+                font-weight: 500;
+              }
+              .alert-box {
+                background-color: #fffbeb;
+                border-left: 4px solid #f59e0b;
+                padding: 16px 20px;
+                border-radius: 0 8px 8px 0;
+                font-size: 14px;
+                line-height: 1.5;
+                color: #92400e;
+                margin-bottom: 32px;
+              }
+              .closing {
+                font-size: 16px;
+                color: #4b5563;
+                margin: 0 0 8px;
+              }
+              .signature {
+                font-weight: 600;
+                color: #111827;
+                font-size: 16px;
+                margin: 0;
+              }
+              .footer {
+                background-color: #f1f5f9;
+                padding: 24px 32px;
+                text-align: center;
+                border-top: 1px solid #e2e8f0;
+              }
+              .footer-text {
+                font-size: 13px;
+                color: #64748b;
+                margin: 0 0 8px;
+                line-height: 1.5;
+              }
+              .footer-links {
+                font-size: 13px;
+              }
+              .footer-links a {
+                color: #0f766e;
+                text-decoration: none;
+                font-weight: 500;
+              }
+              .footer-links a:hover {
+                text-decoration: underline;
+              }
+            </style>
           </head>
-          <body style="font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;background:#f5f5f5;margin:0;padding:20px;color:#111827;">
-            <div style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 4px 6px rgba(0,0,0,0.08);">
-              <div style="background:linear-gradient(135deg,#0d6b6b 0%, #14b8a6 100%);color:#ffffff;padding:24px 28px;">
-                <h1 style="margin:0;font-size:24px;">Futuristeeth</h1>
-                <p style="margin:6px 0 0;font-size:13px;opacity:0.95;">Appointment Reminder</p>
+          <body>
+            <div class="container">
+              <div class="header">
+                <div class="header-icon">📅</div>
+                <h1>Futuristeeth</h1>
+                <p>Appointment Reminder</p>
               </div>
-              <div style="padding:28px;">
-                <p style="margin:0 0 12px;">Hi ${patientName},</p>
-                <p style="margin:0 0 10px;font-size:18px;font-weight:700;color:#0f172a;">This is your reminder for today's appointment.</p>
-                <p style="margin:0 0 18px;color:#334155;">Please arrive a few minutes early. If you need to reschedule, contact the clinic as soon as possible.</p>
-                <div style="border:1px solid #e5e7eb;border-radius:10px;padding:14px 16px;background:#f9fafb;">
-                  ${detailRows.map((row) => `<p style="margin:6px 0;font-size:14px;">${row}</p>`).join("")}
+              <div class="content">
+                <p class="greeting">Hi ${patientName},</p>
+                <p class="title">We're seeing you today!</p>
+                <p class="message">This is a friendly reminder for your upcoming dental appointment. Here are your visit details:</p>
+                
+                <div class="details-card">
+                  ${appointmentDate ? `<div class="detail-row"><div class="detail-label">Date</div><div class="detail-value">${appointmentDate}</div></div>` : ""}
+                  ${appointmentTime ? `<div class="detail-row"><div class="detail-label">Time</div><div class="detail-value">${appointmentTime}</div></div>` : ""}
+                  ${appointmentType ? `<div class="detail-row"><div class="detail-label">Service</div><div class="detail-value">${appointmentType}</div></div>` : ""}
+                  ${doctorName ? `<div class="detail-row"><div class="detail-label">Doctor</div><div class="detail-value">${doctorName}</div></div>` : ""}
+                  <div class="detail-row"><div class="detail-label">Ref ID</div><div class="detail-value">${reference}</div></div>
                 </div>
-                <p style="margin:20px 0 0;font-size:13px;color:#4b5563;">We look forward to seeing you today.</p>
+                
+                <div class="alert-box">
+                  <strong>Preparation Note:</strong> Please aim to arrive 5–10 minutes early. If anything comes up and you need to reschedule, kindly contact the clinic as soon as possible.
+                </div>
+                
+                <p class="closing">We look forward to taking care of your smile.</p>
+                <p class="signature">Warm regards,<br/>The Futuristeeth Team</p>
               </div>
-              <div style="padding:14px 20px;border-top:1px solid #e5e7eb;font-size:12px;color:#6b7280;background:#f9fafb;">
-                This is an automated message from Futuristeeth.
+              <div class="footer">
+                <p class="footer-text">Questions? Contact us at <a href="mailto:support@futuristeeth.com" style="color: #0f766e;">support@futuristeeth.com</a></p>
+                <p class="footer-text">© 2026 Futuristeeth Dental Clinic. All rights reserved.</p>
+                <div class="footer-links">
+                  <a href="#">Help Center</a> &nbsp;•&nbsp; <a href="#">My Account</a>
+                </div>
               </div>
             </div>
           </body>
@@ -798,13 +944,18 @@ export async function sendAppointmentReminderEmail(input: {
       text: [
         `Hi ${patientName},`,
         "",
-        "This is your reminder for today's appointment.",
+        "We're seeing you today!",
         "",
-        "Please arrive a few minutes early. If you need to reschedule, contact the clinic as soon as possible.",
+        "This is a friendly reminder for your upcoming dental appointment. Here are your visit details:",
         "",
         ...detailRows,
         "",
-        "We look forward to seeing you today.",
+        "Please aim to arrive 5-10 minutes early. If anything comes up and you need to reschedule, kindly contact the clinic as soon as possible.",
+        "",
+        "We look forward to taking care of your smile.",
+        "",
+        "Warm regards,",
+        "The Futuristeeth Team",
       ].join("\n"),
     };
 

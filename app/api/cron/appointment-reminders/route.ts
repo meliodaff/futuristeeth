@@ -126,7 +126,7 @@ export async function GET(request: NextRequest) {
       const reminderMessage = `Appointment reminder${appointment.display_id ? ` (${appointment.display_id})` : ""}${patientName ? ` for ${patientName}` : ""} on ${appointment.appointment_date} at ${appointment.appointment_time}.`;
 
       let emailSuccess = false;
-      let emailErrorMessage: string | null = null;
+      let emailErrorMessage: string | undefined | null = null;
 
       if (recipientEmail) {
         const emailResult = await sendAppointmentReminderEmail({
