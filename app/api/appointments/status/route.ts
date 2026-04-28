@@ -347,7 +347,7 @@ export async function POST(request: NextRequest) {
     });
 
     const patientEmail = String((patientRow as { email?: string | null } | null)?.email || "").trim();
-    if (patientEmail) {
+    if (patientEmail && requestedStatus !== "in_progress") {
       const emailResult = await sendAppointmentStatusEmail({
         recipientEmail: patientEmail,
         patientName,

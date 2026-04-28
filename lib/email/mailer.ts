@@ -593,7 +593,9 @@ export async function sendAppointmentStatusEmail(input: {
 
     const reference =
       String(input.appointmentDisplayId || "").trim() ||
-      String(input.appointmentId || "").trim().slice(0, 8) ||
+      String(input.appointmentId || "")
+        .trim()
+        .slice(0, 8) ||
       "appointment";
     const patientName = String(input.patientName || "").trim() || "Patient";
     const nextStatusLabel = formatStatusLabel(input.nextStatus) || "Updated";
@@ -646,6 +648,23 @@ export async function sendAppointmentStatusEmail(input: {
                   ? "Your request has been received. We will notify you again once your appointment is confirmed."
                   : "Please review the details below. If something looks incorrect, contact the clinic and we will help you update it.";
 
+    const statusEmoji =
+      normalizedNextStatus === "confirmed"
+        ? "✅"
+        : normalizedNextStatus === "cancelled"
+          ? "❌"
+          : normalizedNextStatus === "re_scheduled"
+            ? "🔁"
+            : normalizedNextStatus === "completed"
+              ? "🎉"
+              : normalizedNextStatus === "no_show"
+                ? "⚠️"
+                : normalizedNextStatus === "pending"
+                  ? "⏳"
+                  : normalizedNextStatus === "in_progress"
+                    ? "🦷"
+                    : "📅";
+
     const detailRows = [
       { label: "Status", value: nextStatusLabel },
       appointmentDate ? { label: "Date", value: appointmentDate } : null,
@@ -671,156 +690,40 @@ export async function sendAppointmentStatusEmail(input: {
           <head>
             <meta charset="UTF-8" />
             <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-            <style>
-              body {
-                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-                background-color: #f9fafb;
-                margin: 0;
-                padding: 20px;
-                color: #1f2937;
-              }
-              .container {
-                max-width: 600px;
-                margin: 0 auto;
-                background-color: #ffffff;
-                border-radius: 12px;
-                overflow: hidden;
-                box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
-              }
-              .header {
-                background: linear-gradient(135deg, #0f766e 0%, #14b8a6 100%);
-                color: #ffffff;
-                padding: 32px 28px;
-                text-align: center;
-              }
-              .header-icon {
-                font-size: 32px;
-                margin-bottom: 12px;
-              }
-              .header h1 {
-                margin: 0;
-                font-size: 26px;
-                font-weight: 700;
-                letter-spacing: -0.025em;
-              }
-              .header p {
-                margin: 8px 0 0;
-                font-size: 15px;
-                opacity: 0.9;
-                font-weight: 500;
-                text-transform: uppercase;
-                letter-spacing: 0.05em;
-              }
-              .content {
-                padding: 36px 32px;
-              }
-              .greeting {
-                font-size: 18px;
-                margin: 0 0 16px;
-                color: #111827;
-              }
-              .title {
-                font-size: 22px;
-                font-weight: 700;
-                color: #111827;
-                margin: 0 0 12px;
-              }
-              .message {
-                font-size: 16px;
-                line-height: 1.6;
-                color: #4b5563;
-                margin: 0 0 24px;
-              }
-              .details-card {
-                background-color: #f8fafc;
-                border: 1px solid #e2e8f0;
-                border-radius: 12px;
-                padding: 20px 24px;
-                margin-bottom: 24px;
-              }
-              .detail-row {
-                display: flex;
-                margin-bottom: 12px;
-                font-size: 15px;
-              }
-              .detail-row:last-child {
-                margin-bottom: 0;
-              }
-              .detail-label {
-                font-weight: 600;
-                color: #475569;
-                width: 130px;
-                flex-shrink: 0;
-              }
-              .detail-value {
-                color: #0f172a;
-                font-weight: 500;
-              }
-              .closing {
-                font-size: 16px;
-                color: #4b5563;
-                margin: 0 0 8px;
-              }
-              .signature {
-                font-weight: 600;
-                color: #111827;
-                font-size: 16px;
-                margin: 0;
-              }
-              .footer {
-                background-color: #f1f5f9;
-                padding: 24px 32px;
-                text-align: center;
-                border-top: 1px solid #e2e8f0;
-              }
-              .footer-text {
-                font-size: 13px;
-                color: #64748b;
-                margin: 0 0 8px;
-                line-height: 1.5;
-              }
-              .footer-links {
-                font-size: 13px;
-              }
-              .footer-links a {
-                color: #0f766e;
-                text-decoration: none;
-                font-weight: 500;
-              }
-              .footer-links a:hover {
-                text-decoration: underline;
-              }
-            </style>
           </head>
-          <body>
-            <div class="container">
-              <div class="header">
-                <div class="header-icon">🔄</div>
-                <h1>Futuristeeth</h1>
-                <p>Update on Your Appointment</p>
+          <body style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f9fafb; margin: 0; padding: 20px; color: #1f2937;">
+            <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px -2px rgba(0, 0, 0, 0.05);">
+              <div style="background: linear-gradient(135deg, #0f766e 0%, #14b8a6 100%); color: #ffffff; padding: 32px 28px; text-align: center;">
+                <div style="font-size: 32px; margin-bottom: 12px;">${statusEmoji}</div>
+                <h1 style="margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.025em;">Futuristeeth</h1>
+                <p style="margin: 8px 0 0; font-size: 15px; opacity: 0.9; font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em;">Update on Your Appointment</p>
               </div>
-              <div class="content">
-                <p class="greeting">Hi ${patientName},</p>
-                <p class="title">${statusTitle}</p>
-                <p class="message">${statusLine}<br/>${nextStepMessage}</p>
+              <div style="padding: 36px 32px;">
+                <p style="font-size: 18px; margin: 0 0 16px; color: #111827;">Hi ${patientName},</p>
+                <p style="font-size: 22px; font-weight: 700; color: #111827; margin: 0 0 12px;">${statusTitle}</p>
+                <p style="font-size: 16px; line-height: 1.6; color: #4b5563; margin: 0 0 24px;">${statusLine}<br/>${nextStepMessage}</p>
                 
-                <div class="details-card">
-                  ${detailRows.map((row) => `
-                    <div class="detail-row">
-                      <div class="detail-label">${row.label}</div>
-                      <div class="detail-value">${row.value}</div>
+                <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px 24px; margin-bottom: 24px;">
+                  ${detailRows
+                    .map(
+                      (row) => `
+                    <div style="display: flex; margin-bottom: 12px; font-size: 15px;">
+                      <div style="font-weight: 600; color: #475569; width: 130px; flex-shrink: 0;">${row.label}</div>
+                      <div style="color: #0f172a; font-weight: 500;">${row.value}</div>
                     </div>
-                  `).join("")}
+                  `,
+                    )
+                    .join("")}
                 </div>
                 
-                <p class="closing">Need help? Contact the clinic and we will gladly assist you.</p>
-                <p class="signature">Warm regards,<br/>The Futuristeeth Team</p>
+                <p style="font-size: 16px; color: #4b5563; margin: 0 0 8px;">Need help? Contact the clinic and we will gladly assist you.</p>
+                <p style="font-weight: 600; color: #111827; font-size: 16px; margin: 0;">Warm regards,<br/>The Futuristeeth Team</p>
               </div>
-              <div class="footer">
-                <p class="footer-text">Questions? Contact us at <a href="mailto:support@futuristeeth.com" style="color: #0f766e;">support@futuristeeth.com</a></p>
-                <p class="footer-text">© 2026 Futuristeeth Dental Clinic. All rights reserved.</p>
-                <div class="footer-links">
-                  <a href="#">Help Center</a> &nbsp;•&nbsp; <a href="#">My Account</a>
+              <div style="background-color: #f1f5f9; padding: 24px 32px; text-align: center; border-top: 1px solid #e2e8f0;">
+                <p style="font-size: 13px; color: #64748b; margin: 0 0 8px; line-height: 1.5;">Questions? Contact us at <a href="mailto:support@futuristeeth.com" style="color: #0f766e; text-decoration: none; font-weight: 500;">support@futuristeeth.com</a></p>
+                <p style="font-size: 13px; color: #64748b; margin: 0 0 8px; line-height: 1.5;">© 2026 Futuristeeth Dental Clinic. All rights reserved.</p>
+                <div style="font-size: 13px;">
+                  <a href="#" style="color: #0f766e; text-decoration: none; font-weight: 500;">Help Center</a> &nbsp;•&nbsp; <a href="#" style="color: #0f766e; text-decoration: none; font-weight: 500;">My Account</a>
                 </div>
               </div>
             </div>
@@ -878,7 +781,9 @@ export async function sendAppointmentReminderEmail(input: {
 
     const reference =
       String(input.appointmentDisplayId || "").trim() ||
-      String(input.appointmentId || "").trim().slice(0, 8) ||
+      String(input.appointmentId || "")
+        .trim()
+        .slice(0, 8) ||
       "appointment";
     const patientName = String(input.patientName || "").trim() || "Patient";
     const appointmentDate = formatAppointmentDate(input.appointmentDate);
@@ -904,169 +809,39 @@ export async function sendAppointmentReminderEmail(input: {
           <head>
             <meta charset="UTF-8" />
             <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-            <style>
-              body {
-                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-                background-color: #f9fafb;
-                margin: 0;
-                padding: 20px;
-                color: #1f2937;
-              }
-              .container {
-                max-width: 600px;
-                margin: 0 auto;
-                background-color: #ffffff;
-                border-radius: 12px;
-                overflow: hidden;
-                box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
-              }
-              .header {
-                background: linear-gradient(135deg, #0f766e 0%, #14b8a6 100%);
-                color: #ffffff;
-                padding: 32px 28px;
-                text-align: center;
-              }
-              .header-icon {
-                font-size: 32px;
-                margin-bottom: 12px;
-              }
-              .header h1 {
-                margin: 0;
-                font-size: 26px;
-                font-weight: 700;
-                letter-spacing: -0.025em;
-              }
-              .header p {
-                margin: 8px 0 0;
-                font-size: 15px;
-                opacity: 0.9;
-                font-weight: 500;
-                text-transform: uppercase;
-                letter-spacing: 0.05em;
-              }
-              .content {
-                padding: 36px 32px;
-              }
-              .greeting {
-                font-size: 18px;
-                margin: 0 0 16px;
-                color: #111827;
-              }
-              .title {
-                font-size: 22px;
-                font-weight: 700;
-                color: #111827;
-                margin: 0 0 12px;
-              }
-              .message {
-                font-size: 16px;
-                line-height: 1.6;
-                color: #4b5563;
-                margin: 0 0 24px;
-              }
-              .details-card {
-                background-color: #f8fafc;
-                border: 1px solid #e2e8f0;
-                border-radius: 12px;
-                padding: 20px 24px;
-                margin-bottom: 24px;
-              }
-              .detail-row {
-                display: flex;
-                margin-bottom: 12px;
-                font-size: 15px;
-              }
-              .detail-row:last-child {
-                margin-bottom: 0;
-              }
-              .detail-label {
-                font-weight: 600;
-                color: #475569;
-                width: 130px;
-                flex-shrink: 0;
-              }
-              .detail-value {
-                color: #0f172a;
-                font-weight: 500;
-              }
-              .alert-box {
-                background-color: #fffbeb;
-                border-left: 4px solid #f59e0b;
-                padding: 16px 20px;
-                border-radius: 0 8px 8px 0;
-                font-size: 14px;
-                line-height: 1.5;
-                color: #92400e;
-                margin-bottom: 32px;
-              }
-              .closing {
-                font-size: 16px;
-                color: #4b5563;
-                margin: 0 0 8px;
-              }
-              .signature {
-                font-weight: 600;
-                color: #111827;
-                font-size: 16px;
-                margin: 0;
-              }
-              .footer {
-                background-color: #f1f5f9;
-                padding: 24px 32px;
-                text-align: center;
-                border-top: 1px solid #e2e8f0;
-              }
-              .footer-text {
-                font-size: 13px;
-                color: #64748b;
-                margin: 0 0 8px;
-                line-height: 1.5;
-              }
-              .footer-links {
-                font-size: 13px;
-              }
-              .footer-links a {
-                color: #0f766e;
-                text-decoration: none;
-                font-weight: 500;
-              }
-              .footer-links a:hover {
-                text-decoration: underline;
-              }
-            </style>
           </head>
-          <body>
-            <div class="container">
-              <div class="header">
-                <div class="header-icon">📅</div>
-                <h1>Futuristeeth</h1>
-                <p>Appointment Reminder</p>
+          <body style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f9fafb; margin: 0; padding: 20px; color: #1f2937;">
+            <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px -2px rgba(0, 0, 0, 0.05);">
+              <div style="background: linear-gradient(135deg, #0f766e 0%, #14b8a6 100%); color: #ffffff; padding: 32px 28px; text-align: center;">
+                <div style="font-size: 32px; margin-bottom: 12px;">📅</div>
+                <h1 style="margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.025em;">Futuristeeth</h1>
+                <p style="margin: 8px 0 0; font-size: 15px; opacity: 0.9; font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em;">Appointment Reminder</p>
               </div>
-              <div class="content">
-                <p class="greeting">Hi ${patientName},</p>
-                <p class="title">We're seeing you today!</p>
-                <p class="message">This is a friendly reminder for your upcoming dental appointment. Here are your visit details:</p>
+              <div style="padding: 36px 32px;">
+                <p style="font-size: 18px; margin: 0 0 16px; color: #111827;">Hi ${patientName},</p>
+                <p style="font-size: 22px; font-weight: 700; color: #111827; margin: 0 0 12px;">We're seeing you today!</p>
+                <p style="font-size: 16px; line-height: 1.6; color: #4b5563; margin: 0 0 24px;">This is a friendly reminder for your upcoming dental appointment. Here are your visit details:</p>
                 
-                <div class="details-card">
-                  ${appointmentDate ? `<div class="detail-row"><div class="detail-label">Date</div><div class="detail-value">${appointmentDate}</div></div>` : ""}
-                  ${appointmentTime ? `<div class="detail-row"><div class="detail-label">Time</div><div class="detail-value">${appointmentTime}</div></div>` : ""}
-                  ${appointmentType ? `<div class="detail-row"><div class="detail-label">Service</div><div class="detail-value">${appointmentType}</div></div>` : ""}
-                  ${doctorName ? `<div class="detail-row"><div class="detail-label">Doctor</div><div class="detail-value">${doctorName}</div></div>` : ""}
-                  <div class="detail-row"><div class="detail-label">Ref ID</div><div class="detail-value">${reference}</div></div>
+                <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px 24px; margin-bottom: 24px;">
+                  ${appointmentDate ? `<div style="display: flex; margin-bottom: 12px; font-size: 15px;"><div style="font-weight: 600; color: #475569; width: 130px; flex-shrink: 0;">Date</div><div style="color: #0f172a; font-weight: 500;">${appointmentDate}</div></div>` : ""}
+                  ${appointmentTime ? `<div style="display: flex; margin-bottom: 12px; font-size: 15px;"><div style="font-weight: 600; color: #475569; width: 130px; flex-shrink: 0;">Time</div><div style="color: #0f172a; font-weight: 500;">${appointmentTime}</div></div>` : ""}
+                  ${appointmentType ? `<div style="display: flex; margin-bottom: 12px; font-size: 15px;"><div style="font-weight: 600; color: #475569; width: 130px; flex-shrink: 0;">Service</div><div style="color: #0f172a; font-weight: 500;">${appointmentType}</div></div>` : ""}
+                  ${doctorName ? `<div style="display: flex; margin-bottom: 12px; font-size: 15px;"><div style="font-weight: 600; color: #475569; width: 130px; flex-shrink: 0;">Doctor</div><div style="color: #0f172a; font-weight: 500;">${doctorName}</div></div>` : ""}
+                  <div style="display: flex; margin-bottom: 0; font-size: 15px;"><div style="font-weight: 600; color: #475569; width: 130px; flex-shrink: 0;">Ref ID</div><div style="color: #0f172a; font-weight: 500;">${reference}</div></div>
                 </div>
                 
-                <div class="alert-box">
+                <div style="background-color: #fffbeb; border-left: 4px solid #f59e0b; padding: 16px 20px; border-radius: 0 8px 8px 0; font-size: 14px; line-height: 1.5; color: #92400e; margin-bottom: 32px;">
                   <strong>Preparation Note:</strong> Please aim to arrive 5–10 minutes early. If anything comes up and you need to reschedule, kindly contact the clinic as soon as possible.
                 </div>
                 
-                <p class="closing">We look forward to taking care of your smile.</p>
-                <p class="signature">Warm regards,<br/>The Futuristeeth Team</p>
+                <p style="font-size: 16px; color: #4b5563; margin: 0 0 8px;">We look forward to taking care of your smile.</p>
+                <p style="font-weight: 600; color: #111827; font-size: 16px; margin: 0;">Warm regards,<br/>The Futuristeeth Team</p>
               </div>
-              <div class="footer">
-                <p class="footer-text">Questions? Contact us at <a href="mailto:support@futuristeeth.com" style="color: #0f766e;">support@futuristeeth.com</a></p>
-                <p class="footer-text">© 2026 Futuristeeth Dental Clinic. All rights reserved.</p>
-                <div class="footer-links">
-                  <a href="#">Help Center</a> &nbsp;•&nbsp; <a href="#">My Account</a>
+              <div style="background-color: #f1f5f9; padding: 24px 32px; text-align: center; border-top: 1px solid #e2e8f0;">
+                <p style="font-size: 13px; color: #64748b; margin: 0 0 8px; line-height: 1.5;">Questions? Contact us at <a href="mailto:support@futuristeeth.com" style="color: #0f766e; text-decoration: none; font-weight: 500;">support@futuristeeth.com</a></p>
+                <p style="font-size: 13px; color: #64748b; margin: 0 0 8px; line-height: 1.5;">© 2026 Futuristeeth Dental Clinic. All rights reserved.</p>
+                <div style="font-size: 13px;">
+                  <a href="#" style="color: #0f766e; text-decoration: none; font-weight: 500;">Help Center</a> &nbsp;•&nbsp; <a href="#" style="color: #0f766e; text-decoration: none; font-weight: 500;">My Account</a>
                 </div>
               </div>
             </div>
