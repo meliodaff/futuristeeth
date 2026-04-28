@@ -647,19 +647,19 @@ export async function sendAppointmentStatusEmail(input: {
                   : "Please review the details below. If something looks incorrect, contact the clinic and we will help you update it.";
 
     const detailRows = [
-      `Status: ${nextStatusLabel}`,
-      appointmentDate ? `Date: ${appointmentDate}` : "",
-      appointmentTime ? `Time: ${appointmentTime}` : "",
-      appointmentType ? `Type: ${appointmentType}` : "",
+      { label: "Status", value: nextStatusLabel },
+      appointmentDate ? { label: "Date", value: appointmentDate } : null,
+      appointmentTime ? { label: "Time", value: appointmentTime } : null,
+      appointmentType ? { label: "Service", value: appointmentType } : null,
       normalizedNextStatus === "cancelled" && cancellationReason
-        ? `Cancellation reason: ${cancellationReason}`
-        : "",
+        ? { label: "Reason", value: cancellationReason }
+        : null,
       normalizedNextStatus === "re_scheduled" && rescheduleReason
-        ? `Reschedule reason: ${rescheduleReason}`
-        : "",
-      doctorName ? `Doctor: ${doctorName}` : "",
-      `Appointment ID: ${reference}`,
-    ].filter(Boolean);
+        ? { label: "Reason", value: rescheduleReason }
+        : null,
+      doctorName ? { label: "Doctor", value: doctorName } : null,
+      { label: "Ref ID", value: reference },
+    ].filter(Boolean) as { label: string; value: string }[];
 
     const mailOptions = {
       from: `Futuristeeth <${process.env.GMAIL_USER}>`,
@@ -671,25 +671,157 @@ export async function sendAppointmentStatusEmail(input: {
           <head>
             <meta charset="UTF-8" />
             <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+            <style>
+              body {
+                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+                background-color: #f9fafb;
+                margin: 0;
+                padding: 20px;
+                color: #1f2937;
+              }
+              .container {
+                max-width: 600px;
+                margin: 0 auto;
+                background-color: #ffffff;
+                border-radius: 12px;
+                overflow: hidden;
+                box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+              }
+              .header {
+                background: linear-gradient(135deg, #0f766e 0%, #14b8a6 100%);
+                color: #ffffff;
+                padding: 32px 28px;
+                text-align: center;
+              }
+              .header-icon {
+                font-size: 32px;
+                margin-bottom: 12px;
+              }
+              .header h1 {
+                margin: 0;
+                font-size: 26px;
+                font-weight: 700;
+                letter-spacing: -0.025em;
+              }
+              .header p {
+                margin: 8px 0 0;
+                font-size: 15px;
+                opacity: 0.9;
+                font-weight: 500;
+                text-transform: uppercase;
+                letter-spacing: 0.05em;
+              }
+              .content {
+                padding: 36px 32px;
+              }
+              .greeting {
+                font-size: 18px;
+                margin: 0 0 16px;
+                color: #111827;
+              }
+              .title {
+                font-size: 22px;
+                font-weight: 700;
+                color: #111827;
+                margin: 0 0 12px;
+              }
+              .message {
+                font-size: 16px;
+                line-height: 1.6;
+                color: #4b5563;
+                margin: 0 0 24px;
+              }
+              .details-card {
+                background-color: #f8fafc;
+                border: 1px solid #e2e8f0;
+                border-radius: 12px;
+                padding: 20px 24px;
+                margin-bottom: 24px;
+              }
+              .detail-row {
+                display: flex;
+                margin-bottom: 12px;
+                font-size: 15px;
+              }
+              .detail-row:last-child {
+                margin-bottom: 0;
+              }
+              .detail-label {
+                font-weight: 600;
+                color: #475569;
+                width: 130px;
+                flex-shrink: 0;
+              }
+              .detail-value {
+                color: #0f172a;
+                font-weight: 500;
+              }
+              .closing {
+                font-size: 16px;
+                color: #4b5563;
+                margin: 0 0 8px;
+              }
+              .signature {
+                font-weight: 600;
+                color: #111827;
+                font-size: 16px;
+                margin: 0;
+              }
+              .footer {
+                background-color: #f1f5f9;
+                padding: 24px 32px;
+                text-align: center;
+                border-top: 1px solid #e2e8f0;
+              }
+              .footer-text {
+                font-size: 13px;
+                color: #64748b;
+                margin: 0 0 8px;
+                line-height: 1.5;
+              }
+              .footer-links {
+                font-size: 13px;
+              }
+              .footer-links a {
+                color: #0f766e;
+                text-decoration: none;
+                font-weight: 500;
+              }
+              .footer-links a:hover {
+                text-decoration: underline;
+              }
+            </style>
           </head>
-          <body style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background:#f5f5f5; margin:0; padding:20px; color:#111827;">
-            <div style="max-width:600px; margin:0 auto; background:#ffffff; border-radius:12px; overflow:hidden; box-shadow:0 4px 6px rgba(0,0,0,0.08);">
-              <div style="background:linear-gradient(135deg,#0d6b6b 0%, #14b8a6 100%); color:#ffffff; padding:24px 28px;">
-                <h1 style="margin:0; font-size:24px;">Futuristeeth</h1>
-                <p style="margin:6px 0 0; font-size:13px; opacity:0.95;">Update on Your Appointment</p>
+          <body>
+            <div class="container">
+              <div class="header">
+                <div class="header-icon">🔄</div>
+                <h1>Futuristeeth</h1>
+                <p>Update on Your Appointment</p>
               </div>
-              <div style="padding:28px;">
-                <p style="margin:0 0 12px;">Hi ${patientName},</p>
-                <p style="margin:0 0 10px; font-size:18px; font-weight:700; color:#0f172a;">${statusTitle}</p>
-                <p style="margin:0 0 10px;">${statusLine}</p>
-                <p style="margin:0 0 18px; color:#334155;">${nextStepMessage}</p>
-                <div style="border:1px solid #e5e7eb; border-radius:10px; padding:14px 16px; background:#f9fafb;">
-                  ${detailRows.map((row) => `<p style="margin:6px 0; font-size:14px;">${row}</p>`).join("")}
+              <div class="content">
+                <p class="greeting">Hi ${patientName},</p>
+                <p class="title">${statusTitle}</p>
+                <p class="message">${statusLine}<br/>${nextStepMessage}</p>
+                
+                <div class="details-card">
+                  ${detailRows.map((row) => `
+                    <div class="detail-row">
+                      <div class="detail-label">${row.label}</div>
+                      <div class="detail-value">${row.value}</div>
+                    </div>
+                  `).join("")}
                 </div>
-                <p style="margin:20px 0 0; font-size:13px; color:#4b5563;">Need help? Reply to this email or contact the clinic and we will gladly assist you.</p>
+                
+                <p class="closing">Need help? Contact the clinic and we will gladly assist you.</p>
+                <p class="signature">Warm regards,<br/>The Futuristeeth Team</p>
               </div>
-              <div style="padding:14px 20px; border-top:1px solid #e5e7eb; font-size:12px; color:#6b7280; background:#f9fafb;">
-                This is an automated message from Futuristeeth.
+              <div class="footer">
+                <p class="footer-text">Questions? Contact us at <a href="mailto:support@futuristeeth.com" style="color: #0f766e;">support@futuristeeth.com</a></p>
+                <p class="footer-text">© 2026 Futuristeeth Dental Clinic. All rights reserved.</p>
+                <div class="footer-links">
+                  <a href="#">Help Center</a> &nbsp;•&nbsp; <a href="#">My Account</a>
+                </div>
               </div>
             </div>
           </body>
@@ -704,7 +836,7 @@ export async function sendAppointmentStatusEmail(input: {
         "",
         nextStepMessage,
         "",
-        ...detailRows,
+        ...detailRows.map((r) => `${r.label}: ${r.value}`),
         "",
         "Need help? Contact the clinic and we will gladly assist you.",
       ].join("\n"),
