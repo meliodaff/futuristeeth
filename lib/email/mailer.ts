@@ -721,3 +721,101 @@ export async function sendAppointmentStatusEmail(input: {
     };
   }
 }
+
+export async function sendAppointmentReminderEmail(input: {
+  recipientEmail: string;
+  patientName?: string | null;
+  appointmentDisplayId?: string | null;
+  appointmentId?: string | null;
+  appointmentDate?: string | null;
+  appointmentTime?: string | null;
+  appointmentType?: string | null;
+  doctorName?: string | null;
+}) {
+  try {
+    if (!process.env.GMAIL_USER || !process.env.GMAIL_PASSWORD) {
+      throw new Error(
+        "Email service not configured. Please set GMAIL_USER and GMAIL_PASSWORD in .env.local",
+      );
+    }
+
+    const recipientEmail = String(input.recipientEmail || "").trim();
+    if (!recipientEmail) {
+      return { success: false, error: "Recipient email is required." };
+    }
+
+    const reference =
+      String(input.appointmentDisplayId || "").trim() ||
+      String(input.appointmentId || "").trim().slice(0, 8) ||
+      "appointment";
+    const patientName = String(input.patientName || "").trim() || "Patient";
+    const appointmentDate = formatAppointmentDate(input.appointmentDate);
+    const appointmentTime = formatAppointmentTime(input.appointmentTime);
+    const appointmentType = formatStatusLabel(input.appointmentType);
+    const doctorName = String(input.doctorName || "").trim();
+
+    const detailRows = [
+      appointmentDate ? `Date: ${appointmentDate}` : "",
+      appointmentTime ? `Time: ${appointmentTime}` : "",
+      appointmentType ? `Type: ${appointmentType}` : "",
+      doctorName ? `Doctor: ${doctorName}` : "",
+      `Appointment ID: ${reference}`,
+    ].filter(Boolean);
+
+    const mailOptions = {
+      from: `Futuristeeth <${process.env.GMAIL_USER}>`,
+      to: recipientEmail,
+      subject: "Futuristeeth: Appointment Reminder for Today",
+      html: `
+        <!DOCTYPE html>
+        <html lang="en">
+          <head>
+            <meta charset="UTF-8" />
+            <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+          </head>
+          <body style="font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;background:#f5f5f5;margin:0;padding:20px;color:#111827;">
+            <div style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 4px 6px rgba(0,0,0,0.08);">
+              <div style="background:linear-gradient(135deg,#0d6b6b 0%, #14b8a6 100%);color:#ffffff;padding:24px 28px;">
+                <h1 style="margin:0;font-size:24px;">Futuristeeth</h1>
+                <p style="margin:6px 0 0;font-size:13px;opacity:0.95;">Appointment Reminder</p>
+              </div>
+              <div style="padding:28px;">
+                <p style="margin:0 0 12px;">Hi ${patientName},</p>
+                <p style="margin:0 0 10px;font-size:18px;font-weight:700;color:#0f172a;">This is your reminder for today's appointment.</p>
+                <p style="margin:0 0 18px;color:#334155;">Please arrive a few minutes early. If you need to reschedule, contact the clinic as soon as possible.</p>
+                <div style="border:1px solid #e5e7eb;border-radius:10px;padding:14px 16px;background:#f9fafb;">
+                  ${detailRows.map((row) => `<p style="margin:6px 0;font-size:14px;">${row}</p>`).join("")}
+                </div>
+                <p style="margin:20px 0 0;font-size:13px;color:#4b5563;">We look forward to seeing you today.</p>
+              </div>
+              <div style="padding:14px 20px;border-top:1px solid #e5e7eb;font-size:12px;color:#6b7280;background:#f9fafb;">
+                This is an automated message from Futuristeeth.
+              </div>
+            </div>
+          </body>
+        </html>
+      `,
+      text: [
+        `Hi ${patientName},`,
+        "",
+        "This is your reminder for today's appointment.",
+        "",
+        "Please arrive a few minutes early. If you need to reschedule, contact the clinic as soon as possible.",
+        "",
+        ...detailRows,
+        "",
+        "We look forward to seeing you today.",
+      ].join("\n"),
+    };
+
+    const info = await transporter.sendMail(mailOptions);
+    return { success: true, messageId: info.messageId };
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    return {
+      success: false,
+      error: "Failed to send appointment reminder email.",
+      details: errorMessage,
+    };
+  }
+}
