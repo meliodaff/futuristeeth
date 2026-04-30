@@ -683,7 +683,7 @@ function ToothSurfaceGrid({
                                   event.stopPropagation();
                                   openStatusPicker(toothCode, index);
                                 }}
-                                className={`flex h-4 w-9 items-center justify-center text-[8px] font-semibold leading-none ${getStatusClasses(
+                                className={`hover:bg-slate-200 flex h-4 w-9 items-center justify-center text-[8px] font-semibold leading-none ${getStatusClasses(
                                   code,
                                 )}`}
                                 title={
@@ -708,7 +708,8 @@ function ToothSurfaceGrid({
                     loading="lazy"
                   />
 
-                  {!isMiddleRow && renderSurfaceWheel(toothCode, activeSurfaces)}
+                  {!isMiddleRow &&
+                    renderSurfaceWheel(toothCode, activeSurfaces)}
                 </div>
               );
             })}
@@ -762,7 +763,7 @@ function ToothSurfaceGrid({
                                   event.stopPropagation();
                                   openStatusPicker(toothCode, index);
                                 }}
-                                className={`flex h-4 w-9 items-center justify-center text-[8px] font-semibold leading-none ${getStatusClasses(
+                                className={`hover:bg-slate-200 flex h-4 w-9 items-center justify-center text-[8px] font-semibold leading-none ${getStatusClasses(
                                   code,
                                 )}`}
                                 title={
@@ -787,7 +788,8 @@ function ToothSurfaceGrid({
                     loading="lazy"
                   />
 
-                  {!isMiddleRow && renderSurfaceWheel(toothCode, activeSurfaces)}
+                  {!isMiddleRow &&
+                    renderSurfaceWheel(toothCode, activeSurfaces)}
                 </div>
               );
             })}
