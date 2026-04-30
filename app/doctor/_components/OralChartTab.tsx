@@ -658,7 +658,7 @@ function ToothSurfaceGrid({
                   }}
                   role="button"
                   tabIndex={0}
-                  className="group relative flex w-full flex-col items-center gap-1 rounded-md border border-slate-200 bg-white pt-2 transition-shadow focus:outline-none focus:ring-2 focus:ring-blue-500 hover:shadow"
+                  className="group relative flex w-full flex-col items-center gap-1 rounded-md border border-slate-200 bg-white py-2 transition-shadow focus:outline-none focus:ring-2 focus:ring-blue-500 hover:shadow"
                   title={
                     tooth ? `Edit tooth ${toothCode}` : `Add tooth ${toothCode}`
                   }
@@ -769,7 +769,7 @@ function ToothSurfaceGrid({
                   }}
                   role="button"
                   tabIndex={0}
-                  className="group relative flex w-full flex-col items-center gap-1 rounded-md border border-slate-200 bg-white pb-2 transition-shadow focus:outline-none focus:ring-2 focus:ring-blue-500 hover:shadow"
+                  className="group relative flex w-full flex-col items-center gap-1 rounded-md border border-slate-200 bg-white py-2 transition-shadow focus:outline-none focus:ring-2 focus:ring-blue-500 hover:shadow"
                   title={
                     tooth ? `Edit tooth ${toothCode}` : `Add tooth ${toothCode}`
                   }
