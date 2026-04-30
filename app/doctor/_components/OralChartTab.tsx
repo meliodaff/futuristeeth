@@ -2543,8 +2543,14 @@ export default function OralChartTab({
       )}
 
       {isToothModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
-          <div className="w-full max-w-4xl rounded-xl bg-white shadow-xl border border-slate-200">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+          onClick={() => setIsToothModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-4xl rounded-xl bg-white shadow-xl border border-slate-200"
+            onClick={(event) => event.stopPropagation()}
+          >
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3">
               <h3 className="text-lg font-semibold text-slate-900">
                 {toothForm.toothCode
