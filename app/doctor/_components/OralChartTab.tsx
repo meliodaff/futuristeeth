@@ -201,23 +201,61 @@ const PERIO_OPTIONS = [
   "advanced_periodontitis",
 ];
 
-const FDI_LAYOUT = {
-  upperPrimary: {
-    right: [55, 54, 53, 52, 51],
-    left: [61, 62, 63, 64, 65],
-  },
-  upperPermanent: {
-    right: [18, 17, 16, 15, 14, 13, 12, 11],
-    left: [21, 22, 23, 24, 25, 26, 27, 28],
-  },
-  lowerPermanent: {
-    right: [48, 47, 46, 45, 44, 43, 42, 41],
-    left: [31, 32, 33, 34, 35, 36, 37, 38],
-  },
-  lowerPrimary: {
-    right: [85, 84, 83, 82, 81],
-    left: [71, 72, 73, 74, 75],
-  },
+const TOOTH_ROWS = [
+  Array.from({ length: 16 }, (_, index) => index + 1),
+  Array.from({ length: 16 }, (_, index) => index + 17),
+  Array.from({ length: 16 }, (_, index) => index + 33),
+];
+
+const SURFACE_WHEEL_SEGMENTS = [
+  { surface: "buccal", startAngle: 315, endAngle: 405, label: "B" },
+  { surface: "distal", startAngle: 45, endAngle: 135, label: "D" },
+  { surface: "lingual", startAngle: 135, endAngle: 225, label: "L" },
+  { surface: "mesial", startAngle: 225, endAngle: 315, label: "M" },
+];
+
+const polarToCartesian = (
+  centerX: number,
+  centerY: number,
+  radius: number,
+  angleInDegrees: number,
+) => {
+  const angleInRadians = ((angleInDegrees - 90) * Math.PI) / 180.0;
+
+  return {
+    x: centerX + radius * Math.cos(angleInRadians),
+    y: centerY + radius * Math.sin(angleInRadians),
+  };
+};
+
+const describeRingSegment = (
+  centerX: number,
+  centerY: number,
+  innerRadius: number,
+  outerRadius: number,
+  startAngle: number,
+  endAngle: number,
+) => {
+  const arcAngle = endAngle - startAngle;
+  const largeArcFlag = arcAngle > 180 ? 1 : 0;
+
+  const startOuter = polarToCartesian(
+    centerX,
+    centerY,
+    outerRadius,
+    startAngle,
+  );
+  const endOuter = polarToCartesian(centerX, centerY, outerRadius, endAngle);
+  const startInner = polarToCartesian(centerX, centerY, innerRadius, endAngle);
+  const endInner = polarToCartesian(centerX, centerY, innerRadius, startAngle);
+
+  return [
+    `M ${startOuter.x} ${startOuter.y}`,
+    `A ${outerRadius} ${outerRadius} 0 ${largeArcFlag} 1 ${endOuter.x} ${endOuter.y}`,
+    `L ${startInner.x} ${startInner.y}`,
+    `A ${innerRadius} ${innerRadius} 0 ${largeArcFlag} 0 ${endInner.x} ${endInner.y}`,
+    "Z",
+  ].join(" ");
 };
 
 const prettify = (value: string) =>
@@ -305,7 +343,114 @@ const makeFindingRow = (seed?: Partial<FindingFormRow>): FindingFormRow => ({
   note: seed?.note || "",
 });
 
-const getDefaultToothForm = (toothCode?: number | null) => ({
+const STATUS_COLOR_GROUPS = [
+  {
+    label: "Blue",
+    className: "bg-blue-100 text-blue-700",
+    codes: ["SOUND", "CO"],
+  },
+  {
+    label: "Red",
+    className: "bg-red-100 text-red-700",
+    codes: ["C", "F", "M", "RCT", "PERIO", "EXO", "SUPRA", "RF"],
+  },
+  {
+    label: "Peach",
+    className: "bg-orange-100 text-orange-700",
+    codes: ["P", "CD", "PD"],
+  },
+  {
+    label: "Magenta",
+    className: "bg-fuchsia-100 text-fuchsia-700",
+    codes: ["WSL", "CL", "ECC"],
+  },
+  {
+    label: "Pink",
+    className: "bg-pink-100 text-pink-700",
+    codes: ["GI1", "GI2", "GI3", "ANUG"],
+  },
+  {
+    label: "Orange",
+    className: "bg-amber-100 text-amber-700",
+    codes: ["MOB1", "MOB2", "MOB3"],
+  },
+  {
+    label: "Aqua",
+    className: "bg-cyan-100 text-cyan-700",
+    codes: ["AB", "AT", "AF", "ER"],
+  },
+  {
+    label: "Bluegray",
+    className: "bg-slate-200 text-slate-700",
+    codes: ["DI", "MDI"],
+  },
+  {
+    label: "Gray",
+    className: "bg-gray-200 text-gray-700",
+    codes: ["AM"],
+  },
+  {
+    label: "Yellow",
+    className: "bg-yellow-100 text-yellow-800",
+    codes: ["PFS"],
+  },
+  {
+    label: "Skyblue",
+    className: "bg-sky-100 text-sky-700",
+    codes: ["GI", "TF"],
+  },
+  {
+    label: "Green",
+    className: "bg-emerald-100 text-emerald-700",
+    codes: ["JC", "PFM"],
+  },
+  {
+    label: "Yellowgreen",
+    className: "bg-lime-100 text-lime-700",
+    codes: ["PC"],
+  },
+  {
+    label: "Bluegreen",
+    className: "bg-teal-100 text-teal-700",
+    codes: ["ZIRC"],
+  },
+  {
+    label: "Silver",
+    className: "bg-zinc-200 text-zinc-700",
+    codes: ["MC"],
+  },
+  {
+    label: "Teal",
+    className: "bg-teal-200 text-teal-800",
+    codes: ["RT", "MIC", "MAC", "ANO", "HYP"],
+  },
+];
+
+const normalizeStatusCode = (value: string) =>
+  value.replace(/[^a-z0-9]/gi, "").toUpperCase();
+
+const getStatusClasses = (code: string) => {
+  if (!code) return "bg-white text-slate-400";
+  const normalized = normalizeStatusCode(code);
+  for (const group of STATUS_COLOR_GROUPS) {
+    if (group.codes.includes(normalized)) {
+      return group.className;
+    }
+  }
+  return "bg-white text-slate-500";
+};
+
+const getStatusDisplayLabel = (code: string) => {
+  if (!code) return "";
+  const normalized = normalizeStatusCode(code);
+  if (normalized === "SOUND") return "✓";
+  return code;
+};
+
+const getDefaultToothForm = (
+  toothCode?: number | null,
+  selectedSurface?: string,
+) => ({
   toothRecordId: "",
   toothCode: toothCode ?? null,
   toothName: "",
@@ -317,135 +462,404 @@ const getDefaultToothForm = (toothCode?: number | null) => ({
   chartCodeNote: "",
   surfaces: SURFACE_OPTIONS.map((surface) => ({
     surface,
-    enabled: false,
+    enabled: surface === selectedSurface,
     condition: "healthy",
     fillingMaterial: "none",
   })),
   findings: [makeFindingRow()],
 });
 
-function ChartGrid({
+function ToothSurfaceGrid({
   toothMap,
-  onSelect,
+  surfacesByTooth,
+  statusByTooth,
+  stagedStatusByTooth,
+  onStageStatus,
+  onSelectTooth,
+  onSelectSurface,
 }: {
   toothMap: Map<number, Tooth>;
-  onSelect: (toothCode: number) => void;
+  surfacesByTooth: Map<number, Set<string>>;
+  statusByTooth: Map<number, string[]>;
+  stagedStatusByTooth: Record<number, string[]>;
+  onStageStatus: (toothCode: number, slotIndex: number, code: string) => void;
+  onSelectTooth: (toothCode: number) => void;
+  onSelectSurface: (toothCode: number, surface: string) => void;
 }) {
-  const renderCell = (code: number, primaryTone: boolean) => {
-    const tooth = toothMap.get(code);
-    const status = tooth?.status || "";
-    const codeLabel = tooth?.chartCode || "";
+  const [statusPicker, setStatusPicker] = useState<null | {
+    toothCode: number;
+    slotIndex: number;
+    step: "group" | "code";
+    groupIndex?: number;
+  }>(null);
 
-    return (
-      <button
-        key={code}
-        type="button"
-        onClick={() => onSelect(code)}
-        className={`rounded border p-2 text-xs text-left transition-colors ${
-          tooth
-            ? primaryTone
-              ? "border-sky-300 bg-sky-50 hover:bg-sky-100"
-              : "border-emerald-300 bg-emerald-50 hover:bg-emerald-100"
-            : "border-slate-200 bg-white hover:bg-slate-50"
-        }`}
-        title={tooth ? `Edit tooth ${code}` : `Add tooth ${code}`}
-      >
-        <p className="font-semibold text-slate-900">{code}</p>
-        <p className="text-[10px] text-slate-600 truncate">{status || "-"}</p>
-        <p className="text-[10px] font-semibold text-slate-700">
-          {codeLabel || " "}
-        </p>
-      </button>
-    );
+  const closeStatusPicker = () => setStatusPicker(null);
+
+  const openStatusPicker = (toothCode: number, slotIndex: number) => {
+    setStatusPicker({ toothCode, slotIndex, step: "group" });
   };
 
-  const renderSplitRow = (
-    rightCodes: number[],
-    leftCodes: number[],
-    primaryTone: boolean,
-  ) => (
-    <div className="grid grid-cols-[1fr_auto_1fr] gap-2 items-stretch">
-      <div
-        className={`grid gap-1 ${
-          rightCodes.length === 8 ? "grid-cols-8" : "grid-cols-5"
-        }`}
-      >
-        {rightCodes.map((code) => renderCell(code, primaryTone))}
-      </div>
+  const selectStatusGroup = (groupIndex: number) => {
+    if (!statusPicker) return;
+    setStatusPicker({
+      toothCode: statusPicker.toothCode,
+      slotIndex: statusPicker.slotIndex,
+      step: "code",
+      groupIndex,
+    });
+  };
 
-      <div className="w-1.5 rounded bg-slate-900/80" aria-hidden="true" />
+  const selectStatusCode = (code: string) => {
+    if (!statusPicker) return;
+    onStageStatus(statusPicker.toothCode, statusPicker.slotIndex, code);
+    closeStatusPicker();
+  };
+  const renderSurfaceWheel = (
+    toothCode: number,
+    activeSurfaces: Set<string>,
+  ) => {
+    const centerSurface = "occlusal";
+    const centerActive = activeSurfaces.has(centerSurface);
 
-      <div
-        className={`grid gap-1 ${
-          leftCodes.length === 8 ? "grid-cols-8" : "grid-cols-5"
-        }`}
+    return (
+      <svg
+        viewBox="0 0 100 100"
+        className="h-11 w-11"
+        aria-label={`Select surfaces for tooth ${toothCode}`}
       >
-        {leftCodes.map((code) => renderCell(code, primaryTone))}
-      </div>
-    </div>
-  );
+        <circle
+          cx="50"
+          cy="50"
+          r="45"
+          className="fill-transparent stroke-slate-600"
+        />
+        {SURFACE_WHEEL_SEGMENTS.map((segment) => {
+          const isActive = activeSurfaces.has(segment.surface);
+          const path = describeRingSegment(
+            50,
+            50,
+            22,
+            46,
+            segment.startAngle,
+            segment.endAngle,
+          );
+
+          return (
+            <path
+              key={segment.surface}
+              d={path}
+              className={
+                isActive
+                  ? "fill-blue-500/30 stroke-blue-600"
+                  : "fill-transparent stroke-slate-600"
+              }
+              role="button"
+              tabIndex={0}
+              aria-label={`Select ${prettify(segment.surface)} surface for tooth ${toothCode}`}
+              onClick={(event) => {
+                event.stopPropagation();
+                onSelectSurface(toothCode, segment.surface);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  onSelectSurface(toothCode, segment.surface);
+                }
+              }}
+            />
+          );
+        })}
+        <circle
+          cx="50"
+          cy="50"
+          r="20"
+          className={
+            centerActive
+              ? "fill-blue-500/30 stroke-blue-600"
+              : "fill-transparent stroke-slate-600"
+          }
+          role="button"
+          tabIndex={0}
+          aria-label={`Select ${prettify(centerSurface)} surface for tooth ${toothCode}`}
+          onClick={(event) => {
+            event.stopPropagation();
+            onSelectSurface(toothCode, centerSurface);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              event.stopPropagation();
+              onSelectSurface(toothCode, centerSurface);
+            }
+          }}
+        />
+      </svg>
+    );
+  };
 
   return (
     <div className="rounded-lg border border-slate-200 bg-white p-4 space-y-4">
       <div>
         <p className="text-sm font-semibold text-slate-900">
-          FDI Intraoral Grid
+          Oral Chart Surfaces
         </p>
         <p className="text-xs text-slate-600">
-          Click a tooth number to add or edit it.
+          Click a tooth to edit it, or choose a surface to preselect it.
         </p>
-      </div>
-
-      <div className="flex items-center justify-between text-[11px] uppercase tracking-wide text-slate-500 font-semibold px-1">
-        <span>Right</span>
-        <span>Left</span>
       </div>
 
       <div className="space-y-2">
-        <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold">
-          Upper Primary
-        </p>
-        {renderSplitRow(
-          FDI_LAYOUT.upperPrimary.right,
-          FDI_LAYOUT.upperPrimary.left,
-          true,
-        )}
+        {TOOTH_ROWS.map((row, rowIndex) => (
+          <div
+            key={`tooth-row-${rowIndex + 1}`}
+            className={`grid grid-cols-[repeat(8,minmax(0,1fr))_0.35fr_repeat(8,minmax(0,1fr))] gap-2 ${
+              rowIndex === 0 ? "pt-2" : rowIndex === 2 ? "pb-2" : ""
+            }`}
+          >
+            {row.slice(0, 8).map((toothCode) => {
+              const tooth = toothMap.get(toothCode);
+              const activeSurfaces =
+                surfacesByTooth.get(toothCode) || new Set();
+              const savedStatusSlots = statusByTooth.get(toothCode) || [];
+              const statusSlots =
+                stagedStatusByTooth[toothCode] ?? savedStatusSlots;
+              const isTopRow = rowIndex === 0;
+              const isBottomRow = rowIndex === 2;
+
+              return (
+                <div
+                  key={toothCode}
+                  onClick={() => onSelectTooth(toothCode)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      onSelectTooth(toothCode);
+                    }
+                  }}
+                  role="button"
+                  tabIndex={0}
+                  className={`group relative flex w-full flex-col items-center gap-1 rounded-md border p-2 transition-shadow focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                    tooth
+                      ? "border-emerald-200 bg-emerald-50 shadow-sm hover:shadow"
+                      : "border-slate-200 bg-white hover:shadow"
+                  }`}
+                  title={
+                    tooth ? `Edit tooth ${toothCode}` : `Add tooth ${toothCode}`
+                  }
+                >
+                  {isTopRow ? (
+                    <div className="flex flex-col items-center gap-1">
+                      <div className="relative overflow-hidden rounded border border-slate-400 bg-white shadow-sm divide-y divide-slate-300">
+                        {[0, 1].map((index) => {
+                          const code = statusSlots[index] || "";
+
+                          return (
+                            <div
+                              key={`${toothCode}-status-${index}`}
+                              className="relative"
+                            >
+                              <button
+                                type="button"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  openStatusPicker(toothCode, index);
+                                }}
+                                className={`flex h-4 w-9 items-center justify-center text-[8px] font-semibold leading-none ${getStatusClasses(
+                                  code,
+                                )}`}
+                                title={
+                                  code
+                                    ? `Edit ${code} for tooth ${toothCode}`
+                                    : `Add status for tooth ${toothCode}`
+                                }
+                              >
+                                {getStatusDisplayLabel(code)}
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                      {renderSurfaceWheel(toothCode, activeSurfaces)}
+                    </div>
+                  ) : null}
+
+                  <img
+                    src={`/teeth/${toothCode}.svg`}
+                    alt={`Tooth ${toothCode}`}
+                    className="h-[144px] w-full object-contain"
+                    loading="lazy"
+                  />
+
+                  {isBottomRow ? (
+                    <div className="flex items-center justify-center">
+                      {renderSurfaceWheel(toothCode, activeSurfaces)}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
+
+            <div aria-hidden="true" className="w-full" />
+
+            {row.slice(8).map((toothCode) => {
+              const tooth = toothMap.get(toothCode);
+              const activeSurfaces =
+                surfacesByTooth.get(toothCode) || new Set();
+              const savedStatusSlots = statusByTooth.get(toothCode) || [];
+              const statusSlots =
+                stagedStatusByTooth[toothCode] ?? savedStatusSlots;
+              const isTopRow = rowIndex === 0;
+              const isBottomRow = rowIndex === 2;
+
+              return (
+                <div
+                  key={toothCode}
+                  onClick={() => onSelectTooth(toothCode)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      onSelectTooth(toothCode);
+                    }
+                  }}
+                  role="button"
+                  tabIndex={0}
+                  className={`group relative flex w-full flex-col items-center gap-1 rounded-md border p-2 transition-shadow focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                    tooth
+                      ? "border-emerald-200 bg-emerald-50 shadow-sm hover:shadow"
+                      : "border-slate-200 bg-white hover:shadow"
+                  }`}
+                  title={
+                    tooth ? `Edit tooth ${toothCode}` : `Add tooth ${toothCode}`
+                  }
+                >
+                  {isTopRow ? (
+                    <div className="flex flex-col items-center gap-1">
+                      <div className="relative overflow-hidden rounded border border-slate-400 bg-white shadow-sm divide-y divide-slate-300">
+                        {[0, 1].map((index) => {
+                          const code = statusSlots[index] || "";
+
+                          return (
+                            <div
+                              key={`${toothCode}-status-${index}`}
+                              className="relative"
+                            >
+                              <button
+                                type="button"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  openStatusPicker(toothCode, index);
+                                }}
+                                className={`flex h-4 w-9 items-center justify-center text-[8px] font-semibold leading-none ${getStatusClasses(
+                                  code,
+                                )}`}
+                                title={
+                                  code
+                                    ? `Edit ${code} for tooth ${toothCode}`
+                                    : `Add status for tooth ${toothCode}`
+                                }
+                              >
+                                {getStatusDisplayLabel(code)}
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                      {renderSurfaceWheel(toothCode, activeSurfaces)}
+                    </div>
+                  ) : null}
+
+                  <img
+                    src={`/teeth/${toothCode}.svg`}
+                    alt={`Tooth ${toothCode}`}
+                    className="h-[144px] w-full object-contain"
+                    loading="lazy"
+                  />
+
+                  {isBottomRow ? (
+                    <div className="flex items-center justify-center">
+                      {renderSurfaceWheel(toothCode, activeSurfaces)}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        ))}
       </div>
 
-      <div className="space-y-2">
-        <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold">
-          Upper Permanent
-        </p>
-        {renderSplitRow(
-          FDI_LAYOUT.upperPermanent.right,
-          FDI_LAYOUT.upperPermanent.left,
-          false,
-        )}
-      </div>
+      {statusPicker ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
+          onClick={closeStatusPicker}
+        >
+          <div
+            className="w-full max-w-xs rounded-lg bg-white p-4 shadow-xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-semibold text-slate-800">
+                {statusPicker.step === "group"
+                  ? "Choose status group"
+                  : STATUS_COLOR_GROUPS[statusPicker.groupIndex || 0].label}
+              </p>
+              <button
+                type="button"
+                onClick={closeStatusPicker}
+                className="text-xs text-slate-500 hover:text-slate-700"
+              >
+                Close
+              </button>
+            </div>
 
-      <div className="h-1 rounded bg-slate-900/80" aria-hidden="true" />
-
-      <div className="space-y-2">
-        <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold">
-          Lower Permanent
-        </p>
-        {renderSplitRow(
-          FDI_LAYOUT.lowerPermanent.right,
-          FDI_LAYOUT.lowerPermanent.left,
-          false,
-        )}
-      </div>
-
-      <div className="space-y-2">
-        <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold">
-          Lower Primary
-        </p>
-        {renderSplitRow(
-          FDI_LAYOUT.lowerPrimary.right,
-          FDI_LAYOUT.lowerPrimary.left,
-          true,
-        )}
-      </div>
+            {statusPicker.step === "group" ? (
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                {STATUS_COLOR_GROUPS.map((group, groupIndex) => (
+                  <button
+                    key={group.label}
+                    type="button"
+                    onClick={() => selectStatusGroup(groupIndex)}
+                    className={`rounded px-2 py-2 text-xs font-semibold ${group.className}`}
+                  >
+                    {group.label}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="mt-3 space-y-2">
+                <div className="grid grid-cols-2 gap-2">
+                  {STATUS_COLOR_GROUPS[statusPicker.groupIndex || 0].codes.map(
+                    (item) => (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() => selectStatusCode(item)}
+                        className={`rounded px-2 py-2 text-xs font-semibold ${
+                          STATUS_COLOR_GROUPS[statusPicker.groupIndex || 0]
+                            .className
+                        }`}
+                      >
+                        {item}
+                      </button>
+                    ),
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setStatusPicker((prev) =>
+                      prev ? { ...prev, step: "group" } : prev,
+                    )
+                  }
+                  className="text-xs text-slate-500 hover:text-slate-700"
+                >
+                  Back to groups
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -464,6 +878,9 @@ export default function OralChartTab({
     oralSurfaceConditions,
   );
   const [findingsState, setFindingsState] = useState<Finding[]>(oralFindings);
+  const [stagedStatusByTooth, setStagedStatusByTooth] = useState<
+    Record<number, string[]>
+  >({});
 
   const [isChartModalOpen, setIsChartModalOpen] = useState(false);
   const [isToothModalOpen, setIsToothModalOpen] = useState(false);
@@ -517,6 +934,7 @@ export default function OralChartTab({
     setTeethState(oralTeeth);
     setSurfaceState(oralSurfaceConditions);
     setFindingsState(oralFindings);
+    setStagedStatusByTooth({});
 
     setChartForm({
       examDate: oralChart?.examDate || "",
@@ -547,6 +965,47 @@ export default function OralChartTab({
     }
     return map;
   }, [teethState]);
+
+  const surfacesByTooth = useMemo(() => {
+    const map = new Map<number, Set<string>>();
+    const toothCodeByRecordId = new Map<string, number>();
+
+    for (const tooth of teethState) {
+      if (tooth.toothRecordId && typeof tooth.toothCode === "number") {
+        toothCodeByRecordId.set(tooth.toothRecordId, tooth.toothCode);
+      }
+    }
+
+    for (const surface of surfaceState) {
+      const toothCode = toothCodeByRecordId.get(surface.toothRecordId);
+      if (typeof toothCode !== "number") continue;
+
+      const next = map.get(toothCode) || new Set<string>();
+      if (surface.surface) {
+        next.add(surface.surface);
+      }
+      map.set(toothCode, next);
+    }
+
+    return map;
+  }, [teethState, surfaceState]);
+
+  const statusByTooth = useMemo(() => {
+    const map = new Map<number, string[]>();
+
+    for (const item of findingsState) {
+      if (typeof item.toothCode !== "number") continue;
+      if (item.surface) continue;
+      const code = String(item.code || "").trim();
+      if (!code) continue;
+
+      const next = map.get(item.toothCode) || [];
+      next.push(code);
+      map.set(item.toothCode, next);
+    }
+
+    return map;
+  }, [findingsState]);
 
   const procedureLabelsByRecordId = useMemo(() => {
     const map = new Map<string, string[]>();
@@ -623,16 +1082,19 @@ export default function OralChartTab({
     [teethState],
   );
 
-  const openToothModal = (selectedToothCode?: number) => {
+  const openToothModal = (
+    selectedToothCode?: number,
+    selectedSurface?: string,
+  ) => {
     if (!selectedToothCode) {
-      setToothForm(getDefaultToothForm());
+      setToothForm(getDefaultToothForm(undefined, selectedSurface));
       setIsToothModalOpen(true);
       return;
     }
 
     const existing = toothMap.get(selectedToothCode);
     if (!existing) {
-      setToothForm(getDefaultToothForm(selectedToothCode));
+      setToothForm(getDefaultToothForm(selectedToothCode, selectedSurface));
       setIsToothModalOpen(true);
       return;
     }
@@ -648,17 +1110,17 @@ export default function OralChartTab({
 
     const mergedSurfaces: SurfaceFormRow[] = SURFACE_OPTIONS.map((surface) => {
       const found = rowSurfaces.find((row) => row.surface === surface);
-      return (
-        found || {
-          surface,
-          enabled: false,
-          condition: "healthy",
-          fillingMaterial: "none",
-        }
-      );
+      if (found) return found;
+
+      return {
+        surface,
+        enabled: surface === selectedSurface,
+        condition: "healthy",
+        fillingMaterial: "none",
+      };
     });
 
-    const findingRows = findingsState
+    const existingFindingRows = findingsState
       .filter((item) => item.toothCode === existing.toothCode)
       .map((item) =>
         makeFindingRow({
@@ -667,6 +1129,25 @@ export default function OralChartTab({
           note: item.note,
         }),
       );
+
+    const stagedStatuses = stagedStatusByTooth[selectedToothCode] || [];
+    const stagedFindingRows = stagedStatuses
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((code) =>
+        makeFindingRow({
+          code,
+          surface: "",
+          note: "",
+        }),
+      );
+
+    const findingRows = stagedFindingRows.length
+      ? [
+          ...stagedFindingRows,
+          ...existingFindingRows.filter((row) => row.surface),
+        ]
+      : existingFindingRows;
 
     setToothForm({
       toothRecordId: existing.toothRecordId,
@@ -1299,6 +1780,13 @@ export default function OralChartTab({
         return [...withoutCurrent, ...savedFindings];
       });
 
+      setStagedStatusByTooth((prev) => {
+        if (!prev[toothCode]) return prev;
+        const next = { ...prev };
+        delete next[toothCode];
+        return next;
+      });
+
       const nextData = {
         tooth: savedTooth,
         surfaces: savedSurfaces,
@@ -1354,7 +1842,28 @@ export default function OralChartTab({
         </div>
       </div>
 
-      <ChartGrid toothMap={toothMap} onSelect={openToothModal} />
+      <ToothSurfaceGrid
+        toothMap={toothMap}
+        surfacesByTooth={surfacesByTooth}
+        statusByTooth={statusByTooth}
+        stagedStatusByTooth={stagedStatusByTooth}
+        onStageStatus={(toothCode, slotIndex, code) => {
+          setStagedStatusByTooth((prev) => {
+            const current =
+              prev[toothCode] || statusByTooth.get(toothCode) || [];
+            const nextSlots = [current[0] || "", current[1] || ""];
+            nextSlots[slotIndex] = code;
+            return {
+              ...prev,
+              [toothCode]: nextSlots,
+            };
+          });
+        }}
+        onSelectTooth={openToothModal}
+        onSelectSurface={(toothCode, surface) =>
+          openToothModal(toothCode, surface)
+        }
+      />
 
       {chartState ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
