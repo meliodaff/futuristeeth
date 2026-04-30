@@ -658,7 +658,7 @@ function ToothSurfaceGrid({
                   }}
                   role="button"
                   tabIndex={0}
-                  className="group relative flex w-full flex-col items-center gap-1 rounded-md border border-slate-200 bg-white p-2 transition-shadow focus:outline-none focus:ring-2 focus:ring-blue-500 hover:shadow"
+                  className="group relative flex w-full flex-col items-center gap-1 rounded-md border border-slate-200 bg-white pt-2 transition-shadow focus:outline-none focus:ring-2 focus:ring-blue-500 hover:shadow"
                   title={
                     tooth ? `Edit tooth ${toothCode}` : `Add tooth ${toothCode}`
                   }
@@ -707,8 +707,38 @@ function ToothSurfaceGrid({
                   />
 
                   {isBottomRow ? (
-                    <div className="flex items-center justify-center">
+                    <div className="flex flex-col items-center gap-1">
                       {renderSurfaceWheel(toothCode, activeSurfaces)}
+                      <div className="relative overflow-hidden rounded border border-slate-400 bg-white shadow-sm divide-y divide-slate-300">
+                        {[0, 1].map((index) => {
+                          const code = statusSlots[index] || "";
+
+                          return (
+                            <div
+                              key={`${toothCode}-status-bottom-${index}`}
+                              className="relative"
+                            >
+                              <button
+                                type="button"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  openStatusPicker(toothCode, index);
+                                }}
+                                className={`flex h-4 w-9 items-center justify-center text-[8px] font-semibold leading-none ${getStatusClasses(
+                                  code,
+                                )}`}
+                                title={
+                                  code
+                                    ? `Edit ${code} for tooth ${toothCode}`
+                                    : `Add status for tooth ${toothCode}`
+                                }
+                              >
+                                {getStatusDisplayLabel(code)}
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
                   ) : null}
                 </div>
@@ -739,7 +769,7 @@ function ToothSurfaceGrid({
                   }}
                   role="button"
                   tabIndex={0}
-                  className="group relative flex w-full flex-col items-center gap-1 rounded-md border border-slate-200 bg-white p-2 transition-shadow focus:outline-none focus:ring-2 focus:ring-blue-500 hover:shadow"
+                  className="group relative flex w-full flex-col items-center gap-1 rounded-md border border-slate-200 bg-white pb-2 transition-shadow focus:outline-none focus:ring-2 focus:ring-blue-500 hover:shadow"
                   title={
                     tooth ? `Edit tooth ${toothCode}` : `Add tooth ${toothCode}`
                   }
@@ -788,8 +818,38 @@ function ToothSurfaceGrid({
                   />
 
                   {isBottomRow ? (
-                    <div className="flex items-center justify-center">
+                    <div className="flex flex-col items-center gap-1">
                       {renderSurfaceWheel(toothCode, activeSurfaces)}
+                      <div className="relative overflow-hidden rounded border border-slate-400 bg-white shadow-sm divide-y divide-slate-300">
+                        {[0, 1].map((index) => {
+                          const code = statusSlots[index] || "";
+
+                          return (
+                            <div
+                              key={`${toothCode}-status-bottom-${index}`}
+                              className="relative"
+                            >
+                              <button
+                                type="button"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  openStatusPicker(toothCode, index);
+                                }}
+                                className={`flex h-4 w-9 items-center justify-center text-[8px] font-semibold leading-none ${getStatusClasses(
+                                  code,
+                                )}`}
+                                title={
+                                  code
+                                    ? `Edit ${code} for tooth ${toothCode}`
+                                    : `Add status for tooth ${toothCode}`
+                                }
+                              >
+                                {getStatusDisplayLabel(code)}
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
                   ) : null}
                 </div>
@@ -1915,9 +1975,9 @@ export default function OralChartTab({
       });
 
       const nextData = {
-        tooth: savedTooth,
-        surfaces: savedSurfaces,
-        findings: savedFindings,
+        tooth: result.data.tooth,
+        surfaces: result.data.surfaces,
+        findings: result.data.findings,
       };
 
       const historyResult = await appendHistoryEvent({
