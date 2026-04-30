@@ -645,6 +645,9 @@ function ToothSurfaceGrid({
                 stagedStatusByTooth[toothCode] ?? savedStatusSlots;
               const isTopRow = rowIndex === 0;
               const isBottomRow = rowIndex === 2;
+              const isMiddleRow = rowIndex === 1;
+
+              const showTopStack = isTopRow || isBottomRow;
 
               return (
                 <div
@@ -663,7 +666,7 @@ function ToothSurfaceGrid({
                     tooth ? `Edit tooth ${toothCode}` : `Add tooth ${toothCode}`
                   }
                 >
-                  {isTopRow ? (
+                  {showTopStack ? (
                     <div className="flex flex-col items-center gap-1">
                       <div className="relative overflow-hidden rounded border border-slate-400 bg-white shadow-sm divide-y divide-slate-300">
                         {[0, 1].map((index) => {
@@ -695,7 +698,6 @@ function ToothSurfaceGrid({
                           );
                         })}
                       </div>
-                      {renderSurfaceWheel(toothCode, activeSurfaces)}
                     </div>
                   ) : null}
 
@@ -706,41 +708,7 @@ function ToothSurfaceGrid({
                     loading="lazy"
                   />
 
-                  {isBottomRow ? (
-                    <div className="flex flex-col items-center gap-1">
-                      {renderSurfaceWheel(toothCode, activeSurfaces)}
-                      <div className="relative overflow-hidden rounded border border-slate-400 bg-white shadow-sm divide-y divide-slate-300">
-                        {[0, 1].map((index) => {
-                          const code = statusSlots[index] || "";
-
-                          return (
-                            <div
-                              key={`${toothCode}-status-bottom-${index}`}
-                              className="relative"
-                            >
-                              <button
-                                type="button"
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  openStatusPicker(toothCode, index);
-                                }}
-                                className={`flex h-4 w-9 items-center justify-center text-[8px] font-semibold leading-none ${getStatusClasses(
-                                  code,
-                                )}`}
-                                title={
-                                  code
-                                    ? `Edit ${code} for tooth ${toothCode}`
-                                    : `Add status for tooth ${toothCode}`
-                                }
-                              >
-                                {getStatusDisplayLabel(code)}
-                              </button>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ) : null}
+                  {!isMiddleRow && renderSurfaceWheel(toothCode, activeSurfaces)}
                 </div>
               );
             })}
@@ -756,6 +724,9 @@ function ToothSurfaceGrid({
                 stagedStatusByTooth[toothCode] ?? savedStatusSlots;
               const isTopRow = rowIndex === 0;
               const isBottomRow = rowIndex === 2;
+              const isMiddleRow = rowIndex === 1;
+
+              const showTopStack = isTopRow || isBottomRow;
 
               return (
                 <div
@@ -774,7 +745,7 @@ function ToothSurfaceGrid({
                     tooth ? `Edit tooth ${toothCode}` : `Add tooth ${toothCode}`
                   }
                 >
-                  {isTopRow ? (
+                  {showTopStack ? (
                     <div className="flex flex-col items-center gap-1">
                       <div className="relative overflow-hidden rounded border border-slate-400 bg-white shadow-sm divide-y divide-slate-300">
                         {[0, 1].map((index) => {
@@ -806,7 +777,6 @@ function ToothSurfaceGrid({
                           );
                         })}
                       </div>
-                      {renderSurfaceWheel(toothCode, activeSurfaces)}
                     </div>
                   ) : null}
 
@@ -817,41 +787,7 @@ function ToothSurfaceGrid({
                     loading="lazy"
                   />
 
-                  {isBottomRow ? (
-                    <div className="flex flex-col items-center gap-1">
-                      {renderSurfaceWheel(toothCode, activeSurfaces)}
-                      <div className="relative overflow-hidden rounded border border-slate-400 bg-white shadow-sm divide-y divide-slate-300">
-                        {[0, 1].map((index) => {
-                          const code = statusSlots[index] || "";
-
-                          return (
-                            <div
-                              key={`${toothCode}-status-bottom-${index}`}
-                              className="relative"
-                            >
-                              <button
-                                type="button"
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  openStatusPicker(toothCode, index);
-                                }}
-                                className={`flex h-4 w-9 items-center justify-center text-[8px] font-semibold leading-none ${getStatusClasses(
-                                  code,
-                                )}`}
-                                title={
-                                  code
-                                    ? `Edit ${code} for tooth ${toothCode}`
-                                    : `Add status for tooth ${toothCode}`
-                                }
-                              >
-                                {getStatusDisplayLabel(code)}
-                              </button>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ) : null}
+                  {!isMiddleRow && renderSurfaceWheel(toothCode, activeSurfaces)}
                 </div>
               );
             })}
