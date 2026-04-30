@@ -440,6 +440,18 @@ const getStatusClasses = (code: string) => {
   return "bg-white text-slate-500";
 };
 
+const STATUS_CODE_SET = new Set(
+  STATUS_COLOR_GROUPS.flatMap((group) =>
+    group.codes.map((code) => normalizeStatusCode(code)),
+  ),
+);
+
+const isAllowedFindingCode = (code: string) => {
+  if (!code) return false;
+  if (CODE_OPTIONS.includes(code)) return true;
+  return STATUS_CODE_SET.has(normalizeStatusCode(code));
+};
+
 const getStatusDisplayLabel = (code: string) => {
   if (!code) return "";
   const normalized = normalizeStatusCode(code);
@@ -475,6 +487,7 @@ function ToothSurfaceGrid({
   statusByTooth,
   stagedStatusByTooth,
   onStageStatus,
+  onAutoSaveStatus,
   onSelectTooth,
   onSelectSurface,
 }: {
@@ -483,6 +496,11 @@ function ToothSurfaceGrid({
   statusByTooth: Map<number, string[]>;
   stagedStatusByTooth: Record<number, string[]>;
   onStageStatus: (toothCode: number, slotIndex: number, code: string) => void;
+  onAutoSaveStatus: (
+    toothCode: number,
+    slotIndex: number,
+    code: string,
+  ) => void;
   onSelectTooth: (toothCode: number) => void;
   onSelectSurface: (toothCode: number, surface: string) => void;
 }) {
@@ -512,6 +530,7 @@ function ToothSurfaceGrid({
   const selectStatusCode = (code: string) => {
     if (!statusPicker) return;
     onStageStatus(statusPicker.toothCode, statusPicker.slotIndex, code);
+    onAutoSaveStatus(statusPicker.toothCode, statusPicker.slotIndex, code);
     closeStatusPicker();
   };
   const renderSurfaceWheel = (
@@ -1669,6 +1688,126 @@ export default function OralChartTab({
     }
   };
 
+  const applySavedToothData = (payload: {
+    chartId: string;
+    tooth: Tooth;
+    surfaces: Surface[];
+    findings: Finding[];
+  }) => {
+    const savedTooth = payload.tooth;
+
+    setTeethState((prev) => {
+      const withoutCurrent = prev.filter(
+        (item) => item.toothCode !== savedTooth.toothCode,
+      );
+      return [...withoutCurrent, savedTooth].sort(
+        (a, b) => (a.toothCode || 0) - (b.toothCode || 0),
+      );
+    });
+
+    setSurfaceState((prev) => {
+      const withoutCurrent = prev.filter(
+        (item) => item.toothRecordId !== savedTooth.toothRecordId,
+      );
+
+      return [...withoutCurrent, ...payload.surfaces];
+    });
+
+    setFindingsState((prev) => {
+      const withoutCurrent = prev.filter(
+        (item) => item.toothCode !== savedTooth.toothCode,
+      );
+      return [...withoutCurrent, ...payload.findings];
+    });
+  };
+
+  const saveStatusSelection = async (
+    toothCode: number,
+    nextStatusSlots: string[],
+  ) => {
+    const existingTooth = toothMap.get(toothCode) || null;
+    const toothRecordId = existingTooth?.toothRecordId || "";
+
+    const currentSurfaces = toothRecordId
+      ? surfaceState
+          .filter((item) => item.toothRecordId === toothRecordId)
+          .map((item) => ({
+            surface: item.surface,
+            condition: item.condition,
+            fillingMaterial: item.fillingMaterial,
+          }))
+      : [];
+
+    const currentFindings = findingsState.filter(
+      (item) => item.toothCode === toothCode,
+    );
+    const nonStatusFindings = currentFindings.filter((item) => {
+      if (item.surface) return true;
+      return !STATUS_CODE_SET.has(normalizeStatusCode(item.code));
+    });
+
+    const statusFindings = nextStatusSlots.filter(Boolean).map((code) => ({
+      code,
+      surface: "",
+      note: "",
+    }));
+
+    try {
+      const response = await fetch("/api/oral-chart-tooth", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          patientId,
+          chartId: chartState?.chartId || null,
+          toothCode,
+          toothName: existingTooth?.toothName || "",
+          isPrimary:
+            typeof existingTooth?.isPrimary === "boolean"
+              ? existingTooth.isPrimary
+              : toothCode >= 51,
+          status: existingTooth?.status || "healthy",
+          mobilityGrade:
+            typeof existingTooth?.mobilityGrade === "number"
+              ? existingTooth.mobilityGrade
+              : null,
+          notes: existingTooth?.notes || "",
+          chartCode: existingTooth?.chartCode || "",
+          chartCodeNote: existingTooth?.chartCodeNote || "",
+          surfaces: currentSurfaces,
+          findings: [...nonStatusFindings, ...statusFindings],
+        }),
+      });
+
+      const result = (await response
+        .json()
+        .catch(() => ({}))) as SaveToothApiResponse;
+
+      if (!response.ok || !result.data) {
+        throw new Error(result.error || "Failed to auto-save status.");
+      }
+
+      applySavedToothData({
+        chartId: result.data.chartId,
+        tooth: result.data.tooth,
+        surfaces: result.data.surfaces,
+        findings: result.data.findings,
+      });
+
+      setStagedStatusByTooth((prev) => {
+        if (!prev[toothCode]) return prev;
+        const next = { ...prev };
+        delete next[toothCode];
+        return next;
+      });
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Failed to auto-save status.",
+      );
+    }
+  };
+
   const saveTooth = async () => {
     const toothCode = Number(toothForm.toothCode);
     if (!Number.isInteger(toothCode) || toothCode < 11 || toothCode > 85) {
@@ -1699,7 +1838,7 @@ export default function OralChartTab({
     }
 
     const invalidFinding = toothForm.findings.find(
-      (row) => row.code && !CODE_OPTIONS.includes(row.code),
+      (row) => row.code && !isAllowedFindingCode(row.code),
     );
     if (invalidFinding) {
       toast.error("One or more legend codes are invalid.");
@@ -1710,7 +1849,23 @@ export default function OralChartTab({
 
     try {
       const enabledSurfaces = toothForm.surfaces.filter((row) => row.enabled);
-      const validFindings = toothForm.findings.filter((row) => row.code);
+      const stagedStatus = stagedStatusByTooth[toothCode] || [];
+      const mergedFindings = [...toothForm.findings];
+      const existingNormalized = new Set(
+        mergedFindings
+          .filter((row) => row.code && !row.surface)
+          .map((row) => normalizeStatusCode(row.code)),
+      );
+
+      for (const code of stagedStatus) {
+        if (!code) continue;
+        const normalized = normalizeStatusCode(code);
+        if (existingNormalized.has(normalized)) continue;
+        mergedFindings.push({ code, surface: "", note: "" } as FindingFormRow);
+        existingNormalized.add(normalized);
+      }
+
+      const validFindings = mergedFindings.filter((row) => row.code);
 
       const previousTooth =
         teethState.find((item) => item.toothCode === toothCode) || null;
@@ -1752,32 +1907,12 @@ export default function OralChartTab({
       }
 
       const chartId = result.data.chartId;
-      const savedTooth = result.data.tooth;
-      const savedSurfaces = result.data.surfaces;
-      const savedFindings = result.data.findings;
 
-      setTeethState((prev) => {
-        const withoutCurrent = prev.filter(
-          (item) => item.toothCode !== toothCode,
-        );
-        return [...withoutCurrent, savedTooth].sort(
-          (a, b) => (a.toothCode || 0) - (b.toothCode || 0),
-        );
-      });
-
-      setSurfaceState((prev) => {
-        const withoutCurrent = prev.filter(
-          (item) => item.toothRecordId !== savedTooth.toothRecordId,
-        );
-
-        return [...withoutCurrent, ...savedSurfaces];
-      });
-
-      setFindingsState((prev) => {
-        const withoutCurrent = prev.filter(
-          (item) => item.toothCode !== toothCode,
-        );
-        return [...withoutCurrent, ...savedFindings];
+      applySavedToothData({
+        chartId,
+        tooth: result.data.tooth,
+        surfaces: result.data.surfaces,
+        findings: result.data.findings,
       });
 
       setStagedStatusByTooth((prev) => {
@@ -1858,6 +1993,15 @@ export default function OralChartTab({
               [toothCode]: nextSlots,
             };
           });
+        }}
+        onAutoSaveStatus={(toothCode, slotIndex, code) => {
+          const current =
+            stagedStatusByTooth[toothCode] ||
+            statusByTooth.get(toothCode) ||
+            [];
+          const nextSlots = [current[0] || "", current[1] || ""];
+          nextSlots[slotIndex] = code;
+          void saveStatusSelection(toothCode, nextSlots);
         }}
         onSelectTooth={openToothModal}
         onSelectSurface={(toothCode, surface) =>
