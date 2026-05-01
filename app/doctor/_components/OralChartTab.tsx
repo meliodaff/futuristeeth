@@ -542,7 +542,7 @@ const SURFACE_CONDITION_TO_STATUS_CODE: Record<string, string> = {
 const normalizeStatusCode = (value: string) =>
   value.replace(/[^a-z0-9]/gi, "").toUpperCase();
 
-const normalizeSurfaceColor = (value: string): string => {
+function normalizeSurfaceColor(value: string): string {
   const normalized = String(value || "")
     .trim()
     .toLowerCase();
@@ -562,9 +562,9 @@ const normalizeSurfaceColor = (value: string): string => {
     );
   }
   return "blue";
-};
+}
 
-const normalizeSurfaceCondition = (value: string) => {
+function normalizeSurfaceCondition(value: string): string {
   const normalized = String(value || "")
     .trim()
     .toLowerCase();
@@ -578,7 +578,7 @@ const normalizeSurfaceCondition = (value: string) => {
     return LEGACY_SURFACE_CONDITION_TO_CODE[normalized].toLowerCase();
   }
   return "sound_tooth";
-};
+}
 
 const getSurfaceBadgeClasses = (color: string) =>
   SURFACE_BADGE_CLASSES[normalizeSurfaceColor(color)] ||
