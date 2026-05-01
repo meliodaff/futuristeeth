@@ -260,7 +260,6 @@
 
 - `appointment_status` — pending, confirmed, in_progress, completed, cancelled, no_show, re_scheduled
 - `appointment_type` — checkup, cleaning, filling, extraction, crown, root_canal, orthodontics, dentures, whitening, implant, veneer, other
-
 **Clinical:**
 
 - `surface_condition` — healthy, caries, filling, fracture, sealant, missing
@@ -268,6 +267,7 @@
 - `tooth_surface` — mesial, distal, buccal, lingual, occlusal, incisal
 - `xray_type` — periapical, bitewing, panoramic, cephalometric, cbct
 - `numbering_system` — fdi, universal, palmer
+- `oral_chart_code` — SOUND, CO, C, F, M, RCT, PERIO, EXO, SUPRA, RF, P, CD, PD, WSL, CL, ECC, GI1, GI2, GI3, ANUG, MOB1, MOB2, MOB3, AB, AT, AF, ER, DI, MDI, AM, PFS, GI, TF, JC, PFM, PC, ZIRC, MC, RT, MIC, MAC, ANO, HYP
 
 **Medical:**
 

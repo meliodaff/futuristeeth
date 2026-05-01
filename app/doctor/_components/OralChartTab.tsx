@@ -340,6 +340,24 @@ const toNullableText = (value: string) => {
   return text === "" ? null : text;
 };
 
+const STATUS_SLOT_NOTE_PREFIX = "__slot:";
+
+const getStatusSlotIndexFromNote = (note?: string | null) => {
+  if (!note) return null;
+  if (!note.startsWith(STATUS_SLOT_NOTE_PREFIX)) return null;
+  const raw = note.slice(STATUS_SLOT_NOTE_PREFIX.length).trim();
+  const slot = Number(raw);
+  if (slot === 1) return 0;
+  if (slot === 2) return 1;
+  return null;
+};
+
+const makeStatusSlotNote = (slotIndex: number) =>
+  `${STATUS_SLOT_NOTE_PREFIX}${slotIndex + 1}`;
+
+const isStatusSlotNote = (note?: string | null) =>
+  getStatusSlotIndexFromNote(note) !== null;
+
 const formatDbError = (
   operation: string,
   error: {
@@ -706,7 +724,7 @@ const getDefaultToothForm = (
     condition: "",
     fillingMaterial: "",
   })),
-  findings: [makeFindingRow()],
+  findings: [makeFindingRow(), makeFindingRow()],
 });
 
 function ToothSurfaceGrid({
@@ -1380,6 +1398,7 @@ export default function OralChartTab({
 
   const statusByTooth = useMemo(() => {
     const map = new Map<number, string[]>();
+    const fallback = new Map<number, string[]>();
 
     for (const item of findingsState) {
       if (typeof item.toothCode !== "number") continue;
@@ -1387,9 +1406,21 @@ export default function OralChartTab({
       const code = String(item.code || "").trim();
       if (!code) continue;
 
-      const next = map.get(item.toothCode) || [];
-      next.push(code);
-      map.set(item.toothCode, next);
+      const slotIndex = getStatusSlotIndexFromNote(item.note);
+      if (slotIndex !== null) {
+        const slots = map.get(item.toothCode) || ["", ""];
+        slots[slotIndex] = code;
+        map.set(item.toothCode, slots);
+      } else {
+        const next = fallback.get(item.toothCode) || [];
+        next.push(code);
+        fallback.set(item.toothCode, next);
+      }
+    }
+
+    for (const [toothCode, codes] of fallback.entries()) {
+      if (map.has(toothCode)) continue;
+      map.set(toothCode, [codes[0] || "", codes[1] || ""]);
     }
 
     return map;
@@ -1456,7 +1487,10 @@ export default function OralChartTab({
       if (typeof item.toothCode !== "number") continue;
       const next = map.get(item.toothCode) || [];
       const surface = item.surface ? `${prettify(item.surface)}: ` : "";
-      const note = item.note ? ` (${item.note})` : "";
+      const note =
+        item.note && !isStatusSlotNote(item.note)
+          ? ` (${item.note})`
+          : "";
       next.push(`${surface}${item.code}${note}`);
       map.set(item.toothCode, next);
     }
@@ -1508,8 +1542,11 @@ export default function OralChartTab({
       };
     });
 
-    const existingFindingRows = findingsState
-      .filter((item) => item.toothCode === existing.toothCode)
+    const existingFindings = findingsState.filter(
+      (item) => item.toothCode === existing.toothCode,
+    );
+    const existingSurfaceFindings = existingFindings
+      .filter((item) => item.surface)
       .map((item) =>
         makeFindingRow({
           code: item.code,
@@ -1517,25 +1554,59 @@ export default function OralChartTab({
           note: item.note,
         }),
       );
-
+    const existingToothFindings = existingFindings.filter(
+      (item) => !item.surface,
+    );
     const stagedStatuses = stagedStatusByTooth[selectedToothCode] || [];
-    const stagedFindingRows = stagedStatuses
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((code) =>
+    const slotCodes = stagedStatuses.length
+      ? [stagedStatuses[0] || "", stagedStatuses[1] || ""]
+      : ["", ""];
+    const usedFindingIndexes = new Set<number>();
+
+    if (!stagedStatuses.length) {
+      existingToothFindings.forEach((item, index) => {
+        const slotIndex = getStatusSlotIndexFromNote(item.note);
+        if (slotIndex !== null && !slotCodes[slotIndex]) {
+          slotCodes[slotIndex] = String(item.code || "");
+          usedFindingIndexes.add(index);
+        }
+      });
+
+      existingToothFindings.forEach((item, index) => {
+        if (usedFindingIndexes.has(index)) return;
+        if (!slotCodes[0]) {
+          slotCodes[0] = String(item.code || "");
+          usedFindingIndexes.add(index);
+          return;
+        }
+        if (!slotCodes[1]) {
+          slotCodes[1] = String(item.code || "");
+          usedFindingIndexes.add(index);
+        }
+      });
+    }
+
+    const slotRows = [0, 1].map((index) =>
+      makeFindingRow({
+        code: slotCodes[index],
+        surface: "",
+        note: "",
+      }),
+    );
+    const extraToothFindings = existingToothFindings
+      .filter((_, index) => !usedFindingIndexes.has(index))
+      .map((item) =>
         makeFindingRow({
-          code,
+          code: item.code,
           surface: "",
-          note: "",
+          note: isStatusSlotNote(item.note) ? "" : item.note,
         }),
       );
-
-    const findingRows = stagedFindingRows.length
-      ? [
-          ...stagedFindingRows,
-          ...existingFindingRows.filter((row) => row.surface),
-        ]
-      : existingFindingRows;
+    const findingRows = [
+      ...slotRows,
+      ...existingSurfaceFindings,
+      ...extraToothFindings,
+    ];
 
     setToothForm({
       toothRecordId: existing.toothRecordId,
@@ -1560,33 +1631,29 @@ export default function OralChartTab({
     return map;
   }, [toothForm.findings]);
 
+  const extraToothFindings = useMemo(
+    () =>
+      toothForm.findings.filter(
+        (row, index) => !row.surface && index >= 2,
+      ),
+    [toothForm.findings],
+  );
+
   const statusSlotValues = useMemo(() => {
-    const rows = toothForm.findings.filter((row) => !row.surface && row.code);
-    return [rows[0]?.code || "", rows[1]?.code || ""];
+    return [toothForm.findings[0]?.code || "", toothForm.findings[1]?.code || ""];
   }, [toothForm.findings]);
 
   const updateStatusSlot = (slotIndex: number, nextCode: string) => {
     setToothForm((prev) => {
       const nextFindings = [...prev.findings];
-      const nonSurfaceIndices = nextFindings
-        .map((row, index) => (row.surface ? null : index))
-        .filter((index): index is number => index !== null);
-
-      const targetIndex = nonSurfaceIndices[slotIndex];
-      if (typeof targetIndex === "number") {
-        nextFindings[targetIndex] = {
-          ...nextFindings[targetIndex],
-          code: nextCode,
-        };
-      } else if (nextCode) {
-        nextFindings.push(
-          makeFindingRow({
-            code: nextCode,
-            surface: "",
-            note: "",
-          }),
-        );
+      while (nextFindings.length < 2) {
+        nextFindings.push(makeFindingRow({ surface: "" }));
       }
+      nextFindings[slotIndex] = {
+        ...nextFindings[slotIndex],
+        code: nextCode,
+        surface: "",
+      };
 
       return { ...prev, findings: nextFindings };
     });
@@ -1910,6 +1977,11 @@ export default function OralChartTab({
     );
   }, [toothForm, toothMap, surfaceState, findingsState]);
 
+  const isToothCodeValid = useMemo(() => {
+    const toothCode = Number(toothForm.toothCode);
+    return Number.isInteger(toothCode) && toothCode >= 11 && toothCode <= 85;
+  }, [toothForm.toothCode]);
+
   const loadHistory = async (chartId: string) => {
     setIsLoadingHistory(true);
     setHistoryError(null);
@@ -2144,11 +2216,19 @@ export default function OralChartTab({
       return !STATUS_CODE_SET.has(normalizeStatusCode(item.code));
     });
 
-    const statusFindings = nextStatusSlots.filter(Boolean).map((code) => ({
-      code,
-      surface: "",
-      note: "",
-    }));
+    const statusFindings = nextStatusSlots
+      .map((code, index) =>
+        code
+          ? {
+              code,
+              surface: "",
+              note: makeStatusSlotNote(index),
+            }
+          : null,
+      )
+      .filter((row): row is { code: string; surface: string; note: string } =>
+        Boolean(row),
+      );
 
     try {
       const response = await fetch("/api/oral-chart-tooth", {
@@ -2185,12 +2265,10 @@ export default function OralChartTab({
         findings: result.data.findings,
       });
 
-      setStagedStatusByTooth((prev) => {
-        if (!prev[toothCode]) return prev;
-        const next = { ...prev };
-        delete next[toothCode];
-        return next;
-      });
+      setStagedStatusByTooth((prev) => ({
+        ...prev,
+        [toothCode]: nextStatusSlots,
+      }));
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Failed to auto-save status.",
@@ -2300,7 +2378,7 @@ export default function OralChartTab({
 
   const saveTooth = async () => {
     const toothCode = Number(toothForm.toothCode);
-    if (!Number.isInteger(toothCode) || toothCode < 11 || toothCode > 85) {
+    if (!isToothCodeValid) {
       toast.error("Tooth code must be a valid FDI code between 11 and 85.");
       return;
     }
@@ -2333,23 +2411,16 @@ export default function OralChartTab({
           condition: normalizeSurfaceCondition(row.condition),
           fillingMaterial: row.fillingMaterial || "none",
         }));
-      const stagedStatus = stagedStatusByTooth[toothCode] || [];
-      const mergedFindings = [...toothForm.findings];
-      const existingNormalized = new Set(
-        mergedFindings
-          .filter((row) => row.code && !row.surface)
-          .map((row) => normalizeStatusCode(row.code)),
-      );
-
-      for (const code of stagedStatus) {
-        if (!code) continue;
-        const normalized = normalizeStatusCode(code);
-        if (existingNormalized.has(normalized)) continue;
-        mergedFindings.push({ code, surface: "", note: "" } as FindingFormRow);
-        existingNormalized.add(normalized);
-      }
-
-      const validFindings = mergedFindings.filter((row) => row.code);
+      const findingsWithSlots = toothForm.findings.map((row, index) => {
+        if (!row.surface && index < 2) {
+          return {
+            ...row,
+            note: makeStatusSlotNote(index),
+          };
+        }
+        return row;
+      });
+      const validFindings = findingsWithSlots.filter((row) => row.code);
 
       const previousTooth =
         teethState.find((item) => item.toothCode === toothCode) || null;
@@ -2394,12 +2465,13 @@ export default function OralChartTab({
         findings: result.data.findings,
       });
 
-      setStagedStatusByTooth((prev) => {
-        if (!prev[toothCode]) return prev;
-        const next = { ...prev };
-        delete next[toothCode];
-        return next;
-      });
+      setStagedStatusByTooth((prev) => ({
+        ...prev,
+        [toothCode]: [
+          toothForm.findings[0]?.code || "",
+          toothForm.findings[1]?.code || "",
+        ],
+      }));
 
       const nextData = {
         tooth: result.data.tooth,
@@ -3301,7 +3373,7 @@ export default function OralChartTab({
                 </p>
 
                 <div className="mt-2 space-y-2">
-                  {toothForm.findings.map((row, index) => (
+                  {extraToothFindings.map((row) => (
                     <div
                       key={row.id}
                       className="grid grid-cols-1 sm:grid-cols-3 gap-2 rounded border border-slate-200 p-2"
@@ -3310,8 +3382,11 @@ export default function OralChartTab({
                         value={row.code}
                         onChange={(e) =>
                           setToothForm((prev) => {
-                            const next = [...prev.findings];
-                            next[index] = { ...row, code: e.target.value };
+                            const next = prev.findings.map((item) =>
+                              item.id === row.id
+                                ? { ...row, code: e.target.value }
+                                : item,
+                            );
                             return { ...prev, findings: next };
                           })
                         }
@@ -3331,8 +3406,11 @@ export default function OralChartTab({
                         value={row.note}
                         onChange={(e) =>
                           setToothForm((prev) => {
-                            const next = [...prev.findings];
-                            next[index] = { ...row, note: e.target.value };
+                            const next = prev.findings.map((item) =>
+                              item.id === row.id
+                                ? { ...row, note: e.target.value }
+                                : item,
+                            );
                             return { ...prev, findings: next };
                           })
                         }
@@ -3376,7 +3454,7 @@ export default function OralChartTab({
                 type="button"
                 onClick={saveTooth}
                 className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-60"
-                disabled={isSavingTooth || !isToothFormChanged}
+                disabled={isSavingTooth || !isToothFormChanged || !isToothCodeValid}
               >
                 {isSavingTooth ? "Saving..." : "Save Tooth"}
               </button>
