@@ -18,6 +18,7 @@ type PatientRecord = {
   email?: string | null;
   emergency_contact_name?: string | null;
   emergency_name?: string | null;
+  emergency_contact_phone?: string | null;
   emergency_contact_number?: string | null;
   emergency_number?: string | null;
   created_at?: string | null;
@@ -345,7 +346,7 @@ async function loadPatient(supabase: any, patientId: string) {
 
 async function loadReceptionistName(supabase: any, patient: PatientRecord) {
   const registeredById = getRegisteredById(patient);
-  if (!registeredById) return "-";
+  if (!registeredById) return "Self-registered";
 
   const attempts = [
     supabase
@@ -993,7 +994,10 @@ export default async function PatientProfileDetailsPage({
     patient?.emergency_contact_name || patient?.emergency_name || "-";
 
   const emergencyContactNumber =
-    patient?.emergency_contact_number || patient?.emergency_number || "-";
+    patient?.emergency_contact_phone ||
+    patient?.emergency_contact_number ||
+    patient?.emergency_number ||
+    "-";
 
   const contactNumber = patient?.contact_number || patient?.phone || "-";
 
