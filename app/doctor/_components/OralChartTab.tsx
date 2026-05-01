@@ -3362,12 +3362,16 @@ export default function OralChartTab({
                     Add Finding Row
                   </button>
                 </div>
+                <p className="mt-1 text-xs text-slate-500">
+                  Use this for tooth-level legend codes not tied to a surface.
+                  These appear in the chart status slots.
+                </p>
 
                 <div className="mt-2 space-y-2">
                   {toothForm.findings.map((row, index) => (
                     <div
                       key={row.id}
-                      className="grid grid-cols-1 sm:grid-cols-4 gap-2 rounded border border-slate-200 p-2"
+                      className="grid grid-cols-1 sm:grid-cols-3 gap-2 rounded border border-slate-200 p-2"
                     >
                       <select
                         value={row.code}
@@ -3381,28 +3385,11 @@ export default function OralChartTab({
                         className="rounded-md border border-slate-300 px-2 py-1 text-sm text-slate-700 placeholder:text-slate-400 disabled:bg-slate-50 disabled:text-slate-500 disabled:opacity-100"
                       >
                         <option value="">-</option>
-                        {CODE_OPTIONS.map((code) => (
+                        {STATUS_COLOR_GROUPS.flatMap(
+                          (group) => group.codes,
+                        ).map((code) => (
                           <option key={code} value={code}>
-                            {code}
-                          </option>
-                        ))}
-                      </select>
-
-                      <select
-                        value={row.surface}
-                        onChange={(e) =>
-                          setToothForm((prev) => {
-                            const next = [...prev.findings];
-                            next[index] = { ...row, surface: e.target.value };
-                            return { ...prev, findings: next };
-                          })
-                        }
-                        className="rounded-md border border-slate-300 px-2 py-1 text-sm text-slate-700 placeholder:text-slate-400 disabled:bg-slate-50 disabled:text-slate-500 disabled:opacity-100"
-                      >
-                        <option value="">No surface</option>
-                        {SURFACE_OPTIONS.map((surface) => (
-                          <option key={surface} value={surface}>
-                            {prettify(surface)}
+                            {getStatusLabel(code)} ({code})
                           </option>
                         ))}
                       </select>
