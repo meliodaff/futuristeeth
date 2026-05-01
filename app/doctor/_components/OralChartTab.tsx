@@ -3068,7 +3068,7 @@ export default function OralChartTab({
             </div>
 
             <div className="p-5 space-y-5 max-h-[75vh] overflow-y-auto">
-              <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+              <div className="rounded-lg border border-slate-200  p-4">
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                   Tooth Details
                 </p>
