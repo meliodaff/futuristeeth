@@ -153,16 +153,52 @@ const SURFACE_OPTIONS = [
 ];
 
 const SURFACE_CONDITION_OPTIONS = [
-  "healthy",
-  "caries",
-  "filling",
-  "fracture",
-  "sealant",
-  "missing",
+  "sound_tooth",
+  "colored_composite_filling",
+  "caries_decay",
+  "fractured_tooth",
+  "missing_tooth",
+  "root_canal_treated",
+  "periodontitis",
+  "tooth_extraction",
+  "supraerrupted_tooth",
+  "root_fragment",
+  "pontic",
+  "complete_denture",
+  "partial_denture",
+  "white_spot_lesion",
+  "cavitated_lesion",
+  "early_childhood_caries",
+  "mild_gingivitis",
+  "moderate_gingivitis",
+  "severe_gingivitis",
+  "anug",
+  "mobility_1",
+  "mobility_2",
+  "mobility_3",
+  "abrasion",
+  "attrition",
+  "abfraction",
+  "erosion",
+  "dental_implant",
+  "mini_dental_implant",
+  "amalgam_filling",
+  "pit_and_fissure_sealants",
+  "glass_ionomer_filling",
+  "temporary_filling",
+  "jacket_crown",
+  "porcelain_fused_to_metal_crown",
+  "plastic_crowns",
+  "zirconia_crown",
+  "metal_crown",
+  "rotated_tooth",
+  "microdontia",
+  "macrodontia",
+  "anodontia",
+  "hyperdontia_supernumerary",
 ];
 
 const FILLING_MATERIAL_OPTIONS = [
-  "none",
   "composite",
   "amalgam",
   "gold",
@@ -426,8 +462,221 @@ const STATUS_COLOR_GROUPS = [
   },
 ];
 
+const SURFACE_COLOR_CLASSES: Record<string, string> = {
+  blue: "fill-blue-200 stroke-blue-700",
+  red: "fill-red-200 stroke-red-700",
+  peach: "fill-orange-200 stroke-orange-700",
+  magenta: "fill-fuchsia-200 stroke-fuchsia-700",
+  pink: "fill-pink-200 stroke-pink-700",
+  orange: "fill-amber-200 stroke-amber-700",
+  aqua: "fill-cyan-200 stroke-cyan-700",
+  bluegray: "fill-slate-300 stroke-slate-700",
+  gray: "fill-gray-300 stroke-gray-700",
+  yellow: "fill-yellow-200 stroke-yellow-700",
+  skyblue: "fill-sky-200 stroke-sky-700",
+  green: "fill-emerald-200 stroke-emerald-700",
+  yellowgreen: "fill-lime-200 stroke-lime-700",
+  bluegreen: "fill-teal-200 stroke-teal-700",
+  silver: "fill-zinc-300 stroke-zinc-700",
+  teal: "fill-teal-300 stroke-teal-800",
+};
+
+const SURFACE_BADGE_CLASSES: Record<string, string> = {
+  blue: "bg-blue-100 text-blue-700",
+  red: "bg-red-100 text-red-700",
+  peach: "bg-orange-100 text-orange-700",
+  magenta: "bg-fuchsia-100 text-fuchsia-700",
+  pink: "bg-pink-100 text-pink-700",
+  orange: "bg-amber-100 text-amber-700",
+  aqua: "bg-cyan-100 text-cyan-700",
+  bluegray: "bg-slate-200 text-slate-700",
+  gray: "bg-gray-200 text-gray-700",
+  yellow: "bg-yellow-100 text-yellow-800",
+  skyblue: "bg-sky-100 text-sky-700",
+  green: "bg-emerald-100 text-emerald-700",
+  yellowgreen: "bg-lime-100 text-lime-700",
+  bluegreen: "bg-teal-100 text-teal-700",
+  silver: "bg-zinc-200 text-zinc-700",
+  teal: "bg-teal-200 text-teal-800",
+};
+
+const LEGACY_SURFACE_CONDITION_TO_CODE: Record<string, string> = {
+  healthy: "SOUND",
+  caries: "C",
+  filling: "CO",
+  fracture: "F",
+  sealant: "PFS",
+  missing: "M",
+};
+
+const SURFACE_CONDITION_TO_STATUS_CODE: Record<string, string> = {
+  sound_tooth: "SOUND",
+  colored_composite_filling: "CO",
+  caries_decay: "C",
+  fractured_tooth: "F",
+  missing_tooth: "M",
+  root_canal_treated: "RCT",
+  periodontitis: "PERIO",
+  tooth_extraction: "EXO",
+  supraerrupted_tooth: "SUPRA",
+  root_fragment: "RF",
+  pontic: "P",
+  complete_denture: "CD",
+  partial_denture: "PD",
+  white_spot_lesion: "WSL",
+  cavitated_lesion: "CL",
+  early_childhood_caries: "ECC",
+  mild_gingivitis: "GI1",
+  moderate_gingivitis: "GI2",
+  severe_gingivitis: "GI3",
+  anug: "ANUG",
+  mobility_1: "MOB1",
+  mobility_2: "MOB2",
+  mobility_3: "MOB3",
+  abrasion: "AB",
+  attrition: "AT",
+  abfraction: "AF",
+  erosion: "ER",
+  dental_implant: "DI",
+  mini_dental_implant: "MDI",
+  amalgam_filling: "AM",
+  pit_and_fissure_sealants: "PFS",
+  glass_ionomer_filling: "GI",
+  temporary_filling: "TF",
+  jacket_crown: "JC",
+  porcelain_fused_to_metal_crown: "PFM",
+  plastic_crowns: "PC",
+  zirconia_crown: "ZIRC",
+  metal_crown: "MC",
+  rotated_tooth: "RT",
+  microdontia: "MIC",
+  macrodontia: "MAC",
+  anodontia: "ANO",
+  hyperdontia_supernumerary: "HYP",
+};
+
 const normalizeStatusCode = (value: string) =>
   value.replace(/[^a-z0-9]/gi, "").toUpperCase();
+
+const normalizeSurfaceColor = (value: string) => {
+  const normalized = String(value || "")
+    .trim()
+    .toLowerCase();
+  if (normalized in SURFACE_COLOR_CLASSES) return normalized;
+  const normalizedCode = normalizeStatusCode(normalized);
+  if (STATUS_CODE_SET.has(normalizedCode)) {
+    return getSurfaceColorFromStatusCode(normalizedCode);
+  }
+  if (normalized in SURFACE_CONDITION_TO_STATUS_CODE) {
+    return getSurfaceColorFromStatusCode(
+      SURFACE_CONDITION_TO_STATUS_CODE[normalized],
+    );
+  }
+  if (normalized in LEGACY_SURFACE_CONDITION_TO_CODE) {
+    return getSurfaceColorFromStatusCode(
+      LEGACY_SURFACE_CONDITION_TO_CODE[normalized],
+    );
+  }
+  return "blue";
+};
+
+const normalizeSurfaceCondition = (value: string) => {
+  const normalized = String(value || "")
+    .trim()
+    .toLowerCase();
+  const normalizedCode = normalizeStatusCode(normalized);
+  if (STATUS_CODE_SET.has(normalizedCode)) {
+    return normalizedCode.toLowerCase();
+  }
+  if (SURFACE_CONDITION_OPTIONS.includes(normalized)) return normalized;
+  if (normalized in SURFACE_CONDITION_TO_STATUS_CODE) return normalized;
+  if (normalized in LEGACY_SURFACE_CONDITION_TO_CODE) {
+    return LEGACY_SURFACE_CONDITION_TO_CODE[normalized].toLowerCase();
+  }
+  return "sound_tooth";
+};
+
+const getSurfaceBadgeClasses = (color: string) =>
+  SURFACE_BADGE_CLASSES[normalizeSurfaceColor(color)] ||
+  "bg-slate-100 text-slate-600";
+
+const getSurfaceConditionFromStatusCode = (code: string) => {
+  const normalized = normalizeStatusCode(code);
+  for (const [key, value] of Object.entries(SURFACE_CONDITION_TO_STATUS_CODE)) {
+    if (value === normalized) return key;
+  }
+  return "sound_tooth";
+};
+
+const getSurfaceColorFromStatusCode = (code: string) => {
+  const normalized = normalizeStatusCode(code);
+  for (const group of STATUS_COLOR_GROUPS) {
+    if (group.codes.includes(normalized)) {
+      return normalizeSurfaceColor(group.label);
+    }
+  }
+  return "blue";
+};
+
+const STATUS_CODE_LABELS: Record<string, string> = {
+  SOUND: "Sound Tooth",
+  CO: "Colored Composite Filling",
+  C: "Caries/Decay",
+  F: "Fractured Tooth",
+  M: "Missing Tooth",
+  RCT: "Root Canal Treated",
+  PERIO: "Periodontitis",
+  EXO: "Tooth Extraction",
+  SUPRA: "Supraerrupted Tooth",
+  RF: "Root Fragment",
+  P: "Pontic",
+  CD: "Complete Denture",
+  PD: "Partial Denture",
+  WSL: "White Spot Lesion",
+  CL: "Cavitated Lesion",
+  ECC: "Early Childhood Caries",
+  GI1: "Mild Gingivitis",
+  GI2: "Moderate Gingivitis",
+  GI3: "Severe Gingivitis",
+  ANUG: "Acute Necrotizing Ulcerative Gingivitis",
+  MOB1: "Mobility 1",
+  MOB2: "Mobility 2",
+  MOB3: "Mobility 3",
+  AB: "Abrasion",
+  AT: "Attrition",
+  AF: "Abfraction",
+  ER: "Erosion",
+  DI: "Dental Implant",
+  MDI: "Mini Dental Implant",
+  AM: "Amalgam Filling",
+  PFS: "Pit and Fissure Sealants",
+  GI: "Glass Ionomer Filling",
+  TF: "Temporary Filling",
+  JC: "Jacket Crown",
+  PFM: "Porcelain Fused-to-Metal Crown",
+  PC: "Plastic Crowns",
+  ZIRC: "Zirconia Crown",
+  MC: "Metal Crown",
+  RT: "Rotated Tooth",
+  MIC: "Microdontia",
+  MAC: "Macrodontia",
+  ANO: "Anodontia",
+  HYP: "Hyperdontia/Supernumerary",
+};
+
+const getStatusLabel = (code: string) => {
+  const normalized = normalizeStatusCode(code);
+  return STATUS_CODE_LABELS[normalized] || code;
+};
+
+const getSurfaceConditionLabel = (value: string) => {
+  const normalized = String(value || "")
+    .trim()
+    .toLowerCase();
+  const mappedCode = SURFACE_CONDITION_TO_STATUS_CODE[normalized];
+  if (mappedCode) return getStatusLabel(mappedCode);
+  return prettify(normalized || "sound_tooth");
+};
 
 const getStatusClasses = (code: string) => {
   if (!code) return "bg-white text-slate-400";
@@ -475,8 +724,8 @@ const getDefaultToothForm = (
   surfaces: SURFACE_OPTIONS.map((surface) => ({
     surface,
     enabled: surface === selectedSurface,
-    condition: "healthy",
-    fillingMaterial: "none",
+    condition: "",
+    fillingMaterial: "",
   })),
   findings: [makeFindingRow()],
 });
@@ -484,15 +733,17 @@ const getDefaultToothForm = (
 function ToothSurfaceGrid({
   toothMap,
   surfacesByTooth,
+  surfaceColorByTooth,
   statusByTooth,
   stagedStatusByTooth,
   onStageStatus,
   onAutoSaveStatus,
   onSelectTooth,
-  onSelectSurface,
+  onSaveSurfaceStatus,
 }: {
   toothMap: Map<number, Tooth>;
   surfacesByTooth: Map<number, Set<string>>;
+  surfaceColorByTooth: Map<number, Map<string, string>>;
   statusByTooth: Map<number, string[]>;
   stagedStatusByTooth: Record<number, string[]>;
   onStageStatus: (toothCode: number, slotIndex: number, code: string) => void;
@@ -502,7 +753,11 @@ function ToothSurfaceGrid({
     code: string,
   ) => void;
   onSelectTooth: (toothCode: number) => void;
-  onSelectSurface: (toothCode: number, surface: string) => void;
+  onSaveSurfaceStatus: (
+    toothCode: number,
+    surface: string,
+    code: string,
+  ) => void;
 }) {
   const [statusPicker, setStatusPicker] = useState<null | {
     toothCode: number;
@@ -510,11 +765,21 @@ function ToothSurfaceGrid({
     step: "group" | "code";
     groupIndex?: number;
   }>(null);
+  const [surfacePicker, setSurfacePicker] = useState<null | {
+    toothCode: number;
+    surface: string;
+    step: "group" | "code";
+    groupIndex?: number;
+  }>(null);
 
   const closeStatusPicker = () => setStatusPicker(null);
+  const closeSurfacePicker = () => setSurfacePicker(null);
 
   const openStatusPicker = (toothCode: number, slotIndex: number) => {
     setStatusPicker({ toothCode, slotIndex, step: "group" });
+  };
+  const openSurfacePicker = (toothCode: number, surface: string) => {
+    setSurfacePicker({ toothCode, surface, step: "group" });
   };
 
   const selectStatusGroup = (groupIndex: number) => {
@@ -526,6 +791,15 @@ function ToothSurfaceGrid({
       groupIndex,
     });
   };
+  const selectSurfaceGroup = (groupIndex: number) => {
+    if (!surfacePicker) return;
+    setSurfacePicker({
+      toothCode: surfacePicker.toothCode,
+      surface: surfacePicker.surface,
+      step: "code",
+      groupIndex,
+    });
+  };
 
   const selectStatusCode = (code: string) => {
     if (!statusPicker) return;
@@ -533,12 +807,21 @@ function ToothSurfaceGrid({
     onAutoSaveStatus(statusPicker.toothCode, statusPicker.slotIndex, code);
     closeStatusPicker();
   };
+  const selectSurfaceCode = (code: string) => {
+    if (!surfacePicker) return;
+    onSaveSurfaceStatus(surfacePicker.toothCode, surfacePicker.surface, code);
+    closeSurfacePicker();
+  };
   const renderSurfaceWheel = (
     toothCode: number,
     activeSurfaces: Set<string>,
+    colorBySurface: Map<string, string>,
   ) => {
     const centerSurface = "occlusal";
     const centerActive = activeSurfaces.has(centerSurface);
+    const centerColor = normalizeSurfaceColor(
+      colorBySurface.get(centerSurface) || "",
+    );
 
     return (
       <svg
@@ -554,6 +837,9 @@ function ToothSurfaceGrid({
         />
         {SURFACE_WHEEL_SEGMENTS.map((segment) => {
           const isActive = activeSurfaces.has(segment.surface);
+          const color = normalizeSurfaceColor(
+            colorBySurface.get(segment.surface) || "",
+          );
           const path = describeRingSegment(
             50,
             50,
@@ -569,7 +855,7 @@ function ToothSurfaceGrid({
               d={path}
               className={
                 isActive
-                  ? "fill-blue-500/30 stroke-blue-600"
+                  ? SURFACE_COLOR_CLASSES[color]
                   : "fill-transparent stroke-slate-600"
               }
               role="button"
@@ -577,13 +863,13 @@ function ToothSurfaceGrid({
               aria-label={`Select ${prettify(segment.surface)} surface for tooth ${toothCode}`}
               onClick={(event) => {
                 event.stopPropagation();
-                onSelectSurface(toothCode, segment.surface);
+                openSurfacePicker(toothCode, segment.surface);
               }}
               onKeyDown={(event) => {
                 if (event.key === "Enter" || event.key === " ") {
                   event.preventDefault();
                   event.stopPropagation();
-                  onSelectSurface(toothCode, segment.surface);
+                  openSurfacePicker(toothCode, segment.surface);
                 }
               }}
             />
@@ -595,7 +881,7 @@ function ToothSurfaceGrid({
           r="20"
           className={
             centerActive
-              ? "fill-blue-500/30 stroke-blue-600"
+              ? SURFACE_COLOR_CLASSES[centerColor]
               : "fill-transparent stroke-slate-600"
           }
           role="button"
@@ -603,13 +889,13 @@ function ToothSurfaceGrid({
           aria-label={`Select ${prettify(centerSurface)} surface for tooth ${toothCode}`}
           onClick={(event) => {
             event.stopPropagation();
-            onSelectSurface(toothCode, centerSurface);
+            openSurfacePicker(toothCode, centerSurface);
           }}
           onKeyDown={(event) => {
             if (event.key === "Enter" || event.key === " ") {
               event.preventDefault();
               event.stopPropagation();
-              onSelectSurface(toothCode, centerSurface);
+              openSurfacePicker(toothCode, centerSurface);
             }
           }}
         />
@@ -640,6 +926,8 @@ function ToothSurfaceGrid({
               const tooth = toothMap.get(toothCode);
               const activeSurfaces =
                 surfacesByTooth.get(toothCode) || new Set();
+              const colorBySurface =
+                surfaceColorByTooth.get(toothCode) || new Map();
               const savedStatusSlots = statusByTooth.get(toothCode) || [];
               const statusSlots =
                 stagedStatusByTooth[toothCode] ?? savedStatusSlots;
@@ -709,7 +997,11 @@ function ToothSurfaceGrid({
                   />
 
                   {!isMiddleRow &&
-                    renderSurfaceWheel(toothCode, activeSurfaces)}
+                    renderSurfaceWheel(
+                      toothCode,
+                      activeSurfaces,
+                      colorBySurface,
+                    )}
                 </div>
               );
             })}
@@ -720,6 +1012,8 @@ function ToothSurfaceGrid({
               const tooth = toothMap.get(toothCode);
               const activeSurfaces =
                 surfacesByTooth.get(toothCode) || new Set();
+              const colorBySurface =
+                surfaceColorByTooth.get(toothCode) || new Map();
               const savedStatusSlots = statusByTooth.get(toothCode) || [];
               const statusSlots =
                 stagedStatusByTooth[toothCode] ?? savedStatusSlots;
@@ -789,7 +1083,11 @@ function ToothSurfaceGrid({
                   />
 
                   {!isMiddleRow &&
-                    renderSurfaceWheel(toothCode, activeSurfaces)}
+                    renderSurfaceWheel(
+                      toothCode,
+                      activeSurfaces,
+                      colorBySurface,
+                    )}
                 </div>
               );
             })}
@@ -863,6 +1161,83 @@ function ToothSurfaceGrid({
                   className="text-xs text-slate-500 hover:text-slate-700"
                 >
                   Back to groups
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      ) : null}
+      {surfacePicker ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
+          onClick={closeSurfacePicker}
+        >
+          <div
+            className="w-full max-w-xs rounded-lg bg-white p-4 shadow-xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-semibold text-slate-800">
+                  {surfacePicker.step === "group"
+                    ? "Choose surface status color"
+                    : STATUS_COLOR_GROUPS[surfacePicker.groupIndex || 0].label}
+                </p>
+                <p className="text-xs text-slate-500">
+                  {prettify(surfacePicker.surface)} surface
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeSurfacePicker}
+                className="text-xs text-slate-500 hover:text-slate-700"
+              >
+                Close
+              </button>
+            </div>
+
+            {surfacePicker.step === "group" ? (
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                {STATUS_COLOR_GROUPS.map((group, groupIndex) => (
+                  <button
+                    key={group.label}
+                    type="button"
+                    onClick={() => selectSurfaceGroup(groupIndex)}
+                    className={`rounded px-2 py-2 text-xs font-semibold ${group.className}`}
+                  >
+                    {group.label}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="mt-3 space-y-2">
+                <div className="grid grid-cols-2 gap-2">
+                  {STATUS_COLOR_GROUPS[surfacePicker.groupIndex || 0].codes.map(
+                    (item) => (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() => selectSurfaceCode(item)}
+                        className={`rounded px-2 py-2 text-xs font-semibold ${
+                          STATUS_COLOR_GROUPS[surfacePicker.groupIndex || 0]
+                            .className
+                        }`}
+                      >
+                        {item}
+                      </button>
+                    ),
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSurfacePicker((prev) =>
+                      prev ? { ...prev, step: "group" } : prev,
+                    )
+                  }
+                  className="text-xs text-slate-500 hover:text-slate-700"
+                >
+                  Back to colors
                 </button>
               </div>
             )}
@@ -999,6 +1374,31 @@ export default function OralChartTab({
     return map;
   }, [teethState, surfaceState]);
 
+  const surfaceColorByTooth = useMemo(() => {
+    const map = new Map<number, Map<string, string>>();
+    const toothCodeByRecordId = new Map(
+      teethState.map((item) => [item.toothRecordId, item.toothCode]),
+    );
+
+    for (const item of surfaceState) {
+      const toothCode = toothCodeByRecordId.get(item.toothRecordId);
+      if (!toothCode || !item.surface) continue;
+      const bySurface = map.get(toothCode) || new Map<string, string>();
+      bySurface.set(item.surface, normalizeSurfaceColor(item.condition));
+      map.set(toothCode, bySurface);
+    }
+
+    for (const item of findingsState) {
+      if (typeof item.toothCode !== "number") continue;
+      if (!item.surface) continue;
+      const bySurface = map.get(item.toothCode) || new Map<string, string>();
+      bySurface.set(item.surface, getSurfaceColorFromStatusCode(item.code));
+      map.set(item.toothCode, bySurface);
+    }
+
+    return map;
+  }, [teethState, surfaceState, findingsState]);
+
   const statusByTooth = useMemo(() => {
     const map = new Map<number, string[]>();
 
@@ -1049,7 +1449,7 @@ export default function OralChartTab({
         const condition = String(item.condition || "")
           .trim()
           .toLowerCase();
-        if (!condition || condition === "healthy") continue;
+        if (!condition || normalizeSurfaceColor(condition) === "blue") continue;
 
         const next = map.get(item.toothRecordId) || [];
         const material =
@@ -1113,7 +1513,7 @@ export default function OralChartTab({
       .map((item) => ({
         surface: item.surface,
         enabled: true,
-        condition: item.condition,
+        condition: normalizeSurfaceCondition(item.condition),
         fillingMaterial: item.fillingMaterial || "none",
       }));
 
@@ -1124,8 +1524,8 @@ export default function OralChartTab({
       return {
         surface,
         enabled: surface === selectedSurface,
-        condition: "healthy",
-        fillingMaterial: "none",
+        condition: "",
+        fillingMaterial: "",
       };
     });
 
@@ -1177,6 +1577,17 @@ export default function OralChartTab({
 
     setIsToothModalOpen(true);
   };
+
+  const surfaceFindingsBySurface = useMemo(() => {
+    const map = new Map<string, string[]>();
+    for (const item of toothForm.findings) {
+      if (!item.surface || !item.code) continue;
+      const next = map.get(item.surface) || [];
+      next.push(item.code);
+      map.set(item.surface, next);
+    }
+    return map;
+  }, [toothForm.findings]);
 
   const loadPerioRecords = useCallback(async () => {
     if (!patientId) {
@@ -1723,7 +2134,7 @@ export default function OralChartTab({
           .filter((item) => item.toothRecordId === toothRecordId)
           .map((item) => ({
             surface: item.surface,
-            condition: item.condition,
+            condition: normalizeSurfaceCondition(item.condition),
             fillingMaterial: item.fillingMaterial,
           }))
       : [];
@@ -1798,6 +2209,114 @@ export default function OralChartTab({
     }
   };
 
+  const saveSurfaceSelection = async (
+    toothCode: number,
+    surface: string,
+    code: string,
+  ) => {
+    const existingTooth = toothMap.get(toothCode) || null;
+    const toothRecordId = existingTooth?.toothRecordId || "";
+
+    const currentSurfaces = toothRecordId
+      ? surfaceState
+          .filter((item) => item.toothRecordId === toothRecordId)
+          .map((item) => ({
+            surface: item.surface,
+            condition: normalizeSurfaceCondition(item.condition),
+            fillingMaterial: item.fillingMaterial || "none",
+          }))
+      : [];
+
+    const nextSurfaces = [...currentSurfaces];
+    const surfaceIndex = nextSurfaces.findIndex(
+      (item) => item.surface === surface,
+    );
+    if (surfaceIndex >= 0) {
+      nextSurfaces[surfaceIndex] = {
+        ...nextSurfaces[surfaceIndex],
+        condition: normalizeSurfaceCondition(
+          getSurfaceConditionFromStatusCode(code),
+        ),
+      };
+    } else {
+      nextSurfaces.push({
+        surface,
+        condition: normalizeSurfaceCondition(
+          getSurfaceConditionFromStatusCode(code),
+        ),
+        fillingMaterial: "none",
+      });
+    }
+
+    const currentFindings = findingsState.filter(
+      (item) => item.toothCode === toothCode,
+    );
+    const filteredFindings = currentFindings.filter((item) => {
+      if (item.surface !== surface) return true;
+      return !STATUS_CODE_SET.has(normalizeStatusCode(item.code));
+    });
+
+    const normalizedCode = normalizeStatusCode(code);
+    const hasSameCode = filteredFindings.some(
+      (item) =>
+        item.surface === surface &&
+        normalizeStatusCode(item.code) === normalizedCode,
+    );
+    const nextFindings = hasSameCode
+      ? filteredFindings
+      : [...filteredFindings, { code, surface, note: "" } as Finding];
+
+    try {
+      const response = await fetch("/api/oral-chart-tooth", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          patientId,
+          chartId: chartState?.chartId || null,
+          toothCode,
+          toothName: existingTooth?.toothName || "",
+          isPrimary:
+            typeof existingTooth?.isPrimary === "boolean"
+              ? existingTooth.isPrimary
+              : toothCode >= 51,
+          status: existingTooth?.status || "healthy",
+          mobilityGrade:
+            typeof existingTooth?.mobilityGrade === "number"
+              ? existingTooth.mobilityGrade
+              : null,
+          notes: existingTooth?.notes || "",
+          chartCode: existingTooth?.chartCode || "",
+          chartCodeNote: existingTooth?.chartCodeNote || "",
+          surfaces: nextSurfaces,
+          findings: nextFindings,
+        }),
+      });
+
+      const result = (await response
+        .json()
+        .catch(() => ({}))) as SaveToothApiResponse;
+
+      if (!response.ok || !result.data) {
+        throw new Error(result.error || "Failed to save surface condition.");
+      }
+
+      applySavedToothData({
+        chartId: result.data.chartId,
+        tooth: result.data.tooth,
+        surfaces: result.data.surfaces,
+        findings: result.data.findings,
+      });
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Failed to save surface condition.",
+      );
+    }
+  };
+
   const saveTooth = async () => {
     const toothCode = Number(toothForm.toothCode);
     if (!Number.isInteger(toothCode) || toothCode < 11 || toothCode > 85) {
@@ -1838,7 +2357,13 @@ export default function OralChartTab({
     setIsSavingTooth(true);
 
     try {
-      const enabledSurfaces = toothForm.surfaces.filter((row) => row.enabled);
+      const enabledSurfaces = toothForm.surfaces
+        .filter((row) => row.enabled)
+        .map((row) => ({
+          ...row,
+          condition: normalizeSurfaceCondition(row.condition),
+          fillingMaterial: row.fillingMaterial || "none",
+        }));
       const stagedStatus = stagedStatusByTooth[toothCode] || [];
       const mergedFindings = [...toothForm.findings];
       const existingNormalized = new Set(
@@ -1970,6 +2495,7 @@ export default function OralChartTab({
       <ToothSurfaceGrid
         toothMap={toothMap}
         surfacesByTooth={surfacesByTooth}
+        surfaceColorByTooth={surfaceColorByTooth}
         statusByTooth={statusByTooth}
         stagedStatusByTooth={stagedStatusByTooth}
         onStageStatus={(toothCode, slotIndex, code) => {
@@ -1994,8 +2520,8 @@ export default function OralChartTab({
           void saveStatusSelection(toothCode, nextSlots);
         }}
         onSelectTooth={openToothModal}
-        onSelectSurface={(toothCode, surface) =>
-          openToothModal(toothCode, surface)
+        onSaveSurfaceStatus={(toothCode, surface, code) =>
+          void saveSurfaceSelection(toothCode, surface, code)
         }
       />
 
@@ -2750,28 +3276,16 @@ export default function OralChartTab({
                         onChange={(e) =>
                           setToothForm((prev) => {
                             const next = [...prev.surfaces];
-                            next[index] = { ...row, condition: e.target.value };
-                            return { ...prev, surfaces: next };
-                          })
-                        }
-                        className="rounded-md border border-slate-300 px-2 py-1 text-sm text-slate-700 placeholder:text-slate-400 disabled:bg-slate-50 disabled:text-slate-500 disabled:opacity-100"
-                        disabled={!row.enabled}
-                      >
-                        {SURFACE_CONDITION_OPTIONS.map((option) => (
-                          <option key={option} value={option}>
-                            {prettify(option)}
-                          </option>
-                        ))}
-                      </select>
-
-                      <select
-                        value={row.fillingMaterial}
-                        onChange={(e) =>
-                          setToothForm((prev) => {
-                            const next = [...prev.surfaces];
+                            const nextCondition = normalizeSurfaceCondition(
+                              e.target.value,
+                            );
                             next[index] = {
                               ...row,
-                              fillingMaterial: e.target.value,
+                              condition: nextCondition,
+                              fillingMaterial:
+                                nextCondition === "colored_composite_filling"
+                                  ? row.fillingMaterial
+                                  : "",
                             };
                             return { ...prev, surfaces: next };
                           })
@@ -2779,12 +3293,52 @@ export default function OralChartTab({
                         className="rounded-md border border-slate-300 px-2 py-1 text-sm text-slate-700 placeholder:text-slate-400 disabled:bg-slate-50 disabled:text-slate-500 disabled:opacity-100"
                         disabled={!row.enabled}
                       >
-                        {FILLING_MATERIAL_OPTIONS.map((option) => (
+                        <option value="">Condition</option>
+                        {SURFACE_CONDITION_OPTIONS.map((option) => (
                           <option key={option} value={option}>
-                            {prettify(option)}
+                            {getSurfaceConditionLabel(option)}
                           </option>
                         ))}
                       </select>
+
+                      {row.condition === "colored_composite_filling" ? (
+                        <select
+                          value={row.fillingMaterial}
+                          onChange={(e) =>
+                            setToothForm((prev) => {
+                              const next = [...prev.surfaces];
+                              next[index] = {
+                                ...row,
+                                fillingMaterial: e.target.value,
+                              };
+                              return { ...prev, surfaces: next };
+                            })
+                          }
+                          className="rounded-md border border-slate-300 px-2 py-1 text-sm text-slate-700 placeholder:text-slate-400 disabled:bg-slate-50 disabled:text-slate-500 disabled:opacity-100"
+                          disabled={!row.enabled}
+                        >
+                          <option value="">Filling Material</option>
+                          {FILLING_MATERIAL_OPTIONS.map((option) => (
+                            <option key={option} value={option}>
+                              {prettify(option)}
+                            </option>
+                          ))}
+                        </select>
+                      ) : null}
+                      {surfaceFindingsBySurface.get(row.surface)?.length ? (
+                        <div className="sm:col-span-4 text-xs text-slate-600">
+                          Surface status:{" "}
+                          {surfaceFindingsBySurface
+                            .get(row.surface)
+                            ?.map(
+                              (code) =>
+                                `${getStatusLabel(code)} (${normalizeStatusCode(
+                                  code,
+                                )})`,
+                            )
+                            .join(", ")}
+                        </div>
+                      ) : null}
                     </div>
                   ))}
                 </div>
