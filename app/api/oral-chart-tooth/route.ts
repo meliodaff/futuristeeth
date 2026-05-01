@@ -58,13 +58,8 @@ export async function POST(request: Request) {
       patientId?: string;
       chartId?: string | null;
       toothCode?: number;
-      toothName?: string;
       isPrimary?: boolean;
-      status?: string;
-      mobilityGrade?: number | null;
       notes?: string;
-      chartCode?: string;
-      chartCodeNote?: string;
       surfaces?: SurfaceInput[];
       findings?: FindingInput[];
     };
@@ -128,19 +123,13 @@ export async function POST(request: Request) {
           chart_id: chartId,
           patient_id: patientId,
           tooth_code: toothCode,
-          tooth_name: toNullableText(body.toothName),
           is_primary: Boolean(body.isPrimary),
-          status: String(body.status || "healthy"),
-          mobility_grade:
-            typeof body.mobilityGrade === "number" ? body.mobilityGrade : null,
           notes: toNullableText(body.notes),
-          chart_code: toNullableText(body.chartCode),
-          chart_code_note: toNullableText(body.chartCodeNote),
         },
         { onConflict: "chart_id,tooth_code" },
       )
       .select(
-        "tooth_record_id,tooth_code,tooth_name,is_primary,status,mobility_grade,notes,chart_code,chart_code_note",
+        "tooth_record_id,tooth_code,is_primary,notes",
       )
       .single();
 
@@ -251,16 +240,8 @@ export async function POST(request: Request) {
         tooth: {
           toothRecordId,
           toothCode,
-          toothName: String(toothRow.tooth_name || ""),
           isPrimary: Boolean(toothRow.is_primary),
-          status: String(toothRow.status || ""),
-          mobilityGrade:
-            typeof toothRow.mobility_grade === "number"
-              ? toothRow.mobility_grade
-              : null,
           notes: String(toothRow.notes || ""),
-          chartCode: String(toothRow.chart_code || ""),
-          chartCodeNote: String(toothRow.chart_code_note || ""),
         },
         surfaces: normalizedSurfaces.map((row) => ({
           toothRecordId: String(row.tooth_record_id),

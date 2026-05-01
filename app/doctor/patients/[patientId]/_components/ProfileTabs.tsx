@@ -118,13 +118,8 @@ type ProfileTabsProps = {
   oralTeeth: Array<{
     toothRecordId: string;
     toothCode: number | null;
-    toothName: string;
     isPrimary: boolean;
-    status: string;
-    mobilityGrade: number | null;
     notes: string;
-    chartCode: string;
-    chartCodeNote: string;
   }>;
   oralSurfaceConditions: Array<{
     toothRecordId: string;

@@ -29,13 +29,8 @@ type OralChart = {
 type Tooth = {
   toothRecordId: string;
   toothCode: number | null;
-  toothName: string;
   isPrimary: boolean;
-  status: string;
-  mobilityGrade: number | null;
   notes: string;
-  chartCode: string;
-  chartCodeNote: string;
 };
 
 type Surface = {
@@ -131,17 +126,6 @@ type SaveToothApiResponse = {
   };
   error?: string;
 };
-
-const TOOTH_STATUS_OPTIONS = [
-  "healthy",
-  "decayed",
-  "filled",
-  "missing",
-  "crowned",
-  "implant",
-  "unerupted",
-  "urgent",
-];
 
 const SURFACE_OPTIONS = [
   "mesial",
@@ -558,7 +542,7 @@ const SURFACE_CONDITION_TO_STATUS_CODE: Record<string, string> = {
 const normalizeStatusCode = (value: string) =>
   value.replace(/[^a-z0-9]/gi, "").toUpperCase();
 
-const normalizeSurfaceColor = (value: string) => {
+const normalizeSurfaceColor = (value: string): string => {
   const normalized = String(value || "")
     .trim()
     .toLowerCase();
@@ -608,7 +592,7 @@ const getSurfaceConditionFromStatusCode = (code: string) => {
   return "sound_tooth";
 };
 
-const getSurfaceColorFromStatusCode = (code: string) => {
+const getSurfaceColorFromStatusCode = (code: string): string => {
   const normalized = normalizeStatusCode(code);
   for (const group of STATUS_COLOR_GROUPS) {
     if (group.codes.includes(normalized)) {
@@ -714,13 +698,8 @@ const getDefaultToothForm = (
 ) => ({
   toothRecordId: "",
   toothCode: toothCode ?? null,
-  toothName: "",
   isPrimary: typeof toothCode === "number" ? toothCode >= 51 : false,
-  status: "healthy",
-  mobilityGrade: "",
   notes: "",
-  chartCode: "",
-  chartCodeNote: "",
   surfaces: SURFACE_OPTIONS.map((surface) => ({
     surface,
     enabled: surface === selectedSurface,
@@ -1561,16 +1540,8 @@ export default function OralChartTab({
     setToothForm({
       toothRecordId: existing.toothRecordId,
       toothCode: existing.toothCode,
-      toothName: existing.toothName,
       isPrimary: existing.isPrimary,
-      status: existing.status || "healthy",
-      mobilityGrade:
-        typeof existing.mobilityGrade === "number"
-          ? String(existing.mobilityGrade)
-          : "",
       notes: existing.notes || "",
-      chartCode: existing.chartCode || "",
-      chartCodeNote: existing.chartCodeNote || "",
       surfaces: mergedSurfaces,
       findings: findingRows.length > 0 ? findingRows : [makeFindingRow()],
     });
@@ -1588,6 +1559,38 @@ export default function OralChartTab({
     }
     return map;
   }, [toothForm.findings]);
+
+  const statusSlotValues = useMemo(() => {
+    const rows = toothForm.findings.filter((row) => !row.surface && row.code);
+    return [rows[0]?.code || "", rows[1]?.code || ""];
+  }, [toothForm.findings]);
+
+  const updateStatusSlot = (slotIndex: number, nextCode: string) => {
+    setToothForm((prev) => {
+      const nextFindings = [...prev.findings];
+      const nonSurfaceIndices = nextFindings
+        .map((row, index) => (row.surface ? null : index))
+        .filter((index): index is number => index !== null);
+
+      const targetIndex = nonSurfaceIndices[slotIndex];
+      if (typeof targetIndex === "number") {
+        nextFindings[targetIndex] = {
+          ...nextFindings[targetIndex],
+          code: nextCode,
+        };
+      } else if (nextCode) {
+        nextFindings.push(
+          makeFindingRow({
+            code: nextCode,
+            surface: "",
+            note: "",
+          }),
+        );
+      }
+
+      return { ...prev, findings: nextFindings };
+    });
+  };
 
   const loadPerioRecords = useCallback(async () => {
     if (!patientId) {
@@ -1900,14 +1903,8 @@ export default function OralChartTab({
       .sort();
 
     return (
-      toothForm.toothName !== existingTooth.toothName ||
       toothForm.isPrimary !== existingTooth.isPrimary ||
-      toothForm.status !== existingTooth.status ||
-      toothForm.mobilityGrade !==
-        (existingTooth.mobilityGrade?.toString() || "") ||
       toothForm.notes !== existingTooth.notes ||
-      toothForm.chartCode !== existingTooth.chartCode ||
-      toothForm.chartCodeNote !== existingTooth.chartCodeNote ||
       JSON.stringify(rowSurfaces) !== JSON.stringify(formSurfaces) ||
       JSON.stringify(rowFindings) !== JSON.stringify(formFindings)
     );
@@ -2163,19 +2160,11 @@ export default function OralChartTab({
           patientId,
           chartId: chartState?.chartId || null,
           toothCode,
-          toothName: existingTooth?.toothName || "",
           isPrimary:
             typeof existingTooth?.isPrimary === "boolean"
               ? existingTooth.isPrimary
               : toothCode >= 51,
-          status: existingTooth?.status || "healthy",
-          mobilityGrade:
-            typeof existingTooth?.mobilityGrade === "number"
-              ? existingTooth.mobilityGrade
-              : null,
           notes: existingTooth?.notes || "",
-          chartCode: existingTooth?.chartCode || "",
-          chartCodeNote: existingTooth?.chartCodeNote || "",
           surfaces: currentSurfaces,
           findings: [...nonStatusFindings, ...statusFindings],
         }),
@@ -2276,19 +2265,11 @@ export default function OralChartTab({
           patientId,
           chartId: chartState?.chartId || null,
           toothCode,
-          toothName: existingTooth?.toothName || "",
           isPrimary:
             typeof existingTooth?.isPrimary === "boolean"
               ? existingTooth.isPrimary
               : toothCode >= 51,
-          status: existingTooth?.status || "healthy",
-          mobilityGrade:
-            typeof existingTooth?.mobilityGrade === "number"
-              ? existingTooth.mobilityGrade
-              : null,
           notes: existingTooth?.notes || "",
-          chartCode: existingTooth?.chartCode || "",
-          chartCodeNote: existingTooth?.chartCodeNote || "",
           surfaces: nextSurfaces,
           findings: nextFindings,
         }),
@@ -2321,18 +2302,6 @@ export default function OralChartTab({
     const toothCode = Number(toothForm.toothCode);
     if (!Number.isInteger(toothCode) || toothCode < 11 || toothCode > 85) {
       toast.error("Tooth code must be a valid FDI code between 11 and 85.");
-      return;
-    }
-
-    const mobilityNum = toothForm.mobilityGrade.trim()
-      ? Number(toothForm.mobilityGrade)
-      : null;
-
-    if (
-      mobilityNum !== null &&
-      (!Number.isInteger(mobilityNum) || mobilityNum < 0 || mobilityNum > 3)
-    ) {
-      toast.error("Mobility grade must be an integer from 0 to 3.");
       return;
     }
 
@@ -2402,13 +2371,8 @@ export default function OralChartTab({
           patientId,
           chartId: chartState?.chartId || null,
           toothCode,
-          toothName: toothForm.toothName,
           isPrimary: toothForm.isPrimary,
-          status: toothForm.status,
-          mobilityGrade: mobilityNum,
           notes: toothForm.notes,
-          chartCode: toothForm.chartCode,
-          chartCodeNote: toothForm.chartCodeNote,
           surfaces: enabledSurfaces,
           findings: validFindings,
         }),
@@ -2611,41 +2575,50 @@ export default function OralChartTab({
           <p className="mt-2 text-sm text-slate-600">No tooth records yet.</p>
         ) : (
           <div className="mt-3 grid grid-cols-1 lg:grid-cols-2 gap-3">
-            {sortedTeeth.map((tooth) => (
-              <button
-                key={tooth.toothRecordId || String(tooth.toothCode)}
-                type="button"
-                onClick={() => openToothModal(tooth.toothCode || undefined)}
-                className="text-left rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 p-3"
-              >
-                <p className="font-semibold text-slate-900">
-                  {tooth.toothCode || "-"}{" "}
-                  {tooth.toothName ? `- ${tooth.toothName}` : ""}
-                </p>
-                <p className="text-sm text-slate-700 mt-1">
-                  {prettify(tooth.status || "unknown")}
-                  {tooth.chartCode ? ` | ${tooth.chartCode}` : ""}
-                </p>
-                {procedureLabelsByRecordId.get(tooth.toothRecordId)?.length ? (
-                  <p className="text-xs text-slate-700 mt-1 truncate">
-                    Procedures:{" "}
-                    {procedureLabelsByRecordId
-                      .get(tooth.toothRecordId)
-                      ?.join(", ")}
+            {sortedTeeth.map((tooth) => {
+              const statusSlots =
+                typeof tooth.toothCode === "number"
+                  ? statusByTooth.get(tooth.toothCode) || []
+                  : [];
+              const statusLabel = statusSlots.length
+                ? statusSlots.map((code) => getStatusLabel(code)).join(", ")
+                : "-";
+
+              return (
+                <button
+                  key={tooth.toothRecordId || String(tooth.toothCode)}
+                  type="button"
+                  onClick={() => openToothModal(tooth.toothCode || undefined)}
+                  className="text-left rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 p-3"
+                >
+                  <p className="font-semibold text-slate-900">
+                    {tooth.toothCode || "-"}
                   </p>
-                ) : (
-                  <p className="text-xs text-slate-500 mt-1">
-                    Procedures: None
+                  <p className="text-sm text-slate-700 mt-1">
+                    Status: {statusLabel}
                   </p>
-                )}
-                {tooth.toothCode &&
-                findingsByTooth.get(tooth.toothCode)?.length ? (
-                  <p className="text-xs text-slate-600 mt-1 truncate">
-                    {findingsByTooth.get(tooth.toothCode)?.join(" | ")}
-                  </p>
-                ) : null}
-              </button>
-            ))}
+                  {procedureLabelsByRecordId.get(tooth.toothRecordId)
+                    ?.length ? (
+                    <p className="text-xs text-slate-700 mt-1 truncate">
+                      Procedures:{" "}
+                      {procedureLabelsByRecordId
+                        .get(tooth.toothRecordId)
+                        ?.join(", ")}
+                    </p>
+                  ) : (
+                    <p className="text-xs text-slate-500 mt-1">
+                      Procedures: None
+                    </p>
+                  )}
+                  {tooth.toothCode &&
+                  findingsByTooth.get(tooth.toothCode)?.length ? (
+                    <p className="text-xs text-slate-600 mt-1 truncate">
+                      {findingsByTooth.get(tooth.toothCode)?.join(" | ")}
+                    </p>
+                  ) : null}
+                </button>
+              );
+            })}
           </div>
         )}
       </div>
@@ -3095,132 +3068,92 @@ export default function OralChartTab({
             </div>
 
             <div className="p-5 space-y-5 max-h-[75vh] overflow-y-auto">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                <label className="text-sm text-slate-700">
-                  Tooth Code *
-                  <input
-                    type="number"
-                    min="11"
-                    max="85"
-                    value={toothForm.toothCode ?? ""}
-                    onChange={(e) =>
-                      setToothForm((prev) => ({
-                        ...prev,
-                        toothCode: e.target.value
-                          ? Number(e.target.value)
-                          : null,
-                      }))
-                    }
-                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </label>
-                <label className="text-sm text-slate-700">
-                  Tooth Name
-                  <input
-                    value={toothForm.toothName}
-                    onChange={(e) =>
-                      setToothForm((prev) => ({
-                        ...prev,
-                        toothName: e.target.value,
-                      }))
-                    }
-                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </label>
-                <label className="text-sm text-slate-700">
-                  Status
-                  <select
-                    value={toothForm.status}
-                    onChange={(e) =>
-                      setToothForm((prev) => ({
-                        ...prev,
-                        status: e.target.value,
-                      }))
-                    }
-                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-                  >
-                    {TOOTH_STATUS_OPTIONS.map((status) => (
-                      <option key={status} value={status}>
-                        {prettify(status)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="text-sm text-slate-700">
-                  Mobility Grade
-                  <input
-                    type="number"
-                    min="0"
-                    max="3"
-                    value={toothForm.mobilityGrade}
-                    onChange={(e) =>
-                      setToothForm((prev) => ({
-                        ...prev,
-                        mobilityGrade: e.target.value,
-                      }))
-                    }
-                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </label>
-                <label className="text-sm text-slate-700">
-                  Legend Code
-                  <select
-                    value={toothForm.chartCode}
-                    onChange={(e) =>
-                      setToothForm((prev) => ({
-                        ...prev,
-                        chartCode: e.target.value,
-                      }))
-                    }
-                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-                  >
-                    <option value="">-</option>
-                    {CODE_OPTIONS.map((code) => (
-                      <option key={code} value={code}>
-                        {code}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="text-sm text-slate-700">
-                  Code Note
-                  <input
-                    value={toothForm.chartCodeNote}
-                    onChange={(e) =>
-                      setToothForm((prev) => ({
-                        ...prev,
-                        chartCodeNote: e.target.value,
-                      }))
-                    }
-                    className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </label>
-                <label className="inline-flex items-center gap-2 text-sm text-slate-700 mt-6">
-                  <input
-                    type="checkbox"
-                    checked={toothForm.isPrimary}
-                    onChange={(e) =>
-                      setToothForm((prev) => ({
-                        ...prev,
-                        isPrimary: e.target.checked,
-                      }))
-                    }
-                  />
-                  Primary Tooth
-                </label>
+              <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Tooth Details
+                </p>
+                <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <label className="text-sm text-slate-700">
+                    Tooth Code *
+                    <input
+                      type="number"
+                      min="11"
+                      max="85"
+                      value={toothForm.toothCode ?? ""}
+                      onChange={(e) =>
+                        setToothForm((prev) => ({
+                          ...prev,
+                          toothCode: e.target.value
+                            ? Number(e.target.value)
+                            : null,
+                        }))
+                      }
+                      className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                    />
+                  </label>
+                  <label className="text-sm text-slate-700">
+                    Status 1
+                    <select
+                      value={statusSlotValues[0]}
+                      onChange={(e) => updateStatusSlot(0, e.target.value)}
+                      className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                    >
+                      <option value="">-</option>
+                      {STATUS_COLOR_GROUPS.flatMap((group) => group.codes).map(
+                        (code) => (
+                          <option key={`status-1-${code}`} value={code}>
+                            {getStatusLabel(code)} ({code})
+                          </option>
+                        ),
+                      )}
+                    </select>
+                  </label>
+                  <label className="text-sm text-slate-700">
+                    Status 2
+                    <select
+                      value={statusSlotValues[1]}
+                      onChange={(e) => updateStatusSlot(1, e.target.value)}
+                      className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                    >
+                      <option value="">-</option>
+                      {STATUS_COLOR_GROUPS.flatMap((group) => group.codes).map(
+                        (code) => (
+                          <option key={`status-2-${code}`} value={code}>
+                            {getStatusLabel(code)} ({code})
+                          </option>
+                        ),
+                      )}
+                    </select>
+                  </label>
+                  <label className="inline-flex items-center gap-2 text-sm text-slate-700 sm:col-span-2">
+                    <input
+                      type="checkbox"
+                      checked={toothForm.isPrimary}
+                      onChange={(e) =>
+                        setToothForm((prev) => ({
+                          ...prev,
+                          isPrimary: e.target.checked,
+                        }))
+                      }
+                    />
+                    Primary Tooth
+                  </label>
+                  <label className="text-sm text-slate-700 sm:col-span-3">
+                    Tooth Notes
+                    <textarea
+                      value={toothForm.notes}
+                      onChange={(e) =>
+                        setToothForm((prev) => ({
+                          ...prev,
+                          notes: e.target.value,
+                        }))
+                      }
+                      rows={3}
+                      className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+                    />
+                  </label>
+                </div>
               </div>
-
-              <label className="text-sm text-slate-700 block">
-                Tooth Notes
-                <textarea
-                  value={toothForm.notes}
-                  onChange={(e) =>
-                    setToothForm((prev) => ({ ...prev, notes: e.target.value }))
-                  }
-                  rows={3}
-                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-                />
-              </label>
 
               <div>
                 <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
@@ -3492,7 +3425,6 @@ export default function OralChartTab({
                           value={item.toothRecordId}
                         >
                           Tooth {item.toothCode || "-"}
-                          {item.toothName ? ` - ${item.toothName}` : ""}
                         </option>
                       ))}
                   </select>

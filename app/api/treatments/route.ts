@@ -1261,9 +1261,7 @@ export async function POST(request: NextRequest) {
           chart_id: chartId,
           patient_id,
           tooth_code: toothCode,
-          tooth_name: String(toothCode),
           is_primary: inferIsPrimaryTooth(toothCode),
-          status: "healthy",
         }));
 
         const { data: insertedToothRows, error: insertedToothRowsError } =
@@ -1492,61 +1490,6 @@ export async function POST(request: NextRequest) {
           { status: 400 },
         );
       }
-
-      const compositeToothRecordIds = [
-        ...new Set(
-          compositeSurfaceConditions
-            .map((row) => String(row.tooth_record_id || "").trim())
-            .filter(Boolean),
-        ),
-      ];
-
-      if (compositeToothRecordIds.length > 0) {
-        const { data: toothRows, error: toothLookupError } = await supabase
-          .from("tooth_records")
-          .select("tooth_record_id,status")
-          .in("tooth_record_id", compositeToothRecordIds);
-
-        if (toothLookupError) {
-          return NextResponse.json(
-            { error: toothLookupError.message },
-            { status: 400 },
-          );
-        }
-
-        const updatableIds =
-          (
-            toothRows as
-              | { tooth_record_id: string; status: string | null }[]
-              | null
-              | undefined
-          )
-            ?.filter((row) => {
-              const status = String(row.status || "").toLowerCase();
-              return (
-                status === "" ||
-                status === "healthy" ||
-                status === "decayed" ||
-                status === "filled"
-              );
-            })
-            .map((row) => String(row.tooth_record_id || "").trim())
-            .filter(Boolean) ?? [];
-
-        if (updatableIds.length > 0) {
-          const { error: toothUpdateError } = await supabase
-            .from("tooth_records")
-            .update({ status: "filled" })
-            .in("tooth_record_id", updatableIds);
-
-          if (toothUpdateError) {
-            return NextResponse.json(
-              { error: toothUpdateError.message },
-              { status: 400 },
-            );
-          }
-        }
-      }
     }
 
     for (let index = 0; index < insertedTreatments.length; index += 1) {
@@ -1749,13 +1692,7 @@ export async function POST(request: NextRequest) {
             chart_id: chartId,
             patient_id,
             tooth_code: numericToothCode ?? toothCode,
-            tooth_name: null,
             is_primary: false,
-            status: "healthy",
-            mobility_grade: null,
-            notes: null,
-            chart_code: null,
-            chart_code_note: null,
             last_updated_by: doctor_id,
           };
         });

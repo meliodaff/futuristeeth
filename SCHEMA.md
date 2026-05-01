@@ -92,11 +92,11 @@
   - FK: chart_id, patient_id, changed_by (auth.users)
   - Fields: entity_type (chart|tooth), change_type (update|upsert), tooth_code, previous_data (jsonb), next_data (jsonb), changed_at
 
-- **tooth_records** — Individual tooth status and mobility
+- **tooth_records** — Individual tooth records
   - PK: `tooth_record_id` (uuid)
   - Display ID: `TR-001`, `TR-002`, etc.
   - FK: chart_id, patient_id, last_updated_by (doctor)
-  - Fields: tooth_code, tooth_name, is_primary, status, mobility_grade, notes, chart_code, chart_code_note
+  - Fields: tooth_code, is_primary, notes, chart_code, chart_code_note
   - Constraint: UNIQUE(chart_id, tooth_code)
 
 - **tooth_surface_conditions** — Per-surface condition & filling material
@@ -263,7 +263,6 @@
 
 **Clinical:**
 
-- `tooth_status` — healthy, decayed, filled, missing, crowned, implant, unerupted, urgent
 - `surface_condition` — healthy, caries, filling, fracture, sealant, missing
 - `filling_material` — composite, amalgam, gold, ceramic, glass_ionomer, none
 - `tooth_surface` — mesial, distal, buccal, lingual, occlusal, incisal
@@ -369,7 +368,7 @@ Each table uses a descriptive PK name:
 
 ---
 
-**Last Updated:** April 12, 2026
+**Last Updated:** May 2, 2026
 **Changes from v1.2:** Added `oral_chart_findings` and `oral_chart_history` tables for enhanced clinical tracking
 **Changes from v2.0:** Added `display_id` column to all tables with sequential auto-increment via sequences
 **Changes from v2.1:** Added 8 inventory management tables (categories, items, locations, stock, suppliers, transactions, purchase orders, purchase order items)
@@ -378,3 +377,4 @@ Each table uses a descriptive PK name:
 **Changes from v2.4:** Added supplier approval workflow documentation (`approval_status`, `approved_by`, `approved_at`, `approval_notes`, submitter metadata)
 **Changes from v2.5:** Added purchase-order approval workflow documentation and enum (`inventory_purchase_order_approval_status`)
 **Changes from v2.6:** Added implemented `perio_records` table details (field types, furcation range note, timestamps, and usage notes)
+**Changes from v2.7:** Removed legacy `tooth_records.status`, `tooth_records.tooth_name`, `tooth_records.mobility_grade`, and the `tooth_status` enum

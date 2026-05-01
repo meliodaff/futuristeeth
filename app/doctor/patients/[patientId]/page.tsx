@@ -202,13 +202,8 @@ type ToothRecord = {
   tooth_record_id?: string | null;
   chart_id?: string | null;
   tooth_code?: number | null;
-  tooth_name?: string | null;
   is_primary?: boolean | null;
-  status?: string | null;
-  mobility_grade?: number | null;
   notes?: string | null;
-  chart_code?: string | null;
-  chart_code_note?: string | null;
 };
 
 type ToothSurfaceConditionRecord = {
@@ -766,7 +761,7 @@ async function loadOralChartData(
   const { data: teethData, error: teethError } = await supabase
     .from("tooth_records")
     .select(
-      "tooth_record_id,chart_id,tooth_code,tooth_name,is_primary,status,mobility_grade,notes,chart_code,chart_code_note",
+      "tooth_record_id,chart_id,tooth_code,is_primary,notes",
     )
     .eq("chart_id", chart.chart_id)
     .order("tooth_code", { ascending: true });
@@ -1295,16 +1290,8 @@ export default async function PatientProfileDetailsPage({
             toothRecordId: String(item.tooth_record_id || ""),
             toothCode:
               typeof item.tooth_code === "number" ? item.tooth_code : null,
-            toothName: normalizeMedicalValue(item.tooth_name),
             isPrimary: Boolean(item.is_primary),
-            status: normalizeMedicalValue(item.status),
-            mobilityGrade:
-              typeof item.mobility_grade === "number"
-                ? item.mobility_grade
-                : null,
             notes: normalizeMedicalValue(item.notes),
-            chartCode: normalizeMedicalValue(item.chart_code),
-            chartCodeNote: normalizeMedicalValue(item.chart_code_note),
           }))}
           oralSurfaceConditions={oralSurfaceConditions.map((item) => ({
             toothRecordId: String(item.tooth_record_id || ""),
