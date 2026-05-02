@@ -2269,6 +2269,8 @@ export default function OralChartTab({
         ...prev,
         [toothCode]: nextStatusSlots,
       }));
+
+      toast.success(`Tooth ${toothCode} status updated.`);
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Failed to auto-save status.",
@@ -2281,6 +2283,9 @@ export default function OralChartTab({
     surface: string,
     code: string,
   ) => {
+    const loadingToastId = toast.loading(
+      `Updating ${prettify(surface)} surface for tooth ${toothCode}...`,
+    );
     const existingTooth = toothMap.get(toothCode) || null;
     const toothRecordId = existingTooth?.toothRecordId || "";
 
@@ -2367,7 +2372,13 @@ export default function OralChartTab({
         surfaces: result.data.surfaces,
         findings: result.data.findings,
       });
+
+      toast.dismiss(loadingToastId);
+      toast.success(
+        `${prettify(surface)} surface updated for tooth ${toothCode}.`,
+      );
     } catch (error) {
+      toast.dismiss(loadingToastId);
       toast.error(
         error instanceof Error
           ? error.message
