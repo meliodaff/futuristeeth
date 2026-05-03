@@ -75,7 +75,6 @@ export type AppointmentView = {
   rescheduledBy?: string;
   rescheduledAt?: string;
   rescheduleReason?: string;
-  rescheduleReason?: string;
   appointmentDate: string;
   appointmentTime: string;
   time: string;
