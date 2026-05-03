@@ -55,6 +55,25 @@ const navItems: NavItem[] = [
 // Contact shortcuts used in the footer to make the map section easier to act on.
 const contactItems: ContactItem[] = [
   {
+    label: "Email us",
+    value: "futuristeeth.dentalclinic0708@gmail.com",
+    valueHref: "mailto:futuristeeth.dentalclinic0708@gmail.com",
+    href: "mailto:futuristeeth.dentalclinic0708@gmail.com",
+    note: "Send inquiries, documents, or follow-up details.",
+    icon: (
+      <svg
+        viewBox="0 0 24 24"
+        className="h-5 w-5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+      >
+        <path d="M4 4h16v16H4z" />
+        <path d="m4 7 8 6 8-6" />
+      </svg>
+    ),
+  },
+  {
     label: "Mobile",
     value: "0936 032 9467",
     valueHref: "tel:+639360329467",
@@ -79,25 +98,6 @@ const contactItems: ContactItem[] = [
         variant: "outline",
       },
     ],
-  },
-  {
-    label: "Email us",
-    value: "futuristeeth.dentalclinic0708@gmail.com",
-    valueHref: "mailto:futuristeeth.dentalclinic0708@gmail.com",
-    href: "mailto:futuristeeth.dentalclinic0708@gmail.com",
-    note: "Send inquiries, documents, or follow-up details.",
-    icon: (
-      <svg
-        viewBox="0 0 24 24"
-        className="h-5 w-5"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-      >
-        <path d="M4 4h16v16H4z" />
-        <path d="m4 7 8 6 8-6" />
-      </svg>
-    ),
   },
   {
     label: "Landline",
@@ -734,11 +734,13 @@ export default function Home() {
                 </p>
               </div>
 
-              <div className="mt-6 space-y-3 sm:mt-8">
+              <div className="mt-6 grid gap-3 sm:mt-8 sm:grid-cols-2">
                 {contactItems.map((item) => (
                   <div
                     key={item.label}
-                    className="group flex flex-col gap-4 rounded-2xl border border-[#2d8780] bg-[#0a5c5e] p-4 text-left transition-all duration-300 hover:-translate-y-1 hover:border-[#5fe9e1] hover:bg-[#0d686a] hover:shadow-[0_18px_38px_-22px_#0a2f30] sm:flex-row sm:items-center sm:justify-between"
+                    className={`group flex flex-col gap-3 rounded-2xl border border-[#2d8780] bg-[#0a5c5e] p-4 text-left transition-all duration-300 hover:-translate-y-1 hover:border-[#5fe9e1] hover:bg-[#0d686a] hover:shadow-[0_18px_38px_-22px_#0a2f30] sm:flex-row sm:items-center sm:justify-between${
+                      item.label === "Email us" ? " sm:col-span-2" : ""
+                    }`}
                   >
                     <div className="flex items-start gap-3">
                       <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#ffcd08] text-[#0a4f51] shadow-[0_0_0_4px_#ffcd081a] transition-transform duration-300 group-hover:scale-105 group-hover:-rotate-3">
@@ -760,7 +762,7 @@ export default function Home() {
                             {item.value}
                           </p>
                         )}
-                        <p className="mt-2 text-xs leading-6 text-[#b7d1d2] sm:text-sm">
+                        <p className="mt-2 text-xs leading-6 text-[#b7d1d2] sm:text-sm sm:line-clamp-2">
                           {item.note}
                         </p>
                       </div>
