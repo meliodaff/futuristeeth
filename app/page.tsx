@@ -30,12 +30,94 @@ type NavItem = {
   href: string;
 };
 
+type ContactItem = {
+  label: string;
+  value: string;
+  valueHref?: string;
+  href: string;
+  note: string;
+  icon: ReactNode;
+  actions?: Array<{
+    label: string;
+    href: string;
+    variant: "solid" | "outline";
+  }>;
+};
+
 // Top navigation links for single-page sections.
 const navItems: NavItem[] = [
   { label: "Home", href: "#home" },
   { label: "About", href: "#about" },
   { label: "Services", href: "#services" },
   { label: "Contact", href: "#contact" },
+];
+
+// Contact shortcuts used in the footer to make the map section easier to act on.
+const contactItems: ContactItem[] = [
+  {
+    label: "Mobile",
+    value: "0936 032 9467",
+    valueHref: "tel:+639360329467",
+    href: "tel:+639360329467",
+    note: "Call or send a Viber message using the same number.",
+    icon: (
+      <svg
+        viewBox="0 0 24 24"
+        className="h-5 w-5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+      >
+        <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.9.33 1.79.63 2.64a2 2 0 0 1-.45 2.11L8 9.99a16 16 0 0 0 6 6l1.52-1.29a2 2 0 0 1 2.11-.45c.85.3 1.74.5 2.64.63A2 2 0 0 1 22 16.92Z" />
+      </svg>
+    ),
+    actions: [
+      { label: "Call", href: "tel:+639360329467", variant: "solid" },
+      {
+        label: "Viber",
+        href: "viber://chat?number=%2B639360329467",
+        variant: "outline",
+      },
+    ],
+  },
+  {
+    label: "Email us",
+    value: "futuristeeth.dentalclinic0708@gmail.com",
+    valueHref: "mailto:futuristeeth.dentalclinic0708@gmail.com",
+    href: "mailto:futuristeeth.dentalclinic0708@gmail.com",
+    note: "Send inquiries, documents, or follow-up details.",
+    icon: (
+      <svg
+        viewBox="0 0 24 24"
+        className="h-5 w-5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+      >
+        <path d="M4 4h16v16H4z" />
+        <path d="m4 7 8 6 8-6" />
+      </svg>
+    ),
+  },
+  {
+    label: "Landline",
+    value: "(02) 8371 2957",
+    valueHref: "tel:+63283712957",
+    href: "tel:+63283712957",
+    note: "For office coordination during clinic hours.",
+    icon: (
+      <svg
+        viewBox="0 0 24 24"
+        className="h-5 w-5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+      >
+        <path d="M6 2h12v20H6z" />
+        <path d="M10 18h4" />
+      </svg>
+    ),
+  },
 ];
 
 // About section value cards.
@@ -637,89 +719,89 @@ export default function Home() {
                 Futuristeeth
               </h2>
               <p className="mt-3 sm:mt-6 max-w-xl text-sm sm:text-base font-medium leading-relaxed text-[#d6e6e7] md:text-lg">
-                Your trusted partner in achieving optimal oral health.
-                Experience the future of dental care today.
+                Your trusted partner in achieving optimal oral health. Reach us
+                quickly, choose your preferred channel, and book with
+                confidence.
               </p>
 
-              <div className="mt-6 sm:mt-8 space-y-3 sm:space-y-5 text-xs sm:text-sm font-medium md:text-base">
-                <p>
-                  <span className="mb-1 block text-[#16d9dd]">Address</span>
+              <div className="mt-5 rounded-2xl border border-[#2d8780] bg-[#0a5c5e] p-4 sm:mt-6">
+                <p className="text-[0.68rem] font-extrabold uppercase tracking-[0.22em] text-[#7df0ea]">
+                  Address
+                </p>
+                <p className="mt-2 text-sm font-semibold leading-7 text-white sm:text-base">
                   T-009 2nd Floor, Sta. Monica Shop and Ride, Quirino Highway,
                   Novaliches Bayan, Quezon City, Philippines, 1123
                 </p>
-                <p>
-                  <span className="mb-1 inline-flex items-center gap-2 text-[#16d9dd]">
-                    <svg
-                      viewBox="0 0 24 24"
-                      className="h-4 w-4"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                    >
-                      <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.9.33 1.79.63 2.64a2 2 0 0 1-.45 2.11L8 9.99a16 16 0 0 0 6 6l1.52-1.29a2 2 0 0 1 2.11-.45c.85.3 1.74.5 2.64.63A2 2 0 0 1 22 16.92Z" />
-                    </svg>
-                    Phone
-                  </span>
-                  <Link href="tel:+639360329467" className="hover:text-white underline underline-offset-2">
-                    0936 032 9467
-                  </Link>
-                </p>
-                <p>
-                  <span className="mb-1 inline-flex items-center gap-2 text-[#16d9dd]">
-                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
-                      <path d="M12.1 2C6.8 2 3 5.4 3 10.4c0 2.8 1.2 5.1 3.3 6.7V22l4.1-2.3c.6.1 1.1.2 1.7.2 5.3 0 9.1-3.4 9.1-8.4S17.4 2 12.1 2Zm4.5 10.6c-.2.6-1 .9-1.5 1-.4.1-.9.1-2-.4-1.5-.7-2.5-2.3-2.6-2.5-.1-.2-.6-.8-.6-1.6s.4-1.2.6-1.4c.2-.2.4-.3.5-.3h.4c.1 0 .3 0 .4.3.2.4.7 1.3.7 1.4.1.1.1.2 0 .4-.1.1-.1.2-.2.3l-.3.3c-.1.1-.2.2-.1.4.1.2.5.8 1 1.2.7.6 1.2.8 1.4.9.2.1.3 0 .4-.1l.5-.6c.1-.1.2-.1.4-.1s1.1.5 1.3.6c.2.1.3.2.3.3 0 .1 0 .6-.2 1Z" />
-                    </svg>
-                    Viber
-                  </span>
-                  <Link href="viber://chat?number=%2B639360329467" className="hover:text-white underline underline-offset-2">
-                    +639360329467
-                  </Link>
-                </p>
-                <p>
-                  <span className="mb-1 inline-flex items-center gap-2 text-[#16d9dd]">
-                    <svg
-                      viewBox="0 0 24 24"
-                      className="h-4 w-4"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                    >
-                      <path d="M6 2h12v20H6z" />
-                      <path d="M10 18h4" />
-                    </svg>
-                    Telephone
-                  </span>
-                  <Link href="tel:+63283712957" className="hover:text-white underline underline-offset-2">
-                    (02)83712957
-                  </Link>
-                </p>
-                <p>
-                  <span className="mb-1 inline-flex items-center gap-2 text-[#16d9dd]">
-                    <svg
-                      viewBox="0 0 24 24"
-                      className="h-4 w-4"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                    >
-                      <path d="M4 4h16v16H4z" />
-                      <path d="m4 7 8 6 8-6" />
-                    </svg>
-                    Email
-                  </span>
-                  <Link href="mailto:futuristeeth.dentalclinic0708@gmail.com" className="hover:text-white underline underline-offset-2 break-all">
-                    futuristeeth.dentalclinic0708@gmail.com
-                  </Link>
-                </p>
               </div>
 
-              <Link
-                href="https://www.facebook.com/profile.php?id=61561876665603"
-                target="_blank"
-                className="mt-6 sm:mt-8 inline-flex w-full items-center justify-center rounded-full bg-gradient-to-r from-[#0a89ff] to-[#005ddf] px-5 sm:px-7 py-2.5 sm:py-3 text-sm sm:text-base md:text-lg font-extrabold text-white transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_20px_48px_-24px_#0a89ff] sm:w-auto"
-              >
-                Visit our Facebook Page
-              </Link>
+              <div className="mt-6 space-y-3 sm:mt-8">
+                {contactItems.map((item) => (
+                  <div
+                    key={item.label}
+                    className="group flex flex-col gap-4 rounded-2xl border border-[#2d8780] bg-[#0a5c5e] p-4 text-left transition-all duration-300 hover:-translate-y-1 hover:border-[#5fe9e1] hover:bg-[#0d686a] hover:shadow-[0_18px_38px_-22px_#0a2f30] sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="flex items-start gap-3">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#ffcd08] text-[#0a4f51] shadow-[0_0_0_4px_#ffcd081a] transition-transform duration-300 group-hover:scale-105 group-hover:-rotate-3">
+                        {item.icon}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[0.68rem] font-extrabold uppercase tracking-[0.22em] text-[#7df0ea]">
+                          {item.label}
+                        </p>
+                        {item.valueHref ? (
+                          <Link
+                            href={item.valueHref}
+                            className="mt-1 inline-flex break-all text-sm font-bold text-white transition-colors duration-200 hover:text-[#9cf6ef] sm:text-base"
+                          >
+                            {item.value}
+                          </Link>
+                        ) : (
+                          <p className="mt-1 break-words text-sm font-bold text-white sm:text-base">
+                            {item.value}
+                          </p>
+                        )}
+                        <p className="mt-2 text-xs leading-6 text-[#b7d1d2] sm:text-sm">
+                          {item.note}
+                        </p>
+                      </div>
+                    </div>
+                    {item.actions ? (
+                      <div className="flex flex-wrap gap-2 sm:flex-nowrap">
+                        {item.actions.map((action) => (
+                          <Link
+                            key={action.label}
+                            href={action.href}
+                            className={
+                              action.variant === "solid"
+                                ? "inline-flex items-center justify-center rounded-full bg-[#ffcd08] px-4 py-2 text-xs font-extrabold uppercase tracking-[0.18em] text-[#0a4e50] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_12px_30px_-18px_#f1c300]"
+                                : "inline-flex items-center justify-center rounded-full border border-[#8feee66e] bg-[#0f65688f] px-4 py-2 text-xs font-extrabold uppercase tracking-[0.18em] text-[#e8f8f7] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#c6f7f2] hover:bg-[#126f72]"
+                            }
+                          >
+                            {action.label}
+                          </Link>
+                        ))}
+                      </div>
+                    ) : (
+                      <Link
+                        href={item.href}
+                        className="inline-flex items-center justify-center rounded-full border border-[#8feee66e] bg-[#0f65688f] px-4 py-2 text-xs font-extrabold uppercase tracking-[0.18em] text-[#e8f8f7] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#c6f7f2] hover:bg-[#126f72]"
+                      >
+                        Open
+                      </Link>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-6 flex flex-col gap-3 sm:mt-8 sm:flex-row sm:flex-wrap">
+                <Link
+                  href="https://www.facebook.com/profile.php?id=61561876665603"
+                  target="_blank"
+                  className="inline-flex w-full items-center justify-center rounded-full bg-gradient-to-r from-[#0a89ff] to-[#005ddf] px-5 py-3 text-sm font-extrabold text-white transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_20px_48px_-24px_#0a89ff]"
+                >
+                  Visit our Facebook Page
+                </Link>
+              </div>
             </div>
 
             <div>
