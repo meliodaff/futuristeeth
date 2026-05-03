@@ -80,6 +80,7 @@ const normalizePatientProfileRow = (
 export type MedicalSnapshotRow = {
   blood_type: string | null;
   allergies: string[] | null;
+  has_allergies: boolean | null;
   allergy_notes: string | null;
   current_medications: string | null;
   has_diabetes: boolean | null;
