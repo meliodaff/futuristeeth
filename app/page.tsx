@@ -220,7 +220,7 @@ const services: IconItem[] = [
     ),
   },
   {
-    title: "Gingival Tooth Cleaning",
+    title: "Dental Cleaning / Oral Prophylaxis",
     mediaSrc: "/gingival33.mp4",
     icon: (
       <svg
@@ -237,7 +237,7 @@ const services: IconItem[] = [
     ),
   },
   {
-    title: "Surgical Tooth Removal",
+    title: "Simple & Surgical Tooth Removal",
     mediaSrc: "/final-surgical.mp4",
     icon: (
       <svg
@@ -648,12 +648,68 @@ export default function Home() {
                   Novaliches Bayan, Quezon City, Philippines, 1123
                 </p>
                 <p>
-                  <span className="mb-1 block text-[#16d9dd]">Phone</span>
-                  0936 032 9467
+                  <span className="mb-1 inline-flex items-center gap-2 text-[#16d9dd]">
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="h-4 w-4"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                    >
+                      <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.9.33 1.79.63 2.64a2 2 0 0 1-.45 2.11L8 9.99a16 16 0 0 0 6 6l1.52-1.29a2 2 0 0 1 2.11-.45c.85.3 1.74.5 2.64.63A2 2 0 0 1 22 16.92Z" />
+                    </svg>
+                    Phone
+                  </span>
+                  <Link href="tel:+639360329467" className="hover:text-white underline underline-offset-2">
+                    0936 032 9467
+                  </Link>
                 </p>
                 <p>
-                  <span className="mb-1 block text-[#16d9dd]">Email</span>
-                  futuristeeth.dentalclinic0625@gmail.com
+                  <span className="mb-1 inline-flex items-center gap-2 text-[#16d9dd]">
+                    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
+                      <path d="M12.1 2C6.8 2 3 5.4 3 10.4c0 2.8 1.2 5.1 3.3 6.7V22l4.1-2.3c.6.1 1.1.2 1.7.2 5.3 0 9.1-3.4 9.1-8.4S17.4 2 12.1 2Zm4.5 10.6c-.2.6-1 .9-1.5 1-.4.1-.9.1-2-.4-1.5-.7-2.5-2.3-2.6-2.5-.1-.2-.6-.8-.6-1.6s.4-1.2.6-1.4c.2-.2.4-.3.5-.3h.4c.1 0 .3 0 .4.3.2.4.7 1.3.7 1.4.1.1.1.2 0 .4-.1.1-.1.2-.2.3l-.3.3c-.1.1-.2.2-.1.4.1.2.5.8 1 1.2.7.6 1.2.8 1.4.9.2.1.3 0 .4-.1l.5-.6c.1-.1.2-.1.4-.1s1.1.5 1.3.6c.2.1.3.2.3.3 0 .1 0 .6-.2 1Z" />
+                    </svg>
+                    Viber
+                  </span>
+                  <Link href="viber://chat?number=%2B639360329467" className="hover:text-white underline underline-offset-2">
+                    +639360329467
+                  </Link>
+                </p>
+                <p>
+                  <span className="mb-1 inline-flex items-center gap-2 text-[#16d9dd]">
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="h-4 w-4"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                    >
+                      <path d="M6 2h12v20H6z" />
+                      <path d="M10 18h4" />
+                    </svg>
+                    Telephone
+                  </span>
+                  <Link href="tel:+63283712957" className="hover:text-white underline underline-offset-2">
+                    (02)83712957
+                  </Link>
+                </p>
+                <p>
+                  <span className="mb-1 inline-flex items-center gap-2 text-[#16d9dd]">
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="h-4 w-4"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                    >
+                      <path d="M4 4h16v16H4z" />
+                      <path d="m4 7 8 6 8-6" />
+                    </svg>
+                    Email
+                  </span>
+                  <Link href="mailto:futuristeeth.dentalclinic0708@gmail.com" className="hover:text-white underline underline-offset-2 break-all">
+                    futuristeeth.dentalclinic0708@gmail.com
+                  </Link>
                 </p>
               </div>
 
