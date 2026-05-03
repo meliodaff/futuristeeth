@@ -415,12 +415,15 @@ export default function CreatePatientAccountModal({
     setIsSavingMedicalHistory(true);
     setMedicalHistoryError(null);
 
+    const allergyEntries = medicalForm.allergyNotes
+      .split(/[\n,]/)
+      .map((entry) => entry.trim())
+      .filter(Boolean);
+
     const result = await saveMedicalHistoryAction({
       patientId,
-      allergies: medicalForm.allergyNotes
-        .split(/[\n,]/)
-        .map((entry) => entry.trim())
-        .filter(Boolean),
+      allergies: allergyEntries,
+      hasAllergies: allergyEntries.length > 0,
       bloodType: toNullable(medicalForm.bloodType),
       allergyNotes: toNullable(medicalForm.allergyNotes),
       currentMedications: toNullable(medicalForm.currentMedications),

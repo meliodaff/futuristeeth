@@ -462,8 +462,15 @@ export default function MedicalHistoryTab({
     setSaveError(null);
     setSaveSuccess(null);
 
+    const allergyEntries = String(form.allergies || "")
+      .split(/[\n,]/)
+      .map((entry) => entry.trim())
+      .filter(Boolean);
+
     const result = await saveMedicalHistoryAction({
       patientId,
+      allergies: allergyEntries,
+      hasAllergies: allergyEntries.length > 0,
       bloodType: toNullable(form.bloodType),
       allergyNotes: toNullable(form.allergies),
       currentMedications: toNullable(form.medications),
