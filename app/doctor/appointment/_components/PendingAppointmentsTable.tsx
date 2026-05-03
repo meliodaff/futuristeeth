@@ -338,42 +338,42 @@ export default function AllAppointmentsTable({
           <h3 className="text-sm font-semibold text-slate-900">Search</h3>
 
           <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,460px)_180px_180px] lg:items-end">
-              <input
-                type="text"
-                placeholder="Search appointment ID, patient, doctor, type, date..."
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setCurrentPage(1);
-                }}
-                className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-slate-300 dark:bg-white dark:text-slate-900 dark:placeholder:text-slate-500"
-              />
+            <input
+              type="text"
+              placeholder="Search appointment ID, patient, doctor, type, date..."
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-slate-300 dark:bg-white dark:text-slate-900 dark:placeholder:text-slate-500"
+            />
 
             <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
               From
-                <input
-                  type="month"
-                  value={monthFrom}
-                  onChange={(e) => {
-                    setMonthFrom(e.target.value);
-                    setCurrentPage(1);
-                  }}
-                  className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-slate-300 dark:bg-white dark:text-slate-900"
-                />
-              </label>
+              <input
+                type="month"
+                value={monthFrom}
+                onChange={(e) => {
+                  setMonthFrom(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-slate-300 dark:bg-white dark:text-slate-900"
+              />
+            </label>
 
             <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
               To
-                <input
-                  type="month"
-                  value={monthTo}
-                  onChange={(e) => {
-                    setMonthTo(e.target.value);
-                    setCurrentPage(1);
-                  }}
-                  className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-slate-300 dark:bg-white dark:text-slate-900"
-                />
-              </label>
+              <input
+                type="month"
+                value={monthTo}
+                onChange={(e) => {
+                  setMonthTo(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:border-slate-300 dark:bg-white dark:text-slate-900"
+              />
+            </label>
           </div>
 
           {(searchQuery || monthFrom || monthTo) && (
@@ -436,13 +436,13 @@ export default function AllAppointmentsTable({
                   Doctor <SortIcon column="doctor_name" />
                 </button>
               </th>
-              <th className="px-4 py-3 text-center whitespace-nowrap">
+              <th className="px-2 py-3 text-center whitespace-nowrap">
                 <span className="font-semibold text-black">Phone</span>
               </th>
-              <th className="px-4 py-3 text-center whitespace-nowrap">
+              <th className="px-2 py-3 text-center whitespace-nowrap">
                 <span className="font-semibold text-black">Facebook Link</span>
               </th>
-              <th className="hidden lg:table-cell px-4 py-3 text-center whitespace-nowrap">
+              <th className="hidden lg:table-cell px-2 py-3 text-center whitespace-nowrap">
                 <button
                   onClick={() => handleSort("appointment_type")}
                   className="mx-auto flex items-center gap-2 hover:text-black font-semibold text-black"
@@ -504,10 +504,10 @@ export default function AllAppointmentsTable({
                 <td className="hidden md:table-cell px-4 py-3 text-center text-black whitespace-nowrap">
                   {appointment.doctor_name}
                 </td>
-                <td className="px-4 py-3 text-center text-black whitespace-nowrap">
+                <td className="px-2 py-3 text-center text-black whitespace-nowrap">
                   {appointment.patient_phone || "—"}
                 </td>
-                <td className="px-4 py-3 text-center text-black whitespace-nowrap">
+                <td className="px-2 py-3 text-center text-black whitespace-nowrap">
                   {appointment.facebook_link ? (
                     <a
                       href={appointment.facebook_link}
@@ -521,7 +521,7 @@ export default function AllAppointmentsTable({
                     "—"
                   )}
                 </td>
-                <td className="hidden lg:table-cell px-4 py-3 text-center text-black whitespace-nowrap">
+                <td className="hidden lg:table-cell px-2 py-3 text-center text-black whitespace-nowrap">
                   {appointment.appointment_type}
                 </td>
                 <td className="px-4 py-3 text-center text-black">
@@ -548,7 +548,9 @@ export default function AllAppointmentsTable({
                 </td>
                 <td className="px-4 py-3 text-center whitespace-nowrap">
                   <div className="flex items-center justify-center gap-2">
-                    <StatusBadge status={appointment.status} />
+                    {appointment.has_schedule_conflict ? null : (
+                      <StatusBadge status={appointment.status} />
+                    )}
                     {appointment.has_schedule_conflict && (
                       <span className="inline-flex items-center rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-700">
                         Schedule Conflict

@@ -65,7 +65,7 @@
   - PK: `appointment_id` (uuid)
   - Display ID: `APT-001`, `APT-002`, etc.
   - FK: patient_id, doctor_id, booked_by (receptionist), cancelled_by (user)
-  - Fields: appointment_date, appointment_time, duration_minutes, type, status, reason, receptionist_notes, cancellation_reason, cancelled_at, confirmed_at, completed_at, rescheduled_by, rescheduled_at
+  - Fields: appointment_date, appointment_time, duration_minutes, type, status, reason, receptionist_notes, cancellation_reason, cancelled_at, confirmed_at, completed_at, rescheduled_by, rescheduled_at, reschedule_reason
   - Constraint: UNIQUE(doctor_id, appointment_date, appointment_time) — no double-booking
 
 - **doctor_notes** — Clinical notes linked to appointments
@@ -259,8 +259,8 @@
 **Appointments:**
 
 - `appointment_status` — pending, confirmed, in_progress, completed, cancelled, no_show, re_scheduled
-- `appointment_type` — checkup, cleaning, filling, extraction, crown, root_canal, orthodontics, dentures, whitening, implant, veneer, other
-**Clinical:**
+- `appointment_type` — checkup, dental_cleaning, dental_filling, tooth_extraction, root_canal_therapy, esthetic_cosmetic_dentistry, crown_fixed_bridges, orthodontics_braces, dentures, whitening, implant, veneer, walk_in, other
+  **Clinical:**
 
 - `surface_condition` — healthy, caries, filling, fracture, sealant, missing
 - `filling_material` — composite, amalgam, gold, ceramic, glass_ionomer, none

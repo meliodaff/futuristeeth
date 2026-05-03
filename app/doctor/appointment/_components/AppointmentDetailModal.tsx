@@ -133,7 +133,8 @@ export default function AppointmentDetailModal({
   const isPastAppointment =
     Number.isFinite(appointmentTimestamp) && appointmentTimestamp < Date.now();
   const isPastConfirmedAppointment =
-    isPastAppointment && String(currentStatus || "").toLowerCase() === "confirmed";
+    isPastAppointment &&
+    String(currentStatus || "").toLowerCase() === "confirmed";
   const canRecordTreatment =
     currentStatus === "in_progress" || currentStatus === "completed";
   const canRescheduleAppointment =
@@ -262,6 +263,10 @@ export default function AppointmentDetailModal({
                   minute: "2-digit",
                 })
               : "-",
+          },
+          {
+            label: "Reschedule Reason",
+            value: appointment.rescheduleReason || "-",
           },
         ]
       : [{ label: "Booked By", value: appointment.receptionist || "-" }]),

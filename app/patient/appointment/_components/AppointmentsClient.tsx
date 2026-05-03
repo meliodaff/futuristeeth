@@ -230,6 +230,7 @@ async function fetchPatientAppointments(
       cancellation_reason,
       rescheduled_by,
       rescheduled_at,
+      reschedule_reason,
       doctors (
         first_name,
         last_name
@@ -1391,6 +1392,11 @@ export default function AppointmentsClient({ patientId }: Props) {
                                     },
                                   )
                                 : "Not available"}
+                            </p>
+                            <p className="mt-1 text-[11px] text-violet-800">
+                              <span className="font-semibold">Reason:</span>{" "}
+                              {apt.rescheduleReason ||
+                                "No reschedule reason provided."}
                             </p>
                           </div>
                         )}

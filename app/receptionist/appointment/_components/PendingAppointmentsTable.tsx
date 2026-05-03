@@ -441,13 +441,13 @@ export default function AllAppointmentsTable({
                   Doctor <SortIcon column="doctor_name" />
                 </button>
               </th>
-              <th className="px-4 py-3 text-center whitespace-nowrap">
+              <th className="px-2 py-3 text-center whitespace-nowrap">
                 <span className="font-semibold text-black">Phone</span>
               </th>
-              <th className="px-4 py-3 text-center whitespace-nowrap">
+              <th className="px-2 py-3 text-center whitespace-nowrap">
                 <span className="font-semibold text-black">Facebook Link</span>
               </th>
-              <th className="hidden lg:table-cell px-4 py-3 text-center whitespace-nowrap">
+              <th className="hidden lg:table-cell px-2 py-3 text-center whitespace-nowrap">
                 <button
                   onClick={() => handleSort("appointment_type")}
                   className="mx-auto flex items-center gap-2 hover:text-black font-semibold text-black"
@@ -509,10 +509,10 @@ export default function AllAppointmentsTable({
                 <td className="hidden md:table-cell px-4 py-3 text-center text-black whitespace-nowrap">
                   {appointment.doctor_name}
                 </td>
-                <td className="px-4 py-3 text-center text-black whitespace-nowrap">
+                <td className="px-2 py-3 text-center text-black whitespace-nowrap">
                   {appointment.patient_phone || "—"}
                 </td>
-                <td className="px-4 py-3 text-center text-black whitespace-nowrap">
+                <td className="px-2 py-3 text-center text-black whitespace-nowrap">
                   {appointment.facebook_link ? (
                     <a
                       href={appointment.facebook_link}
@@ -526,7 +526,7 @@ export default function AllAppointmentsTable({
                     "—"
                   )}
                 </td>
-                <td className="hidden lg:table-cell px-4 py-3 text-center text-black whitespace-nowrap">
+                <td className="hidden lg:table-cell px-2 py-3 text-center text-black whitespace-nowrap">
                   {appointment.appointment_type}
                 </td>
                 <td className="px-4 py-3 text-center text-black">
@@ -553,7 +553,9 @@ export default function AllAppointmentsTable({
                 </td>
                 <td className="px-4 py-3 text-center whitespace-nowrap">
                   <div className="flex items-center justify-center gap-2">
-                    <StatusBadge status={appointment.status} />
+                    {appointment.has_schedule_conflict ? null : (
+                      <StatusBadge status={appointment.status} />
+                    )}
                     {appointment.has_schedule_conflict && (
                       <span className="inline-flex items-center rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-700">
                         Schedule Conflict

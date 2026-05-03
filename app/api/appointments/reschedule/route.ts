@@ -206,6 +206,7 @@ export async function POST(request: NextRequest) {
         status: "re_scheduled",
         rescheduled_by: user.id,
         rescheduled_at: new Date().toISOString(),
+        reschedule_reason: rescheduleReason || null,
       })
       .eq("appointment_id", appointmentId);
 
@@ -335,12 +336,15 @@ export async function POST(request: NextRequest) {
       });
 
       if (!emailResult.success) {
-        console.error("[appointments/reschedule] failed to send patient reschedule email", {
-          appointmentId,
-          patientEmail,
-          error: emailResult.error,
-          details: (emailResult as { details?: string }).details,
-        });
+        console.error(
+          "[appointments/reschedule] failed to send patient reschedule email",
+          {
+            appointmentId,
+            patientEmail,
+            error: emailResult.error,
+            details: (emailResult as { details?: string }).details,
+          },
+        );
       }
     }
 

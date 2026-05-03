@@ -188,7 +188,7 @@ export default function AppointmentsTable({
 
   return (
     <div className="bg-white border border-gray-200 rounded-xl overflow-hidden shadow-sm">
-      <div className="overflow-x-auto">
+      <div className="overflow-x-hidden">
         <table className="w-full table-auto text-sm">
           <thead>
             <tr className="border-b border-gray-100">
@@ -202,19 +202,19 @@ export default function AppointmentsTable({
                   Time <SortIcon column="time" />
                 </button>
               </th>
-              <th className="px-4 py-3 text-center whitespace-nowrap">
+              <th className="px-2 py-3 text-center whitespace-nowrap">
                 <button onClick={() => handleSort("patient_name")} className="mx-auto flex items-center justify-center gap-1.5 text-xs font-semibold text-gray-400 uppercase tracking-wider hover:text-gray-600 transition-colors">
                   Patient <SortIcon column="patient_name" />
+                </button>
+              </th>
+              <th className="hidden xl:table-cell px-2 py-3 text-center whitespace-nowrap">
+                <button onClick={() => handleSort("patient_age")} className="mx-auto flex items-center justify-center gap-1.5 text-xs font-semibold text-gray-400 uppercase tracking-wider hover:text-gray-600 transition-colors">
+                  Age <SortIcon column="patient_age" />
                 </button>
               </th>
               <th className="hidden md:table-cell px-4 py-3 text-center whitespace-nowrap">
                 <button onClick={() => handleSort("doctor_name")} className="mx-auto flex items-center justify-center gap-1.5 text-xs font-semibold text-gray-400 uppercase tracking-wider hover:text-gray-600 transition-colors">
                   Doctor <SortIcon column="doctor_name" />
-                </button>
-              </th>
-              <th className="hidden xl:table-cell px-4 py-3 text-center whitespace-nowrap">
-                <button onClick={() => handleSort("patient_age")} className="mx-auto flex items-center justify-center gap-1.5 text-xs font-semibold text-gray-400 uppercase tracking-wider hover:text-gray-600 transition-colors">
-                  Age <SortIcon column="patient_age" />
                 </button>
               </th>
               <th className="hidden lg:table-cell px-4 py-3 text-center whitespace-nowrap">
@@ -243,7 +243,7 @@ export default function AppointmentsTable({
                 <td className="px-4 py-3 whitespace-nowrap text-center">
                   <span className="text-sm font-semibold text-gray-800 tabular-nums">{appointment.time}</span>
                 </td>
-                <td className="px-4 py-3 text-center max-w-[180px] lg:max-w-[220px]">
+                <td className="px-2 py-3 text-center max-w-[180px] lg:max-w-[220px]">
                   {appointment.patient_id ? (
                     <Link
                       href={`/doctor/patients/${appointment.patient_id}`}
@@ -259,13 +259,13 @@ export default function AppointmentsTable({
                   )}
                   <p className="mt-0.5 text-xs text-gray-400 md:hidden truncate">Dr. {appointment.doctor_name}</p>
                 </td>
+                <td className="hidden xl:table-cell px-2 py-3 whitespace-nowrap text-center text-sm text-gray-600 tabular-nums">
+                  {appointment.patient_age}
+                </td>
                 <td className="hidden md:table-cell px-4 py-3 text-center max-w-[160px] lg:max-w-[200px]">
                   <span className="block truncate text-sm text-gray-600" title={appointment.doctor_name}>
                     {appointment.doctor_name}
                   </span>
-                </td>
-                <td className="hidden xl:table-cell px-4 py-3 whitespace-nowrap text-center text-sm text-gray-600 tabular-nums">
-                  {appointment.patient_age}
                 </td>
                 <td className="hidden lg:table-cell px-4 py-3 whitespace-nowrap text-center text-sm text-gray-600">
                   {formatAppointmentType(appointment.appointment_type)}

@@ -23,6 +23,7 @@ export type AppointmentRecord = {
   rescheduled_by?: string | null;
   rescheduledBy?: string; // Enriched field added by client
   rescheduled_at?: string | null;
+  reschedule_reason?: string | null;
   appointment_date: string;
   appointment_time: string;
   duration_minutes: number;
@@ -73,6 +74,8 @@ export type AppointmentView = {
   cancellationReason?: string;
   rescheduledBy?: string;
   rescheduledAt?: string;
+  rescheduleReason?: string;
+  rescheduleReason?: string;
   appointmentDate: string;
   appointmentTime: string;
   time: string;
@@ -116,12 +119,13 @@ export const BLANK_FORM: NewAppointmentForm = {
 
 export const APPOINTMENT_TYPES = [
   "checkup",
-  "cleaning",
-  "filling",
-  "extraction",
-  "crown",
-  "root_canal",
-  "orthodontics",
+  "dental_cleaning",
+  "dental_filling",
+  "tooth_extraction",
+  "root_canal_therapy",
+  "esthetic_cosmetic_dentistry",
+  "crown_fixed_bridges",
+  "orthodontics_braces",
   "dentures",
   "whitening",
   "implant",
@@ -242,6 +246,22 @@ export const formatLabel = (value?: string | null): string => {
   if (!value) return "";
   const normalizedValue =
     value.trim().toLowerCase() === "root_canall" ? "root_canal" : value;
+  const label = {
+    cleaning: "Dental Cleaning",
+    filling: "Dental Filling",
+    extraction: "Tooth Extraction",
+    root_canal: "Root Canal Therapy",
+    orthodontics: "Orthodontics / Braces",
+    crown: "Crown / Fixed Bridges",
+    dental_cleaning: "Dental Cleaning",
+    dental_filling: "Dental Filling",
+    tooth_extraction: "Tooth Extraction",
+    root_canal_therapy: "Root Canal Therapy",
+    esthetic_cosmetic_dentistry: "Esthetic / Cosmetic Dentistry",
+    crown_fixed_bridges: "Crown / Fixed Bridges",
+    orthodontics_braces: "Orthodontics / Braces",
+  }[normalizedValue];
+  if (label) return label;
   return normalizedValue
     .replace(/_/g, " ")
     .replace(/\b\w/g, (c) => c.toUpperCase());
@@ -348,6 +368,7 @@ export const toViewAppointment = (r: AppointmentRecord): AppointmentView => {
     cancellationReason: r.cancellation_reason ?? undefined,
     rescheduledBy: r.rescheduledBy,
     rescheduledAt: rescheduledAtDate,
+    rescheduleReason: r.reschedule_reason ?? undefined,
     appointmentDate: r.appointment_date,
     appointmentTime: String(r.appointment_time || "").slice(0, 5),
     time: new Date(`${r.appointment_date}T${r.appointment_time}`).toISOString(),

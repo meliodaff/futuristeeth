@@ -342,7 +342,9 @@ export default function AllAppointmentsTable({
                 </td>
                 <td className="px-4 py-3 whitespace-nowrap">
                   <div className="flex items-center gap-2">
-                    <StatusBadge status={apt.status} />
+                    {apt.has_schedule_conflict ? null : (
+                      <StatusBadge status={apt.status} />
+                    )}
                     {apt.has_schedule_conflict && (
                       <span className="inline-flex items-center rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-700">
                         Conflict

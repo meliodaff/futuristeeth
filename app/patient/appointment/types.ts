@@ -24,6 +24,7 @@ export type PatientAppointmentRecord = {
   cancellation_reason?: string | null;
   rescheduled_by?: string | null;
   rescheduled_at?: string | null;
+  reschedule_reason?: string | null;
   doctors?:
     | {
         first_name: string;
@@ -58,6 +59,7 @@ export type PatientAppointmentView = {
   rescheduledByUserId?: string | null;
   rescheduledByLabel?: string | null;
   rescheduledAt?: string | null;
+  rescheduleReason?: string | null;
 };
 
 export type BookAppointmentForm = {
@@ -80,12 +82,13 @@ export const BLANK_FORM: BookAppointmentForm = {
 
 export const APPOINTMENT_TYPES = [
   "checkup",
-  "cleaning",
-  "filling",
-  "extraction",
-  "crown",
-  "root_canal",
-  "orthodontics",
+  "dental_cleaning",
+  "dental_filling",
+  "tooth_extraction",
+  "root_canal_therapy",
+  "esthetic_cosmetic_dentistry",
+  "crown_fixed_bridges",
+  "orthodontics_braces",
   "dentures",
   "whitening",
   "implant",
@@ -155,10 +158,29 @@ export const STATUS_STYLES: Record<AppointmentStatus, StatusStyle> = {
   },
 };
 
+const APPOINTMENT_TYPE_LABELS: Record<string, string> = {
+  cleaning: "Dental Cleaning",
+  filling: "Dental Filling",
+  extraction: "Tooth Extraction",
+  root_canal: "Root Canal Therapy",
+  orthodontics: "Orthodontics / Braces",
+  crown: "Crown / Fixed Bridges",
+  dental_cleaning: "Dental Cleaning",
+  dental_filling: "Dental Filling",
+  tooth_extraction: "Tooth Extraction",
+  root_canal_therapy: "Root Canal Therapy",
+  esthetic_cosmetic_dentistry: "Esthetic / Cosmetic Dentistry",
+  crown_fixed_bridges: "Crown / Fixed Bridges",
+  orthodontics_braces: "Orthodontics / Braces",
+};
+
 export const formatLabel = (value?: string | null): string => {
   if (!value) return "";
   const normalizedValue =
     value.trim().toLowerCase() === "root_canall" ? "root_canal" : value;
+  if (APPOINTMENT_TYPE_LABELS[normalizedValue]) {
+    return APPOINTMENT_TYPE_LABELS[normalizedValue];
+  }
   return normalizedValue
     .replace(/_/g, " ")
     .replace(/\b\w/g, (c) => c.toUpperCase());
@@ -205,5 +227,6 @@ export const toViewAppointment = (
     rescheduledByUserId: r.rescheduled_by || null,
     rescheduledByLabel: null,
     rescheduledAt: r.rescheduled_at || null,
+    rescheduleReason: r.reschedule_reason || null,
   };
 };

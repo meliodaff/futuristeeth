@@ -82,6 +82,7 @@ const fetchAppointmentsFromSupabase = async (): Promise<AppointmentView[]> => {
       `
       display_id, appointment_id, patient_id, doctor_id,
       booked_by, cancelled_by, cancelled_at, cancellation_reason, rescheduled_by, rescheduled_at,
+      reschedule_reason,
       appointment_date, appointment_time, duration_minutes,
       type, status, reason, receptionist_notes,
       patients ( first_name, last_name, facebook_link, phone )
@@ -234,6 +235,7 @@ const fetchPendingAppointmentsFromSupabase = async (): Promise<
       `
       display_id, appointment_id, patient_id, doctor_id,
       booked_by, cancelled_by, cancelled_at, cancellation_reason, rescheduled_by, rescheduled_at,
+      reschedule_reason,
       appointment_date, appointment_time, duration_minutes,
       type, status, reason, receptionist_notes,
       patients ( first_name, last_name, facebook_link, phone )
@@ -377,9 +379,7 @@ const fetchPendingAppointmentsFromSupabase = async (): Promise<
   });
 
   const cancellerMap = new Map();
-  (cancelledDoctors || []).forEach((d: any) =>
-    cancellerMap.set(d.user_id, d),
-  );
+  (cancelledDoctors || []).forEach((d: any) => cancellerMap.set(d.user_id, d));
   (cancelledReceptionists || []).forEach((r: any) =>
     cancellerMap.set(r.user_id, r),
   );
