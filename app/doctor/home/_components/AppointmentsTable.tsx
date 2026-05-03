@@ -6,6 +6,22 @@ import React, { useState } from "react";
 import { FaSort, FaSortDown, FaSortUp } from "react-icons/fa";
 import { formatLabel, getStatusStyle } from "@/app/doctor/appointment/types";
 
+const APPOINTMENT_TYPE_LABELS: Record<string, string> = {
+  cleaning: "Dental Cleaning",
+  filling: "Dental Filling",
+  extraction: "Tooth Extraction",
+  root_canal: "Root Canal Therapy",
+  orthodontics: "Orthodontics / Braces",
+  crown: "Crown / Fixed Bridges",
+  dental_cleaning: "Dental Cleaning",
+  dental_filling: "Dental Filling",
+  tooth_extraction: "Tooth Extraction",
+  root_canal_therapy: "Root Canal Therapy",
+  esthetic_cosmetic_dentistry: "Esthetic / Cosmetic Dentistry",
+  crown_fixed_bridges: "Crown / Fixed Bridges",
+  orthodontics_braces: "Orthodontics / Braces",
+};
+
 // Status Badge Component
 function StatusBadge({ status }: { status: string }) {
   const normalizedStatus = String(status || "")
@@ -54,6 +70,10 @@ export default function AppointmentsTable({
 
   const formatAppointmentType = (type?: string) => {
     if (!type) return "\u2014";
+    const normalizedType = String(type).trim().toLowerCase();
+    if (APPOINTMENT_TYPE_LABELS[normalizedType]) {
+      return APPOINTMENT_TYPE_LABELS[normalizedType];
+    }
     return type
       .split("_")
       .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
@@ -202,12 +222,12 @@ export default function AppointmentsTable({
                   Time <SortIcon column="time" />
                 </button>
               </th>
-              <th className="px-2 py-3 text-center whitespace-nowrap">
+              <th className="px-1 py-3 text-center whitespace-nowrap">
                 <button onClick={() => handleSort("patient_name")} className="mx-auto flex items-center justify-center gap-1.5 text-xs font-semibold text-gray-400 uppercase tracking-wider hover:text-gray-600 transition-colors">
                   Patient <SortIcon column="patient_name" />
                 </button>
               </th>
-              <th className="hidden xl:table-cell px-2 py-3 text-center whitespace-nowrap">
+              <th className="hidden xl:table-cell px-1 py-3 text-center whitespace-nowrap">
                 <button onClick={() => handleSort("patient_age")} className="mx-auto flex items-center justify-center gap-1.5 text-xs font-semibold text-gray-400 uppercase tracking-wider hover:text-gray-600 transition-colors">
                   Age <SortIcon column="patient_age" />
                 </button>
@@ -243,7 +263,7 @@ export default function AppointmentsTable({
                 <td className="px-4 py-3 whitespace-nowrap text-center">
                   <span className="text-sm font-semibold text-gray-800 tabular-nums">{appointment.time}</span>
                 </td>
-                <td className="px-2 py-3 text-center max-w-[180px] lg:max-w-[220px]">
+                <td className="px-1 py-3 text-center max-w-[180px] lg:max-w-[220px]">
                   {appointment.patient_id ? (
                     <Link
                       href={`/doctor/patients/${appointment.patient_id}`}
@@ -259,7 +279,7 @@ export default function AppointmentsTable({
                   )}
                   <p className="mt-0.5 text-xs text-gray-400 md:hidden truncate">Dr. {appointment.doctor_name}</p>
                 </td>
-                <td className="hidden xl:table-cell px-2 py-3 whitespace-nowrap text-center text-sm text-gray-600 tabular-nums">
+                <td className="hidden xl:table-cell px-1 py-3 whitespace-nowrap text-center text-sm text-gray-600 tabular-nums">
                   {appointment.patient_age}
                 </td>
                 <td className="hidden md:table-cell px-4 py-3 text-center max-w-[160px] lg:max-w-[200px]">
