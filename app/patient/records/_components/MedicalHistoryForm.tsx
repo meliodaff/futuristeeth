@@ -22,6 +22,7 @@ interface MedicalHistoryForm {
   has_hypertension: boolean;
   has_heart_disease: boolean;
   has_bleeding_disorder: boolean;
+  has_allergies: boolean;
   other_conditions: string;
   general_notes: string;
 }
@@ -55,6 +56,7 @@ const HEALTH_CONDITIONS: Array<{
   { key: "has_hypertension", label: "Hypertension" },
   { key: "has_heart_disease", label: "Heart Disease" },
   { key: "has_bleeding_disorder", label: "Bleeding Disorder" },
+  { key: "has_allergies", label: "Allergies" },
   { key: "is_pregnant", label: "Pregnant" },
 ];
 
@@ -123,6 +125,7 @@ const toMedicalHistoryForm = (
   has_hypertension: history.has_hypertension || false,
   has_heart_disease: history.has_heart_disease || false,
   has_bleeding_disorder: history.has_bleeding_disorder || false,
+  has_allergies: history.has_allergies || false,
   other_conditions: history.other_conditions || "",
   general_notes: history.general_notes || "",
 });
@@ -161,6 +164,7 @@ export default function MedicalHistoryForm({ patientId }: Props) {
     has_hypertension: false,
     has_heart_disease: false,
     has_bleeding_disorder: false,
+    has_allergies: false,
     other_conditions: "",
     general_notes: "",
   });
@@ -179,6 +183,7 @@ export default function MedicalHistoryForm({ patientId }: Props) {
     has_hypertension: false,
     has_heart_disease: false,
     has_bleeding_disorder: false,
+    has_allergies: false,
     other_conditions: "",
     general_notes: "",
   });
@@ -224,6 +229,7 @@ export default function MedicalHistoryForm({ patientId }: Props) {
         has_hypertension: false,
         has_heart_disease: false,
         has_bleeding_disorder: false,
+        has_allergies: false,
         other_conditions: "",
         general_notes: "",
       });
@@ -241,6 +247,7 @@ export default function MedicalHistoryForm({ patientId }: Props) {
         has_hypertension: false,
         has_heart_disease: false,
         has_bleeding_disorder: false,
+        has_allergies: false,
         other_conditions: "",
         general_notes: "",
       });
@@ -321,6 +328,7 @@ export default function MedicalHistoryForm({ patientId }: Props) {
         has_hypertension: form.has_hypertension,
         has_heart_disease: form.has_heart_disease,
         has_bleeding_disorder: form.has_bleeding_disorder,
+        has_allergies: form.has_allergies,
         other_conditions: form.other_conditions,
         general_notes: form.general_notes,
       });

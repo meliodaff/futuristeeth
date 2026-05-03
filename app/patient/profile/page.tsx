@@ -962,6 +962,11 @@ export default function ProfilePage() {
                           Bleeding Disorder
                         </span>
                       ) : null}
+                      {medical?.has_allergies ? (
+                        <span className="rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700">
+                          Allergies
+                        </span>
+                      ) : null}
                       {medical?.is_pregnant ? (
                         <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700">
                           Pregnant
@@ -971,6 +976,7 @@ export default function ProfilePage() {
                       !medical?.has_hypertension &&
                       !medical?.has_heart_disease &&
                       !medical?.has_bleeding_disorder &&
+                      !medical?.has_allergies &&
                       !medical?.is_pregnant ? (
                         <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
                           No flagged conditions

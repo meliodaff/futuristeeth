@@ -20,6 +20,7 @@ interface MedicalHistoryInput {
   has_hypertension: boolean;
   has_heart_disease: boolean;
   has_bleeding_disorder: boolean;
+  has_allergies: boolean;
   other_conditions: string | null;
   general_notes: string | null;
 }
@@ -88,7 +89,8 @@ function validateMedicalHistory(input: MedicalHistoryInput): string | null {
     typeof input.has_diabetes !== "boolean" ||
     typeof input.has_hypertension !== "boolean" ||
     typeof input.has_heart_disease !== "boolean" ||
-    typeof input.has_bleeding_disorder !== "boolean"
+    typeof input.has_bleeding_disorder !== "boolean" ||
+    typeof input.has_allergies !== "boolean"
   ) {
     return "Invalid health condition values";
   }
@@ -155,6 +157,7 @@ export async function saveMedicalHistory(input: MedicalHistoryInput) {
           has_hypertension: input.has_hypertension,
           has_heart_disease: input.has_heart_disease,
           has_bleeding_disorder: input.has_bleeding_disorder,
+          has_allergies: input.has_allergies,
           other_conditions: input.other_conditions?.trim() || null,
           general_notes: input.general_notes?.trim() || null,
           updated_at: now,
@@ -184,6 +187,7 @@ export async function saveMedicalHistory(input: MedicalHistoryInput) {
             has_hypertension: input.has_hypertension,
             has_heart_disease: input.has_heart_disease,
             has_bleeding_disorder: input.has_bleeding_disorder,
+            has_allergies: input.has_allergies,
             other_conditions: input.other_conditions?.trim() || null,
             general_notes: input.general_notes?.trim() || null,
             created_at: now,

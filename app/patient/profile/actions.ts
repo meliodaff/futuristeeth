@@ -154,7 +154,7 @@ export async function loadPatientProfileAction(): Promise<
   const { data: medical } = await supabase
     .from("medical_history")
     .select(
-      "blood_type, allergies, allergy_notes, current_medications, has_diabetes, has_hypertension, has_heart_disease, has_bleeding_disorder, is_pregnant, other_conditions, updated_at",
+      "blood_type, allergies, allergy_notes, current_medications, has_diabetes, has_hypertension, has_heart_disease, has_bleeding_disorder, has_allergies, is_pregnant, other_conditions, updated_at",
     )
     .eq("patient_id", patient.patient_id)
     .maybeSingle();

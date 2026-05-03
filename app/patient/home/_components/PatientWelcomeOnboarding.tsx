@@ -40,6 +40,7 @@ type MedicalFormState = {
   has_hypertension: boolean;
   has_heart_disease: boolean;
   has_bleeding_disorder: boolean;
+  has_allergies: boolean;
 };
 
 const CLINIC_NAME = "FuturisTeeth Dental Clinic";
@@ -85,6 +86,7 @@ const CONDITION_OPTIONS = [
   ["Hypertension", "has_hypertension"],
   ["Heart disease", "has_heart_disease"],
   ["Bleeding disorder", "has_bleeding_disorder"],
+  ["Allergies", "has_allergies"],
 ] as const;
 
 export default function PatientWelcomeOnboarding({
@@ -97,7 +99,8 @@ export default function PatientWelcomeOnboarding({
   const [page, setPage] = useState<Page>(1);
   const [isSubmittingConsent, setIsSubmittingConsent] = useState(false);
   const [isSubmittingMedical, setIsSubmittingMedical] = useState(false);
-  const [completionType, setCompletionType] = useState<CompletionType>("submit");
+  const [completionType, setCompletionType] =
+    useState<CompletionType>("submit");
   const [error, setError] = useState(EMPTY_ERROR);
 
   const [consentChecks, setConsentChecks] = useState({
@@ -122,12 +125,12 @@ export default function PatientWelcomeOnboarding({
     has_hypertension: false,
     has_heart_disease: false,
     has_bleeding_disorder: false,
+    has_allergies: false,
   });
 
-  const fullName = [patient.first_name, patient.last_name]
-    .filter(Boolean)
-    .join(" ")
-    .trim() || "Patient";
+  const fullName =
+    [patient.first_name, patient.last_name].filter(Boolean).join(" ").trim() ||
+    "Patient";
 
   const allConsentChecked =
     consentChecks.privacy && consentChecks.treatment && consentChecks.dataUse;
@@ -146,7 +149,11 @@ export default function PatientWelcomeOnboarding({
       medicalForm.blood_type.trim().length > 0 &&
       medicalForm.smoking_status.trim().length > 0 &&
       medicalForm.alcohol_use.trim().length > 0,
-    [medicalForm.blood_type, medicalForm.smoking_status, medicalForm.alcohol_use],
+    [
+      medicalForm.blood_type,
+      medicalForm.smoking_status,
+      medicalForm.alcohol_use,
+    ],
   );
 
   const updateConsent = (key: keyof typeof consentChecks, value: boolean) => {
@@ -172,7 +179,9 @@ export default function PatientWelcomeOnboarding({
     if (isSubmittingConsent) return;
 
     if (!allConsentChecked) {
-      setError("Please acknowledge all consent and privacy sections to continue.");
+      setError(
+        "Please acknowledge all consent and privacy sections to continue.",
+      );
       return;
     }
 
@@ -236,6 +245,7 @@ export default function PatientWelcomeOnboarding({
       has_hypertension: medicalForm.has_hypertension,
       has_heart_disease: medicalForm.has_heart_disease,
       has_bleeding_disorder: medicalForm.has_bleeding_disorder,
+      has_allergies: medicalForm.has_allergies,
       other_conditions: medicalForm.other_conditions.trim() || null,
       general_notes: medicalForm.general_notes.trim() || null,
     });
@@ -281,11 +291,15 @@ export default function PatientWelcomeOnboarding({
           <div className="absolute bottom-[-4rem] left-[-3rem] h-44 w-44 rounded-full border border-white/20" />
 
           <div className="relative z-10">
-            <p className="text-[11px] uppercase tracking-[0.18em] text-[#cfe2d6]">FuturisTeeth</p>
-            <h2 className="mt-3 text-3xl font-bold leading-tight">Welcome, {patient.first_name || "Patient"}</h2>
+            <p className="text-[11px] uppercase tracking-[0.18em] text-[#cfe2d6]">
+              FuturisTeeth
+            </p>
+            <h2 className="mt-3 text-3xl font-bold leading-tight">
+              Welcome, {patient.first_name || "Patient"}
+            </h2>
             <p className="mt-3 text-sm leading-relaxed text-[#d8e9de]">
-              We are preparing your patient profile so every appointment is safer,
-              smoother, and more personalized.
+              We are preparing your patient profile so every appointment is
+              safer, smoother, and more personalized.
             </p>
           </div>
 
@@ -299,16 +313,22 @@ export default function PatientWelcomeOnboarding({
                     : "border-white/20 bg-white/5"
                 }`}
               >
-                <p className="text-[11px] uppercase tracking-[0.14em] text-[#cfe2d6]">Step {item.step}</p>
+                <p className="text-[11px] uppercase tracking-[0.14em] text-[#cfe2d6]">
+                  Step {item.step}
+                </p>
                 <p className="mt-0.5 text-sm font-semibold">{item.label}</p>
               </div>
             ))}
           </div>
 
           <div className="relative z-10 mt-auto rounded-2xl bg-white/10 p-4">
-            <p className="text-xs uppercase tracking-[0.1em] text-[#cfe2d6]">Assigned patient</p>
+            <p className="text-xs uppercase tracking-[0.1em] text-[#cfe2d6]">
+              Assigned patient
+            </p>
             <p className="mt-1 text-lg font-semibold">{fullName}</p>
-            <p className="mt-2 text-xs leading-relaxed text-[#d8e9de]">{CLINIC_NAME}</p>
+            <p className="mt-2 text-xs leading-relaxed text-[#d8e9de]">
+              {CLINIC_NAME}
+            </p>
           </div>
         </aside>
 
@@ -317,7 +337,9 @@ export default function PatientWelcomeOnboarding({
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-[11px] uppercase tracking-[0.14em] text-[#4d6a59]">
-                  {page === "done" ? "Registration complete" : `Step ${currentStep} of 3`}
+                  {page === "done"
+                    ? "Registration complete"
+                    : `Step ${currentStep} of 3`}
                 </p>
                 <h1 className="mt-1 text-xl font-bold leading-tight text-[#1b2c23] sm:text-2xl">
                   {stepPanelHeading}
@@ -394,25 +416,40 @@ export default function PatientWelcomeOnboarding({
                         />
                       </div>
                       <div>
-                        <p className="text-sm font-semibold text-[#2e473a]">This takes about 2 minutes</p>
+                        <p className="text-sm font-semibold text-[#2e473a]">
+                          This takes about 2 minutes
+                        </p>
                         <p className="mt-1 text-xs leading-relaxed text-[#60786a]">
-                          A quick profile setup helps us prepare safer, smoother care for your first appointment.
+                          A quick profile setup helps us prepare safer, smoother
+                          care for your first appointment.
                         </p>
                       </div>
                     </div>
 
                     <div className="relative mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
                       <div className="rounded-xl border border-[#d7e4da] bg-white px-3 py-2">
-                        <p className="text-[11px] font-semibold text-[#345443]">Secure records</p>
-                        <p className="mt-0.5 text-[11px] text-[#6b8477]">Protected patient data</p>
+                        <p className="text-[11px] font-semibold text-[#345443]">
+                          Secure records
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-[#6b8477]">
+                          Protected patient data
+                        </p>
                       </div>
                       <div className="rounded-xl border border-[#d7e4da] bg-white px-3 py-2">
-                        <p className="text-[11px] font-semibold text-[#345443]">Personalized care</p>
-                        <p className="mt-0.5 text-[11px] text-[#6b8477]">Tailored treatment prep</p>
+                        <p className="text-[11px] font-semibold text-[#345443]">
+                          Personalized care
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-[#6b8477]">
+                          Tailored treatment prep
+                        </p>
                       </div>
                       <div className="rounded-xl border border-[#d7e4da] bg-white px-3 py-2">
-                        <p className="text-[11px] font-semibold text-[#345443]">No pressure</p>
-                        <p className="mt-0.5 text-[11px] text-[#6b8477]">You can skip medical details</p>
+                        <p className="text-[11px] font-semibold text-[#345443]">
+                          No pressure
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-[#6b8477]">
+                          You can skip medical details
+                        </p>
                       </div>
                     </div>
                   </div>
@@ -433,7 +470,8 @@ export default function PatientWelcomeOnboarding({
                       Consent and Privacy
                     </h2>
                     <p className="mt-2 text-[13px] leading-relaxed text-[#50665a]">
-                      Review and confirm these required acknowledgements before continuing.
+                      Review and confirm these required acknowledgements before
+                      continuing.
                     </p>
                     {requiredConsentForms.length > 0 ? (
                       <div className="mt-3 flex flex-wrap gap-1.5">
@@ -455,12 +493,17 @@ export default function PatientWelcomeOnboarding({
                         type="checkbox"
                         className="mt-1 h-5 w-5 accent-[#1f5f46]"
                         checked={consentChecks.privacy}
-                        onChange={(event) => updateConsent("privacy", event.target.checked)}
+                        onChange={(event) =>
+                          updateConsent("privacy", event.target.checked)
+                        }
                       />
                       <div>
-                        <p className="text-sm font-semibold text-[#1b2c23]">Privacy Policy</p>
+                        <p className="text-sm font-semibold text-[#1b2c23]">
+                          Privacy Policy
+                        </p>
                         <p className="mt-1 text-[12px] text-[#5c7265]">
-                          I understand how my information is collected, protected, and stored.
+                          I understand how my information is collected,
+                          protected, and stored.
                         </p>
                       </div>
                     </div>
@@ -472,12 +515,17 @@ export default function PatientWelcomeOnboarding({
                         type="checkbox"
                         className="mt-1 h-5 w-5 accent-[#1f5f46]"
                         checked={consentChecks.treatment}
-                        onChange={(event) => updateConsent("treatment", event.target.checked)}
+                        onChange={(event) =>
+                          updateConsent("treatment", event.target.checked)
+                        }
                       />
                       <div>
-                        <p className="text-sm font-semibold text-[#1b2c23]">Informed Consent</p>
+                        <p className="text-sm font-semibold text-[#1b2c23]">
+                          Informed Consent
+                        </p>
                         <p className="mt-1 text-[12px] text-[#5c7265]">
-                          I agree to dental examination and recommended treatment discussion.
+                          I agree to dental examination and recommended
+                          treatment discussion.
                         </p>
                       </div>
                     </div>
@@ -489,12 +537,17 @@ export default function PatientWelcomeOnboarding({
                         type="checkbox"
                         className="mt-1 h-5 w-5 accent-[#1f5f46]"
                         checked={consentChecks.dataUse}
-                        onChange={(event) => updateConsent("dataUse", event.target.checked)}
+                        onChange={(event) =>
+                          updateConsent("dataUse", event.target.checked)
+                        }
                       />
                       <div>
-                        <p className="text-sm font-semibold text-[#1b2c23]">Data Use Agreement</p>
+                        <p className="text-sm font-semibold text-[#1b2c23]">
+                          Data Use Agreement
+                        </p>
                         <p className="mt-1 text-[12px] text-[#5c7265]">
-                          I allow reminders, follow-ups, and record maintenance communications.
+                          I allow reminders, follow-ups, and record maintenance
+                          communications.
                         </p>
                       </div>
                     </div>
@@ -513,7 +566,8 @@ export default function PatientWelcomeOnboarding({
                 >
                   <div className="rounded-2xl border border-[#cde1d4] bg-gradient-to-r from-[#f2fbf4] to-[#fdf7ec] p-3.5">
                     <p className="text-[12px] leading-relaxed text-[#355748]">
-                      Medical history is optional. You can complete it now or provide details at the clinic.
+                      Medical history is optional. You can complete it now or
+                      provide details at the clinic.
                     </p>
                     <button
                       type="button"
@@ -538,7 +592,9 @@ export default function PatientWelcomeOnboarding({
                           Blood type <span className="text-[#af4b42]">*</span>
                           <select
                             value={medicalForm.blood_type}
-                            onChange={(event) => updateMedical("blood_type", event.target.value)}
+                            onChange={(event) =>
+                              updateMedical("blood_type", event.target.value)
+                            }
                             className={inputClassName}
                           >
                             <option value="">Select blood type</option>
@@ -551,11 +607,15 @@ export default function PatientWelcomeOnboarding({
                         </label>
 
                         <label className="text-xs font-medium text-[#51685b] sm:col-span-1">
-                          Smoking status <span className="text-[#af4b42]">*</span>
+                          Smoking status{" "}
+                          <span className="text-[#af4b42]">*</span>
                           <select
                             value={medicalForm.smoking_status}
                             onChange={(event) =>
-                              updateMedical("smoking_status", event.target.value)
+                              updateMedical(
+                                "smoking_status",
+                                event.target.value,
+                              )
                             }
                             className={inputClassName}
                           >
@@ -593,7 +653,10 @@ export default function PatientWelcomeOnboarding({
                           rows={2}
                           value={medicalForm.current_medications}
                           onChange={(event) =>
-                            updateMedical("current_medications", event.target.value)
+                            updateMedical(
+                              "current_medications",
+                              event.target.value,
+                            )
                           }
                           className={inputClassName}
                           placeholder="List any medications"
@@ -607,7 +670,10 @@ export default function PatientWelcomeOnboarding({
                             rows={2}
                             value={medicalForm.past_illnesses}
                             onChange={(event) =>
-                              updateMedical("past_illnesses", event.target.value)
+                              updateMedical(
+                                "past_illnesses",
+                                event.target.value,
+                              )
                             }
                             className={inputClassName}
                             placeholder="Asthma, thyroid issues, etc."
@@ -620,7 +686,10 @@ export default function PatientWelcomeOnboarding({
                             rows={2}
                             value={medicalForm.previous_surgeries}
                             onChange={(event) =>
-                              updateMedical("previous_surgeries", event.target.value)
+                              updateMedical(
+                                "previous_surgeries",
+                                event.target.value,
+                              )
                             }
                             className={inputClassName}
                             placeholder="Appendectomy, dental surgery, etc."
@@ -643,7 +712,9 @@ export default function PatientWelcomeOnboarding({
                           <input
                             type="checkbox"
                             checked={medicalForm[key]}
-                            onChange={(event) => updateMedical(key, event.target.checked)}
+                            onChange={(event) =>
+                              updateMedical(key, event.target.checked)
+                            }
                           />
                           {label}
                         </label>
@@ -686,7 +757,9 @@ export default function PatientWelcomeOnboarding({
                       <textarea
                         rows={2}
                         value={medicalForm.allergy_notes}
-                        onChange={(event) => updateMedical("allergy_notes", event.target.value)}
+                        onChange={(event) =>
+                          updateMedical("allergy_notes", event.target.value)
+                        }
                         className={inputClassName}
                         placeholder="Describe reaction severity or details"
                       />
@@ -700,7 +773,9 @@ export default function PatientWelcomeOnboarding({
                     <textarea
                       rows={3}
                       value={medicalForm.general_notes}
-                      onChange={(event) => updateMedical("general_notes", event.target.value)}
+                      onChange={(event) =>
+                        updateMedical("general_notes", event.target.value)
+                      }
                       className={inputClassName}
                       placeholder="Anything else we should know clinically?"
                     />

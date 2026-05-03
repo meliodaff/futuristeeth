@@ -23,6 +23,7 @@ export type SaveMedicalHistoryInput = {
   hasHypertension: boolean;
   hasHeartDisease: boolean;
   hasBleedingDisorder: boolean;
+  hasAllergies: boolean;
 };
 
 function normalizeAllergiesFromInput(input: SaveMedicalHistoryInput): string[] {
@@ -70,6 +71,7 @@ export async function saveMedicalHistory(input: SaveMedicalHistoryInput) {
     has_hypertension: input.hasHypertension,
     has_heart_disease: input.hasHeartDisease,
     has_bleeding_disorder: input.hasBleedingDisorder,
+    has_allergies: input.hasAllergies,
     updated_at: now,
     updated_by: user.id,
   };
