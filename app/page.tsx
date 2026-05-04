@@ -1,8 +1,7 @@
 import Link from "next/link";
-import Image from "next/image";
 import { Montserrat, Orbitron } from "next/font/google";
 import type { ReactNode } from "react";
-import { Analytics } from "@vercel/analytics/next";
+import { ViberActionButton } from "./_components/ViberActionButton";
 
 // Separate font variables let us tune heading/body typography independently.
 const headingFont = Orbitron({
@@ -78,7 +77,7 @@ const contactItems: ContactItem[] = [
     value: "0936 032 9467",
     valueHref: "tel:+639360329467",
     href: "tel:+639360329467",
-    note: "Call or send a Viber message using the same number.",
+    note: "",
     icon: (
       <svg
         viewBox="0 0 24 24"
@@ -104,7 +103,7 @@ const contactItems: ContactItem[] = [
     value: "(02) 8371 2957",
     valueHref: "tel:+63283712957",
     href: "tel:+63283712957",
-    note: "For office coordination during clinic hours.",
+    note: "",
     icon: (
       <svg
         viewBox="0 0 24 24"
@@ -117,6 +116,7 @@ const contactItems: ContactItem[] = [
         <path d="M10 18h4" />
       </svg>
     ),
+    actions: [{ label: "Call", href: "tel:+63283712957", variant: "solid" }],
   },
 ];
 
@@ -343,6 +343,11 @@ const cardHoverClass =
 const actionButtonClass =
   "inline-flex items-center justify-center rounded-full px-7 py-3 text-base font-extrabold transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_16px_38px_-18px_#0d2b2d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a5458]";
 
+const clinicAddress =
+  "T-009 2nd Floor, Sta. Monica Shop and Ride, Quirino Highway, Novaliches Bayan, Quezon City, Philippines, 1123";
+
+const clinicMapSrc = `https://www.google.com/maps?q=${encodeURIComponent(clinicAddress)}&output=embed`;
+
 // Shared heading block for major sections to keep spacing/scale consistent.
 function SectionHeading({
   title,
@@ -419,14 +424,13 @@ function ServiceCard({ item, index }: { item: IconItem; index: number }) {
           >
             <source src={item.mediaSrc} type="video/mp4" />
           </video>
-        ) : null}
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,#ffffff2a_0%,transparent_58%)]" />
-        <div className="pointer-events-none absolute -inset-y-full left-0 w-full rotate-12 bg-[linear-gradient(90deg,transparent_0%,#ffffff26_50%,transparent_100%)] transition-all duration-700 group-hover:translate-y-[180%]" />
-        {!item.mediaSrc ? (
+        ) : (
           <p className="w-full bg-[#032f3340] p-3 text-center text-2xl font-black text-white">
             Service Image
           </p>
-        ) : null}
+        )}
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,#ffffff2a_0%,transparent_58%)]" />
+        <div className="pointer-events-none absolute -inset-y-full left-0 w-full rotate-12 bg-[linear-gradient(90deg,transparent_0%,#ffffff26_50%,transparent_100%)] transition-all duration-700 group-hover:translate-y-[180%]" />
       </div>
       <div className="p-6">
         <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#ffcd08] text-[#0b5658] shadow-[0_0_0_5px_#ffcd081f] transition-transform duration-500 group-hover:scale-110 group-hover:-rotate-6">
@@ -558,7 +562,6 @@ function HeroSection() {
 export default function Home() {
   return (
     <>
-      <Analytics />
       <div
         className={`${headingFont.variable} ${bodyFont.variable} page-enter relative isolate min-h-screen overflow-hidden bg-[#035b5d] text-[14px] text-[#d6e6e7] md:text-[15px] [font-family:var(--font-body)]`}
       >
@@ -713,7 +716,7 @@ export default function Home() {
           data-reveal
           className="section-enter section-enter-delay-4 scroll-mt-24 bg-[radial-gradient(circle_at_bottom,#023b40_0%,#02484d_45%,#024f53_100%)] px-6 py-16"
         >
-          <div className="mx-auto grid w-full max-w-6xl gap-8 sm:gap-12 border-b border-[#1f7b70] pb-8 sm:pb-12 lg:grid-cols-2">
+          <div className="mx-auto grid w-full max-w-7xl gap-8 border-b border-[#1f7b70] pb-8 sm:gap-12 sm:pb-12 lg:grid-cols-[0.84fr_1.16fr] lg:items-start lg:gap-16">
             <div>
               <h2 className="text-2xl sm:text-3xl md:text-4xl font-black uppercase text-[#ffcd08] [font-family:var(--font-heading)]">
                 Futuristeeth
@@ -734,15 +737,15 @@ export default function Home() {
                 </p>
               </div>
 
-              <div className="mt-6 grid gap-3 sm:mt-8 sm:grid-cols-2">
+              <div className="mt-6 grid gap-3 sm:mt-8 lg:grid-cols-2">
                 {contactItems.map((item) => (
                   <div
                     key={item.label}
-                    className={`group flex flex-col gap-3 rounded-2xl border border-[#2d8780] bg-[#0a5c5e] p-4 text-left transition-all duration-300 hover:-translate-y-1 hover:border-[#5fe9e1] hover:bg-[#0d686a] hover:shadow-[0_18px_38px_-22px_#0a2f30] sm:flex-row sm:items-center sm:justify-between${
-                      item.label === "Email us" ? " sm:col-span-2" : ""
+                    className={`group flex flex-col gap-4 rounded-2xl border border-[#2d8780] bg-[#0a5c5e] p-4 text-left transition-all duration-300 hover:-translate-y-1 hover:border-[#5fe9e1] hover:bg-[#0d686a] hover:shadow-[0_18px_38px_-22px_#0a2f30] lg:flex-row lg:items-center lg:justify-between lg:gap-5${
+                      item.label === "Email us" ? " lg:col-span-2" : ""
                     }`}
                   >
-                    <div className="flex items-start gap-3">
+                    <div className="flex items-start gap-3 lg:flex-1">
                       <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#ffcd08] text-[#0a4f51] shadow-[0_0_0_4px_#ffcd081a] transition-transform duration-300 group-hover:scale-105 group-hover:-rotate-3">
                         {item.icon}
                       </div>
@@ -762,31 +765,50 @@ export default function Home() {
                             {item.value}
                           </p>
                         )}
-                        <p className="mt-2 text-xs leading-6 text-[#b7d1d2] sm:text-sm sm:line-clamp-2">
-                          {item.note}
-                        </p>
+                        {item.note ? (
+                          <p className="mt-2 text-xs leading-6 text-[#b7d1d2] sm:text-sm sm:line-clamp-2">
+                            {item.note}
+                          </p>
+                        ) : null}
                       </div>
                     </div>
                     {item.actions ? (
-                      <div className="flex flex-wrap gap-2 sm:flex-nowrap">
-                        {item.actions.map((action) => (
-                          <Link
-                            key={action.label}
-                            href={action.href}
-                            className={
-                              action.variant === "solid"
-                                ? "inline-flex items-center justify-center rounded-full bg-[#ffcd08] px-4 py-2 text-xs font-extrabold uppercase tracking-[0.18em] text-[#0a4e50] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_12px_30px_-18px_#f1c300]"
-                                : "inline-flex items-center justify-center rounded-full border border-[#8feee66e] bg-[#0f65688f] px-4 py-2 text-xs font-extrabold uppercase tracking-[0.18em] text-[#e8f8f7] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#c6f7f2] hover:bg-[#126f72]"
-                            }
-                          >
-                            {action.label}
-                          </Link>
-                        ))}
+                      <div className="flex w-full flex-col gap-2 lg:w-auto lg:flex-col lg:items-start">
+                        {item.actions.map((action) => {
+                          const isSingleAction = item.actions?.length === 1;
+                          const actionClassName =
+                            action.variant === "solid"
+                              ? `inline-flex h-11 w-full items-center justify-center rounded-full bg-[#ffcd08] px-4 text-xs font-extrabold uppercase tracking-[0.18em] text-[#0a4e50] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_12px_30px_-18px_#f1c300] ${
+                                  isSingleAction ? "max-w-[9.25rem]" : "max-w-[7.25rem]"
+                                }`
+                              : `inline-flex h-11 w-full items-center justify-center rounded-full border border-[#8feee66e] bg-[#0f65688f] px-4 text-xs font-extrabold uppercase tracking-[0.18em] text-[#e8f8f7] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#c6f7f2] hover:bg-[#126f72] ${
+                                  isSingleAction ? "max-w-[9.25rem]" : "max-w-[7.25rem]"
+                                }`;
+
+                          return action.href.startsWith("viber://") ? (
+                            <ViberActionButton
+                              key={action.label}
+                              href={action.href}
+                              fallbackHref="https://www.viber.com/download/"
+                              className={actionClassName}
+                            >
+                              {action.label}
+                            </ViberActionButton>
+                          ) : (
+                            <Link
+                              key={action.label}
+                              href={action.href}
+                              className={actionClassName}
+                            >
+                              {action.label}
+                            </Link>
+                          );
+                        })}
                       </div>
                     ) : (
                       <Link
                         href={item.href}
-                        className="inline-flex items-center justify-center rounded-full border border-[#8feee66e] bg-[#0f65688f] px-4 py-2 text-xs font-extrabold uppercase tracking-[0.18em] text-[#e8f8f7] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#c6f7f2] hover:bg-[#126f72]"
+                        className="inline-flex h-11 w-full max-w-[9.25rem] items-center justify-center rounded-full border border-[#8feee66e] bg-[#0f65688f] px-4 text-xs font-extrabold uppercase tracking-[0.18em] text-[#e8f8f7] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#c6f7f2] hover:bg-[#126f72]"
                       >
                         Open
                       </Link>
@@ -810,24 +832,24 @@ export default function Home() {
               <h3 className="text-2xl sm:text-3xl md:text-4xl font-black text-white [font-family:var(--font-heading)]">
                 Visit Us
               </h3>
-              <Link
-                href="https://www.google.com/maps/place/Jordan+Commercial+Complex,+B+1+L+5+Jordan+Plaines+Nova,+Sta+Monica,+Quezon+City,+1121+Metro+Manila/@14.7230698,121.0413988,19.5z/data=!4m15!1m8!3m7!1s0x3397b0f903ec8ca7:0x24da732f5226436!2sJordan+Commercial+Complex,+B+1+L+5+Jordan+Plaines+Nova,+Sta+Monica,+Quezon+City,+1121+Metro+Manila!3b1!8m2!3d14.7231377!4d121.0416721!16s%2Fg%2F11q85y2q__!3m5!1s0x3397b0f903ec8ca7:0x24da732f5226436!8m2!3d14.7231377!4d121.0416721!16s%2Fg%2F11q85y2q__?entry=ttu&g_ep=EgoyMDI2MDQwNy4wIKXMDSoASAFQAw%3D%3D"
-                target="_blank"
-                className="group mt-4 sm:mt-5 block overflow-hidden rounded-xl sm:rounded-2xl border border-[#4ce5e7] transition-all duration-300 hover:-translate-y-1 hover:border-[#8ff8f2] hover:shadow-[0_22px_62px_-30px_#4ce5e7]"
-              >
-                <div className="relative grid aspect-[4/3] place-items-center bg-[linear-gradient(130deg,#deeaef_0%,#b9d4e1_45%,#a8c7d8_100%)]">
-                  <div className="pointer-events-none absolute -inset-y-full left-0 w-full rotate-12 bg-[linear-gradient(90deg,transparent_0%,#ffffff4f_50%,transparent_100%)] transition-all duration-700 group-hover:translate-y-[180%]" />
-                  <Image
-                    src="/map1.png"
-                    alt="Clinic Location Map"
-                    fill
-                    className="object-cover"
-                    priority
-                  />
-                </div>
-              </Link>
+              <p className="mt-3 sm:mt-4 max-w-xl text-sm sm:text-base font-medium leading-relaxed text-[#d6e6e7] md:text-lg">
+                Use the map below to drag, zoom, and inspect the clinic area.
+              </p>
+
+              <div className="group relative mt-5 overflow-hidden rounded-xl sm:rounded-2xl border border-[#4ce5e7] transition-all duration-300 hover:-translate-y-1 hover:border-[#8ff8f2] hover:shadow-[0_22px_62px_-30px_#4ce5e7]">
+                <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-20 bg-gradient-to-b from-[#ffffffa8] to-transparent opacity-70" />
+                <iframe
+                  title="Futuristeeth clinic map"
+                  src={clinicMapSrc}
+                  className="relative block h-[24rem] w-full sm:h-[30rem] lg:h-[36rem]"
+                  loading="lazy"
+                  allowFullScreen
+                  referrerPolicy="no-referrer-when-downgrade"
+                />
+              </div>
+
               <p className="mt-3 sm:mt-4 text-center text-xs sm:text-sm font-medium text-[#a8c4c5] md:text-base">
-                Click the map to get directions
+                Click and drag the map to explore the clinic location.
               </p>
             </div>
           </div>
