@@ -364,6 +364,14 @@ export default function AddAppointmentModal({
     }
   }, [availableTimeOptions, form.appointment_time, onChange]);
 
+  const sortedAppointmentTypes = useMemo(() => {
+    return [...APPOINTMENT_TYPES].sort((a, b) =>
+      formatLabel(a).localeCompare(formatLabel(b), "en", {
+        sensitivity: "base",
+      }),
+    );
+  }, []);
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4 backdrop-blur-[2px]"
@@ -590,7 +598,7 @@ export default function AddAppointmentModal({
                   onChange={(event) => onChange("type", event.target.value)}
                   className={selectCls}
                 >
-                  {APPOINTMENT_TYPES.map((type) => (
+                  {sortedAppointmentTypes.map((type) => (
                     <option key={type} value={type}>
                       {formatLabel(type)}
                     </option>

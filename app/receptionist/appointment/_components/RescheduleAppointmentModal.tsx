@@ -38,6 +38,7 @@ type DoctorOption = {
   display_id?: string | null;
   first_name: string;
   last_name: string;
+  profile_photo_url?: string | null;
   schedule_start?: string | null;
   schedule_end?: string | null;
   available_days?: string[] | null;
@@ -151,6 +152,7 @@ export default function RescheduleAppointmentModal({
         id: doctor.doctor_id,
         primary: `${doctor.first_name} ${doctor.last_name}`.trim(),
         secondary: doctor.display_id || doctor.doctor_id.slice(0, 8),
+        imageUrl: doctor.profile_photo_url ?? null,
       })),
     [doctors],
   );
@@ -181,7 +183,7 @@ export default function RescheduleAppointmentModal({
     supabase
       .from("doctors")
       .select(
-        "doctor_id,display_id,first_name,last_name,schedule_start,schedule_end,available_days,slot_duration",
+        "doctor_id,display_id,first_name,last_name,profile_photo_url,schedule_start,schedule_end,available_days,slot_duration",
       )
       .order("first_name")
       .then(({ data }) => {
