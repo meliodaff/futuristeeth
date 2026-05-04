@@ -682,6 +682,7 @@ export default function AppointmentsClient({
       }
 
       const freshAppointments = await appointmentsRequestInFlight;
+
       appointmentsCache = {
         data: freshAppointments,
         fetchedAt: Date.now(),
