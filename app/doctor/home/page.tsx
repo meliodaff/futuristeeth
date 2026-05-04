@@ -38,6 +38,7 @@ type HomeAppointmentRow = {
 
 type PendingNoteRow = {
   appointment_id: string;
+  appointment_date: string;
   patient_name: string;
   patient_display_id?: string | null;
   appointment_display_id?: string | null;
@@ -138,8 +139,9 @@ export default async function HomePage({
 
     role = userData?.role ?? null;
 
+    const isDoctor = role === "doctor";
     const canViewAllDoctors = role === "doctor" || role === "receptionist";
-    const needsDoctorId = !canViewAllDoctors || scope === "mine";
+    const needsDoctorId = isDoctor || !canViewAllDoctors || scope === "mine";
 
     if (needsDoctorId) {
       const { data: doctorData } = await supabase
@@ -190,10 +192,12 @@ export default async function HomePage({
     const pendingNotesQuery = supabase
       .from("appointments")
       .select(
-        "appointment_id, display_id, type, appointment_time, patients(first_name, last_name, display_id)",
+        "appointment_id, appointment_date, display_id, type, appointment_time, patients(first_name, last_name, display_id)",
       )
       .eq("status", "completed")
-      .eq("appointment_date", clinicToday)
+      .eq("doctor_id", doctorId)
+      .order("appointment_date", { ascending: false })
+      .order("appointment_time", { ascending: false })
       .limit(50);
 
     const outstandingBillsQuery = supabase
@@ -249,6 +253,7 @@ export default async function HomePage({
 
         return {
           appointment_id: apt.appointment_id,
+          appointment_date: apt.appointment_date,
           appointment_display_id: String(apt.display_id || "").trim() || null,
           patient_name:
             [

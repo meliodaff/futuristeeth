@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import toast from "react-hot-toast";
 import { FaExclamationCircle, FaFileAlt } from "react-icons/fa";
 
 interface PendingNote {
   appointment_id: string;
+  appointment_date: string;
   patient_name: string;
   patient_display_id?: string | null;
   appointment_display_id?: string | null;
@@ -25,6 +27,17 @@ function formatTime(time: string): string {
   const [h, m] = time.split(":");
   const hour = parseInt(h, 10);
   return `${hour % 12 === 0 ? 12 : hour % 12}:${m} ${hour >= 12 ? "PM" : "AM"}`;
+}
+
+function formatDate(date: string): string {
+  const [year, month, day] = date.split("-").map((part) => Number(part));
+  if (!year || !month || !day) return date;
+  const dateValue = new Date(year, month - 1, day);
+  return dateValue.toLocaleDateString("en-PH", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
 }
 
 function PendingNotesSkeleton() {
@@ -95,6 +108,7 @@ export default function PendingNotes({ appointments = [], loading = false }: Pen
 
     setIsSubmitting(true);
     setInputError(null);
+    const toastId = toast.loading("Submitting clinical note...");
 
     try {
       const response = await fetch("/api/appointments/pending-notes", {
@@ -109,7 +123,9 @@ export default function PendingNotes({ appointments = [], loading = false }: Pen
       const data = await response.json();
 
       if (!response.ok) {
-        setInputError(data?.error || "Failed to submit clinical note.");
+        const message = data?.error || "Failed to submit clinical note.";
+        setInputError(message);
+        toast.error(message, { id: toastId });
         setIsSubmitting(false);
         return;
       }
@@ -120,11 +136,14 @@ export default function PendingNotes({ appointments = [], loading = false }: Pen
             appointment.appointment_id !== selectedAppointment.appointment_id,
         ),
       );
+      toast.success("Clinical note submitted.", { id: toastId });
       setSelectedAppointment(null);
       setNoteInput("");
       setInputError(null);
     } catch {
-      setInputError("Failed to submit clinical note.");
+      const message = "Failed to submit clinical note.";
+      setInputError(message);
+      toast.error(message, { id: toastId });
     } finally {
       setIsSubmitting(false);
     }
@@ -167,7 +186,7 @@ export default function PendingNotes({ appointments = [], loading = false }: Pen
                       {apt.appointment_display_id
                         ? `${apt.appointment_display_id} - `
                         : ""}
-                      {formatType(apt.appointment_type)} - {formatTime(apt.appointment_time)}
+                      {formatType(apt.appointment_type)} - {formatDate(apt.appointment_date)} - {formatTime(apt.appointment_time)}
                     </p>
                   </div>
                   <div className="shrink-0 ml-3 flex items-center gap-1.5 text-amber-600 group-hover:text-amber-700">
@@ -210,6 +229,9 @@ export default function PendingNotes({ appointments = [], loading = false }: Pen
                   Appointment ID: {selectedAppointment.appointment_display_id}
                 </p>
               )}
+              <p className="text-gray-600">
+                {formatDate(selectedAppointment.appointment_date)}
+              </p>
               <p className="text-gray-600">
                 {formatType(selectedAppointment.appointment_type)}
               </p>

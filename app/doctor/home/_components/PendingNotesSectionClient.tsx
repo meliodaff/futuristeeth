@@ -5,6 +5,7 @@ import PendingNotes from "./PendingNotes";
 
 type PendingNoteRow = {
   appointment_id: string;
+  appointment_date: string;
   patient_name: string;
   patient_display_id?: string | null;
   appointment_display_id?: string | null;

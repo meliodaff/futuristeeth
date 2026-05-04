@@ -12,6 +12,7 @@ type Props = {
 
 type PendingNoteRow = {
   appointment_id: string;
+  appointment_date: string;
   patient_name: string;
   patient_display_id?: string | null;
   appointment_display_id?: string | null;
@@ -83,15 +84,13 @@ export default async function PendingNotesSection({
       const pendingNotesQuery = supabase
         .from("appointments")
         .select(
-          "appointment_id, display_id, type, appointment_time, patients(first_name, last_name, display_id), doctor_notes(note_text)",
+          "appointment_id, appointment_date, display_id, type, appointment_time, patients(first_name, last_name, display_id), doctor_notes(note_text)",
         )
         .eq("status", "completed")
-        .eq("appointment_date", clinicToday)
+        .eq("doctor_id", doctorId)
+        .order("appointment_date", { ascending: false })
+        .order("appointment_time", { ascending: false })
         .limit(50);
-
-      if (!canViewAllDoctors || scope === "mine") {
-        pendingNotesQuery.eq("doctor_id", doctorId);
-      }
 
       const { data: pendingNotesList = [] } = await pendingNotesQuery;
 
@@ -107,6 +106,7 @@ export default async function PendingNotesSection({
 
           return {
             appointment_id: apt.appointment_id,
+            appointment_date: apt.appointment_date,
             appointment_display_id: String(apt.display_id || "").trim() || null,
             patient_name:
               [capitalize(patient?.first_name), capitalize(patient?.last_name)]

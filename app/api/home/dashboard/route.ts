@@ -38,6 +38,7 @@ type HomeAppointmentRow = {
 
 type PendingNoteRow = {
   appointment_id: string;
+  appointment_date: string;
   patient_name: string;
   patient_display_id?: string | null;
   appointment_display_id?: string | null;
@@ -169,7 +170,7 @@ export async function GET(request: NextRequest) {
     const pendingNotesQuery = supabase
       .from("appointments")
       .select(
-        "appointment_id, display_id, type, appointment_time, patients(first_name, last_name, display_id)",
+        "appointment_id, appointment_date, display_id, type, appointment_time, patients(first_name, last_name, display_id)",
       )
       .eq("status", "completed")
       .eq("appointment_date", clinicToday)
@@ -228,6 +229,7 @@ export async function GET(request: NextRequest) {
 
         return {
           appointment_id: apt.appointment_id,
+          appointment_date: apt.appointment_date,
           appointment_display_id: String(apt.display_id || "").trim() || null,
           patient_name:
             [

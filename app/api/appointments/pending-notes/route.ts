@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 type PendingNoteRow = {
   appointment_id: string;
+  appointment_date: string;
   patient_name: string;
   patient_display_id?: string | null;
   appointment_display_id?: string | null;
@@ -31,22 +32,33 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // Get clinic today's date in Manila timezone
-    const clinicToday = new Intl.DateTimeFormat("en-CA", {
-      timeZone: "Asia/Manila",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(new Date());
+    const { data: doctorRow, error: doctorError } = await supabase
+      .from("doctors")
+      .select("doctor_id")
+      .eq("user_id", authUser.id)
+      .maybeSingle();
 
-    // Get today's completed appointments that are missing doctor notes
+    if (doctorError) {
+      return NextResponse.json({ error: doctorError.message }, { status: 400 });
+    }
+
+    if (!doctorRow?.doctor_id) {
+      return NextResponse.json(
+        { error: "Doctor profile not found." },
+        { status: 403 },
+      );
+    }
+
+    // Get completed appointments that are missing doctor notes
     const pendingNotesQuery = supabase
       .from("appointments")
       .select(
-        "appointment_id, display_id, type, appointment_time, patients(first_name, last_name, display_id), doctor_notes(note_text)",
+        "appointment_id, appointment_date, display_id, type, appointment_time, patients(first_name, last_name, display_id), doctor_notes(note_text)",
       )
       .eq("status", "completed")
-      .eq("appointment_date", clinicToday)
+      .eq("doctor_id", doctorRow.doctor_id)
+      .order("appointment_date", { ascending: false })
+      .order("appointment_time", { ascending: false })
       .limit(50);
 
     const { data: pendingNotesList = [] } = await pendingNotesQuery;
@@ -67,6 +79,7 @@ export async function GET(request: NextRequest) {
 
         return {
           appointment_id: apt.appointment_id,
+          appointment_date: apt.appointment_date,
           appointment_display_id: String(apt.display_id || "").trim() || null,
           patient_name:
             [
