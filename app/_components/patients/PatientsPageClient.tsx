@@ -30,6 +30,7 @@ type SortDirection = "asc" | "desc";
 const PATIENTS_CACHE_TTL_MS = 60_000;
 const PATIENTS_CACHE_INVALIDATION_KEY = "patients-cache-invalidated";
 const PATIENTS_OPTIMISTIC_UPDATE_EVENT = "patients-optimistic-update";
+const PATIENTS_PAGE_LIMIT = 500;
 
 const patientsCache = new Map<
   string,
@@ -152,7 +153,7 @@ function PatientsTableSkeleton() {
 }
 
 async function fetchPatients(): Promise<PatientView[]> {
-  const response = await fetch("/api/patients", {
+  const response = await fetch(`/api/patients?limit=${PATIENTS_PAGE_LIMIT}`, {
     method: "GET",
     cache: "no-store",
   });

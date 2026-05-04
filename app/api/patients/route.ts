@@ -20,11 +20,12 @@ export async function GET(request: NextRequest) {
       .replace(/\s+/g, " ");
     const limit = Math.min(
       Math.max(
-        Number(request.nextUrl.searchParams.get("limit") || "20") || 20,
+        Number(request.nextUrl.searchParams.get("limit") || "100") || 100,
         1,
       ),
-      20,
+      1000,
     );
+    const baseLimit = Math.max(limit, 100);
 
     const { data, error } = await supabase
       .from("patients")
@@ -32,7 +33,7 @@ export async function GET(request: NextRequest) {
         "patient_id, display_id, first_name, last_name, email, phone, created_at",
       )
       .order("created_at", { ascending: false })
-      .limit(100);
+      .limit(baseLimit);
 
     if (error) {
       return NextResponse.json(
