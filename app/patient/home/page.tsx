@@ -6,7 +6,7 @@ import PatientWelcomeOnboarding from "./_components/PatientWelcomeOnboarding";
 export default async function PatientHomePage() {
   const supabase = await createServerSupabaseClient();
   const patientSelectColumns =
-    "patient_id, first_name, last_name, date_of_birth, gender, email, phone, address, city, province, emergency_contact_name, emergency_contact_number:emergency_contact_phone, facebook_link, profile_photo_url, created_at";
+    "patient_id, first_name, last_name, date_of_birth, gender, occupation, religion, email, phone, address, city, province, emergency_contact_name, emergency_contact_number:emergency_contact_phone, emergency_contact_rel, facebook_link, profile_photo_url, created_at";
 
   // Get current auth session
   const {
@@ -173,6 +173,11 @@ export default async function PatientHomePage() {
         patient={{
           first_name: patient.first_name ?? "Patient",
           last_name: patient.last_name ?? "",
+          occupation: patient.occupation ?? "",
+          religion: patient.religion ?? "",
+          emergency_contact_name: patient.emergency_contact_name ?? "",
+          emergency_contact_number: patient.emergency_contact_number ?? "",
+          emergency_contact_rel: patient.emergency_contact_rel ?? "",
         }}
         requiredConsentForms={requiredConsentForms}
       />

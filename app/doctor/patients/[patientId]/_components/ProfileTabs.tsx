@@ -26,10 +26,13 @@ type ProfileTabsProps = {
   birthDate: string;
   age: string;
   gender: string;
+  occupation: string;
+  religion: string;
   contactNumber: string;
   email: string;
   emergencyContactName: string;
   emergencyContactNumber: string;
+  emergencyContactRel: string;
   registeredDate: string;
   registeredBy: string;
   bloodType: string;
@@ -185,10 +188,13 @@ export default function ProfileTabs({
   birthDate,
   age,
   gender,
+  occupation,
+  religion,
   contactNumber,
   email,
   emergencyContactName,
   emergencyContactNumber,
+  emergencyContactRel,
   registeredDate,
   registeredBy,
   bloodType,
@@ -324,6 +330,24 @@ export default function ProfileTabs({
 
               <div className="rounded-lg border border-slate-200 bg-white p-4">
                 <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
+                  Occupation
+                </p>
+                <p className="mt-1 text-sm font-medium text-slate-900">
+                  {occupation}
+                </p>
+              </div>
+
+              <div className="rounded-lg border border-slate-200 bg-white p-4">
+                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
+                  Religion
+                </p>
+                <p className="mt-1 text-sm font-medium text-slate-900">
+                  {religion}
+                </p>
+              </div>
+
+              <div className="rounded-lg border border-slate-200 bg-white p-4">
+                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
                   Contact Number
                 </p>
                 <p className="mt-1 text-sm font-medium text-slate-900">
@@ -355,6 +379,15 @@ export default function ProfileTabs({
                 </p>
                 <p className="mt-1 text-sm font-medium text-slate-900">
                   {emergencyContactNumber}
+                </p>
+              </div>
+
+              <div className="rounded-lg border border-slate-200 bg-white p-4">
+                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
+                  Emergency Contact Relation
+                </p>
+                <p className="mt-1 text-sm font-medium text-slate-900">
+                  {emergencyContactRel}
                 </p>
               </div>
 

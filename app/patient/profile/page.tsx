@@ -131,6 +131,8 @@ export default function ProfilePage() {
     last_name: "",
     date_of_birth: "",
     gender: "",
+    occupation: "",
+    religion: "",
   });
 
   const [contactForm, setContactForm] = useState({
@@ -146,6 +148,7 @@ export default function ProfilePage() {
   const [emergencyForm, setEmergencyForm] = useState({
     emergency_contact_name: "",
     emergency_contact_number: "",
+    emergency_contact_rel: "",
   });
 
   const [passwordForm, setPasswordForm] = useState({
@@ -204,6 +207,8 @@ export default function ProfilePage() {
         last_name: castPatient.last_name || "",
         date_of_birth: castPatient.date_of_birth || "",
         gender: castPatient.gender || "",
+        occupation: castPatient.occupation || "",
+        religion: castPatient.religion || "",
       });
 
       setContactForm({
@@ -219,6 +224,7 @@ export default function ProfilePage() {
       setEmergencyForm({
         emergency_contact_name: castPatient.emergency_contact_name || "",
         emergency_contact_number: castPatient.emergency_contact_number || "",
+        emergency_contact_rel: castPatient.emergency_contact_rel || "",
       });
     },
     [],
@@ -345,6 +351,10 @@ export default function ProfilePage() {
         .every((form) => consentAnswers[form.consent_form_id] !== null),
     [consentAnswers, consentForms],
   );
+
+  const occupationMissing = !personalForm.occupation.trim();
+  const religionMissing = !personalForm.religion.trim();
+  const showBasicInfoErrors = savePersonalState === "error";
 
   const setConsentDecision = (
     consentFormId: string,
@@ -720,22 +730,65 @@ export default function ProfilePage() {
                         <option value="other">Other</option>
                         <option value="prefer_not_to_say">Prefer not to say</option>
                       </select>
+                      <input
+                        value={personalForm.occupation}
+                        onChange={(e) =>
+                          setPersonalForm((prev) => ({
+                            ...prev,
+                            occupation: e.target.value,
+                          }))
+                        }
+                        placeholder="Occupation (required)"
+                        className={`rounded-xl border bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-500 ${
+                          showBasicInfoErrors && occupationMissing
+                            ? "border-rose-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-200"
+                            : "border-slate-200"
+                        }`}
+                      />
+                      <input
+                        value={personalForm.religion}
+                        onChange={(e) =>
+                          setPersonalForm((prev) => ({
+                            ...prev,
+                            religion: e.target.value,
+                          }))
+                        }
+                        placeholder="Religion (required)"
+                        className={`rounded-xl border bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-500 ${
+                          showBasicInfoErrors && religionMissing
+                            ? "border-rose-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-200"
+                            : "border-slate-200"
+                        }`}
+                      />
                     </div>
                     <div className="mt-4">
                       <button
                         type="button"
-                        onClick={() =>
+                        onClick={() => {
+                          if (
+                            !personalForm.occupation.trim() ||
+                            !personalForm.religion.trim()
+                          ) {
+                            setSavePersonalState("error");
+                            setSectionMessage(
+                              "Occupation and religion are required.",
+                            );
+                            return;
+                          }
+
                           void savePatientFields(
                             {
                               first_name: personalForm.first_name || null,
                               last_name: personalForm.last_name || null,
                               date_of_birth: personalForm.date_of_birth || null,
                               gender: personalForm.gender || null,
+                              occupation: personalForm.occupation || null,
+                              religion: personalForm.religion || null,
                             },
                             setSavePersonalState,
                             "Personal info updated.",
-                          )
-                        }
+                          );
+                        }}
                         className="rounded-xl bg-[#045458] px-4 py-2 text-sm font-bold text-white"
                       >
                         {savePersonalState === "saving"
@@ -865,6 +918,17 @@ export default function ProfilePage() {
                         className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-500"
                       />
                       <input
+                        value={emergencyForm.emergency_contact_rel}
+                        onChange={(e) =>
+                          setEmergencyForm((prev) => ({
+                            ...prev,
+                            emergency_contact_rel: e.target.value,
+                          }))
+                        }
+                        placeholder="Relationship"
+                        className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-500"
+                      />
+                      <input
                         value={emergencyForm.emergency_contact_number}
                         onChange={(e) =>
                           setEmergencyForm((prev) => ({
@@ -886,6 +950,8 @@ export default function ProfilePage() {
                                 emergencyForm.emergency_contact_name || null,
                               emergency_contact_number:
                                 emergencyForm.emergency_contact_number || null,
+                              emergency_contact_rel:
+                                emergencyForm.emergency_contact_rel || null,
                             },
                             setSaveEmergencyState,
                             "Emergency contact updated.",

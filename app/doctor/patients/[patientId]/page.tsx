@@ -13,6 +13,8 @@ type PatientRecord = {
   birth_date?: string | null;
   date_of_birth?: string | null;
   gender?: string | null;
+  occupation?: string | null;
+  religion?: string | null;
   phone?: string | null;
   contact_number?: string | null;
   email?: string | null;
@@ -21,6 +23,7 @@ type PatientRecord = {
   emergency_contact_phone?: string | null;
   emergency_contact_number?: string | null;
   emergency_number?: string | null;
+  emergency_contact_rel?: string | null;
   created_at?: string | null;
   registered_by?: string | null;
   registered_by_id?: string | null;
@@ -994,6 +997,8 @@ export default async function PatientProfileDetailsPage({
     patient?.emergency_number ||
     "-";
 
+  const emergencyContactRel = patient?.emergency_contact_rel || "-";
+
   const contactNumber = patient?.contact_number || patient?.phone || "-";
 
   const [
@@ -1249,10 +1254,13 @@ export default async function PatientProfileDetailsPage({
           birthDate={formatDate(birthDate)}
           age={age}
           gender={displayGender(patient?.gender)}
+          occupation={patient?.occupation || "-"}
+          religion={patient?.religion || "-"}
           contactNumber={contactNumber}
           email={patient?.email || "-"}
           emergencyContactName={emergencyContactName}
           emergencyContactNumber={emergencyContactNumber}
+          emergencyContactRel={emergencyContactRel}
           registeredDate={formatDate(patient?.created_at)}
           registeredBy={registeredBy}
           bloodType={normalizeMedicalValue(medicalHistory?.blood_type)}

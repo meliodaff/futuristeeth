@@ -1,11 +1,14 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { AnimatePresence, motion } from "framer-motion";
 import { saveMedicalHistory } from "@/app/actions/medical-history";
-import { submitPatientConsentResponsesAction } from "@/app/patient/profile/actions";
+import {
+  submitPatientConsentResponsesAction,
+  updatePatientProfileSectionAction,
+} from "@/app/patient/profile/actions";
 
 type ConsentFormInput = {
   consent_form_id: string;
@@ -16,12 +19,18 @@ type PatientWelcomeOnboardingProps = {
   patient: {
     first_name: string;
     last_name: string;
+    occupation?: string | null;
+    religion?: string | null;
+    emergency_contact_name?: string | null;
+    emergency_contact_number?: string | null;
+    emergency_contact_rel?: string | null;
   };
   patientId: string;
   requiredConsentForms: ConsentFormInput[];
 };
 
-type Page = 1 | 2 | 3 | "done";
+type Page = 1 | 2 | 3 | 4 | "done";
+
 type CompletionType = "skip" | "submit";
 
 type MedicalFormState = {
@@ -74,10 +83,11 @@ const prettifyEnumLabel = (value: string) =>
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(" ");
 
-const STEP_META: Array<{ step: 1 | 2 | 3; label: string }> = [
+const STEP_META: Array<{ step: 1 | 2 | 3 | 4; label: string }> = [
   { step: 1, label: "Welcome" },
   { step: 2, label: "Consent" },
-  { step: 3, label: "Medical History" },
+  { step: 3, label: "Basic Details" },
+  { step: 4, label: "Medical History" },
 ];
 
 const CONDITION_OPTIONS = [
@@ -97,11 +107,13 @@ export default function PatientWelcomeOnboarding({
   const router = useRouter();
 
   const [page, setPage] = useState<Page>(1);
+  const [isSubmittingBasics, setIsSubmittingBasics] = useState(false);
   const [isSubmittingConsent, setIsSubmittingConsent] = useState(false);
   const [isSubmittingMedical, setIsSubmittingMedical] = useState(false);
   const [completionType, setCompletionType] =
     useState<CompletionType>("submit");
   const [error, setError] = useState(EMPTY_ERROR);
+  const [showBasicInfoErrors, setShowBasicInfoErrors] = useState(false);
 
   const [consentChecks, setConsentChecks] = useState({
     privacy: false,
@@ -128,6 +140,22 @@ export default function PatientWelcomeOnboarding({
     has_allergies: false,
   });
 
+  const [basicInfoForm, setBasicInfoForm] = useState({
+    occupation: patient.occupation ?? "",
+    religion: patient.religion ?? "",
+    emergency_contact_name: patient.emergency_contact_name ?? "",
+    emergency_contact_number: patient.emergency_contact_number ?? "",
+    emergency_contact_rel: patient.emergency_contact_rel ?? "",
+  });
+
+  const basicInfoInitialRef = useRef({
+    occupation: patient.occupation ?? "",
+    religion: patient.religion ?? "",
+    emergency_contact_name: patient.emergency_contact_name ?? "",
+    emergency_contact_number: patient.emergency_contact_number ?? "",
+    emergency_contact_rel: patient.emergency_contact_rel ?? "",
+  });
+
   const fullName =
     [patient.first_name, patient.last_name].filter(Boolean).join(" ").trim() ||
     "Patient";
@@ -135,10 +163,10 @@ export default function PatientWelcomeOnboarding({
   const allConsentChecked =
     consentChecks.privacy && consentChecks.treatment && consentChecks.dataUse;
 
-  const currentStep = page === "done" ? 3 : page;
+  const currentStep = page === "done" ? 4 : page;
 
   const stepHint = useMemo(() => {
-    const remaining = Math.max(0, 3 - currentStep);
+    const remaining = Math.max(0, 4 - currentStep);
     if (remaining === 0) return "Final step";
     if (remaining === 1) return "1 page remaining";
     return `${remaining} pages remaining`;
@@ -175,6 +203,66 @@ export default function PatientWelcomeOnboarding({
     setError(EMPTY_ERROR);
   };
 
+  const persistBasicInfo = async () => {
+    const nextOccupation = basicInfoForm.occupation.trim();
+    const nextReligion = basicInfoForm.religion.trim();
+    const nextEmergencyName = basicInfoForm.emergency_contact_name.trim();
+    const nextEmergencyNumber = basicInfoForm.emergency_contact_number.trim();
+    const nextEmergencyRel = basicInfoForm.emergency_contact_rel.trim();
+    const initial = basicInfoInitialRef.current;
+
+    if (!nextOccupation || !nextReligion) {
+      setShowBasicInfoErrors(true);
+      setError("Please enter your occupation and religion to continue.");
+      return false;
+    }
+
+    setShowBasicInfoErrors(false);
+
+    const updates: Record<string, string | null> = {};
+
+    if (nextOccupation !== initial.occupation.trim()) {
+      updates.occupation = nextOccupation || null;
+    }
+
+    if (nextReligion !== initial.religion.trim()) {
+      updates.religion = nextReligion || null;
+    }
+
+    if (nextEmergencyName !== initial.emergency_contact_name.trim()) {
+      updates.emergency_contact_name = nextEmergencyName || null;
+    }
+
+    if (nextEmergencyNumber !== initial.emergency_contact_number.trim()) {
+      updates.emergency_contact_number = nextEmergencyNumber || null;
+    }
+
+    if (nextEmergencyRel !== initial.emergency_contact_rel.trim()) {
+      updates.emergency_contact_rel = nextEmergencyRel || null;
+    }
+
+    if (Object.keys(updates).length === 0) {
+      return true;
+    }
+
+    const result = await updatePatientProfileSectionAction({ fields: updates });
+
+    if (!result.ok) {
+      setError(result.error || "Unable to save your basic info right now.");
+      return false;
+    }
+
+    basicInfoInitialRef.current = {
+      occupation: nextOccupation,
+      religion: nextReligion,
+      emergency_contact_name: nextEmergencyName,
+      emergency_contact_number: nextEmergencyNumber,
+      emergency_contact_rel: nextEmergencyRel,
+    };
+
+    return true;
+  };
+
   const handleConsentContinue = async () => {
     if (isSubmittingConsent) return;
 
@@ -207,23 +295,57 @@ export default function PatientWelcomeOnboarding({
     setPage(3);
   };
 
-  const handleSkipMedicalHistory = () => {
+  const handleBasicInfoContinue = async () => {
+    if (isSubmittingBasics) return;
+
+    setIsSubmittingBasics(true);
+    setError(EMPTY_ERROR);
+
+    const ok = await persistBasicInfo();
+    if (!ok) {
+      setIsSubmittingBasics(false);
+      return;
+    }
+
+    setIsSubmittingBasics(false);
+    setPage(4);
+  };
+
+  const handleSkipMedicalHistory = async () => {
     if (isSubmittingMedical) return;
+
+    setIsSubmittingMedical(true);
+    setError(EMPTY_ERROR);
+
+    const basicInfoOk = await persistBasicInfo();
+    if (!basicInfoOk) {
+      setIsSubmittingMedical(false);
+      return;
+    }
+
+    setIsSubmittingMedical(false);
     goToConfirmation("skip");
   };
 
   const handleSubmitMedicalHistory = async () => {
     if (isSubmittingMedical) return;
 
+    setIsSubmittingMedical(true);
+    setError(EMPTY_ERROR);
+
+    const basicInfoOk = await persistBasicInfo();
+    if (!basicInfoOk) {
+      setIsSubmittingMedical(false);
+      return;
+    }
+
     if (!isMedicalRequiredComplete) {
       setError(
         "Please complete Blood type, Smoking status, and Alcohol use before submitting.",
       );
+      setIsSubmittingMedical(false);
       return;
     }
-
-    setIsSubmittingMedical(true);
-    setError(EMPTY_ERROR);
 
     const allergyEntries = medicalForm.allergies_input
       .split(/[\n,]/)
@@ -265,7 +387,7 @@ export default function PatientWelcomeOnboarding({
   };
 
   const isMedicalBusy = isSubmittingMedical || isSubmittingConsent;
-  const progressPercent = (currentStep / 3) * 100;
+  const progressPercent = (currentStep / 4) * 100;
 
   const stepPanelHeading =
     page === 1
@@ -273,11 +395,22 @@ export default function PatientWelcomeOnboarding({
       : page === 2
         ? "Review required consents"
         : page === 3
-          ? "Share medical context"
-          : "All set";
+          ? "Share basic details"
+          : page === 4
+            ? "Share medical context"
+            : "All set";
 
   const inputClassName =
     "mt-1 w-full rounded-xl border border-[#d4e0d8] bg-white px-3 py-2 text-sm text-[#1e3026] outline-none transition focus:border-[#1f5f46] focus:ring-2 focus:ring-[#bfe1cf]";
+
+  const requiredInputClassName = (missing: boolean) =>
+    `${inputClassName} ${
+      missing
+        ? "border-rose-400 focus:border-rose-500 focus:ring-rose-200"
+        : ""
+    }`;
+
+  const shouldShowBasicInfoErrors = page === 3 && showBasicInfoErrors;
 
   return (
     <div className="fixed inset-0 z-[100] overflow-hidden bg-[#edf2eb] font-[var(--font-geist-sans)]">
@@ -339,7 +472,7 @@ export default function PatientWelcomeOnboarding({
                 <p className="text-[11px] uppercase tracking-[0.14em] text-[#4d6a59]">
                   {page === "done"
                     ? "Registration complete"
-                    : `Step ${currentStep} of 3`}
+                    : `Step ${currentStep} of 4`}
                 </p>
                 <h1 className="mt-1 text-xl font-bold leading-tight text-[#1b2c23] sm:text-2xl">
                   {stepPanelHeading}
@@ -562,6 +695,117 @@ export default function PatientWelcomeOnboarding({
                   animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
                   exit={{ opacity: 0, y: -10, filter: "blur(2px)" }}
                   transition={{ duration: 0.28, ease: "easeOut" }}
+                  className="mx-auto max-w-xl space-y-3"
+                >
+                  <div className="rounded-2xl border border-[#d2e0d6] bg-white p-3.5">
+                    <h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-[#4d6a59]">
+                      Basic details
+                    </h3>
+                    <p className="mt-1 text-[11px] text-[#6c8375]">
+                      Required fields: Occupation, Religion
+                    </p>
+                    <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      <label className="text-xs font-medium text-[#51685b]">
+                        Occupation <span className="text-[#af4b42]">*</span>
+                        <input
+                          value={basicInfoForm.occupation}
+                          onChange={(event) =>
+                            setBasicInfoForm((prev) => ({
+                              ...prev,
+                              occupation: event.target.value,
+                            }))
+                          }
+                          className={requiredInputClassName(
+                            shouldShowBasicInfoErrors &&
+                              !basicInfoForm.occupation.trim(),
+                          )}
+                          placeholder="Teacher, Nurse, Engineer"
+                        />
+                      </label>
+                      <label className="text-xs font-medium text-[#51685b]">
+                        Religion <span className="text-[#af4b42]">*</span>
+                        <input
+                          value={basicInfoForm.religion}
+                          onChange={(event) =>
+                            setBasicInfoForm((prev) => ({
+                              ...prev,
+                              religion: event.target.value,
+                            }))
+                          }
+                          className={requiredInputClassName(
+                            shouldShowBasicInfoErrors &&
+                              !basicInfoForm.religion.trim(),
+                          )}
+                          placeholder="Required"
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl border border-[#d2e0d6] bg-white p-3.5">
+                    <h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-[#4d6a59]">
+                      Emergency contact
+                    </h3>
+                    <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      <label className="text-xs font-medium text-[#51685b]">
+                        Contact name
+                        <input
+                          value={basicInfoForm.emergency_contact_name}
+                          onChange={(event) =>
+                            setBasicInfoForm((prev) => ({
+                              ...prev,
+                              emergency_contact_name: event.target.value,
+                            }))
+                          }
+                          className={inputClassName}
+                          placeholder="Full name"
+                        />
+                      </label>
+                      <label className="text-xs font-medium text-[#51685b]">
+                        Relationship
+                        <input
+                          value={basicInfoForm.emergency_contact_rel}
+                          onChange={(event) =>
+                            setBasicInfoForm((prev) => ({
+                              ...prev,
+                              emergency_contact_rel: event.target.value,
+                            }))
+                          }
+                          className={inputClassName}
+                          placeholder="Parent, Spouse, Sibling"
+                        />
+                      </label>
+                      <label className="text-xs font-medium text-[#51685b] sm:col-span-2">
+                        Contact phone
+                        <input
+                          value={basicInfoForm.emergency_contact_number}
+                          onChange={(event) => {
+                            const digitsOnly = event.target.value
+                              .replace(/\D/g, "")
+                              .slice(0, 11);
+                            setBasicInfoForm((prev) => ({
+                              ...prev,
+                              emergency_contact_number: digitsOnly,
+                            }));
+                          }}
+                          inputMode="numeric"
+                          maxLength={11}
+                          className={inputClassName}
+                          placeholder="11-digit mobile number"
+                        />
+                      </label>
+                    </div>
+                  </div>
+                </motion.section>
+              ) : null}
+
+              {page === 4 ? (
+                <motion.section
+                  key="step-4"
+                  initial={{ opacity: 0, y: 18, filter: "blur(4px)" }}
+                  animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                  exit={{ opacity: 0, y: -10, filter: "blur(2px)" }}
+                  transition={{ duration: 0.28, ease: "easeOut" }}
                   className="mx-auto max-w-xl space-y-3 pb-1"
                 >
                   <div className="rounded-2xl border border-[#cde1d4] bg-gradient-to-r from-[#f2fbf4] to-[#fdf7ec] p-3.5">
@@ -670,10 +914,7 @@ export default function PatientWelcomeOnboarding({
                             rows={2}
                             value={medicalForm.past_illnesses}
                             onChange={(event) =>
-                              updateMedical(
-                                "past_illnesses",
-                                event.target.value,
-                              )
+                              updateMedical("past_illnesses", event.target.value)
                             }
                             className={inputClassName}
                             placeholder="Asthma, thyroid issues, etc."
@@ -858,6 +1099,27 @@ export default function PatientWelcomeOnboarding({
               <div className="space-y-2">
                 <button
                   type="button"
+                  onClick={handleBasicInfoContinue}
+                  disabled={isSubmittingBasics}
+                  className="w-full rounded-full bg-gradient-to-r from-[#1f5f46] to-[#2d845f] px-5 py-3 text-sm font-semibold text-white shadow-[0_18px_30px_-22px_rgba(31,95,70,0.95)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {isSubmittingBasics ? "Saving..." : "Continue"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPage(2)}
+                  disabled={isSubmittingBasics}
+                  className="w-full rounded-full border border-[#c8d6cc] bg-white px-5 py-2.5 text-xs font-semibold text-[#526a5d] transition hover:bg-[#f6fbf7] disabled:opacity-60"
+                >
+                  Back
+                </button>
+              </div>
+            ) : null}
+
+            {page === 4 ? (
+              <div className="space-y-2">
+                <button
+                  type="button"
                   onClick={handleSubmitMedicalHistory}
                   disabled={isMedicalBusy || !isMedicalRequiredComplete}
                   className="w-full rounded-full bg-gradient-to-r from-[#1f5f46] to-[#2d845f] px-5 py-3 text-sm font-semibold text-white shadow-[0_18px_30px_-22px_rgba(31,95,70,0.95)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
@@ -866,7 +1128,7 @@ export default function PatientWelcomeOnboarding({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setPage(2)}
+                  onClick={() => setPage(3)}
                   disabled={isMedicalBusy}
                   className="w-full rounded-full border border-[#c8d6cc] bg-white px-5 py-2.5 text-xs font-semibold text-[#526a5d] transition hover:bg-[#f6fbf7] disabled:opacity-60"
                 >

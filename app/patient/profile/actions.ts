@@ -52,6 +52,8 @@ export type PatientProfileRow = {
   last_name: string | null;
   date_of_birth: string | null;
   gender: string | null;
+  occupation: string | null;
+  religion: string | null;
   phone: string | null;
   email: string | null;
   address: string | null;
@@ -61,6 +63,7 @@ export type PatientProfileRow = {
   facebook_link: string | null;
   emergency_contact_name: string | null;
   emergency_contact_number: string | null;
+  emergency_contact_rel: string | null;
   profile_photo_url: string | null;
   created_at: string | null;
 };
