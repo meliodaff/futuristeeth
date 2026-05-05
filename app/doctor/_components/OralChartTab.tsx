@@ -1143,7 +1143,7 @@ function ToothSurfaceGrid({
                             .className
                         }`}
                       >
-                        {item}
+                        {getStatusLabel(item)} ({item})
                       </button>
                     ),
                   )}
@@ -1220,7 +1220,7 @@ function ToothSurfaceGrid({
                             .className
                         }`}
                       >
-                        {item}
+                        {getStatusLabel(item)} ({item})
                       </button>
                     ),
                   )}
