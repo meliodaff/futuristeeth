@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
 import { BillRecord, formatAmount } from "./billingUtils";
 
 type BillingInsightsCardsProps = {
@@ -10,7 +13,67 @@ export default function BillingInsightsCards({
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
-  const metrics = bills.reduce(
+  const resolvedMonths = useMemo(() => {
+    const months = new Set<string>();
+
+    bills.forEach((bill) => {
+      if (!bill.issued_at) return;
+      const issuedAt = new Date(bill.issued_at);
+      if (Number.isNaN(issuedAt.getTime())) return;
+
+      const monthValue = `${issuedAt.getFullYear()}-${String(
+        issuedAt.getMonth() + 1,
+      ).padStart(2, "0")}`;
+      months.add(monthValue);
+    });
+
+    return Array.from(months).sort((a, b) => b.localeCompare(a));
+  }, [bills]);
+
+  const currentMonthValue = `${today.getFullYear()}-${String(
+    today.getMonth() + 1,
+  ).padStart(2, "0")}`;
+
+  const [selectedMonth, setSelectedMonth] = useState(() => {
+    if (resolvedMonths.includes(currentMonthValue)) {
+      return currentMonthValue;
+    }
+
+    return resolvedMonths[0] || "";
+  });
+
+  useEffect(() => {
+    if (resolvedMonths.length === 0) {
+      setSelectedMonth("");
+      return;
+    }
+
+    if (!selectedMonth || !resolvedMonths.includes(selectedMonth)) {
+      setSelectedMonth(
+        resolvedMonths.includes(currentMonthValue)
+          ? currentMonthValue
+          : resolvedMonths[0],
+      );
+    }
+  }, [currentMonthValue, resolvedMonths, selectedMonth]);
+
+  const filteredBills = useMemo(() => {
+    if (!selectedMonth) return bills;
+
+    return bills.filter((bill) => {
+      if (!bill.issued_at) return false;
+      const issuedAt = new Date(bill.issued_at);
+      if (Number.isNaN(issuedAt.getTime())) return false;
+
+      const monthValue = `${issuedAt.getFullYear()}-${String(
+        issuedAt.getMonth() + 1,
+      ).padStart(2, "0")}`;
+
+      return monthValue === selectedMonth;
+    });
+  }, [bills, selectedMonth]);
+
+  const metrics = filteredBills.reduce(
     (acc, bill) => {
       const totalAmount =
         typeof bill.total_amount === "number" ? bill.total_amount : 0;
@@ -75,13 +138,33 @@ export default function BillingInsightsCards({
 
   return (
     <section className="space-y-3">
-      <div>
-        <h2 className="text-base font-semibold text-slate-900">
-          Billing Snapshot
-        </h2>
-        <p className="text-sm text-slate-600">
-          A quick view of what needs attention today.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold text-slate-900">
+            Billing Snapshot
+          </h2>
+          <p className="text-sm text-slate-600">
+            A quick view of what needs attention this month.
+          </p>
+        </div>
+        <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+          Month
+          <select
+            className="mt-1 block rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm"
+            value={selectedMonth}
+            onChange={(event) => setSelectedMonth(event.target.value)}
+          >
+            {resolvedMonths.length === 0 ? (
+              <option value="">No data</option>
+            ) : (
+              resolvedMonths.map((month) => (
+                <option key={month} value={month}>
+                  {month}
+                </option>
+              ))
+            )}
+          </select>
+        </label>
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">

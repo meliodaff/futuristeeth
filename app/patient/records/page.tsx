@@ -203,18 +203,18 @@ export default async function DentalRecordsPage() {
                       Record
                     </p>
                     <h3 className="mt-1 text-base font-black text-slate-800">
-                      Invoices
+                      Acknowledgement Receipts
                     </h3>
                     <p className="mt-1 text-xs text-slate-600 sm:text-sm">
-                      Review your billed visits, payment status, and latest
-                      payment details.
+                      Review your acknowledged receipts, payment status, and
+                      latest payment details.
                     </p>
                     <MobileNavButton
                       href="/patient/records/invoices"
                       targetId="records-page-shell"
                       className="mt-4 inline-flex rounded-xl bg-slate-100 px-4 py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-200"
                     >
-                      Open Invoices
+                      Open Receipts
                     </MobileNavButton>
                   </div>
                 </div>

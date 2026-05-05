@@ -175,10 +175,10 @@ export default async function PatientInvoicesPage() {
               Patient Records
             </p>
             <h1 className="text-2xl font-black tracking-tight text-slate-800 sm:text-3xl">
-              Invoice Records
+              Acknowledgement Receipts
             </h1>
             <p className="mt-1 text-xs text-slate-500 sm:text-sm md:text-base">
-              Track your invoices, payment status, and billing history for
+              Track your receipts, payment status, and billing history for
               dental visits.
             </p>
           </div>
@@ -213,11 +213,11 @@ export default async function PatientInvoicesPage() {
           ) : invoiceViews.length === 0 ? (
             <div className="rounded-3xl border border-dashed border-[#c8dbdd] bg-white/60 p-8 text-center sm:p-12">
               <h3 className="text-sm font-bold text-slate-700 sm:text-base">
-                No invoice records yet
+                No acknowledgement receipts yet
               </h3>
               <p className="mt-1 text-xs text-slate-500 sm:text-sm">
-                Invoices will appear here once billing is generated for your
-                completed or confirmed visits.
+                Acknowledgement receipts will appear here once billing is
+                generated for your completed or confirmed visits.
               </p>
             </div>
           ) : (
