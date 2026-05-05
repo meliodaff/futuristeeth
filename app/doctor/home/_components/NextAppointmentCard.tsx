@@ -6,6 +6,7 @@ import toast from "react-hot-toast";
 import { IoArrowForward } from "react-icons/io5";
 import { FaClock, FaTooth } from "react-icons/fa";
 import { markAppointmentInProgress } from "@/app/actions/appointments";
+import { getClinicDateTime } from "@/lib/date/clinicTime";
 
 const ACTIONABLE_STATUSES = [
   "pending",
@@ -136,12 +137,23 @@ export default function NextAppointmentCard({
       };
     }
 
-    const appointmentDateTime = new Date(
-      `${appointment.appointment_date}T${appointment.appointment_time}`,
+    const appointmentDateTime = getClinicDateTime(
+      appointment.appointment_date,
+      appointment.appointment_time,
     );
     const now = new Date();
 
     // Calculate window: starts 15 mins before schedule and stays open after.
+
+    if (!appointmentDateTime) {
+      return {
+        hasDetails: false,
+        withinWindow: false,
+        appointmentDateTime: null,
+        windowStart: null,
+        now,
+      };
+    }
 
     const windowStart = new Date(appointmentDateTime.getTime() - 15 * 60000);
 

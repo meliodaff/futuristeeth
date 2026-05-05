@@ -1,4 +1,5 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { getClinicDateTime } from "@/lib/date/clinicTime";
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { writeAuditLog } from "@/lib/data/auditLogs";
@@ -97,9 +98,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const appointmentTimestamp = new Date(
-      `${appointment.appointment_date}T${appointment.appointment_time}`,
-    ).getTime();
+    const appointmentDateTime = getClinicDateTime(
+      appointment.appointment_date,
+      appointment.appointment_time,
+    );
+    const appointmentTimestamp = appointmentDateTime
+      ? appointmentDateTime.getTime()
+      : Number.NaN;
     const nowTimestamp = Date.now();
     const windowStartTimestamp = appointmentTimestamp - 15 * 60 * 1000;
     const isFutureAppointment =

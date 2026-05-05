@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { getClinicDateTime } from "@/lib/date/clinicTime";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { writeAuditLog } from "@/lib/data/auditLogs";
 import { writeRoleNotifications } from "@/lib/data/notifications";
@@ -375,10 +376,15 @@ export async function markAppointmentInProgress(appointmentId: string) {
   }
 
   // Validate time window: opens 15 minutes before the scheduled start.
-  const appointmentDateTime = new Date(
-    `${appointment.appointment_date}T${appointment.appointment_time}`,
+  const appointmentDateTime = getClinicDateTime(
+    appointment.appointment_date,
+    appointment.appointment_time,
   );
   const now = new Date();
+
+  if (!appointmentDateTime) {
+    return { error: "Appointment time details are missing." };
+  }
 
   const windowStart = new Date(appointmentDateTime.getTime() - 15 * 60000);
 
