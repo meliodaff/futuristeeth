@@ -213,6 +213,11 @@ const CODE_OPTIONS = [
 ];
 
 const OCCLUSION_OPTIONS = ["", "class_i", "class_ii", "class_iii"];
+const OCCLUSION_LABELS: Record<string, string> = {
+  class_i: "Class I",
+  class_ii: "Class II",
+  class_iii: "Class III",
+};
 const PERIO_OPTIONS = [
   "",
   "gingivitis",
@@ -284,6 +289,9 @@ const prettify = (value: string) =>
     .filter(Boolean)
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(" ");
+
+const getOcclusionLabel = (value: string) =>
+  OCCLUSION_LABELS[value] || prettify(value);
 
 const formatDate = (value: string) => {
   if (!value) return "-";
@@ -2913,7 +2921,7 @@ export default function OralChartTab({
                   >
                     {OCCLUSION_OPTIONS.map((option) => (
                       <option key={option || "none"} value={option}>
-                        {option ? prettify(option) : "-"}
+                        {option ? getOcclusionLabel(option) : "-"}
                       </option>
                     ))}
                   </select>
