@@ -82,7 +82,7 @@ async function removeOldReceptionistProfilePhoto(
 async function updateReceptionistProfilePhotoUrl(
   adminSupabase: ReturnType<typeof createAdminSupabaseClient>,
   userId: string,
-  publicUrl: string,
+  publicUrl: string | null,
 ) {
   const updatedAt = new Date().toISOString();
 
@@ -553,6 +553,85 @@ export async function POST(request: NextRequest) {
           error instanceof Error
             ? error.message
             : "Failed to upload profile photo",
+      },
+      { status: 500 },
+    );
+  }
+}
+
+export async function DELETE() {
+  try {
+    const supabase = await createServerSupabaseClient();
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError || !user) {
+      return NextResponse.json(
+        { success: false, error: "Unauthorized" },
+        { status: 401 },
+      );
+    }
+
+    const adminSupabase = createAdminSupabaseClient();
+    const { data: userRow, error: userRowError } = await adminSupabase
+      .from("users")
+      .select("role")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (userRowError) {
+      return NextResponse.json(
+        { success: false, error: userRowError.message },
+        { status: 400 },
+      );
+    }
+
+    if (!userRow || userRow.role !== "receptionist") {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Only receptionist accounts can use this endpoint",
+        },
+        { status: 403 },
+      );
+    }
+
+    const { data: receptionistData, error: receptionistDataError } =
+      await adminSupabase
+        .from("receptionists")
+        .select("profile_photo_url")
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+    if (receptionistDataError) {
+      return NextResponse.json(
+        { success: false, error: receptionistDataError.message },
+        { status: 400 },
+      );
+    }
+
+    const currentPhotoUrl = resolveProfilePhotoUrl(
+      (receptionistData as ReceptionistSettingsStaffRow | null) || null,
+    );
+
+    await removeOldReceptionistProfilePhoto(adminSupabase, currentPhotoUrl);
+    await updateReceptionistProfilePhotoUrl(adminSupabase, user.id, null);
+
+    return NextResponse.json({
+      success: true,
+      message: "Profile photo removed successfully",
+      data: {
+        profilePhotoUrl: null,
+      },
+    });
+  } catch (error) {
+    return NextResponse.json(
+      {
+        success: false,
+        error:
+          error instanceof Error ? error.message : "Failed to remove profile photo",
       },
       { status: 500 },
     );

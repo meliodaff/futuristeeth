@@ -14,6 +14,7 @@ import toast from "react-hot-toast";
 import MobilePageShell from "../records/_components/MobilePageShell";
 import {
   changePatientPasswordAction,
+  deletePatientProfilePhotoAction,
   loadPatientProfileAction,
   submitPatientConsentResponsesAction,
   type ConsentFormWithResponse,
@@ -168,6 +169,8 @@ export default function ProfilePage() {
     useState<SaveState>("idle");
   const [passwordState, setPasswordState] = useState<SaveState>("idle");
   const [avatarState, setAvatarState] = useState<SaveState>("idle");
+  const [isDeleteAvatarModalOpen, setIsDeleteAvatarModalOpen] =
+    useState(false);
 
   const [sectionMessage, setSectionMessage] = useState<string | null>(null);
   const [consentForms, setConsentForms] = useState<ConsentFormWithResponse[]>(
@@ -183,6 +186,7 @@ export default function ProfilePage() {
   >(null);
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
   const hasLoadedProfileRef = useRef(false);
+  const isAvatarBusy = avatarState === "saving";
 
   const applyLoadedProfileData = useCallback(
     (data: PatientProfileCacheData) => {
@@ -468,6 +472,34 @@ export default function ProfilePage() {
     setTimeout(() => setAvatarState("idle"), 1200);
   };
 
+  const onDeleteAvatar = async () => {
+    if (!patient?.patient_id || !patient.profile_photo_url || isAvatarBusy) {
+      return;
+    }
+
+    setAvatarState("saving");
+    setSectionMessage(null);
+
+    const result = await deletePatientProfilePhotoAction();
+
+    if (!result.ok) {
+      setAvatarState("error");
+      setSectionMessage(result.error);
+      return;
+    }
+
+    setPatient(result.data.patient);
+    syncProfileCache({ patient: result.data.patient });
+    setAvatarState("saved");
+    setSectionMessage("Profile photo removed.");
+    setTimeout(() => setAvatarState("idle"), 1200);
+  };
+
+  const confirmDeleteAvatar = async () => {
+    setIsDeleteAvatarModalOpen(false);
+    await onDeleteAvatar();
+  };
+
   const onChangePassword = async () => {
     setPasswordState("saving");
     setSectionMessage(null);
@@ -634,19 +666,41 @@ export default function ProfilePage() {
                             </div>
                           )}
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => avatarInputRef.current?.click()}
-                          className="absolute -bottom-2 -right-2 rounded-lg bg-[#ffcd08] px-2 py-1 text-[10px] font-bold text-slate-800"
-                        >
-                          Upload
-                        </button>
+                        <div className="absolute -bottom-2 -right-2 flex gap-1">
+                          <button
+                            type="button"
+                            onClick={() => avatarInputRef.current?.click()}
+                            disabled={isAvatarBusy}
+                            className={`rounded-lg px-2 py-1 text-[10px] font-bold text-slate-800 transition ${
+                              isAvatarBusy
+                                ? "cursor-not-allowed bg-[#ffcd08]/70"
+                                : "bg-[#ffcd08] hover:bg-[#ffd640]"
+                            }`}
+                          >
+                            Upload
+                          </button>
+                          {patient.profile_photo_url ? (
+                            <button
+                              type="button"
+                              onClick={() => setIsDeleteAvatarModalOpen(true)}
+                              disabled={isAvatarBusy}
+                              className={`rounded-lg px-2 py-1 text-[10px] font-bold text-rose-700 transition ${
+                                isAvatarBusy
+                                  ? "cursor-not-allowed bg-rose-100"
+                                  : "bg-rose-50 hover:bg-rose-100"
+                              }`}
+                            >
+                              Remove
+                            </button>
+                          ) : null}
+                        </div>
                         <input
                           ref={avatarInputRef}
                           type="file"
                           accept="image/*"
                           className="hidden"
                           onChange={onUploadAvatar}
+                          disabled={isAvatarBusy}
                         />
                       </div>
 
@@ -1314,6 +1368,37 @@ export default function ProfilePage() {
                 ) : null}
               </div>
             </MobilePageShell>
+            {isDeleteAvatarModalOpen ? (
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+                <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl">
+                  <h3 className="text-base font-black text-slate-900">
+                    Remove profile photo?
+                  </h3>
+                  <p className="mt-2 text-sm text-slate-600">
+                    This will remove your current profile photo from the
+                    account.
+                  </p>
+                  <div className="mt-4 flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsDeleteAvatarModalOpen(false)}
+                      disabled={isAvatarBusy}
+                      className="inline-flex h-9 items-center justify-center rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void confirmDeleteAvatar()}
+                      disabled={isAvatarBusy}
+                      className="inline-flex h-9 items-center justify-center rounded-lg bg-rose-600 px-4 text-sm font-semibold text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : null}
           </div>
         );
 }

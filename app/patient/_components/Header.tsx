@@ -22,6 +22,16 @@ export default function Header({
   dateFormatted,
   profileImage,
 }: HeaderProps) {
+  const getInitials = (value: string) => {
+    const parts = String(value || "")
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+
+    if (parts.length === 0) return "?";
+    if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
+    return `${parts[0].charAt(0)}${parts[1].charAt(0)}`.toUpperCase();
+  };
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState(false);
@@ -162,11 +172,13 @@ export default function Header({
 
             <div className="relative" ref={dropdownRef}>
               <button onClick={() => setIsDropdownOpen(!isDropdownOpen)} className="flex items-center p-1 sm:p-1.5 rounded-lg hover:bg-gray-100 transition-colors h-9 w-9 sm:h-10 sm:w-10 min-h-9 sm:min-h-10 min-w-9 sm:min-w-10 justify-center" aria-label="Profile menu">
-                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center text-white font-bold shadow-sm overflow-hidden">
+                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-2xl bg-gradient-to-br from-[#045458] to-[#0a6b70] flex items-center justify-center text-white font-bold shadow-sm overflow-hidden">
                   {profileImage ? (
-                    <img src={profileImage} alt={patientName} className="w-full h-full rounded-full object-cover" />
+                    <img src={profileImage} alt={patientName} className="w-full h-full rounded-2xl object-cover" />
                   ) : (
-                    <span className="text-xs sm:text-sm">{patientName.charAt(0).toUpperCase()}</span>
+                    <span className="text-xs sm:text-sm">
+                      {getInitials(patientName)}
+                    </span>
                   )}
                 </div>
               </button>

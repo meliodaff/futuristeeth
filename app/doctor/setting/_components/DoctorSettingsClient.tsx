@@ -109,6 +109,8 @@ export default function DoctorSettingsClient({
   const [phone, setPhone] = useState(initialProfile.phone);
   const [isRefreshingProfile, setIsRefreshingProfile] = useState(false);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const [isDeletingPhoto, setIsDeletingPhoto] = useState(false);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState("");
@@ -392,6 +394,53 @@ export default function DoctorSettingsClient({
     }
   }
 
+  async function handleDeleteProfilePhoto() {
+    if (!profile.profilePhotoUrl || isDeletingPhoto || isUploadingPhoto) {
+      return;
+    }
+
+    setIsDeletingPhoto(true);
+
+    try {
+      const response = await fetch("/api/doctor/settings", {
+        method: "DELETE",
+      });
+
+      const payload = (await response.json()) as {
+        success?: boolean;
+        message?: string;
+        error?: string;
+        data?: {
+          profilePhotoUrl?: string | null;
+        };
+      };
+
+      if (!response.ok || !payload?.success) {
+        toast.error(payload?.error || "Failed to remove profile photo");
+        return;
+      }
+
+      const nextProfile: DoctorSettingsProfile = {
+        ...profile,
+        profilePhotoUrl: payload.data?.profilePhotoUrl || null,
+      };
+
+      mergeDoctorSettingsCache(cacheKey, nextProfile);
+      applyProfile(nextProfile);
+      notifyDoctorSettingsCacheInvalidated();
+      toast.success(payload?.message || "Profile photo removed successfully");
+    } catch {
+      toast.error("Unexpected error while removing photo");
+    } finally {
+      setIsDeletingPhoto(false);
+    }
+  }
+
+  async function confirmDeleteProfilePhoto() {
+    setIsDeleteModalOpen(false);
+    await handleDeleteProfilePhoto();
+  }
+
   function togglePreference(key: keyof SettingsPreferences) {
     setPreferences((prev) => ({
       ...prev,
@@ -437,23 +486,41 @@ export default function DoctorSettingsClient({
             </div>
           </div>
 
-          <div>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <label
-              htmlFor={isUploadingPhoto ? undefined : "doctor-profile-photo-input"}
+              htmlFor={
+                isUploadingPhoto || isDeletingPhoto
+                  ? undefined
+                  : "doctor-profile-photo-input"
+              }
               className={`inline-flex h-10 items-center justify-center rounded-lg px-4 text-sm font-medium text-white transition-colors ${
-                isUploadingPhoto
+                isUploadingPhoto || isDeletingPhoto
                   ? "cursor-not-allowed bg-blue-400 opacity-70 pointer-events-none"
                   : "cursor-pointer bg-blue-600 hover:bg-blue-700"
               }`}
             >
               {isUploadingPhoto ? "Uploading..." : "Upload Photo"}
             </label>
+            <button
+              type="button"
+              onClick={() => setIsDeleteModalOpen(true)}
+              disabled={
+                !profile.profilePhotoUrl || isDeletingPhoto || isUploadingPhoto
+              }
+              className={`inline-flex h-10 items-center justify-center rounded-lg px-4 text-sm font-medium transition-colors ${
+                !profile.profilePhotoUrl || isDeletingPhoto || isUploadingPhoto
+                  ? "cursor-not-allowed bg-rose-100 text-rose-300"
+                  : "bg-rose-50 text-rose-700 hover:bg-rose-100"
+              }`}
+            >
+              {isDeletingPhoto ? "Removing..." : "Remove Photo"}
+            </button>
             <input
               id="doctor-profile-photo-input"
               type="file"
               accept="image/*"
               onChange={handleUploadProfilePhoto}
-              disabled={isUploadingPhoto}
+              disabled={isUploadingPhoto || isDeletingPhoto}
               className="hidden"
             />
           </div>
@@ -733,6 +800,36 @@ export default function DoctorSettingsClient({
             <CreateStaffAccountCard />
           </div>
         </section>
+      ) : null}
+      {isDeleteModalOpen ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl">
+            <h3 className="text-base font-semibold text-slate-900">
+              Remove profile photo?
+            </h3>
+            <p className="mt-2 text-sm text-slate-600">
+              This will remove your current profile photo from the account.
+            </p>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsDeleteModalOpen(false)}
+                disabled={isDeletingPhoto}
+                className="inline-flex h-9 items-center justify-center rounded-lg border border-slate-200 px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => void confirmDeleteProfilePhoto()}
+                disabled={isDeletingPhoto}
+                className="inline-flex h-9 items-center justify-center rounded-lg bg-rose-600 px-4 text-sm font-semibold text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isDeletingPhoto ? "Removing..." : "Remove"}
+              </button>
+            </div>
+          </div>
+        </div>
       ) : null}
     </div>
   );

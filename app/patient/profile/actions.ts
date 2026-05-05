@@ -580,6 +580,65 @@ export async function uploadPatientProfilePhotoAction(
   };
 }
 
+export async function deletePatientProfilePhotoAction(): Promise<
+  ActionResult<{ patient: PatientProfileRow }>
+> {
+  const { supabase, user, error } = await getAuthenticatedUser();
+  if (error || !user) {
+    return { ok: false, error: "Unauthorized" };
+  }
+
+  const { data: patient, error: patientLookupError } = await supabase
+    .from("patients")
+    .select("patient_id")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (patientLookupError || !patient?.patient_id) {
+    return { ok: false, error: "Patient profile not found." };
+  }
+
+  try {
+    await removeExistingPatientProfilePhotos(supabase, user.id);
+  } catch (removeError) {
+    return {
+      ok: false,
+      error:
+        removeError instanceof Error
+          ? removeError.message
+          : "Failed to remove profile photo.",
+    };
+  }
+
+  const { data: updatedPatient, error: updateError } = await supabase
+    .from("patients")
+    .update({
+      profile_photo_url: null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("patient_id", patient.patient_id)
+    .select("*")
+    .maybeSingle();
+
+  if (updateError || !updatedPatient) {
+    return {
+      ok: false,
+      error:
+        updateError?.message ||
+        "Profile photo removed but profile update failed.",
+    };
+  }
+
+  return {
+    ok: true,
+    data: {
+      patient: normalizePatientProfileRow(
+        updatedPatient as PatientProfileDbRow,
+      ),
+    },
+  };
+}
+
 export async function changePatientPasswordAction(input: {
   currentPassword: string;
   newPassword: string;

@@ -35,6 +35,16 @@ export default function Header({
   dateFormatted,
   profileImage,
 }: HeaderProps) {
+  const getInitials = (value: string) => {
+    const parts = String(value || "")
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+
+    if (parts.length === 0) return "?";
+    if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
+    return `${parts[0].charAt(0)}${parts[1].charAt(0)}`.toUpperCase();
+  };
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -594,19 +604,17 @@ export default function Header({
                 aria-label="Profile menu"
                 aria-expanded={isDropdownOpen}
               >
-                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-emerald-400 to-green-500 flex items-center justify-center text-white font-bold shadow-sm">
+                <div className="w-8 h-8 rounded-2xl bg-gradient-to-br from-[#045458] to-[#0a6b70] flex items-center justify-center text-white font-bold shadow-sm">
                   {profileImage ? (
                     <img
                       src={profileImage}
                       alt={`Dr. ${doctorName}`}
-                      className="w-full h-full rounded-full object-cover"
+                      className="w-full h-full rounded-2xl object-cover"
                     />
                   ) : (
-                    <img
-                      src={"/dona.png"}
-                      alt={`Dr. ${doctorName}`}
-                      className="w-full h-full rounded-full object-cover"
-                    />
+                    <span className="text-sm">
+                      {getInitials(doctorName)}
+                    </span>
                   )}
                 </div>
               </button>
