@@ -742,6 +742,7 @@ function ToothSurfaceGrid({
   statusByTooth,
   stagedStatusByTooth,
   pendingStatusByTooth,
+  pendingSurfaceByTooth,
   onAutoSaveStatus,
   onSelectTooth,
   onSaveSurfaceStatus,
@@ -752,6 +753,7 @@ function ToothSurfaceGrid({
   statusByTooth: Map<number, string[]>;
   stagedStatusByTooth: Record<number, string[]>;
   pendingStatusByTooth: Record<number, boolean[]>;
+  pendingSurfaceByTooth: Record<number, Record<string, boolean>>;
   onAutoSaveStatus: (
     toothCode: number,
     slotIndex: number,
@@ -826,6 +828,12 @@ function ToothSurfaceGrid({
     const centerColor = normalizeSurfaceColor(
       colorBySurface.get(centerSurface) || "",
     );
+    const pendingBySurface = pendingSurfaceByTooth[toothCode] || {};
+    const centerPending = Boolean(pendingBySurface[centerSurface]);
+
+    const ringInnerRadius = 22;
+    const ringOuterRadius = 46;
+    const spinnerRadius = 40;
 
     return (
       <svg
@@ -841,42 +849,78 @@ function ToothSurfaceGrid({
         />
         {SURFACE_WHEEL_SEGMENTS.map((segment) => {
           const isActive = activeSurfaces.has(segment.surface);
+          const isPending = Boolean(pendingBySurface[segment.surface]);
           const color = normalizeSurfaceColor(
             colorBySurface.get(segment.surface) || "",
+          );
+          const spinnerPoint = polarToCartesian(
+            50,
+            50,
+            spinnerRadius,
+            (segment.startAngle + segment.endAngle) / 2,
           );
           const path = describeRingSegment(
             50,
             50,
-            22,
-            46,
+            ringInnerRadius,
+            ringOuterRadius,
             segment.startAngle,
             segment.endAngle,
           );
 
           return (
-            <path
-              key={segment.surface}
-              d={path}
-              className={
-                isActive
-                  ? SURFACE_COLOR_CLASSES[color]
-                  : "fill-transparent stroke-slate-600"
-              }
-              role="button"
-              tabIndex={0}
-              aria-label={`Select ${prettify(segment.surface)} surface for tooth ${toothCode}`}
-              onClick={(event) => {
-                event.stopPropagation();
-                openSurfacePicker(toothCode, segment.surface);
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" || event.key === " ") {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  openSurfacePicker(toothCode, segment.surface);
+            <g key={segment.surface}>
+              <path
+                d={path}
+                className={
+                  isPending
+                    ? "fill-slate-300 stroke-slate-600 pointer-events-none"
+                    : isActive
+                      ? SURFACE_COLOR_CLASSES[color]
+                      : "fill-transparent stroke-slate-600"
                 }
-              }}
-            />
+                role="button"
+                tabIndex={isPending ? -1 : 0}
+                aria-label={`Select ${prettify(segment.surface)} surface for tooth ${toothCode}`}
+                aria-disabled={isPending}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  if (isPending) return;
+                  openSurfacePicker(toothCode, segment.surface);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    if (isPending) return;
+                    openSurfacePicker(toothCode, segment.surface);
+                  }
+                }}
+              />
+              {isPending ? (
+                <g transform={`translate(${spinnerPoint.x} ${spinnerPoint.y})`}>
+                  <circle r="4.5" className="fill-slate-200" />
+                  <circle
+                    r="3.2"
+                    fill="none"
+                    stroke="#64748b"
+                    strokeWidth="2"
+                    strokeDasharray="10 5"
+                    strokeLinecap="round"
+                  >
+                    <animateTransform
+                      attributeName="transform"
+                      attributeType="XML"
+                      type="rotate"
+                      from="0 0 0"
+                      to="360 0 0"
+                      dur="0.9s"
+                      repeatCount="indefinite"
+                    />
+                  </circle>
+                </g>
+              ) : null}
+            </g>
           );
         })}
         <circle
@@ -884,21 +928,26 @@ function ToothSurfaceGrid({
           cy="50"
           r="20"
           className={
-            centerActive
+            centerPending
+              ? "fill-slate-300 stroke-slate-600 pointer-events-none"
+              : centerActive
               ? SURFACE_COLOR_CLASSES[centerColor]
               : "fill-transparent stroke-slate-600"
           }
           role="button"
-          tabIndex={0}
+          tabIndex={centerPending ? -1 : 0}
           aria-label={`Select ${prettify(centerSurface)} surface for tooth ${toothCode}`}
+          aria-disabled={centerPending}
           onClick={(event) => {
             event.stopPropagation();
+            if (centerPending) return;
             openSurfacePicker(toothCode, centerSurface);
           }}
           onKeyDown={(event) => {
             if (event.key === "Enter" || event.key === " ") {
               event.preventDefault();
               event.stopPropagation();
+              if (centerPending) return;
               openSurfacePicker(toothCode, centerSurface);
             }
           }}
@@ -991,9 +1040,7 @@ function ToothSurfaceGrid({
                                   isPending
                                     ? "cursor-not-allowed opacity-60"
                                     : "hover:bg-slate-200"
-                                } ${getStatusClasses(
-                                  code,
-                                )}`}
+                                } ${getStatusClasses(code)}`}
                                 title={
                                   isPending
                                     ? `Saving status for tooth ${toothCode}`
@@ -1002,7 +1049,11 @@ function ToothSurfaceGrid({
                                       : `Add status for tooth ${toothCode}`
                                 }
                               >
-                                {isPending ? "" : getStatusDisplayLabel(code)}
+                                {isPending ? (
+                                  <span className="h-3 w-3 animate-spin rounded-full border-2 border-slate-500 border-t-transparent" />
+                                ) : (
+                                  getStatusDisplayLabel(code)
+                                )}
                               </button>
                             </div>
                           );
@@ -1095,9 +1146,7 @@ function ToothSurfaceGrid({
                                   isPending
                                     ? "cursor-not-allowed opacity-60"
                                     : "hover:bg-slate-200"
-                                } ${getStatusClasses(
-                                  code,
-                                )}`}
+                                } ${getStatusClasses(code)}`}
                                 title={
                                   isPending
                                     ? `Saving status for tooth ${toothCode}`
@@ -1106,7 +1155,11 @@ function ToothSurfaceGrid({
                                       : `Add status for tooth ${toothCode}`
                                 }
                               >
-                                {isPending ? "" : getStatusDisplayLabel(code)}
+                                {isPending ? (
+                                  <span className="h-3 w-3 animate-spin rounded-full border-2 border-slate-500 border-t-transparent" />
+                                ) : (
+                                  getStatusDisplayLabel(code)
+                                )}
                               </button>
                             </div>
                           );
@@ -1308,6 +1361,9 @@ export default function OralChartTab({
   const [pendingStatusByTooth, setPendingStatusByTooth] = useState<
     Record<number, boolean[]>
   >({});
+  const [pendingSurfaceByTooth, setPendingSurfaceByTooth] = useState<
+    Record<number, Record<string, boolean>>
+  >({});
 
   const [isChartModalOpen, setIsChartModalOpen] = useState(false);
   const [isToothModalOpen, setIsToothModalOpen] = useState(false);
@@ -1363,6 +1419,7 @@ export default function OralChartTab({
     setFindingsState(oralFindings);
     setStagedStatusByTooth({});
     setPendingStatusByTooth({});
+    setPendingSurfaceByTooth({});
 
     setChartForm({
       examDate: oralChart?.examDate || "",
@@ -1535,9 +1592,7 @@ export default function OralChartTab({
       const next = map.get(item.toothCode) || [];
       const surface = item.surface ? `${prettify(item.surface)}: ` : "";
       const note =
-        item.note && !isStatusSlotNote(item.note)
-          ? ` (${item.note})`
-          : "";
+        item.note && !isStatusSlotNote(item.note) ? ` (${item.note})` : "";
       next.push(`${surface}${item.code}${note}`);
       map.set(item.toothCode, next);
     }
@@ -1679,15 +1734,15 @@ export default function OralChartTab({
   }, [toothForm.findings]);
 
   const extraToothFindings = useMemo(
-    () =>
-      toothForm.findings.filter(
-        (row, index) => !row.surface && index >= 2,
-      ),
+    () => toothForm.findings.filter((row, index) => !row.surface && index >= 2),
     [toothForm.findings],
   );
 
   const statusSlotValues = useMemo(() => {
-    return [toothForm.findings[0]?.code || "", toothForm.findings[1]?.code || ""];
+    return [
+      toothForm.findings[0]?.code || "",
+      toothForm.findings[1]?.code || "",
+    ];
   }, [toothForm.findings]);
 
   const updateStatusSlot = (slotIndex: number, nextCode: string) => {
@@ -2349,9 +2404,7 @@ export default function OralChartTab({
     const newSlotIndex = nextStatusSlots.findIndex(
       (code, index) => code && !previousSlots[index],
     );
-    const shouldOfferUndo =
-      !options?.skipUndoToast &&
-      newSlotIndex >= 0;
+    const shouldOfferUndo = !options?.skipUndoToast && newSlotIndex >= 0;
 
     const currentSurfaces = toothRecordId
       ? surfaceState
@@ -2467,6 +2520,13 @@ export default function OralChartTab({
     const loadingToastId = toast.loading(
       `Updating ${prettify(surface)} surface for tooth ${toothCode}...`,
     );
+    setPendingSurfaceByTooth((prev) => ({
+      ...prev,
+      [toothCode]: {
+        ...(prev[toothCode] || {}),
+        [surface]: true,
+      },
+    }));
     const existingTooth = toothMap.get(toothCode) || null;
     const toothRecordId = existingTooth?.toothRecordId || "";
 
@@ -2588,6 +2648,14 @@ export default function OralChartTab({
           ? error.message
           : "Failed to save surface condition.",
       );
+    } finally {
+      setPendingSurfaceByTooth((prev) => ({
+        ...prev,
+        [toothCode]: {
+          ...(prev[toothCode] || {}),
+          [surface]: false,
+        },
+      }));
     }
   };
 
@@ -2750,6 +2818,7 @@ export default function OralChartTab({
         statusByTooth={statusByTooth}
         stagedStatusByTooth={stagedStatusByTooth}
         pendingStatusByTooth={pendingStatusByTooth}
+        pendingSurfaceByTooth={pendingSurfaceByTooth}
         onAutoSaveStatus={(toothCode, slotIndex, code) => {
           const current =
             stagedStatusByTooth[toothCode] ||
@@ -3660,7 +3729,9 @@ export default function OralChartTab({
                 type="button"
                 onClick={saveTooth}
                 className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-60"
-                disabled={isSavingTooth || !isToothFormChanged || !isToothCodeValid}
+                disabled={
+                  isSavingTooth || !isToothFormChanged || !isToothCodeValid
+                }
               >
                 {isSavingTooth ? "Saving..." : "Save Tooth"}
               </button>
