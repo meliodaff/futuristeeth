@@ -741,7 +741,7 @@ function ToothSurfaceGrid({
   surfaceColorByTooth,
   statusByTooth,
   stagedStatusByTooth,
-  onStageStatus,
+  pendingStatusByTooth,
   onAutoSaveStatus,
   onSelectTooth,
   onSaveSurfaceStatus,
@@ -751,7 +751,7 @@ function ToothSurfaceGrid({
   surfaceColorByTooth: Map<number, Map<string, string>>;
   statusByTooth: Map<number, string[]>;
   stagedStatusByTooth: Record<number, string[]>;
-  onStageStatus: (toothCode: number, slotIndex: number, code: string) => void;
+  pendingStatusByTooth: Record<number, boolean[]>;
   onAutoSaveStatus: (
     toothCode: number,
     slotIndex: number,
@@ -808,7 +808,6 @@ function ToothSurfaceGrid({
 
   const selectStatusCode = (code: string) => {
     if (!statusPicker) return;
-    onStageStatus(statusPicker.toothCode, statusPicker.slotIndex, code);
     onAutoSaveStatus(statusPicker.toothCode, statusPicker.slotIndex, code);
     closeStatusPicker();
   };
@@ -936,6 +935,8 @@ function ToothSurfaceGrid({
               const savedStatusSlots = statusByTooth.get(toothCode) || [];
               const statusSlots =
                 stagedStatusByTooth[toothCode] ?? savedStatusSlots;
+              const isStatusPending =
+                pendingStatusByTooth[toothCode]?.some(Boolean) || false;
               const isTopRow = rowIndex === 0;
               const isBottomRow = rowIndex === 2;
               const isMiddleRow = rowIndex === 1;
@@ -961,9 +962,17 @@ function ToothSurfaceGrid({
                 >
                   {showTopStack ? (
                     <div className="flex flex-col items-center gap-1">
-                      <div className="relative overflow-hidden rounded border border-slate-400 bg-white shadow-sm divide-y divide-slate-300">
+                      <div
+                        className={`relative overflow-hidden rounded border border-slate-400 shadow-sm divide-y divide-slate-300 ${
+                          isStatusPending
+                            ? "bg-slate-300 opacity-90"
+                            : "bg-white"
+                        }`}
+                      >
                         {[0, 1].map((index) => {
                           const code = statusSlots[index] || "";
+                          const isPending =
+                            pendingStatusByTooth[toothCode]?.[index] || false;
 
                           return (
                             <div
@@ -972,20 +981,28 @@ function ToothSurfaceGrid({
                             >
                               <button
                                 type="button"
+                                disabled={isPending}
                                 onClick={(event) => {
                                   event.stopPropagation();
+                                  if (isPending) return;
                                   openStatusPicker(toothCode, index);
                                 }}
-                                className={`hover:bg-slate-200 flex h-4 w-9 items-center justify-center text-[8px] font-semibold leading-none ${getStatusClasses(
+                                className={`flex h-4 w-9 items-center justify-center text-[8px] font-semibold leading-none ${
+                                  isPending
+                                    ? "cursor-not-allowed opacity-60"
+                                    : "hover:bg-slate-200"
+                                } ${getStatusClasses(
                                   code,
                                 )}`}
                                 title={
-                                  code
-                                    ? `Edit ${code} for tooth ${toothCode}`
-                                    : `Add status for tooth ${toothCode}`
+                                  isPending
+                                    ? `Saving status for tooth ${toothCode}`
+                                    : code
+                                      ? `Edit ${code} for tooth ${toothCode}`
+                                      : `Add status for tooth ${toothCode}`
                                 }
                               >
-                                {getStatusDisplayLabel(code)}
+                                {isPending ? "" : getStatusDisplayLabel(code)}
                               </button>
                             </div>
                           );
@@ -1022,6 +1039,8 @@ function ToothSurfaceGrid({
               const savedStatusSlots = statusByTooth.get(toothCode) || [];
               const statusSlots =
                 stagedStatusByTooth[toothCode] ?? savedStatusSlots;
+              const isStatusPending =
+                pendingStatusByTooth[toothCode]?.some(Boolean) || false;
               const isTopRow = rowIndex === 0;
               const isBottomRow = rowIndex === 2;
               const isMiddleRow = rowIndex === 1;
@@ -1047,9 +1066,17 @@ function ToothSurfaceGrid({
                 >
                   {showTopStack ? (
                     <div className="flex flex-col items-center gap-1">
-                      <div className="relative overflow-hidden rounded border border-slate-400 bg-white shadow-sm divide-y divide-slate-300">
+                      <div
+                        className={`relative overflow-hidden rounded border border-slate-400 shadow-sm divide-y divide-slate-300 ${
+                          isStatusPending
+                            ? "bg-slate-300 opacity-90"
+                            : "bg-white"
+                        }`}
+                      >
                         {[0, 1].map((index) => {
                           const code = statusSlots[index] || "";
+                          const isPending =
+                            pendingStatusByTooth[toothCode]?.[index] || false;
 
                           return (
                             <div
@@ -1058,20 +1085,28 @@ function ToothSurfaceGrid({
                             >
                               <button
                                 type="button"
+                                disabled={isPending}
                                 onClick={(event) => {
                                   event.stopPropagation();
+                                  if (isPending) return;
                                   openStatusPicker(toothCode, index);
                                 }}
-                                className={`hover:bg-slate-200 flex h-4 w-9 items-center justify-center text-[8px] font-semibold leading-none ${getStatusClasses(
+                                className={`flex h-4 w-9 items-center justify-center text-[8px] font-semibold leading-none ${
+                                  isPending
+                                    ? "cursor-not-allowed opacity-60"
+                                    : "hover:bg-slate-200"
+                                } ${getStatusClasses(
                                   code,
                                 )}`}
                                 title={
-                                  code
-                                    ? `Edit ${code} for tooth ${toothCode}`
-                                    : `Add status for tooth ${toothCode}`
+                                  isPending
+                                    ? `Saving status for tooth ${toothCode}`
+                                    : code
+                                      ? `Edit ${code} for tooth ${toothCode}`
+                                      : `Add status for tooth ${toothCode}`
                                 }
                               >
-                                {getStatusDisplayLabel(code)}
+                                {isPending ? "" : getStatusDisplayLabel(code)}
                               </button>
                             </div>
                           );
@@ -1270,6 +1305,9 @@ export default function OralChartTab({
   const [stagedStatusByTooth, setStagedStatusByTooth] = useState<
     Record<number, string[]>
   >({});
+  const [pendingStatusByTooth, setPendingStatusByTooth] = useState<
+    Record<number, boolean[]>
+  >({});
 
   const [isChartModalOpen, setIsChartModalOpen] = useState(false);
   const [isToothModalOpen, setIsToothModalOpen] = useState(false);
@@ -1324,6 +1362,7 @@ export default function OralChartTab({
     setSurfaceState(oralSurfaceConditions);
     setFindingsState(oralFindings);
     setStagedStatusByTooth({});
+    setPendingStatusByTooth({});
 
     setChartForm({
       examDate: oralChart?.examDate || "",
@@ -2199,12 +2238,120 @@ export default function OralChartTab({
     });
   };
 
+  const showUndoToast = (message: string, onUndo: () => void) => {
+    toast(
+      (t) => (
+        <div className="flex items-center gap-3 rounded-md bg-slate-900 px-3 py-2 text-white shadow">
+          <span className="text-sm">{message}</span>
+          <button
+            type="button"
+            onClick={() => {
+              toast.dismiss(t.id);
+              onUndo();
+            }}
+            className="rounded bg-white/10 px-2 py-1 text-xs font-semibold text-white hover:bg-white/20"
+          >
+            Undo
+          </button>
+        </div>
+      ),
+      { duration: 6000 },
+    );
+  };
+
+  const saveToothSnapshot = async (payload: {
+    toothCode: number;
+    isPrimary: boolean;
+    notes: string;
+    surfaces: Array<{
+      surface: string;
+      condition: string;
+      fillingMaterial: string;
+    }>;
+    findings: Finding[];
+    loadingMessage: string;
+    successMessage: string;
+  }) => {
+    const loadingToastId = toast.loading(payload.loadingMessage);
+
+    try {
+      const response = await fetch("/api/oral-chart-tooth", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          patientId,
+          chartId: chartState?.chartId || null,
+          toothCode: payload.toothCode,
+          isPrimary: payload.isPrimary,
+          notes: payload.notes,
+          surfaces: payload.surfaces,
+          findings: payload.findings,
+        }),
+      });
+
+      const result = (await response
+        .json()
+        .catch(() => ({}))) as SaveToothApiResponse;
+
+      if (!response.ok || !result.data) {
+        throw new Error(result.error || "Failed to save tooth.");
+      }
+
+      applySavedToothData({
+        chartId: result.data.chartId,
+        tooth: result.data.tooth,
+        surfaces: result.data.surfaces,
+        findings: result.data.findings,
+      });
+
+      toast.dismiss(loadingToastId);
+      toast.success(payload.successMessage);
+    } catch (error) {
+      toast.dismiss(loadingToastId);
+      toast.error(
+        error instanceof Error ? error.message : "Failed to save tooth.",
+      );
+    }
+  };
+
   const saveStatusSelection = async (
     toothCode: number,
     nextStatusSlots: string[],
+    options?: {
+      skipUndoToast?: boolean;
+      successMessage?: string;
+      pendingSlotIndex?: number;
+    },
   ) => {
+    const loadingToastId = toast.loading(
+      `Updating status for tooth ${toothCode}...`,
+    );
+    if (typeof options?.pendingSlotIndex === "number") {
+      setPendingStatusByTooth((prev) => {
+        const current = prev[toothCode] || [];
+        const nextSlots = [current[0] || false, current[1] || false];
+        nextSlots[options.pendingSlotIndex] = true;
+        return {
+          ...prev,
+          [toothCode]: nextSlots,
+        };
+      });
+    }
     const existingTooth = toothMap.get(toothCode) || null;
     const toothRecordId = existingTooth?.toothRecordId || "";
+    const previousStatusSlots = statusByTooth.get(toothCode) || [];
+    const previousSlots = [
+      previousStatusSlots[0] || "",
+      previousStatusSlots[1] || "",
+    ];
+    const newSlotIndex = nextStatusSlots.findIndex(
+      (code, index) => code && !previousSlots[index],
+    );
+    const shouldOfferUndo =
+      !options?.skipUndoToast &&
+      newSlotIndex >= 0;
 
     const currentSurfaces = toothRecordId
       ? surfaceState
@@ -2278,11 +2425,37 @@ export default function OralChartTab({
         [toothCode]: nextStatusSlots,
       }));
 
-      toast.success(`Tooth ${toothCode} status updated.`);
+      toast.dismiss(loadingToastId);
+      toast.success(
+        options?.successMessage || `Tooth ${toothCode} status updated.`,
+      );
+
+      if (shouldOfferUndo) {
+        showUndoToast(`Status added for tooth ${toothCode}.`, () => {
+          void saveStatusSelection(toothCode, previousSlots, {
+            skipUndoToast: true,
+            successMessage: "Status change undone.",
+            pendingSlotIndex: newSlotIndex,
+          });
+        });
+      }
     } catch (error) {
+      toast.dismiss(loadingToastId);
       toast.error(
         error instanceof Error ? error.message : "Failed to auto-save status.",
       );
+    } finally {
+      if (typeof options?.pendingSlotIndex === "number") {
+        setPendingStatusByTooth((prev) => {
+          const current = prev[toothCode] || [];
+          const nextSlots = [current[0] || false, current[1] || false];
+          nextSlots[options.pendingSlotIndex] = false;
+          return {
+            ...prev,
+            [toothCode]: nextSlots,
+          };
+        });
+      }
     }
   };
 
@@ -2307,10 +2480,10 @@ export default function OralChartTab({
           }))
       : [];
 
-    const nextSurfaces = [...currentSurfaces];
-    const surfaceIndex = nextSurfaces.findIndex(
+    const surfaceIndex = currentSurfaces.findIndex(
       (item) => item.surface === surface,
     );
+    const nextSurfaces = [...currentSurfaces];
     if (surfaceIndex >= 0) {
       nextSurfaces[surfaceIndex] = {
         ...nextSurfaces[surfaceIndex],
@@ -2345,6 +2518,9 @@ export default function OralChartTab({
     const nextFindings = hasSameCode
       ? filteredFindings
       : [...filteredFindings, { code, surface, note: "" } as Finding];
+    const shouldOfferUndo = surfaceIndex < 0;
+    const previousSurfacesSnapshot = currentSurfaces;
+    const previousFindingsSnapshot = currentFindings;
 
     try {
       const response = await fetch("/api/oral-chart-tooth", {
@@ -2385,6 +2561,26 @@ export default function OralChartTab({
       toast.success(
         `${prettify(surface)} surface updated for tooth ${toothCode}.`,
       );
+
+      if (shouldOfferUndo) {
+        showUndoToast(
+          `${prettify(surface)} surface added for tooth ${toothCode}.`,
+          () => {
+            void saveToothSnapshot({
+              toothCode,
+              isPrimary:
+                typeof existingTooth?.isPrimary === "boolean"
+                  ? existingTooth.isPrimary
+                  : toothCode >= 51,
+              notes: existingTooth?.notes || "",
+              surfaces: previousSurfacesSnapshot,
+              findings: previousFindingsSnapshot,
+              loadingMessage: `Reverting surface for tooth ${toothCode}...`,
+              successMessage: "Surface change undone.",
+            });
+          },
+        );
+      }
     } catch (error) {
       toast.dismiss(loadingToastId);
       toast.error(
@@ -2553,18 +2749,7 @@ export default function OralChartTab({
         surfaceColorByTooth={surfaceColorByTooth}
         statusByTooth={statusByTooth}
         stagedStatusByTooth={stagedStatusByTooth}
-        onStageStatus={(toothCode, slotIndex, code) => {
-          setStagedStatusByTooth((prev) => {
-            const current =
-              prev[toothCode] || statusByTooth.get(toothCode) || [];
-            const nextSlots = [current[0] || "", current[1] || ""];
-            nextSlots[slotIndex] = code;
-            return {
-              ...prev,
-              [toothCode]: nextSlots,
-            };
-          });
-        }}
+        pendingStatusByTooth={pendingStatusByTooth}
         onAutoSaveStatus={(toothCode, slotIndex, code) => {
           const current =
             stagedStatusByTooth[toothCode] ||
@@ -2572,7 +2757,9 @@ export default function OralChartTab({
             [];
           const nextSlots = [current[0] || "", current[1] || ""];
           nextSlots[slotIndex] = code;
-          void saveStatusSelection(toothCode, nextSlots);
+          void saveStatusSelection(toothCode, nextSlots, {
+            pendingSlotIndex: slotIndex,
+          });
         }}
         onSelectTooth={openToothModal}
         onSaveSurfaceStatus={(toothCode, surface, code) =>
