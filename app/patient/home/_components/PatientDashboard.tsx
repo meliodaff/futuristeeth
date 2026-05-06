@@ -353,16 +353,22 @@ export default function PatientDashboard({ patient }: Props) {
     return new Date(`${apt.appointment_date}T${time}`);
   };
 
+  const normalizeStatus = (status: string) =>
+    String(status || "").trim().toLowerCase();
+
   const isActiveUpcomingStatus = (status: string) => {
-    const normalizedStatus = status.toLowerCase();
+    const normalizedStatus = normalizeStatus(status);
     return !["cancelled", "completed", "no_show"].includes(normalizedStatus);
   };
 
   const isNextVisitEligibleStatus = (status: string) => {
-    const normalizedStatus = status.toLowerCase();
-    return ["confirmed", "re_scheduled", "rescheduled", "in_progress"].includes(
-      normalizedStatus,
-    );
+    const normalizedStatus = normalizeStatus(status);
+    return [
+      "confirmed",
+      "re_scheduled",
+      "rescheduled",
+      "in_progress",
+    ].includes(normalizedStatus);
   };
 
   const upcomingCount = appointments.filter((apt) => {

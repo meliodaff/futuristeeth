@@ -56,6 +56,11 @@ type Props = {
     rescheduledBy?: string;
     rescheduledAt?: string;
   }) => void;
+  onExtended: (updated: {
+    durationMinutes: number;
+    duration: string;
+    rescheduledCount: number;
+  }) => void;
 };
 
 export default function AppointmentDetailModal({
@@ -80,12 +85,16 @@ export default function AppointmentDetailModal({
   const router = useRouter();
   const [showTreatmentModal, setShowTreatmentModal] = useState(false);
   const [showRescheduleModal, setShowRescheduleModal] = useState(false);
+  const [showExtendModal, setShowExtendModal] = useState(false);
   const [showPrescriptionModal, setShowPrescriptionModal] = useState(false);
   const [showCancelReasonModal, setShowCancelReasonModal] = useState(false);
   const [cancelReasonInput, setCancelReasonInput] = useState("");
   const [cancelReasonError, setCancelReasonError] = useState<string | null>(
     null,
   );
+  const [extendMinutes, setExtendMinutes] = useState(0);
+  const [extendError, setExtendError] = useState<string | null>(null);
+  const [isExtending, setIsExtending] = useState(false);
   const [isCheckingTreatment, setIsCheckingTreatment] = useState(false);
   const [hasRecordedTreatment, setHasRecordedTreatment] = useState(false);
   const [isLoadingDoctorNote, setIsLoadingDoctorNote] = useState(false);
@@ -141,6 +150,11 @@ export default function AppointmentDetailModal({
     currentStatus !== "completed" && !isPastAppointment;
   const canOpenTreatmentModal =
     canRecordTreatment && !isCheckingTreatment && !hasRecordedTreatment;
+  const canExtendAppointment = currentStatus === "in_progress";
+
+  useEffect(() => {
+    setExtendMinutes(0);
+  }, [appointment.durationMinutes]);
 
   useEffect(() => {
     let isCancelled = false;
@@ -347,6 +361,50 @@ export default function AppointmentDetailModal({
     }
 
     handleStatusUpdate("cancelled", normalizedReason);
+  };
+
+  const handleExtendAppointment = async () => {
+    const normalizedMinutes = Number(extendMinutes);
+    if (!Number.isFinite(normalizedMinutes) || normalizedMinutes <= 0) {
+      setExtendError("Extension must be a valid positive number.");
+      return;
+    }
+
+    const nextDurationMinutes =
+      Number(appointment.durationMinutes || 0) + normalizedMinutes;
+
+    setExtendError(null);
+    setIsExtending(true);
+
+    const response = await fetch("/api/appointments/extend", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        appointment_id: appointment.appointment_id,
+        duration_minutes: nextDurationMinutes,
+        source: "doctor_appointment_page",
+      }),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      setExtendError(data.error || "Failed to extend appointment.");
+      setIsExtending(false);
+      return;
+    }
+
+    const rescheduledCount = Array.isArray(data.rescheduled)
+      ? data.rescheduled.length
+      : 0;
+
+    onExtended({
+      durationMinutes: nextDurationMinutes,
+      duration: `${nextDurationMinutes} min`,
+      rescheduledCount,
+    });
+    setShowExtendModal(false);
+    setIsExtending(false);
   };
 
   const handleProceedToPOS = () => {
@@ -698,9 +756,33 @@ export default function AppointmentDetailModal({
             </button>
           )}
 
+          <button
+            type="button"
+            onClick={() => {
+              if (canExtendAppointment) {
+                setShowExtendModal(true);
+                setExtendError(null);
+              }
+            }}
+            disabled={!canExtendAppointment}
+            className={`w-full rounded-lg border px-4 py-2.5 text-sm font-semibold transition-colors ${
+              canExtendAppointment
+                ? "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                : "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400"
+            }`}
+          >
+            Extend Appointment
+          </button>
+
           {currentStatus !== "completed" && !canRescheduleAppointment && (
             <div className="rounded-lg border border-amber-100 bg-amber-50 px-3 py-2.5 text-xs text-amber-700">
               Past appointments can no longer be rescheduled.
+            </div>
+          )}
+
+          {!canExtendAppointment && (
+            <div className="rounded-lg border border-amber-100 bg-amber-50 px-3 py-2.5 text-xs text-amber-700">
+              Appointment duration can only be extended while it is In Progress.
             </div>
           )}
 
@@ -810,6 +892,72 @@ export default function AppointmentDetailModal({
                 className="rounded-md bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-60"
               >
                 {isUpdatingStatus ? "Cancelling..." : "Confirm Cancel"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showExtendModal && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4"
+          onClick={() => {
+            if (isExtending) return;
+            setShowExtendModal(false);
+            setExtendError(null);
+          }}
+        >
+          <div
+            className="w-full max-w-md rounded-xl bg-white shadow-xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="border-b border-slate-200 px-5 py-4">
+              <h4 className="text-base font-semibold text-slate-900">
+                Extend Appointment Duration
+              </h4>
+              <p className="mt-1 text-sm text-slate-600">
+                This will move any conflicting appointments to a later time.
+              </p>
+            </div>
+
+            <div className="px-5 py-4">
+              <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                Extend By (minutes)
+              </label>
+              <input
+                type="number"
+                min={5}
+                step="5"
+                value={Number.isFinite(extendMinutes) ? extendMinutes : ""}
+                onChange={(event) => setExtendMinutes(Number(event.target.value))}
+                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-300"
+                disabled={isExtending}
+              />
+              {extendError && (
+                <p className="mt-2 text-xs text-red-600">{extendError}</p>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2 border-t border-slate-200 px-5 py-3">
+              <button
+                type="button"
+                onClick={() => {
+                  if (isExtending) return;
+                  setShowExtendModal(false);
+                  setExtendError(null);
+                }}
+                disabled={isExtending}
+                className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={handleExtendAppointment}
+                disabled={isExtending}
+                className="rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+              >
+                {isExtending ? "Extending..." : "Extend"}
               </button>
             </div>
           </div>

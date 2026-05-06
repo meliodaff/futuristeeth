@@ -695,11 +695,16 @@ export default function AppointmentsClient({ patientId }: Props) {
     return new Date(`${date}T${normalizedTime}`);
   };
 
+  const normalizeStatus = (status: string) =>
+    String(status || "").trim().toLowerCase();
+
   const isUpcomingStatus = (status: string) =>
-    !["cancelled", "no_show", "completed"].includes(status);
+    !["cancelled", "no_show", "completed"].includes(normalizeStatus(status));
 
   const isNextVisitEligibleStatus = (status: string) =>
-    ["confirmed", "re_scheduled"].includes(status);
+    ["confirmed", "re_scheduled", "rescheduled"].includes(
+      normalizeStatus(status),
+    );
 
   // Only compute time-based values after mount (when now is set)
   const upcomingAppts = now
@@ -728,7 +733,7 @@ export default function AppointmentsClient({ patientId }: Props) {
     : [];
 
   const upcomingPendingAppts = upcomingAppts.filter(
-    (apt) => apt.status === "pending",
+    (apt) => normalizeStatus(apt.status) === "pending",
   );
   const upcomingConfirmedAppts = upcomingAppts.filter((apt) =>
     isNextVisitEligibleStatus(apt.status),
@@ -1535,6 +1540,11 @@ export default function AppointmentsClient({ patientId }: Props) {
                                   },
                                 )
                               : "Not available"}
+                          </p>
+                          <p>
+                            <span className="font-semibold">Reason:</span>{" "}
+                            {a.rescheduleReason ||
+                              "No reschedule reason provided."}
                           </p>
                         </div>
                       )}

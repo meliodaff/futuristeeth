@@ -848,6 +848,38 @@ export default function AppointmentsClient({
             void loadPendingAppointments({ forceRefresh: true });
             setTimeout(() => setSelectedAppointment(null), 1500);
           }}
+          onExtended={(updated) => {
+            const targetId = selectedAppointment.appointment_id;
+            setAppointments((prev) => {
+              const nextAppointments = prev.map((item) =>
+                item.appointment_id === targetId
+                  ? {
+                      ...item,
+                      durationMinutes: updated.durationMinutes,
+                      duration: updated.duration,
+                    }
+                  : item,
+              );
+              syncAppointmentsCache(nextAppointments);
+              return nextAppointments;
+            });
+            setSelectedAppointment((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    durationMinutes: updated.durationMinutes,
+                    duration: updated.duration,
+                  }
+                : prev,
+            );
+            void loadAppointments({ forceRefresh: true });
+            void loadPendingAppointments({ forceRefresh: true });
+            toast.success(
+              updated.rescheduledCount > 0
+                ? `Appointment extended. ${updated.rescheduledCount} appointment(s) moved.`
+                : "Appointment extended.",
+            );
+          }}
           onClose={() => setSelectedAppointment(null)}
         />
       )}

@@ -142,6 +142,7 @@ export async function createPatientAppointment(
   input: CreatePatientAppointmentInput,
 ) {
   const supabase = await createServerSupabaseClient();
+  const durationMinutes = 30;
 
   // Get current user from server-side auth
   const {
@@ -215,7 +216,7 @@ export async function createPatientAppointment(
 
   if (
     totalMinutes < CLINIC_START ||
-    totalMinutes + input.duration_minutes > CLINIC_END
+    totalMinutes + durationMinutes > CLINIC_END
   ) {
     return {
       error:
@@ -278,7 +279,7 @@ export async function createPatientAppointment(
         booked_by: user.id,
         appointment_date: input.appointment_date,
         appointment_time: appointmentTime,
-        duration_minutes: input.duration_minutes,
+        duration_minutes: durationMinutes,
         type: input.type,
         status: "pending",
         reason: input.reason?.trim() || null,

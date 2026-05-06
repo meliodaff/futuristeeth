@@ -58,6 +58,10 @@ export default function NextAppointmentCard({
   const [isCheckingTreatment, setIsCheckingTreatment] = useState(false);
   const [hasRecordedTreatment, setHasRecordedTreatment] = useState(false);
   const [showNoShowModal, setShowNoShowModal] = useState(false);
+  const [showExtendModal, setShowExtendModal] = useState(false);
+  const [extendMinutes, setExtendMinutes] = useState(0);
+  const [extendError, setExtendError] = useState<string | null>(null);
+  const [isExtending, setIsExtending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [appointmentStatus, setAppointmentStatus] = useState(
     appointment?.status || "",
@@ -76,6 +80,9 @@ export default function NextAppointmentCard({
   useEffect(() => {
     setAppointmentStatus(appointment?.status || "");
     setIsRecordingTreatment(false);
+    setExtendMinutes(0);
+    setExtendError(null);
+    setShowExtendModal(false);
     setError(null);
     setShowNoShowModal(false);
   }, [appointment?.id, appointment?.status]);
@@ -292,6 +299,52 @@ export default function NextAppointmentCard({
     );
   };
 
+  const handleExtendAppointment = async () => {
+    if (!appointment?.id) return;
+
+    const normalizedMinutes = Number(extendMinutes);
+    if (!Number.isFinite(normalizedMinutes) || normalizedMinutes <= 0) {
+      setExtendError("Extension must be a valid positive number.");
+      return;
+    }
+
+    const nextDurationMinutes =
+      Number(appointment.duration_minutes || 0) + normalizedMinutes;
+
+    setIsExtending(true);
+    setExtendError(null);
+
+    const response = await fetch("/api/appointments/extend", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        appointment_id: appointment.id,
+        duration_minutes: nextDurationMinutes,
+        source: "doctor_home_next_appointment",
+      }),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      setExtendError(data.error || "Failed to extend appointment.");
+      setIsExtending(false);
+      return;
+    }
+
+    const movedCount = Array.isArray(data.rescheduled)
+      ? data.rescheduled.length
+      : 0;
+    toast.success(
+      movedCount > 0
+        ? `Appointment extended. ${movedCount} appointment(s) moved.`
+        : "Appointment extended.",
+    );
+    setShowExtendModal(false);
+    setIsExtending(false);
+    revalidateHomeData();
+  };
+
   const handleViewAppointment = () => {
     if (!appointment?.id) return;
     router.push(`/doctor/appointment?appointmentId=${appointment.id}`);
@@ -407,6 +460,22 @@ export default function NextAppointmentCard({
               <IoArrowForward className="text-xs group-hover:translate-x-0.5 transition-transform" />
             </button>
 
+            <button
+              type="button"
+              onClick={() => {
+                setExtendError(null);
+                setShowExtendModal(true);
+              }}
+              disabled={isExtending || isRefreshing}
+              className={`px-3 py-2 rounded text-sm font-semibold w-full border transition-colors ${
+                isExtending || isRefreshing
+                  ? "bg-gray-300 text-gray-600 cursor-not-allowed opacity-60"
+                  : "border-emerald-100 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+              }`}
+            >
+              {isExtending ? "Extending..." : "Extend Appointment"}
+            </button>
+
             {hasRecordedTreatment && (
               <p className="text-xs text-emerald-100/95 rounded border border-emerald-200/30 bg-emerald-700/25 px-2.5 py-1.5">
                 Treatment already recorded for this appointment.
@@ -498,6 +567,74 @@ export default function NextAppointmentCard({
                 className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {isUpdatingStatus ? "Updating..." : "Confirm No Show"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showExtendModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4"
+          onClick={() => {
+            if (!isExtending) {
+              setShowExtendModal(false);
+              setExtendError(null);
+            }
+          }}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-white shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="border-b border-gray-100 px-5 py-4">
+              <h3 className="text-base font-bold text-gray-900">
+                Extend Appointment
+              </h3>
+              <p className="mt-1 text-sm text-gray-600">
+                This will move later appointments to the next available slot.
+              </p>
+            </div>
+
+            <div className="px-5 py-4">
+              <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-gray-600">
+                Extend By (minutes)
+              </label>
+              <input
+                type="number"
+                min={5}
+                step="5"
+                value={Number.isFinite(extendMinutes) ? extendMinutes : ""}
+                onChange={(event) => setExtendMinutes(Number(event.target.value))}
+                className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-300"
+                disabled={isExtending}
+              />
+              {extendError && (
+                <p className="mt-2 text-xs text-red-600">{extendError}</p>
+              )}
+            </div>
+
+            <div className="flex justify-end gap-2 px-5 py-4">
+              <button
+                type="button"
+                onClick={() => {
+                  if (!isExtending) {
+                    setShowExtendModal(false);
+                    setExtendError(null);
+                  }
+                }}
+                disabled={isExtending}
+                className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleExtendAppointment}
+                disabled={isExtending}
+                className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {isExtending ? "Extending..." : "Confirm Extend"}
               </button>
             </div>
           </div>

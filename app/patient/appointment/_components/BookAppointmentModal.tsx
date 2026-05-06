@@ -12,7 +12,6 @@ import {
 import { supabase } from "../../../../lib/supabase/client";
 import {
   APPOINTMENT_TYPES,
-  DURATION_OPTIONS,
   formatLabel,
   BookAppointmentForm,
 } from "../types";
@@ -563,19 +562,9 @@ export default function BookAppointmentModal({
                 <HiClock className="h-4 w-4 text-[#045458]" />
                 Duration
               </label>
-              <select
-                value={form.duration_minutes}
-                onChange={(e) =>
-                  handleChange("duration_minutes", Number(e.target.value))
-                }
-                className={selectCls}
-              >
-                {DURATION_OPTIONS.map((duration) => (
-                  <option key={duration} value={duration}>
-                    {duration} minutes
-                  </option>
-                ))}
-              </select>
+              <p className="rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs text-slate-600">
+                Duration is set by the clinic based on the procedure.
+              </p>
             </div>
           </div>
 
