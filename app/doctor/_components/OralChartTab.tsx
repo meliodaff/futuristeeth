@@ -2383,11 +2383,15 @@ export default function OralChartTab({
     const loadingToastId = toast.loading(
       `Updating status for tooth ${toothCode}...`,
     );
-    if (typeof options?.pendingSlotIndex === "number") {
+    const pendingSlotIndex =
+      typeof options?.pendingSlotIndex === "number"
+        ? options.pendingSlotIndex
+        : null;
+    if (pendingSlotIndex !== null) {
       setPendingStatusByTooth((prev) => {
         const current = prev[toothCode] || [];
         const nextSlots = [current[0] || false, current[1] || false];
-        nextSlots[options.pendingSlotIndex] = true;
+        nextSlots[pendingSlotIndex] = true;
         return {
           ...prev,
           [toothCode]: nextSlots,
@@ -2498,11 +2502,11 @@ export default function OralChartTab({
         error instanceof Error ? error.message : "Failed to auto-save status.",
       );
     } finally {
-      if (typeof options?.pendingSlotIndex === "number") {
+      if (pendingSlotIndex !== null) {
         setPendingStatusByTooth((prev) => {
           const current = prev[toothCode] || [];
           const nextSlots = [current[0] || false, current[1] || false];
-          nextSlots[options.pendingSlotIndex] = false;
+          nextSlots[pendingSlotIndex] = false;
           return {
             ...prev,
             [toothCode]: nextSlots,
