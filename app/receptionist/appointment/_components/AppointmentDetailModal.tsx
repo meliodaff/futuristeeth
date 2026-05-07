@@ -4,11 +4,15 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AppointmentView,
+  BLANK_FORM,
   DB_STATUS_VALUES,
   formatLabel,
   getStatusStyle,
+  NewAppointmentForm,
 } from "@/app/receptionist/appointment/types";
+import { createAppointment } from "@/app/actions/appointments";
 import { supabase } from "@/lib/supabase/client";
+import AddAppointmentModal from "./AddAppointmentModal";
 import RescheduleAppointmentModal from "./RescheduleAppointmentModal";
 import TreatmentRecordModal from "./TreatmentRecordModal";
 
@@ -83,6 +87,7 @@ export default function AppointmentDetailModal({
   const [showRescheduleModal, setShowRescheduleModal] = useState(false);
   const [showExtendModal, setShowExtendModal] = useState(false);
   const [showPrescriptionModal, setShowPrescriptionModal] = useState(false);
+  const [showFollowUpModal, setShowFollowUpModal] = useState(false);
   const [showCancelReasonModal, setShowCancelReasonModal] = useState(false);
   const [cancelReasonInput, setCancelReasonInput] = useState("");
   const [cancelReasonError, setCancelReasonError] = useState<string | null>(
@@ -112,6 +117,19 @@ export default function AppointmentDetailModal({
     null,
   );
   const [isSavingPrescription, setIsSavingPrescription] = useState(false);
+  const [followUpForm, setFollowUpForm] = useState<NewAppointmentForm>(() => ({
+    ...BLANK_FORM,
+    patient_id: appointment.patient_id,
+    doctor_id: appointment.doctor_id,
+    duration_minutes: appointment.durationMinutes || BLANK_FORM.duration_minutes,
+    type: appointment.type || BLANK_FORM.type,
+    reason: appointment.type
+      ? `Follow-up for ${formatLabel(appointment.type)}`
+      : BLANK_FORM.reason,
+  }));
+  const [isSavingFollowUp, setIsSavingFollowUp] = useState(false);
+  const [followUpError, setFollowUpError] = useState<string | null>(null);
+  const [followUpSuccess, setFollowUpSuccess] = useState(false);
   const [showPostTreatmentPOSModal, setShowPostTreatmentPOSModal] =
     useState(false);
   const [cancelledByDisplay, setCancelledByDisplay] = useState<string | null>(
@@ -241,6 +259,25 @@ export default function AppointmentDetailModal({
     appointment.cancelledAt,
     appointment.cancelledBy,
     appointment.cancellationReason,
+  ]);
+
+  useEffect(() => {
+    setFollowUpForm((prev) => ({
+      ...prev,
+      patient_id: appointment.patient_id,
+      doctor_id: appointment.doctor_id,
+      duration_minutes:
+        appointment.durationMinutes || BLANK_FORM.duration_minutes,
+      type: appointment.type || BLANK_FORM.type,
+      reason: appointment.type
+        ? `Follow-up for ${formatLabel(appointment.type)}`
+        : prev.reason,
+    }));
+  }, [
+    appointment.patient_id,
+    appointment.doctor_id,
+    appointment.durationMinutes,
+    appointment.type,
   ]);
 
   const typeDisplay =
@@ -561,6 +598,78 @@ export default function AppointmentDetailModal({
     }
   };
 
+  const openFollowUpModal = () => {
+    setFollowUpError(null);
+    setFollowUpSuccess(false);
+    setFollowUpForm({
+      ...BLANK_FORM,
+      patient_id: appointment.patient_id,
+      doctor_id: appointment.doctor_id,
+      duration_minutes:
+        appointment.durationMinutes || BLANK_FORM.duration_minutes,
+      type: appointment.type || BLANK_FORM.type,
+      reason: appointment.type
+        ? `Follow-up for ${formatLabel(appointment.type)}`
+        : BLANK_FORM.reason,
+    });
+    setShowFollowUpModal(true);
+  };
+
+  const handleFollowUpChange = (
+    field: keyof NewAppointmentForm,
+    value: string | number,
+  ) => {
+    setFollowUpForm((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleSaveFollowUp = async () => {
+    if (!followUpForm.patient_id.trim()) {
+      setFollowUpError("Patient is required.");
+      return;
+    }
+    if (!followUpForm.doctor_id.trim()) {
+      setFollowUpError("Doctor is required.");
+      return;
+    }
+    if (!followUpForm.appointment_date) {
+      setFollowUpError("Date is required.");
+      return;
+    }
+    if (!followUpForm.appointment_time) {
+      setFollowUpError("Time is required.");
+      return;
+    }
+
+    setIsSavingFollowUp(true);
+    setFollowUpError(null);
+
+    const result = await createAppointment({
+      patient_id: followUpForm.patient_id,
+      doctor_id: followUpForm.doctor_id,
+      appointment_date: followUpForm.appointment_date,
+      appointment_time: followUpForm.appointment_time,
+      duration_minutes: Number(followUpForm.duration_minutes),
+      type: followUpForm.type,
+      reason: followUpForm.reason.trim() || null,
+      receptionist_notes: followUpForm.receptionist_notes.trim() || null,
+      source: "receptionist_follow_up",
+    });
+
+    if (result.error) {
+      setFollowUpError(result.error);
+      setIsSavingFollowUp(false);
+      return;
+    }
+
+    setFollowUpSuccess(true);
+    setIsSavingFollowUp(false);
+    router.refresh();
+    setTimeout(() => {
+      setShowFollowUpModal(false);
+      setFollowUpSuccess(false);
+    }, 1200);
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4 backdrop-blur-[2px]"
@@ -766,6 +875,14 @@ export default function AppointmentDetailModal({
             }`}
           >
             Extend Appointment
+          </button>
+
+          <button
+            type="button"
+            onClick={openFollowUpModal}
+            className="w-full rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-700 transition-colors hover:bg-emerald-100"
+          >
+            Schedule Follow-Up
           </button>
 
           {currentStatus !== "completed" && !canRescheduleAppointment && (
@@ -1228,6 +1345,22 @@ export default function AppointmentDetailModal({
               rescheduledAt: updated.rescheduledAt,
             });
           }}
+        />
+      )}
+
+      {showFollowUpModal && (
+        <AddAppointmentModal
+          form={followUpForm}
+          saving={isSavingFollowUp}
+          saveError={followUpError}
+          saveSuccess={followUpSuccess}
+          onClose={() => {
+            if (isSavingFollowUp) return;
+            setShowFollowUpModal(false);
+            setFollowUpError(null);
+          }}
+          onSave={handleSaveFollowUp}
+          onChange={handleFollowUpChange}
         />
       )}
     </div>

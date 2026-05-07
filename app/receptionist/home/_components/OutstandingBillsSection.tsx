@@ -21,6 +21,10 @@ export default function OutstandingBillsSection({ bills, totalCount }: Props) {
   const sorted = sortOutstandingBills(bills);
   const displayed = sorted.slice(0, 10);
   const totalOutstanding = computeTotalOutstanding(bills);
+  const clinicMonthName = new Intl.DateTimeFormat("en-US", {
+    month: "long",
+    timeZone: "Asia/Manila",
+  }).format(new Date());
 
   return (
     <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-4">
@@ -28,7 +32,7 @@ export default function OutstandingBillsSection({ bills, totalCount }: Props) {
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-base font-bold text-slate-800 flex items-center gap-2">
           <LuPhilippinePeso className="text-red-500 text-lg" />
-          Outstanding Bills
+          Outstanding Bills ({clinicMonthName})
         </h2>
         <Link
           href="/receptionist/billing/invoices"

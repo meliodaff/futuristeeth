@@ -1,6 +1,42 @@
 import { SupabaseClient } from "@supabase/supabase-js";
 import { OutstandingBillRow } from "../_components/types";
 
+const CLINIC_TIME_ZONE = "Asia/Manila";
+
+const getCurrentClinicMonthBounds = () => {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: CLINIC_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+  }).formatToParts(new Date());
+
+  const year = Number(parts.find((part) => part.type === "year")?.value || 0);
+  const month = Number(
+    parts.find((part) => part.type === "month")?.value || 0,
+  );
+
+  if (!year || !month) {
+    const fallbackNow = new Date();
+    return {
+      monthStartIso: new Date(
+        Date.UTC(fallbackNow.getUTCFullYear(), fallbackNow.getUTCMonth(), 1),
+      ).toISOString(),
+      nextMonthStartIso: new Date(
+        Date.UTC(
+          fallbackNow.getUTCFullYear(),
+          fallbackNow.getUTCMonth() + 1,
+          1,
+        ),
+      ).toISOString(),
+    };
+  }
+
+  return {
+    monthStartIso: new Date(Date.UTC(year, month - 1, 1)).toISOString(),
+    nextMonthStartIso: new Date(Date.UTC(year, month, 1)).toISOString(),
+  };
+};
+
 export async function getBillingRecords(supabase: SupabaseClient) {
   try {
     const { data, error } = await supabase
@@ -32,14 +68,17 @@ export async function getBillingRecords(supabase: SupabaseClient) {
 
 export async function getOutstandingBills(supabase: SupabaseClient, todayPatientIds: string[]): Promise<OutstandingBillRow[]> {
   try {
+    const { monthStartIso, nextMonthStartIso } = getCurrentClinicMonthBounds();
     const { data, error } = await supabase
       .from("bills")
       .select(
         "bill_id, display_id, patient_id, total_amount, amount_paid, balance, payment_status, issued_at, patients(first_name, last_name)",
       )
       .gt("balance", 0)
+      .gte("issued_at", monthStartIso)
+      .lt("issued_at", nextMonthStartIso)
       .order("issued_at", { ascending: true })
-      .limit(11);
+      .limit(50);
 
     if (error) throw error;
 
