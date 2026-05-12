@@ -60,13 +60,14 @@ export async function POST(request: Request) {
 
     const isJpegUpload =
       file.type === "image/jpeg" || /\.jpe?g$/i.test(file.name);
+    const normalizedFileType = fileType.toLowerCase();
 
     let uploadPayload: File | Buffer = file;
     let uploadFileName = file.name;
     let uploadSizeBytes = file.size;
     let uploadContentType = file.type || "application/octet-stream";
 
-    if (isJpegUpload) {
+    if (isJpegUpload && normalizedFileType !== "xray") {
       try {
         const jpegBuffer = Buffer.from(await file.arrayBuffer());
         const webpBuffer = await sharp(jpegBuffer)
