@@ -231,6 +231,9 @@ const TOOTH_ROWS = [
   Array.from({ length: 16 }, (_, index) => index + 17),
   Array.from({ length: 16 }, (_, index) => index + 33),
 ];
+const TOOTH_CODE_OPTIONS = Array.from(
+  new Set(TOOTH_ROWS.filter((_, index) => index !== 1).flat()),
+);
 
 const SURFACE_WHEEL_SEGMENTS = [
   { surface: "buccal", startAngle: 315, endAngle: 405, label: "B" },
@@ -968,13 +971,14 @@ function ToothSurfaceGrid({
       </div>
 
       <div className="space-y-2">
-        {TOOTH_ROWS.map((row, rowIndex) => (
-          <div
-            key={`tooth-row-${rowIndex + 1}`}
-            className={`grid grid-cols-[repeat(8,minmax(0,1fr))_0.35fr_repeat(8,minmax(0,1fr))] gap-2 ${
-              rowIndex === 0 ? "pt-2" : rowIndex === 2 ? "pb-2" : ""
-            }`}
-          >
+        {TOOTH_ROWS.map((row, rowIndex) =>
+          rowIndex === 1 ? null : (
+            <div
+              key={`tooth-row-${rowIndex + 1}`}
+              className={`grid grid-cols-[repeat(8,minmax(0,1fr))_0.35fr_repeat(8,minmax(0,1fr))] gap-2 ${
+                rowIndex === 0 ? "pt-2" : rowIndex === 2 ? "pb-2" : ""
+              }`}
+            >
             {row.slice(0, 8).map((toothCode) => {
               const tooth = toothMap.get(toothCode);
               const activeSurfaces =
@@ -1009,6 +1013,9 @@ function ToothSurfaceGrid({
                     tooth ? `Edit tooth ${toothCode}` : `Add tooth ${toothCode}`
                   }
                 >
+                  <span className="text-xs font-semibold text-slate-700">
+                    {toothCode}
+                  </span>
                   {showTopStack ? (
                     <div className="flex flex-col items-center gap-1">
                       <div
@@ -1115,6 +1122,9 @@ function ToothSurfaceGrid({
                     tooth ? `Edit tooth ${toothCode}` : `Add tooth ${toothCode}`
                   }
                 >
+                  <span className="text-xs font-semibold text-slate-700">
+                    {toothCode}
+                  </span>
                   {showTopStack ? (
                     <div className="flex flex-col items-center gap-1">
                       <div
@@ -1184,8 +1194,9 @@ function ToothSurfaceGrid({
                 </div>
               );
             })}
-          </div>
-        ))}
+            </div>
+          ),
+        )}
       </div>
 
       {statusPicker ? (
@@ -2121,7 +2132,7 @@ export default function OralChartTab({
 
   const isToothCodeValid = useMemo(() => {
     const toothCode = Number(toothForm.toothCode);
-    return Number.isInteger(toothCode) && toothCode >= 11 && toothCode <= 85;
+    return Number.isInteger(toothCode) && toothCode >= 1 && toothCode <= 48;
   }, [toothForm.toothCode]);
 
   const loadHistory = async (
@@ -2730,7 +2741,7 @@ export default function OralChartTab({
   const saveTooth = async () => {
     const toothCode = Number(toothForm.toothCode);
     if (!isToothCodeValid) {
-      toast.error("Tooth code must be a valid FDI code between 11 and 85.");
+      toast.error("Tooth code must be between 1 and 48.");
       return;
     }
 
@@ -3597,10 +3608,7 @@ export default function OralChartTab({
                 <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <label className="text-sm text-slate-700">
                     Tooth Code *
-                    <input
-                      type="number"
-                      min="11"
-                      max="85"
+                    <select
                       value={toothForm.toothCode ?? ""}
                       onChange={(e) =>
                         setToothForm((prev) => ({
@@ -3611,7 +3619,14 @@ export default function OralChartTab({
                         }))
                       }
                       className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
-                    />
+                    >
+                      <option value="">-</option>
+                      {TOOTH_CODE_OPTIONS.map((code) => (
+                        <option key={`tooth-code-${code}`} value={code}>
+                          {code}
+                        </option>
+                      ))}
+                    </select>
                   </label>
                   <label className="text-sm text-slate-700">
                     Status 1
