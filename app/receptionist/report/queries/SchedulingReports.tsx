@@ -67,7 +67,7 @@ export function NoShowReport({ data, loading }: { data: NoShowPatient[]; loading
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-gray-100">
-                  {['Patient','No-shows','Last Missed'].map(h => (
+                  {['Patient ID', 'Patient','No-shows','Last Missed'].map(h => (
                     <th key={h} className="text-left text-xs font-semibold text-gray-400 pb-2 pr-4">{h}</th>
                   ))}
                 </tr>
@@ -75,6 +75,7 @@ export function NoShowReport({ data, loading }: { data: NoShowPatient[]; loading
               <tbody className="divide-y divide-gray-50">
                 {data.sort((a,b) => b.noShowCount - a.noShowCount).map((r, i) => (
                   <tr key={i} className="hover:bg-gray-50">
+                    <td className="py-2.5 pr-4 text-gray-500 font-mono text-xs">{r.patient_display_id}</td>
                     <td className="py-2.5 pr-4 text-gray-700 font-medium">{r.patient_name}</td>
                     <td className="py-2.5 pr-4">
                       <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${r.noShowCount >= 3 ? 'bg-red-50 text-red-600' : 'bg-amber-50 text-amber-700'}`}>
@@ -110,7 +111,7 @@ export function UnscheduledTreatmentReport({ data, loading }: { data: Unschedule
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-gray-100">
-                  {['Patient','Treatment','Recommended'].map(h => (
+                  {['Patient ID', 'Patient','Treatment','Recommended'].map(h => (
                     <th key={h} className="text-left text-xs font-semibold text-gray-400 pb-2 pr-4">{h}</th>
                   ))}
                 </tr>
@@ -118,6 +119,7 @@ export function UnscheduledTreatmentReport({ data, loading }: { data: Unschedule
               <tbody className="divide-y divide-gray-50">
                 {data.map((r, i) => (
                   <tr key={i} className="hover:bg-gray-50">
+                    <td className="py-2.5 pr-4 text-gray-500 font-mono text-xs">{r.patient_display_id}</td>
                     <td className="py-2.5 pr-4 text-gray-700 font-medium">{r.patient_name}</td>
                     <td className="py-2.5 pr-4 capitalize text-gray-600">{r.treatment}</td>
                     <td className="py-2.5 text-gray-400 text-xs">{r.recommendedDate}</td>
@@ -149,7 +151,7 @@ export function RecallReport({ data, loading }: { data: RecallPatient[]; loading
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-gray-100">
-                  {['Patient','Last Visit','Days Overdue'].map(h => (
+                  {['Patient ID', 'Patient','Last Visit','Days Overdue'].map(h => (
                     <th key={h} className="text-left text-xs font-semibold text-gray-400 pb-2 pr-4">{h}</th>
                   ))}
                 </tr>
@@ -157,6 +159,7 @@ export function RecallReport({ data, loading }: { data: RecallPatient[]; loading
               <tbody className="divide-y divide-gray-50">
                 {data.sort((a,b) => b.daysOverdue - a.daysOverdue).map((r, i) => (
                   <tr key={i} className="hover:bg-gray-50">
+                    <td className="py-2.5 pr-4 text-gray-500 font-mono text-xs">{r.patient_display_id}</td>
                     <td className="py-2.5 pr-4 text-gray-700 font-medium">{r.patient_name}</td>
                     <td className="py-2.5 pr-4 text-gray-400 text-xs">{r.lastVisit}</td>
                     <td className="py-2.5">

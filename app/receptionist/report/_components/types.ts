@@ -22,6 +22,7 @@ export type CollectionRecord = {
 export type ARAgingRecord = {
   patient_name: string;
   patient_id: string;
+  patient_display_id: string;
   balance: number;
   bucket: '0-30' | '31-60' | '61-90' | '90+';
 };
@@ -49,6 +50,7 @@ export type AppointmentStatusSummary = {
 
 export type NoShowPatient = {
   patient_id: string;
+  patient_display_id: string;
   patient_name: string;
   noShowCount: number;
   lastMissed: string;
@@ -56,6 +58,7 @@ export type NoShowPatient = {
 
 export type UnscheduledTreatment = {
   patient_id: string;
+  patient_display_id: string;
   patient_name: string;
   treatment: string;
   recommendedDate: string;
@@ -63,6 +66,7 @@ export type UnscheduledTreatment = {
 
 export type RecallPatient = {
   patient_id: string;
+  patient_display_id: string;
   patient_name: string;
   lastVisit: string;
   daysOverdue: number;

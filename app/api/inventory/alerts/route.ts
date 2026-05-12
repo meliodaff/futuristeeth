@@ -31,6 +31,12 @@ type InventoryAlert = {
   expiryDays?: number;
 };
 
+const ALERT_TYPE_PRIORITY: Record<InventoryAlert["type"], number> = {
+  out_of_stock: 0,
+  low_stock: 1,
+  expiring: 2,
+};
+
 export async function GET() {
   try {
     const supabase = await createServerSupabaseClient();
@@ -190,7 +196,30 @@ export async function GET() {
       }
     }
 
-    return NextResponse.json({ success: true, data: alerts });
+    const sortedAlerts = [...alerts].sort((a, b) => {
+      const typeDelta = ALERT_TYPE_PRIORITY[a.type] - ALERT_TYPE_PRIORITY[b.type];
+      if (typeDelta !== 0) return typeDelta;
+
+      if (a.type === "out_of_stock" && b.type === "out_of_stock") {
+        return a.item.localeCompare(b.item);
+      }
+
+      if (a.type === "low_stock" && b.type === "low_stock") {
+        const qtyDelta = (a.quantity ?? Number.MAX_SAFE_INTEGER) - (b.quantity ?? Number.MAX_SAFE_INTEGER);
+        if (qtyDelta !== 0) return qtyDelta;
+        return a.item.localeCompare(b.item);
+      }
+
+      if (a.type === "expiring" && b.type === "expiring") {
+        const daysDelta = (a.expiryDays ?? Number.MAX_SAFE_INTEGER) - (b.expiryDays ?? Number.MAX_SAFE_INTEGER);
+        if (daysDelta !== 0) return daysDelta;
+        return a.item.localeCompare(b.item);
+      }
+
+      return 0;
+    });
+
+    return NextResponse.json({ success: true, data: sortedAlerts });
   } catch (error) {
     return NextResponse.json(
       {

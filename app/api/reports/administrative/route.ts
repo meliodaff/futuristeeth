@@ -82,7 +82,7 @@ export async function GET(request: NextRequest) {
         .select("order_id, quantity_received, unit_price, line_total, inventory_items(inventory_categories(category_name))"),
       supabase
         .from("audit_logs")
-        .select("user_id, action, table_name, record_id, performed_at")
+        .select("user_id, actor_user_id, action, table_name, entity_type, record_id, entity_id, summary, performed_at, created_at")
         .gte("performed_at", from)
         .lte("performed_at", `${to}T23:59:59.999Z`)
         .order("performed_at", { ascending: false })
@@ -161,7 +161,13 @@ export async function GET(request: NextRequest) {
       .sort((a, b) => b.amount - a.amount)
       .slice(0, 20);
 
-    const userIds = Array.from(new Set(auditRows.map((row: any) => row.user_id).filter(Boolean)));
+    const userIds = Array.from(
+      new Set(
+        auditRows
+          .map((row: any) => row.actor_user_id ?? row.user_id)
+          .filter(Boolean),
+      ),
+    );
     let userEmailMap = new Map<string, string>();
 
     if (userIds.length > 0) {
@@ -178,16 +184,24 @@ export async function GET(request: NextRequest) {
     }
 
     const auditLog: AuditLogEntry[] = auditRows.map((row: any) => {
-      const email = row.user_id ? userEmailMap.get(row.user_id) : null;
-      const userLabel = email ?? (row.user_id ? `${String(row.user_id).slice(0, 8)}...` : "System");
-      const table = row.table_name ?? "unknown_table";
-      const recordPart = row.record_id ? `#${row.record_id}` : "";
+      const actorUserId = row.actor_user_id ?? row.user_id;
+      const email = actorUserId ? userEmailMap.get(actorUserId) : null;
+      const userLabel = email ?? (actorUserId ? `${String(actorUserId).slice(0, 8)}...` : "System");
+
+      const entityName = row.table_name ?? row.entity_type ?? "activity";
+      const recordId = row.record_id ?? row.entity_id;
+      const recordPart = recordId ? `#${recordId}` : "";
+      const detail = row.summary
+        ? String(row.summary)
+        : `${entityName} ${recordPart}`.trim();
+
+      const eventTime = row.performed_at ?? row.created_at;
 
       return {
         user: userLabel,
         action: row.action ?? "unknown_action",
-        detail: `${table} ${recordPart}`.trim(),
-        timestamp: row.performed_at ? new Date(row.performed_at).toLocaleString("en-US") : "",
+        detail,
+        timestamp: eventTime ? new Date(eventTime).toLocaleString("en-US") : "",
       };
     });
 

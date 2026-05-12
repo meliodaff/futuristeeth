@@ -85,7 +85,7 @@ export async function GET(request: NextRequest) {
       supabase
         .from("bills")
         .select(
-          "bill_id, patient_id, total_amount, amount_paid, payment_status, issued_at, due_date, patients(first_name, last_name)",
+          "bill_id, patient_id, total_amount, amount_paid, payment_status, issued_at, due_date, patients(first_name, last_name, display_id)",
         )
         .in("payment_status", ["unpaid", "partial"]),
     ]);
@@ -170,12 +170,14 @@ export async function GET(request: NextRequest) {
       const firstName = patient?.first_name ?? "";
       const lastName = patient?.last_name ?? "";
       const patient_name = [firstName, lastName].filter(Boolean).join(" ") || "Unknown Patient";
+      const patient_display_id = patient?.display_id ?? "PAT-???";
 
       const balance = (bill.total_amount ?? 0) - (bill.amount_paid ?? 0);
 
       return {
         patient_id: bill.patient_id,
         patient_name,
+        patient_display_id,
         balance,
         bucket: ageBucket(age),
       };

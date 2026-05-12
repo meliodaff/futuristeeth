@@ -26,21 +26,21 @@ export function DepositReconciliation({ data, loading }: { data: DepositRecord[]
     <Card>
       <CardHeader
         icon={<svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z" /></svg>}
-        title="Daily Deposit / Reconciliation"
-        subtitle="Payments received vs. bank statements"
+        title="Daily Transactions"
+        subtitle="Recorded vs. actual transaction amounts"
       />
       <div className="p-5">
         {loading ? (
           <div className="space-y-2">{[1,2,3,4].map(i => <Shimmer key={i} className="h-10 w-full" />)}</div>
-        ) : data.length === 0 ? <EmptyState message="No deposit records for this period" /> : (
+        ) : data.length === 0 ? <EmptyState message="No transaction records for this period" /> : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-gray-100">
                   <th className="text-left text-xs font-semibold text-gray-400 pb-2">Date</th>
-                  <th className="text-right text-xs font-semibold text-gray-400 pb-2">Expected</th>
-                  <th className="text-right text-xs font-semibold text-gray-400 pb-2">Collected</th>
-                  <th className="text-right text-xs font-semibold text-gray-400 pb-2">Discrepancy</th>
+                  <th className="text-right text-xs font-semibold text-gray-400 pb-2">Recorded</th>
+                  <th className="text-right text-xs font-semibold text-gray-400 pb-2">Actual</th>
+                  <th className="text-right text-xs font-semibold text-gray-400 pb-2">Variance</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
@@ -177,6 +177,7 @@ export function ARAgingReport({ data, loading }: { data: ARAgingRecord[]; loadin
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-gray-100">
+                    <th className="text-left text-xs font-semibold text-gray-400 pb-2">Patient ID</th>
                     <th className="text-left text-xs font-semibold text-gray-400 pb-2">Patient</th>
                     <th className="text-center text-xs font-semibold text-gray-400 pb-2">Age</th>
                     <th className="text-right text-xs font-semibold text-gray-400 pb-2">Balance</th>
@@ -185,6 +186,7 @@ export function ARAgingReport({ data, loading }: { data: ARAgingRecord[]; loadin
                 <tbody className="divide-y divide-gray-50">
                   {pageData.map((r, i) => (
                     <tr key={i} className="hover:bg-gray-50 transition-colors">
+                      <td className="py-2.5 text-gray-500 font-mono text-xs">{r.patient_display_id}</td>
                       <td className="py-2.5 text-gray-700">{r.patient_name}</td>
                       <td className="py-2.5 text-center">
                         <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${BUCKET_COLORS[r.bucket]}`}>{r.bucket}d</span>

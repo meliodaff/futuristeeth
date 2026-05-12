@@ -193,18 +193,23 @@ export default function ReportsClient() {
       if (patientIds.length > 0) {
         const { data: patients } = await supabase
           .from('patients')
-          .select('patient_id, first_name, last_name, date_of_birth, gender, created_at')
+          .select('patient_id, first_name, last_name, display_id, date_of_birth, gender, created_at')
           .in('patient_id', patientIds);
 
         const pList = patients ?? [];
 
-        // Patient map for name lookups
+        // Patient map for name and display_id lookups
         const pMap: Record<string, string> = {};
-        pList.forEach((p: any) => { pMap[p.patient_id] = `${p.first_name} ${p.last_name}`; });
+        const pDisplayIdMap: Record<string, string> = {};
+        pList.forEach((p: any) => { 
+          pMap[p.patient_id] = `${p.first_name} ${p.last_name}`;
+          pDisplayIdMap[p.patient_id] = p.display_id ?? 'PAT-???';
+        });
 
-        // No-shows with names
+        // No-shows with names and display_id
         setNoShows(Object.entries(noShowMap).map(([id, v]) => ({
           patient_id:   id,
+          patient_display_id: pDisplayIdMap[id],
           patient_name: pMap[id] ?? 'Unknown',
           noShowCount:  v.count,
           lastMissed:   v.last,
@@ -256,6 +261,7 @@ export default function ReportsClient() {
         const recallList = Object.entries(lastVisitMap)
           .map(([id, date]) => ({
             patient_id:   id,
+            patient_display_id: pDisplayIdMap[id],
             patient_name: pMap[id] ?? 'Unknown',
             lastVisit:    date,
             daysOverdue:  Math.floor((today.getTime() - new Date(date + 'T00:00:00').getTime()) / (1000 * 60 * 60 * 24)) - 90,
@@ -270,6 +276,7 @@ export default function ReportsClient() {
             .slice(0, 8)
             .map((a: any) => ({
               patient_id:      a.patient_id,
+              patient_display_id: pDisplayIdMap[a.patient_id],
               patient_name:    pMap[a.patient_id] ?? 'Unknown',
               treatment:       a.reason ?? a.type,
               recommendedDate: a.appointment_date,
@@ -396,6 +403,12 @@ export default function ReportsClient() {
     return type.replace(/[_-]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
   }
 
+  function formatNumberTo2Decimals(value: unknown): string {
+    if (value === null || value === undefined) return '0.00';
+    const num = parseFloat(String(value));
+    return isNaN(num) ? String(value) : num.toFixed(2);
+  }
+
   function buildPDFHtml(): string {
     const { from, to } = getRange(range);
     const generatedAt = new Date().toLocaleString('en-US', {
@@ -423,9 +436,9 @@ export default function ReportsClient() {
         ${deposits.length === 0 ? `<tr><td colspan="4" style="${tdStyle}color:#9ca3af;">No data</td></tr>` :
           deposits.map((d: any) => `<tr>
             <td style="${tdStyle}">${esc(d.date)}</td>
-            <td style="${tdRStyle}">${esc(d.expected)}</td>
-            <td style="${tdRStyle}">${esc(d.collected)}</td>
-            <td style="${tdRStyle}">${esc(d.discrepancy)}</td>
+            <td style="${tdRStyle}">${esc(formatNumberTo2Decimals(d.expected))}</td>
+            <td style="${tdRStyle}">${esc(formatNumberTo2Decimals(d.collected))}</td>
+            <td style="${tdRStyle}">${esc(formatNumberTo2Decimals(d.discrepancy))}</td>
           </tr>`).join('')}
         </tbody></table>`;
 
@@ -436,7 +449,7 @@ export default function ReportsClient() {
         ${collections.length === 0 ? `<tr><td colspan="2" style="${tdStyle}color:#9ca3af;">No data</td></tr>` :
           collections.map((c: any) => `<tr>
             <td style="${tdStyle}">${esc(c.label ?? c.month ?? c.date)}</td>
-            <td style="${tdRStyle}">${esc(c.amount ?? c.collected)}</td>
+            <td style="${tdRStyle}">${esc(formatNumberTo2Decimals(c.amount ?? c.collected))}</td>
           </tr>`).join('')}
         </tbody></table>`;
 
@@ -447,7 +460,7 @@ export default function ReportsClient() {
         ${arAging.length === 0 ? `<tr><td colspan="3" style="${tdStyle}color:#9ca3af;">No outstanding balances</td></tr>` :
           arAging.map((a: any) => `<tr>
             <td style="${tdStyle}">${esc(a.patient_name)}</td>
-            <td style="${tdRStyle}">${esc(a.balance)}</td>
+            <td style="${tdRStyle}">${esc(formatNumberTo2Decimals(a.balance))}</td>
             <td style="${tdStyle}">${esc(a.bucket)}</td>
           </tr>`).join('')}
         </tbody></table>`;
@@ -460,9 +473,9 @@ export default function ReportsClient() {
         ${prodVsColl.length === 0 ? `<tr><td colspan="4" style="${tdStyle}color:#9ca3af;">No data</td></tr>` :
           prodVsColl.map((p: any) => `<tr>
             <td style="${tdStyle}">${esc(p.label)}</td>
-            <td style="${tdRStyle}">${esc(p.production)}</td>
-            <td style="${tdRStyle}">${esc(p.collection)}</td>
-            <td style="${tdRStyle}">${esc(p.writeOff)}</td>
+            <td style="${tdRStyle}">${esc(formatNumberTo2Decimals(p.production))}</td>
+            <td style="${tdRStyle}">${esc(formatNumberTo2Decimals(p.collection))}</td>
+            <td style="${tdRStyle}">${esc(formatNumberTo2Decimals(p.writeOff))}</td>
           </tr>`).join('')}
         </tbody></table>`;
 
@@ -473,7 +486,7 @@ export default function ReportsClient() {
         ${expenses.length === 0 ? `<tr><td colspan="3" style="${tdStyle}color:#9ca3af;">No expense data for this period</td></tr>` :
           expenses.map((e: any) => `<tr>
             <td style="${tdStyle}">${esc(e.category ?? e.label)}</td>
-            <td style="${tdRStyle}">${esc(e.amount)}</td>
+            <td style="${tdRStyle}">${esc(formatNumberTo2Decimals(e.amount))}</td>
             <td style="${tdStyle}">${esc(e.date ?? '')}</td>
           </tr>`).join('')}
         </tbody></table>`;

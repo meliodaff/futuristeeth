@@ -8,6 +8,77 @@ function formatProcedureType(type: string) {
   return type.replace(/[_-]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 }
 
+function toTitleCase(value: string) {
+  return String(value || '')
+    .replace(/[_-]+/g, ' ')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .replace(/\b\w/g, c => c.toUpperCase());
+}
+
+function formatAuditAction(action: string) {
+  return toTitleCase(action || 'unknown_action');
+}
+
+function getActionBadgeClass(action: string) {
+  const normalized = String(action || '').toLowerCase();
+
+  if (normalized.includes('delete') || normalized.includes('remove')) {
+    return 'bg-red-50 text-red-700 border-red-100';
+  }
+  if (normalized.includes('create') || normalized.includes('insert') || normalized.includes('add')) {
+    return 'bg-green-50 text-green-700 border-green-100';
+  }
+  if (normalized.includes('update') || normalized.includes('edit') || normalized.includes('approve') || normalized.includes('confirm')) {
+    return 'bg-blue-50 text-blue-700 border-blue-100';
+  }
+
+  return 'bg-gray-50 text-gray-700 border-gray-100';
+}
+
+function formatAuditDetail(detail: string) {
+  const raw = String(detail || '').trim();
+  if (!raw) return 'Unknown Entity';
+
+  const normalizedRaw = raw.toLowerCase();
+  if (normalizedRaw === 'unknown_table' || normalizedRaw === 'activity') {
+    return 'Activity';
+  }
+
+  // Preserve descriptive summaries as-is.
+  if (!raw.includes('#') && raw.includes(' ') && !raw.includes('_') && !raw.includes('-')) {
+    return raw;
+  }
+
+  const [tableName, recordIdRaw] = raw.split(/\s+/, 2);
+  const entity = toTitleCase(tableName || 'activity');
+
+  if (!recordIdRaw) return entity;
+
+  const cleanId = recordIdRaw.replace(/^#/, '');
+  const shortId = cleanId.length > 12 ? `${cleanId.slice(0, 8)}...` : cleanId;
+  return `${entity} #${shortId}`;
+}
+
+function formatAuditTimestamp(timestamp: string) {
+  if (!timestamp) return 'Unknown Time';
+
+  const parsed = new Date(timestamp);
+  if (Number.isNaN(parsed.getTime())) return timestamp;
+
+  const date = parsed.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+  const time = parsed.toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+
+  return `${date} • ${time}`;
+}
+
 // ── 4a. Procedure / Treatment Production ─────────────────────────────────────
 export function ProcedureProductionReport({ data, loading }: { data: ProcedureProduction[]; loading: boolean }) {
   const max = Math.max(...data.map(d => d.count), 1);
@@ -156,10 +227,15 @@ export function AuditLogReport({ data, loading }: { data: AuditLogEntry[]; loadi
                   <span className="text-xs font-bold text-gray-500">{entry.user.charAt(0).toUpperCase()}</span>
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm text-gray-700"><span className="font-semibold">{entry.user}</span> — {entry.action}</p>
-                  <p className="text-xs text-gray-400 truncate">{entry.detail}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-semibold text-gray-700">{entry.user}</span>
+                    <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${getActionBadgeClass(entry.action)}`}>
+                      {formatAuditAction(entry.action)}
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-500 truncate mt-0.5">{formatAuditDetail(entry.detail)}</p>
                 </div>
-                <span className="text-xs text-gray-400 flex-shrink-0 whitespace-nowrap">{entry.timestamp}</span>
+                <span className="text-xs text-gray-400 flex-shrink-0 whitespace-nowrap">{formatAuditTimestamp(entry.timestamp)}</span>
               </div>
             ))}
           </div>
