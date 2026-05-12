@@ -52,7 +52,9 @@ const formatDbError = (
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json().catch(() => ({}))) as UpdateOralChartPayload;
+    const body = (await request
+      .json()
+      .catch(() => ({}))) as UpdateOralChartPayload;
     const patientId = String(body.patientId || "").trim();
     const incomingChartId = String(body.chartId || "").trim();
 
@@ -137,7 +139,10 @@ export async function POST(request: Request) {
 
     if (error) {
       return NextResponse.json(
-        { success: false, error: formatDbError("oral_charts update failed.", error) },
+        {
+          success: false,
+          error: formatDbError("oral_charts update failed.", error),
+        },
         { status: 400 },
       );
     }
@@ -193,7 +198,9 @@ export async function POST(request: Request) {
         notes: String(updatedRow.notes || ""),
         examDate: String(updatedRow.exam_date || ""),
         periodontalStatus: String(updatedRow.periodontal_status || ""),
-        occlusionClassification: String(updatedRow.occlusion_classification || ""),
+        occlusionClassification: String(
+          updatedRow.occlusion_classification || "",
+        ),
         overjetMm:
           typeof updatedRow.overjet_mm === "number"
             ? updatedRow.overjet_mm

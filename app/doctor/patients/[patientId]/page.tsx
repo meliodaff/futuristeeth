@@ -764,9 +764,7 @@ async function loadOralChartData(
 
   const { data: teethData, error: teethError } = await supabase
     .from("tooth_records")
-    .select(
-      "tooth_record_id,chart_id,tooth_code,is_primary,notes",
-    )
+    .select("tooth_record_id,chart_id,tooth_code,is_primary,notes")
     .eq("chart_id", chart.chart_id)
     .order("tooth_code", { ascending: true });
 

@@ -325,7 +325,6 @@ const formatMm = (value: number | null) => {
   return `${value.toFixed(2)} mm`;
 };
 
-
 const parseNumberArrayText = (value: string) =>
   value
     .split(",")
@@ -340,7 +339,6 @@ const parseBooleanArrayText = (value: string) =>
     .map((item) => item.trim().toLowerCase())
     .filter(Boolean)
     .map((item) => ["1", "true", "yes", "y", "t"].includes(item));
-
 
 const STATUS_SLOT_NOTE_PREFIX = "__slot:";
 
@@ -939,8 +937,8 @@ function ToothSurfaceGrid({
             centerPending
               ? "fill-slate-300 stroke-slate-600 pointer-events-none"
               : centerActive
-              ? SURFACE_COLOR_CLASSES[centerColor]
-              : "fill-transparent stroke-slate-600"
+                ? SURFACE_COLOR_CLASSES[centerColor]
+                : "fill-transparent stroke-slate-600"
           }
           role="button"
           tabIndex={centerPending ? -1 : 0}
@@ -984,221 +982,225 @@ function ToothSurfaceGrid({
                 rowIndex === 0 ? "pt-2" : rowIndex === 2 ? "pb-2" : ""
               }`}
             >
-            {row.slice(0, 8).map((toothCode) => {
-              const tooth = toothMap.get(toothCode);
-              const activeSurfaces =
-                surfacesByTooth.get(toothCode) || new Set();
-              const colorBySurface =
-                surfaceColorByTooth.get(toothCode) || new Map();
-              const savedStatusSlots = statusByTooth.get(toothCode) || [];
-              const statusSlots =
-                stagedStatusByTooth[toothCode] ?? savedStatusSlots;
-              const isStatusPending =
-                pendingStatusByTooth[toothCode]?.some(Boolean) || false;
-              const isTopRow = rowIndex === 0;
-              const isBottomRow = rowIndex === 2;
-              const isMiddleRow = rowIndex === 1;
+              {row.slice(0, 8).map((toothCode) => {
+                const tooth = toothMap.get(toothCode);
+                const activeSurfaces =
+                  surfacesByTooth.get(toothCode) || new Set();
+                const colorBySurface =
+                  surfaceColorByTooth.get(toothCode) || new Map();
+                const savedStatusSlots = statusByTooth.get(toothCode) || [];
+                const statusSlots =
+                  stagedStatusByTooth[toothCode] ?? savedStatusSlots;
+                const isStatusPending =
+                  pendingStatusByTooth[toothCode]?.some(Boolean) || false;
+                const isTopRow = rowIndex === 0;
+                const isBottomRow = rowIndex === 2;
+                const isMiddleRow = rowIndex === 1;
 
-              const showTopStack = isTopRow || isBottomRow;
+                const showTopStack = isTopRow || isBottomRow;
 
-              return (
-                <div
-                  key={toothCode}
-                  onClick={() => onSelectTooth(toothCode)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" || event.key === " ") {
-                      event.preventDefault();
-                      onSelectTooth(toothCode);
+                return (
+                  <div
+                    key={toothCode}
+                    onClick={() => onSelectTooth(toothCode)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        onSelectTooth(toothCode);
+                      }
+                    }}
+                    role="button"
+                    tabIndex={0}
+                    className="group relative flex w-full flex-col items-center gap-1 rounded-md border border-slate-200 bg-white py-2 transition-shadow focus:outline-none focus:ring-2 focus:ring-blue-500 hover:shadow"
+                    title={
+                      tooth
+                        ? `Edit tooth ${toothCode}`
+                        : `Add tooth ${toothCode}`
                     }
-                  }}
-                  role="button"
-                  tabIndex={0}
-                  className="group relative flex w-full flex-col items-center gap-1 rounded-md border border-slate-200 bg-white py-2 transition-shadow focus:outline-none focus:ring-2 focus:ring-blue-500 hover:shadow"
-                  title={
-                    tooth ? `Edit tooth ${toothCode}` : `Add tooth ${toothCode}`
-                  }
-                >
-                  <span className="text-xs font-semibold text-slate-700">
-                    {toothCode}
-                  </span>
-                  {showTopStack ? (
-                    <div className="flex flex-col items-center gap-1">
-                      <div
-                        className={`relative overflow-hidden rounded border border-slate-400 shadow-sm divide-y divide-slate-300 ${
-                          isStatusPending
-                            ? "bg-slate-300 opacity-90"
-                            : "bg-white"
-                        }`}
-                      >
-                        {[0, 1].map((index) => {
-                          const code = statusSlots[index] || "";
-                          const isPending =
-                            pendingStatusByTooth[toothCode]?.[index] || false;
+                  >
+                    <span className="text-xs font-semibold text-slate-700">
+                      {toothCode}
+                    </span>
+                    {showTopStack ? (
+                      <div className="flex flex-col items-center gap-1">
+                        <div
+                          className={`relative overflow-hidden rounded border border-slate-400 shadow-sm divide-y divide-slate-300 ${
+                            isStatusPending
+                              ? "bg-slate-300 opacity-90"
+                              : "bg-white"
+                          }`}
+                        >
+                          {[0, 1].map((index) => {
+                            const code = statusSlots[index] || "";
+                            const isPending =
+                              pendingStatusByTooth[toothCode]?.[index] || false;
 
-                          return (
-                            <div
-                              key={`${toothCode}-status-${index}`}
-                              className="relative"
-                            >
-                              <button
-                                type="button"
-                                disabled={isPending}
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  if (isPending) return;
-                                  openStatusPicker(toothCode, index);
-                                }}
-                                className={`flex h-4 w-9 items-center justify-center text-[8px] font-semibold leading-none ${
-                                  isPending
-                                    ? "cursor-not-allowed opacity-60"
-                                    : "hover:bg-slate-200"
-                                } ${getStatusClasses(code)}`}
-                                title={
-                                  isPending
-                                    ? `Saving status for tooth ${toothCode}`
-                                    : code
-                                      ? `Edit ${code} for tooth ${toothCode}`
-                                      : `Add status for tooth ${toothCode}`
-                                }
+                            return (
+                              <div
+                                key={`${toothCode}-status-${index}`}
+                                className="relative"
                               >
-                                {isPending ? (
-                                  <span className="h-3 w-3 animate-spin rounded-full border-2 border-slate-500 border-t-transparent" />
-                                ) : (
-                                  getStatusDisplayLabel(code)
-                                )}
-                              </button>
-                            </div>
-                          );
-                        })}
+                                <button
+                                  type="button"
+                                  disabled={isPending}
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    if (isPending) return;
+                                    openStatusPicker(toothCode, index);
+                                  }}
+                                  className={`flex h-4 w-9 items-center justify-center text-[8px] font-semibold leading-none ${
+                                    isPending
+                                      ? "cursor-not-allowed opacity-60"
+                                      : "hover:bg-slate-200"
+                                  } ${getStatusClasses(code)}`}
+                                  title={
+                                    isPending
+                                      ? `Saving status for tooth ${toothCode}`
+                                      : code
+                                        ? `Edit ${code} for tooth ${toothCode}`
+                                        : `Add status for tooth ${toothCode}`
+                                  }
+                                >
+                                  {isPending ? (
+                                    <span className="h-3 w-3 animate-spin rounded-full border-2 border-slate-500 border-t-transparent" />
+                                  ) : (
+                                    getStatusDisplayLabel(code)
+                                  )}
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
                       </div>
-                    </div>
-                  ) : null}
+                    ) : null}
 
-                  <img
-                    src={`/teeth/${toothCode}.svg`}
-                    alt={`Tooth ${toothCode}`}
-                    className="h-[144px] w-full object-contain"
-                    loading="lazy"
-                  />
+                    <img
+                      src={`/teeth/${toothCode}.svg`}
+                      alt={`Tooth ${toothCode}`}
+                      className="h-[144px] w-full object-contain"
+                      loading="lazy"
+                    />
 
-                  {!isMiddleRow &&
-                    renderSurfaceWheel(
-                      toothCode,
-                      activeSurfaces,
-                      colorBySurface,
-                    )}
-                </div>
-              );
-            })}
+                    {!isMiddleRow &&
+                      renderSurfaceWheel(
+                        toothCode,
+                        activeSurfaces,
+                        colorBySurface,
+                      )}
+                  </div>
+                );
+              })}
 
-            <div aria-hidden="true" className="w-full" />
+              <div aria-hidden="true" className="w-full" />
 
-            {row.slice(8).map((toothCode) => {
-              const tooth = toothMap.get(toothCode);
-              const activeSurfaces =
-                surfacesByTooth.get(toothCode) || new Set();
-              const colorBySurface =
-                surfaceColorByTooth.get(toothCode) || new Map();
-              const savedStatusSlots = statusByTooth.get(toothCode) || [];
-              const statusSlots =
-                stagedStatusByTooth[toothCode] ?? savedStatusSlots;
-              const isStatusPending =
-                pendingStatusByTooth[toothCode]?.some(Boolean) || false;
-              const isTopRow = rowIndex === 0;
-              const isBottomRow = rowIndex === 2;
-              const isMiddleRow = rowIndex === 1;
+              {row.slice(8).map((toothCode) => {
+                const tooth = toothMap.get(toothCode);
+                const activeSurfaces =
+                  surfacesByTooth.get(toothCode) || new Set();
+                const colorBySurface =
+                  surfaceColorByTooth.get(toothCode) || new Map();
+                const savedStatusSlots = statusByTooth.get(toothCode) || [];
+                const statusSlots =
+                  stagedStatusByTooth[toothCode] ?? savedStatusSlots;
+                const isStatusPending =
+                  pendingStatusByTooth[toothCode]?.some(Boolean) || false;
+                const isTopRow = rowIndex === 0;
+                const isBottomRow = rowIndex === 2;
+                const isMiddleRow = rowIndex === 1;
 
-              const showTopStack = isTopRow || isBottomRow;
+                const showTopStack = isTopRow || isBottomRow;
 
-              return (
-                <div
-                  key={toothCode}
-                  onClick={() => onSelectTooth(toothCode)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" || event.key === " ") {
-                      event.preventDefault();
-                      onSelectTooth(toothCode);
+                return (
+                  <div
+                    key={toothCode}
+                    onClick={() => onSelectTooth(toothCode)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        onSelectTooth(toothCode);
+                      }
+                    }}
+                    role="button"
+                    tabIndex={0}
+                    className="group relative flex w-full flex-col items-center gap-1 rounded-md border border-slate-200 bg-white py-2 transition-shadow focus:outline-none focus:ring-2 focus:ring-blue-500 hover:shadow"
+                    title={
+                      tooth
+                        ? `Edit tooth ${toothCode}`
+                        : `Add tooth ${toothCode}`
                     }
-                  }}
-                  role="button"
-                  tabIndex={0}
-                  className="group relative flex w-full flex-col items-center gap-1 rounded-md border border-slate-200 bg-white py-2 transition-shadow focus:outline-none focus:ring-2 focus:ring-blue-500 hover:shadow"
-                  title={
-                    tooth ? `Edit tooth ${toothCode}` : `Add tooth ${toothCode}`
-                  }
-                >
-                  <span className="text-xs font-semibold text-slate-700">
-                    {toothCode}
-                  </span>
-                  {showTopStack ? (
-                    <div className="flex flex-col items-center gap-1">
-                      <div
-                        className={`relative overflow-hidden rounded border border-slate-400 shadow-sm divide-y divide-slate-300 ${
-                          isStatusPending
-                            ? "bg-slate-300 opacity-90"
-                            : "bg-white"
-                        }`}
-                      >
-                        {[0, 1].map((index) => {
-                          const code = statusSlots[index] || "";
-                          const isPending =
-                            pendingStatusByTooth[toothCode]?.[index] || false;
+                  >
+                    <span className="text-xs font-semibold text-slate-700">
+                      {toothCode}
+                    </span>
+                    {showTopStack ? (
+                      <div className="flex flex-col items-center gap-1">
+                        <div
+                          className={`relative overflow-hidden rounded border border-slate-400 shadow-sm divide-y divide-slate-300 ${
+                            isStatusPending
+                              ? "bg-slate-300 opacity-90"
+                              : "bg-white"
+                          }`}
+                        >
+                          {[0, 1].map((index) => {
+                            const code = statusSlots[index] || "";
+                            const isPending =
+                              pendingStatusByTooth[toothCode]?.[index] || false;
 
-                          return (
-                            <div
-                              key={`${toothCode}-status-${index}`}
-                              className="relative"
-                            >
-                              <button
-                                type="button"
-                                disabled={isPending}
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  if (isPending) return;
-                                  openStatusPicker(toothCode, index);
-                                }}
-                                className={`flex h-4 w-9 items-center justify-center text-[8px] font-semibold leading-none ${
-                                  isPending
-                                    ? "cursor-not-allowed opacity-60"
-                                    : "hover:bg-slate-200"
-                                } ${getStatusClasses(code)}`}
-                                title={
-                                  isPending
-                                    ? `Saving status for tooth ${toothCode}`
-                                    : code
-                                      ? `Edit ${code} for tooth ${toothCode}`
-                                      : `Add status for tooth ${toothCode}`
-                                }
+                            return (
+                              <div
+                                key={`${toothCode}-status-${index}`}
+                                className="relative"
                               >
-                                {isPending ? (
-                                  <span className="h-3 w-3 animate-spin rounded-full border-2 border-slate-500 border-t-transparent" />
-                                ) : (
-                                  getStatusDisplayLabel(code)
-                                )}
-                              </button>
-                            </div>
-                          );
-                        })}
+                                <button
+                                  type="button"
+                                  disabled={isPending}
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    if (isPending) return;
+                                    openStatusPicker(toothCode, index);
+                                  }}
+                                  className={`flex h-4 w-9 items-center justify-center text-[8px] font-semibold leading-none ${
+                                    isPending
+                                      ? "cursor-not-allowed opacity-60"
+                                      : "hover:bg-slate-200"
+                                  } ${getStatusClasses(code)}`}
+                                  title={
+                                    isPending
+                                      ? `Saving status for tooth ${toothCode}`
+                                      : code
+                                        ? `Edit ${code} for tooth ${toothCode}`
+                                        : `Add status for tooth ${toothCode}`
+                                  }
+                                >
+                                  {isPending ? (
+                                    <span className="h-3 w-3 animate-spin rounded-full border-2 border-slate-500 border-t-transparent" />
+                                  ) : (
+                                    getStatusDisplayLabel(code)
+                                  )}
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
                       </div>
-                    </div>
-                  ) : null}
+                    ) : null}
 
-                  <img
-                    src={`/teeth/${toothCode}.svg`}
-                    alt={`Tooth ${toothCode}`}
-                    className="h-[144px] w-full object-contain"
-                    loading="lazy"
-                  />
+                    <img
+                      src={`/teeth/${toothCode}.svg`}
+                      alt={`Tooth ${toothCode}`}
+                      className="h-[144px] w-full object-contain"
+                      loading="lazy"
+                    />
 
-                  {!isMiddleRow &&
-                    renderSurfaceWheel(
-                      toothCode,
-                      activeSurfaces,
-                      colorBySurface,
-                    )}
-                </div>
-              );
-            })}
+                    {!isMiddleRow &&
+                      renderSurfaceWheel(
+                        toothCode,
+                        activeSurfaces,
+                        colorBySurface,
+                      )}
+                  </div>
+                );
+              })}
             </div>
           ),
         )}
@@ -1637,8 +1639,7 @@ export default function OralChartTab({
   );
   const toothRecordsStartIndex =
     (safeToothRecordsPage - 1) * toothRecordsPageSize;
-  const toothRecordsEndIndex =
-    toothRecordsStartIndex + toothRecordsPageSize;
+  const toothRecordsEndIndex = toothRecordsStartIndex + toothRecordsPageSize;
   const paginatedTeeth = sortedTeeth.slice(
     toothRecordsStartIndex,
     toothRecordsEndIndex,
@@ -1651,15 +1652,10 @@ export default function OralChartTab({
   const historyStartIndex = historyTotal
     ? (historyPage - 1) * historyPageSize + 1
     : 0;
-  const historyEndIndex = Math.min(
-    historyTotal,
-    historyPage * historyPageSize,
-  );
+  const historyEndIndex = Math.min(historyTotal, historyPage * historyPageSize);
 
   useEffect(() => {
-    setToothRecordsPage((prev) =>
-      Math.min(prev, toothRecordsTotalPages),
-    );
+    setToothRecordsPage((prev) => Math.min(prev, toothRecordsTotalPages));
   }, [toothRecordsTotalPages]);
 
   const openToothModal = (
@@ -2298,7 +2294,7 @@ export default function OralChartTab({
       });
 
       if (historyResult.ok) {
-        void loadHistory(nextChart.chartId);
+        void loadHistory(nextChart.chartId, historyPage, historyPageSize);
       }
 
       setIsChartModalOpen(false);
@@ -2860,7 +2856,7 @@ export default function OralChartTab({
       });
 
       if (historyResult.ok) {
-        void loadHistory(chartId);
+        void loadHistory(chartId, historyPage, historyPageSize);
       }
 
       setIsToothModalOpen(false);
@@ -3130,48 +3126,48 @@ export default function OralChartTab({
           <>
             <div className="mt-3 grid grid-cols-1 lg:grid-cols-2 gap-3">
               {paginatedTeeth.map((tooth) => {
-              const statusSlots =
-                typeof tooth.toothCode === "number"
-                  ? statusByTooth.get(tooth.toothCode) || []
-                  : [];
-              const statusLabel = statusSlots.length
-                ? statusSlots.map((code) => getStatusLabel(code)).join(", ")
-                : "-";
+                const statusSlots =
+                  typeof tooth.toothCode === "number"
+                    ? statusByTooth.get(tooth.toothCode) || []
+                    : [];
+                const statusLabel = statusSlots.length
+                  ? statusSlots.map((code) => getStatusLabel(code)).join(", ")
+                  : "-";
 
-              return (
-                <button
-                  key={tooth.toothRecordId || String(tooth.toothCode)}
-                  type="button"
-                  onClick={() => openToothModal(tooth.toothCode || undefined)}
-                  className="text-left rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 p-3"
-                >
-                  <p className="font-semibold text-slate-900">
-                    {tooth.toothCode || "-"}
-                  </p>
-                  <p className="text-sm text-slate-700 mt-1">
-                    Status: {statusLabel}
-                  </p>
-                  {procedureLabelsByRecordId.get(tooth.toothRecordId)
-                    ?.length ? (
-                    <p className="text-xs text-slate-700 mt-1 truncate">
-                      Procedures:{" "}
-                      {procedureLabelsByRecordId
-                        .get(tooth.toothRecordId)
-                        ?.join(", ")}
+                return (
+                  <button
+                    key={tooth.toothRecordId || String(tooth.toothCode)}
+                    type="button"
+                    onClick={() => openToothModal(tooth.toothCode || undefined)}
+                    className="text-left rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 p-3"
+                  >
+                    <p className="font-semibold text-slate-900">
+                      {tooth.toothCode || "-"}
                     </p>
-                  ) : (
-                    <p className="text-xs text-slate-500 mt-1">
-                      Procedures: None
+                    <p className="text-sm text-slate-700 mt-1">
+                      Status: {statusLabel}
                     </p>
-                  )}
-                  {tooth.toothCode &&
-                  findingsByTooth.get(tooth.toothCode)?.length ? (
-                    <p className="text-xs text-slate-600 mt-1 truncate">
-                      {findingsByTooth.get(tooth.toothCode)?.join(" | ")}
-                    </p>
-                  ) : null}
-                </button>
-              );
+                    {procedureLabelsByRecordId.get(tooth.toothRecordId)
+                      ?.length ? (
+                      <p className="text-xs text-slate-700 mt-1 truncate">
+                        Procedures:{" "}
+                        {procedureLabelsByRecordId
+                          .get(tooth.toothRecordId)
+                          ?.join(", ")}
+                      </p>
+                    ) : (
+                      <p className="text-xs text-slate-500 mt-1">
+                        Procedures: None
+                      </p>
+                    )}
+                    {tooth.toothCode &&
+                    findingsByTooth.get(tooth.toothCode)?.length ? (
+                      <p className="text-xs text-slate-600 mt-1 truncate">
+                        {findingsByTooth.get(tooth.toothCode)?.join(" | ")}
+                      </p>
+                    ) : null}
+                  </button>
+                );
               })}
             </div>
             <div className="mt-3 flex items-center justify-between border-t border-slate-200 bg-slate-50 px-4 py-3">
