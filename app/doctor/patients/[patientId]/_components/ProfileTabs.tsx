@@ -99,6 +99,7 @@ type ProfileTabsProps = {
   }>;
   oralChart: {
     chartId: string;
+    displayId: string;
     numberingSystem: string;
     notes: string;
     examDate: string;
