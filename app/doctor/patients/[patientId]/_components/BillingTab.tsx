@@ -50,14 +50,14 @@ const statusBadgeClass = (status: string) => {
   const lowered = status.toLowerCase();
 
   if (lowered.includes("paid"))
-    return "bg-green-50 text-green-700 border-green-200";
+    return "bg-green-100 text-green-800 border-green-300";
   if (lowered.includes("partial")) {
-    return "bg-amber-50 text-amber-700 border-amber-200";
+    return "bg-amber-100 text-amber-800 border-amber-300";
   }
   if (lowered.includes("unpaid"))
-    return "bg-red-50 text-red-700 border-red-200";
+    return "bg-red-100 text-red-800 border-red-300";
 
-  return "bg-slate-100 text-slate-700 border-slate-200";
+  return "bg-slate-100 text-slate-800 border-slate-200";
 };
 
 export default function BillingTab({ billing }: BillingTabProps) {
@@ -173,7 +173,7 @@ export default function BillingTab({ billing }: BillingTabProps) {
     <button
       type="button"
       onClick={() => handleBillingSort(key)}
-      className="inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-slate-500 hover:text-slate-800"
+      className="inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-slate-600 hover:text-slate-900"
     >
       <span>{label}</span>
       <SortIcon sortKey={key} />
@@ -216,25 +216,25 @@ export default function BillingTab({ billing }: BillingTabProps) {
           <table className="w-full min-w-220">
             <thead className="bg-slate-50 border-b border-slate-200">
               <tr>
-                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-600">
                   {renderSortableHeader("Bill ID", "displayId")}
                 </th>
-                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-600">
                   {renderSortableHeader("Issued Date", "issuedDate")}
                 </th>
-                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-600">
                   {renderSortableHeader("Due Date", "dueDate")}
                 </th>
-                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-600">
                   {renderSortableHeader("Status", "paymentStatus")}
                 </th>
-                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-600">
                   {renderSortableHeader("Total Amount", "totalAmount")}
                 </th>
-                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-600">
                   {renderSortableHeader("Amount Paid", "amountPaid")}
                 </th>
-                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <th className="px-4 py-3 text-center text-xs font-semibold uppercase tracking-wide text-slate-600">
                   {renderSortableHeader("Balance", "balance")}
                 </th>
               </tr>
@@ -253,31 +253,31 @@ export default function BillingTab({ billing }: BillingTabProps) {
                 paginatedBilling.map((item) => (
                   <tr
                     key={item.billId || item.appointmentId}
-                    className="border-b border-slate-100 last:border-b-0"
+                    className="border-b border-slate-200 last:border-b-0 odd:bg-white even:bg-slate-50/60"
                   >
-                    <td className="px-4 py-3 text-center text-sm font-bold">
+                    <td className="px-4 py-3 text-center text-sm font-bold text-slate-900">
                       {item.displayId || "-"}
                     </td>
-                    <td className="px-4 py-3 text-center text-sm">
+                    <td className="px-4 py-3 text-center text-sm text-slate-800">
                       {formatDate(item.issuedDate)}
                     </td>
-                    <td className="px-4 py-3 text-center text-sm">
+                    <td className="px-4 py-3 text-center text-sm text-slate-800">
                       {formatDate(item.dueDate)}
                     </td>
-                    <td className="px-4 py-3 text-center text-sm">
+                    <td className="px-4 py-3 text-center text-sm text-slate-800">
                       <span
                         className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${statusBadgeClass(item.paymentStatus)}`}
                       >
                         {item.paymentStatus || "-"}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-center text-sm">
+                    <td className="px-4 py-3 text-center text-sm text-slate-900">
                       {formatAmount(item.totalAmount)}
                     </td>
-                    <td className="px-4 py-3 text-center text-sm">
+                    <td className="px-4 py-3 text-center text-sm text-slate-900">
                       {formatAmount(item.amountPaid)}
                     </td>
-                    <td className="px-4 py-3 text-center text-sm">
+                    <td className="px-4 py-3 text-center text-sm text-slate-900">
                       {formatAmount(item.balance)}
                     </td>
                   </tr>
