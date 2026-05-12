@@ -5,6 +5,15 @@ export async function GET(request: Request) {
   try {
     const url = new URL(request.url);
     const chartId = (url.searchParams.get("chartId") || "").trim();
+    const pageParam = Number(url.searchParams.get("page") || "1");
+    const pageSizeParam = Number(url.searchParams.get("pageSize") || "20");
+    const page = Number.isFinite(pageParam) && pageParam > 0 ? pageParam : 1;
+    const pageSize =
+      Number.isFinite(pageSizeParam) && pageSizeParam > 0
+        ? Math.min(pageSizeParam, 100)
+        : 20;
+    const rangeFrom = (page - 1) * pageSize;
+    const rangeTo = rangeFrom + pageSize - 1;
 
     if (!chartId) {
       return NextResponse.json({ error: "Missing chartId." }, { status: 400 });
@@ -19,20 +28,26 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
     }
 
-    const { data, error } = await supabase
+    const { data, error, count } = await supabase
       .from("oral_chart_history")
       .select(
         "history_id,chart_id,entity_type,change_type,tooth_code,previous_data,next_data,changed_at",
+        { count: "exact" },
       )
       .eq("chart_id", chartId)
       .order("changed_at", { ascending: false })
-      .limit(20);
+      .range(rangeFrom, rangeTo);
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
 
-    return NextResponse.json({ data: data || [] });
+    return NextResponse.json({
+      data: data || [],
+      total: count ?? 0,
+      page,
+      pageSize,
+    });
   } catch {
     return NextResponse.json(
       { error: "Unexpected error while loading oral chart history." },

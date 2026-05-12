@@ -1372,6 +1372,9 @@ export default function OralChartTab({
   const [historyRows, setHistoryRows] = useState<HistoryRow[]>([]);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
+  const [historyPage, setHistoryPage] = useState(1);
+  const [historyPageSize] = useState(20);
+  const [historyTotal, setHistoryTotal] = useState(0);
   const [perioRows, setPerioRows] = useState<PerioRecord[]>([]);
   const [isLoadingPerio, setIsLoadingPerio] = useState(false);
   const [perioError, setPerioError] = useState<string | null>(null);
@@ -1605,6 +1608,43 @@ export default function OralChartTab({
       [...teethState].sort((a, b) => (a.toothCode || 0) - (b.toothCode || 0)),
     [teethState],
   );
+
+  const [toothRecordsPage, setToothRecordsPage] = useState(1);
+  const toothRecordsPageSize = 10;
+  const toothRecordsTotalPages = Math.max(
+    1,
+    Math.ceil(sortedTeeth.length / toothRecordsPageSize),
+  );
+  const safeToothRecordsPage = Math.min(
+    toothRecordsPage,
+    toothRecordsTotalPages,
+  );
+  const toothRecordsStartIndex =
+    (safeToothRecordsPage - 1) * toothRecordsPageSize;
+  const toothRecordsEndIndex =
+    toothRecordsStartIndex + toothRecordsPageSize;
+  const paginatedTeeth = sortedTeeth.slice(
+    toothRecordsStartIndex,
+    toothRecordsEndIndex,
+  );
+
+  const historyTotalPages = Math.max(
+    1,
+    Math.ceil(historyTotal / Math.max(1, historyPageSize)),
+  );
+  const historyStartIndex = historyTotal
+    ? (historyPage - 1) * historyPageSize + 1
+    : 0;
+  const historyEndIndex = Math.min(
+    historyTotal,
+    historyPage * historyPageSize,
+  );
+
+  useEffect(() => {
+    setToothRecordsPage((prev) =>
+      Math.min(prev, toothRecordsTotalPages),
+    );
+  }, [toothRecordsTotalPages]);
 
   const openToothModal = (
     selectedToothCode?: number,
@@ -2084,12 +2124,20 @@ export default function OralChartTab({
     return Number.isInteger(toothCode) && toothCode >= 11 && toothCode <= 85;
   }, [toothForm.toothCode]);
 
-  const loadHistory = async (chartId: string) => {
+  const loadHistory = async (
+    chartId: string,
+    page: number,
+    pageSize: number,
+  ) => {
     setIsLoadingHistory(true);
     setHistoryError(null);
 
     const response = await fetch(
-      `/api/oral-chart-history?chartId=${encodeURIComponent(chartId)}`,
+      `/api/oral-chart-history?chartId=${encodeURIComponent(
+        chartId,
+      )}&page=${encodeURIComponent(String(page))}&pageSize=${encodeURIComponent(
+        String(pageSize),
+      )}`,
       {
         method: "GET",
       },
@@ -2097,17 +2145,24 @@ export default function OralChartTab({
 
     const result = (await response.json().catch(() => ({}))) as {
       data?: HistoryRow[];
+      total?: number;
       error?: string;
     };
 
     if (!response.ok) {
       setHistoryRows([]);
+      setHistoryTotal(0);
       setHistoryError(result.error || "Failed to load history.");
       setIsLoadingHistory(false);
       return;
     }
 
     setHistoryRows(result.data ?? []);
+    setHistoryTotal(
+      typeof result.total === "number" && Number.isFinite(result.total)
+        ? result.total
+        : 0,
+    );
     setIsLoadingHistory(false);
   };
 
@@ -2115,11 +2170,20 @@ export default function OralChartTab({
     if (!chartState?.chartId) {
       setHistoryRows([]);
       setHistoryError(null);
+      setHistoryTotal(0);
       return;
     }
 
-    void loadHistory(chartState.chartId);
+    setHistoryPage(1);
   }, [chartState?.chartId]);
+
+  useEffect(() => {
+    if (!chartState?.chartId) {
+      return;
+    }
+
+    void loadHistory(chartState.chartId, historyPage, historyPageSize);
+  }, [chartState?.chartId, historyPage, historyPageSize]);
 
   const appendHistoryEvent = async ({
     chartId,
@@ -2925,8 +2989,9 @@ export default function OralChartTab({
         {sortedTeeth.length === 0 ? (
           <p className="mt-2 text-sm text-slate-600">No tooth records yet.</p>
         ) : (
-          <div className="mt-3 grid grid-cols-1 lg:grid-cols-2 gap-3">
-            {sortedTeeth.map((tooth) => {
+          <>
+            <div className="mt-3 grid grid-cols-1 lg:grid-cols-2 gap-3">
+              {paginatedTeeth.map((tooth) => {
               const statusSlots =
                 typeof tooth.toothCode === "number"
                   ? statusByTooth.get(tooth.toothCode) || []
@@ -2969,8 +3034,61 @@ export default function OralChartTab({
                   ) : null}
                 </button>
               );
-            })}
-          </div>
+              })}
+            </div>
+            <div className="mt-3 flex items-center justify-between border-t border-slate-200 bg-slate-50 px-4 py-3">
+              <div className="text-xs text-slate-600">
+                Showing {toothRecordsStartIndex + 1}-
+                {Math.min(toothRecordsEndIndex, sortedTeeth.length)} of{" "}
+                {sortedTeeth.length}
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setToothRecordsPage(1)}
+                  disabled={safeToothRecordsPage === 1}
+                  className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  First
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setToothRecordsPage((prev) => Math.max(1, prev - 1))
+                  }
+                  disabled={safeToothRecordsPage === 1}
+                  className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Previous
+                </button>
+                <div className="flex items-center gap-1">
+                  <span className="text-xs text-slate-600">
+                    Page {safeToothRecordsPage} of {toothRecordsTotalPages}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setToothRecordsPage((prev) =>
+                      Math.min(toothRecordsTotalPages, prev + 1),
+                    )
+                  }
+                  disabled={safeToothRecordsPage === toothRecordsTotalPages}
+                  className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Next
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setToothRecordsPage(toothRecordsTotalPages)}
+                  disabled={safeToothRecordsPage === toothRecordsTotalPages}
+                  className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Last
+                </button>
+              </div>
+            </div>
+          </>
         )}
       </div>
 
@@ -3076,7 +3194,6 @@ export default function OralChartTab({
           <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold">
             Change History
           </p>
-          <p className="text-xs text-slate-500">Latest 20 updates</p>
         </div>
 
         {isLoadingHistory ? (
@@ -3112,6 +3229,60 @@ export default function OralChartTab({
                 </p>
               </div>
             ))}
+            <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-4 py-3">
+              <div className="text-xs text-slate-600">
+                Showing {historyStartIndex}-{historyEndIndex} of {historyTotal}
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setHistoryPage(1)}
+                  disabled={isLoadingHistory || historyPage === 1}
+                  className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  First
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setHistoryPage((prev) => Math.max(1, prev - 1))
+                  }
+                  disabled={isLoadingHistory || historyPage === 1}
+                  className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Previous
+                </button>
+                <div className="flex items-center gap-1">
+                  <span className="text-xs text-slate-600">
+                    Page {historyPage} of {historyTotalPages}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setHistoryPage((prev) =>
+                      Math.min(historyTotalPages, prev + 1),
+                    )
+                  }
+                  disabled={
+                    isLoadingHistory || historyPage === historyTotalPages
+                  }
+                  className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Next
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHistoryPage(historyTotalPages)}
+                  disabled={
+                    isLoadingHistory || historyPage === historyTotalPages
+                  }
+                  className="px-2 py-1.5 text-xs border border-slate-300 rounded-md text-slate-700 hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Last
+                </button>
+              </div>
+            </div>
           </div>
         )}
       </div>
