@@ -236,6 +236,7 @@
   - PK: `allocation_id` (uuid)
   - FK: transaction_id → inventory_transactions, batch_id → inventory_stock_batches
   - Fields: quantity_allocated, created_at
+  - Constraint: `quantity_allocated > 0`
 
 - **inventory_purchase_orders** — Purchase orders from suppliers
   - PK: `order_id` (uuid)
@@ -247,7 +248,14 @@
 - **inventory_purchase_order_items** — Line items for purchase orders
   - PK: `order_item_id` (uuid)
   - FK: order_id → inventory_purchase_orders, item_id → inventory_items
-  - Fields: quantity_ordered, quantity_received, unit_price, line_total (GENERATED: quantity_ordered \* unit_price), notes
+  - Fields: quantity_ordered, quantity_received (default 0), unit_price, line_total (GENERATED: quantity_ordered \* unit_price), notes
+
+- **inventory_restock_requests** — Restock requests for item/location stock
+  - PK: `request_id` (uuid)
+  - Display ID: `REQ-001`, `REQ-002`, etc.
+  - FK: stock_id → inventory_stock, item_id → inventory_items, location_id → inventory_locations, requested_by → auth.users, approved_by → auth.users
+  - Fields: quantity_requested, lot_number, expiry_date, notes, status (pending), approval_notes, approved_at, created_at, updated_at
+  - Constraint: `quantity_requested > 0`
 
 ## User-Defined Types (Enums)
 
@@ -309,7 +317,7 @@
 
 ## Total Table Count
 
-**35 tables:**
+**36 tables:**
 
 **Identity & Access (6):**
 
@@ -326,7 +334,7 @@
 
 **Billing & Payments (3):** 21. bills 22. bill_items 23. payments
 
-**Inventory Management (10):** 24. inventory_categories 25. inventory_items 26. inventory_locations 27. inventory_stock 28. inventory_suppliers 29. inventory_transactions 30. inventory_stock_batches 31. inventory_transaction_batch_allocations 32. inventory_purchase_orders 33. inventory_purchase_order_items
+**Inventory Management (11):** 24. inventory_categories 25. inventory_items 26. inventory_locations 27. inventory_stock 28. inventory_suppliers 29. inventory_transactions 30. inventory_stock_batches 31. inventory_transaction_batch_allocations 32. inventory_purchase_orders 33. inventory_purchase_order_items 34. inventory_restock_requests
 
 ## Primary Key Naming Convention
 
@@ -339,7 +347,7 @@ Each table uses a descriptive PK name:
 
 ## Display ID Column (v2.0+)
 
-**All 23 tables** now include a `display_id` column for human-readable display in UI and reports.
+**All 24 tables** now include a `display_id` column for human-readable display in UI and reports.
 
 **Column Details:**
 
@@ -364,7 +372,7 @@ Each table uses a descriptive PK name:
 | 9   | oral_chart_findings | OCF    | 21  | bill_items            | ITEM     |
 | 10  | tooth_records       | TR     | 22  | payments              | PAY      |
 | 11  | tooth_surface_cond. | TSC    | 23  | oral_chart_history    | OCH      |
-| 12  | perio_records       | PERIO  |     |                       |          |
+| 12  | perio_records       | PERIO  | 24  | inventory_restock_requests | REQ |
 
 ---
 
@@ -378,3 +386,4 @@ Each table uses a descriptive PK name:
 **Changes from v2.5:** Added purchase-order approval workflow documentation and enum (`inventory_purchase_order_approval_status`)
 **Changes from v2.6:** Added implemented `perio_records` table details (field types, furcation range note, timestamps, and usage notes)
 **Changes from v2.7:** Removed legacy `tooth_records.status`, `tooth_records.tooth_name`, `tooth_records.mobility_grade`, and the `tooth_status` enum
+**Changes from v2.8:** Added `inventory_restock_requests` table and display ID prefix
