@@ -369,6 +369,36 @@ const makeStatusSlotNote = (slotIndex: number) =>
 const isStatusSlotNote = (note?: string | null) =>
   getStatusSlotIndexFromNote(note) !== null;
 
+const getStatusSlotsFromFindings = (findings: Finding[]) => {
+  const slotCodes = ["", ""];
+  const usedIndexes = new Set<number>();
+
+  findings.forEach((item, index) => {
+    if (item.surface) return;
+    const slotIndex = getStatusSlotIndexFromNote(item.note);
+    if (slotIndex !== null && !slotCodes[slotIndex]) {
+      slotCodes[slotIndex] = String(item.code || "");
+      usedIndexes.add(index);
+    }
+  });
+
+  findings.forEach((item, index) => {
+    if (item.surface) return;
+    if (usedIndexes.has(index)) return;
+    if (!slotCodes[0]) {
+      slotCodes[0] = String(item.code || "");
+      usedIndexes.add(index);
+      return;
+    }
+    if (!slotCodes[1]) {
+      slotCodes[1] = String(item.code || "");
+      usedIndexes.add(index);
+    }
+  });
+
+  return slotCodes;
+};
+
 const formatDbError = (
   operation: string,
   error: {
@@ -1384,7 +1414,7 @@ export default function OralChartTab({
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [historyPage, setHistoryPage] = useState(1);
-  const [historyPageSize] = useState(20);
+  const [historyPageSize] = useState(10);
   const [historyTotal, setHistoryTotal] = useState(0);
   const [perioRows, setPerioRows] = useState<PerioRecord[]>([]);
   const [isLoadingPerio, setIsLoadingPerio] = useState(false);
@@ -1711,12 +1741,15 @@ export default function OralChartTab({
       (item) => !item.surface,
     );
     const stagedStatuses = stagedStatusByTooth[selectedToothCode] || [];
-    const slotCodes = stagedStatuses.length
+    const hasStagedStatus = stagedStatuses.some((code) =>
+      Boolean(String(code || "").trim()),
+    );
+    const slotCodes = hasStagedStatus
       ? [stagedStatuses[0] || "", stagedStatuses[1] || ""]
       : ["", ""];
     const usedFindingIndexes = new Set<number>();
 
-    if (!stagedStatuses.length) {
+    if (!hasStagedStatus) {
       existingToothFindings.forEach((item, index) => {
         const slotIndex = getStatusSlotIndexFromNote(item.note);
         if (slotIndex !== null && !slotCodes[slotIndex]) {
@@ -1772,6 +1805,49 @@ export default function OralChartTab({
 
     setIsToothModalOpen(true);
   };
+
+  const getStatusSlotsForTooth = useCallback(
+    (selectedToothCode: number) => {
+      const stagedStatuses = stagedStatusByTooth[selectedToothCode] || [];
+      const hasStagedStatus = stagedStatuses.some((code) =>
+        Boolean(String(code || "").trim()),
+      );
+
+      if (hasStagedStatus) {
+        return [stagedStatuses[0] || "", stagedStatuses[1] || ""];
+      }
+
+      const existingToothFindings = findingsState.filter(
+        (item) => item.toothCode === selectedToothCode && !item.surface,
+      );
+      const slotCodes = ["", ""];
+      const usedFindingIndexes = new Set<number>();
+
+      existingToothFindings.forEach((item, index) => {
+        const slotIndex = getStatusSlotIndexFromNote(item.note);
+        if (slotIndex !== null && !slotCodes[slotIndex]) {
+          slotCodes[slotIndex] = String(item.code || "");
+          usedFindingIndexes.add(index);
+        }
+      });
+
+      existingToothFindings.forEach((item, index) => {
+        if (usedFindingIndexes.has(index)) return;
+        if (!slotCodes[0]) {
+          slotCodes[0] = String(item.code || "");
+          usedFindingIndexes.add(index);
+          return;
+        }
+        if (!slotCodes[1]) {
+          slotCodes[1] = String(item.code || "");
+          usedFindingIndexes.add(index);
+        }
+      });
+
+      return slotCodes;
+    },
+    [findingsState, stagedStatusByTooth],
+  );
 
   const surfaceFindingsBySurface = useMemo(() => {
     const map = new Map<string, string[]>();
@@ -2389,6 +2465,22 @@ export default function OralChartTab({
     );
   };
 
+  const getToothSnapshot = useCallback(
+    (toothCode: number) => {
+      const tooth = teethState.find((item) => item.toothCode === toothCode);
+      if (!tooth) return null;
+
+      return {
+        tooth,
+        surfaces: surfaceState.filter(
+          (item) => item.toothRecordId === tooth.toothRecordId,
+        ),
+        findings: findingsState.filter((item) => item.toothCode === toothCode),
+      };
+    },
+    [teethState, surfaceState, findingsState],
+  );
+
   const saveToothSnapshot = async (payload: {
     toothCode: number;
     isPrimary: boolean;
@@ -2401,6 +2493,11 @@ export default function OralChartTab({
     findings: Finding[];
     loadingMessage: string;
     successMessage: string;
+    rollbackSnapshot?: {
+      tooth: Tooth;
+      surfaces: Surface[];
+      findings: Finding[];
+    };
   }) => {
     const loadingToastId = toast.loading(payload.loadingMessage);
 
@@ -2443,6 +2540,14 @@ export default function OralChartTab({
       toast.error(
         error instanceof Error ? error.message : "Failed to save tooth.",
       );
+      if (payload.rollbackSnapshot) {
+        applySavedToothData({
+          chartId: chartState?.chartId || "",
+          tooth: payload.rollbackSnapshot.tooth,
+          surfaces: payload.rollbackSnapshot.surfaces,
+          findings: payload.rollbackSnapshot.findings,
+        });
+      }
     }
   };
 
@@ -2483,7 +2588,7 @@ export default function OralChartTab({
     const newSlotIndex = nextStatusSlots.findIndex(
       (code, index) => code && !previousSlots[index],
     );
-    const shouldOfferUndo = !options?.skipUndoToast && newSlotIndex >= 0;
+    const shouldOfferUndo = !options?.skipUndoToast;
 
     const currentSurfaces = toothRecordId
       ? surfaceState
@@ -2563,11 +2668,11 @@ export default function OralChartTab({
       );
 
       if (shouldOfferUndo) {
-        showUndoToast(`Status added for tooth ${toothCode}.`, () => {
+        showUndoToast(`Status updated for tooth ${toothCode}.`, () => {
           void saveStatusSelection(toothCode, previousSlots, {
             skipUndoToast: true,
             successMessage: "Status change undone.",
-            pendingSlotIndex: newSlotIndex,
+            pendingSlotIndex: newSlotIndex >= 0 ? newSlotIndex : undefined,
           });
         });
       }
@@ -2657,7 +2762,7 @@ export default function OralChartTab({
     const nextFindings = hasSameCode
       ? filteredFindings
       : [...filteredFindings, { code, surface, note: "" } as Finding];
-    const shouldOfferUndo = surfaceIndex < 0;
+    const shouldOfferUndo = true;
     const previousSurfacesSnapshot = currentSurfaces;
     const previousFindingsSnapshot = currentFindings;
 
@@ -2703,7 +2808,7 @@ export default function OralChartTab({
 
       if (shouldOfferUndo) {
         showUndoToast(
-          `${prettify(surface)} surface added for tooth ${toothCode}.`,
+          `${prettify(surface)} surface updated for tooth ${toothCode}.`,
           () => {
             void saveToothSnapshot({
               toothCode,
@@ -2859,6 +2964,36 @@ export default function OralChartTab({
         ? `Tooth ${toothCode} saved.`
         : `Tooth ${toothCode} saved. History log failed: ${historyResult.errorMessage || "Unknown error"}.`;
       toast.success(successMessage);
+
+      if (previousTooth) {
+        showUndoToast(`Tooth ${toothCode} saved.`, () => {
+          const rollbackSnapshot = getToothSnapshot(toothCode);
+          applySavedToothData({
+            chartId: chartState?.chartId || "",
+            tooth: previousTooth,
+            surfaces: previousData.surfaces,
+            findings: previousData.findings,
+          });
+          setStagedStatusByTooth((prev) => ({
+            ...prev,
+            [toothCode]: getStatusSlotsFromFindings(previousData.findings),
+          }));
+          void saveToothSnapshot({
+            toothCode,
+            isPrimary: previousTooth.isPrimary,
+            notes: previousTooth.notes || "",
+            surfaces: previousData.surfaces.map((item) => ({
+              surface: item.surface,
+              condition: normalizeSurfaceCondition(item.condition),
+              fillingMaterial: item.fillingMaterial || "none",
+            })),
+            findings: previousData.findings,
+            loadingMessage: `Reverting tooth ${toothCode}...`,
+            successMessage: "Tooth changes undone.",
+            rollbackSnapshot: rollbackSnapshot || undefined,
+          });
+        });
+      }
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Failed to save tooth.",
@@ -3611,12 +3746,90 @@ export default function OralChartTab({
                     <select
                       value={toothForm.toothCode ?? ""}
                       onChange={(e) =>
-                        setToothForm((prev) => ({
-                          ...prev,
-                          toothCode: e.target.value
+                        setToothForm((prev) => {
+                          const nextToothCode = e.target.value
                             ? Number(e.target.value)
-                            : null,
-                        }))
+                            : null;
+                          const existingTooth =
+                            typeof nextToothCode === "number"
+                              ? toothMap.get(nextToothCode)
+                              : undefined;
+                          const rowSurfaces = existingTooth
+                            ? surfaceState
+                                .filter(
+                                  (item) =>
+                                    item.toothRecordId ===
+                                    existingTooth.toothRecordId,
+                                )
+                                .map((item) => ({
+                                  surface: item.surface,
+                                  enabled: true,
+                                  condition: normalizeSurfaceCondition(
+                                    item.condition,
+                                  ),
+                                  fillingMaterial:
+                                    item.fillingMaterial || "none",
+                                }))
+                            : [];
+                          const nextSurfaces: SurfaceFormRow[] =
+                            SURFACE_OPTIONS.map((surface) => {
+                              const found = rowSurfaces.find(
+                                (row) => row.surface === surface,
+                              );
+                              if (found) return found;
+
+                              return {
+                                surface,
+                                enabled: false,
+                                condition: "",
+                                fillingMaterial: "",
+                              };
+                            });
+                          const nextFindings = [...prev.findings];
+
+                          while (nextFindings.length < 2) {
+                            nextFindings.push(makeFindingRow({ surface: "" }));
+                          }
+
+                          if (typeof nextToothCode === "number") {
+                            const [slot1, slot2] =
+                              getStatusSlotsForTooth(nextToothCode);
+                            nextFindings[0] = {
+                              ...nextFindings[0],
+                              code: slot1,
+                              surface: "",
+                            };
+                            nextFindings[1] = {
+                              ...nextFindings[1],
+                              code: slot2,
+                              surface: "",
+                            };
+                          } else {
+                            nextFindings[0] = {
+                              ...nextFindings[0],
+                              code: "",
+                              surface: "",
+                            };
+                            nextFindings[1] = {
+                              ...nextFindings[1],
+                              code: "",
+                              surface: "",
+                            };
+                          }
+
+                          return {
+                            ...prev,
+                            toothCode: nextToothCode,
+                            toothRecordId: existingTooth?.toothRecordId || "",
+                            isPrimary:
+                              typeof nextToothCode === "number"
+                                ? nextToothCode >= 51
+                                : prev.isPrimary,
+                            notes: existingTooth?.notes || "",
+                            surfaces: nextSurfaces,
+                            findings: nextFindings,
+                          };
+                        })
                       }
                       className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
                     >
