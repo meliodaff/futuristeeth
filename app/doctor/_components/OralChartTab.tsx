@@ -1,11 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { supabase } from "@/lib/supabase/client";
 import toast from "react-hot-toast";
 
 type OralChart = {
   chartId: string;
+  displayId: string;
   numberingSystem: string;
   notes: string;
   examDate: string;
@@ -325,11 +325,6 @@ const formatMm = (value: number | null) => {
   return `${value.toFixed(2)} mm`;
 };
 
-const parseNullableNumber = (value: string) => {
-  if (!value.trim()) return null;
-  const num = Number(value);
-  return Number.isFinite(num) ? num : null;
-};
 
 const parseNumberArrayText = (value: string) =>
   value
@@ -346,10 +341,6 @@ const parseBooleanArrayText = (value: string) =>
     .filter(Boolean)
     .map((item) => ["1", "true", "yes", "y", "t"].includes(item));
 
-const toNullableText = (value: string) => {
-  const text = value.trim();
-  return text === "" ? null : text;
-};
 
 const STATUS_SLOT_NOTE_PREFIX = "__slot:";
 
@@ -397,22 +388,6 @@ const getStatusSlotsFromFindings = (findings: Finding[]) => {
   });
 
   return slotCodes;
-};
-
-const formatDbError = (
-  operation: string,
-  error: {
-    message?: string;
-    code?: string;
-    details?: string;
-    hint?: string;
-  },
-) => {
-  const parts = [operation, error.message || "Database operation failed."];
-  if (error.code) parts.push(`Code: ${error.code}`);
-  if (error.details) parts.push(`Details: ${error.details}`);
-  if (error.hint) parts.push(`Hint: ${error.hint}`);
-  return parts.join(" ");
 };
 
 const makeFindingRow = (seed?: Partial<FindingFormRow>): FindingFormRow => ({
@@ -2026,55 +2001,6 @@ export default function OralChartTab({
     }
   };
 
-  const ensureChart = async () => {
-    if (chartState?.chartId) return chartState.chartId;
-
-    const { data, error } = await supabase
-      .from("oral_charts")
-      .upsert(
-        {
-          patient_id: patientId,
-          numbering_sys: "fdi",
-        },
-        { onConflict: "patient_id" },
-      )
-      .select("*")
-      .single();
-
-    if (error) {
-      throw new Error(error.message);
-    }
-
-    const nextChart: OralChart = {
-      chartId: String(data.chart_id || ""),
-      numberingSystem: String(data.numbering_sys || "fdi"),
-      notes: String(data.notes || ""),
-      examDate: String(data.exam_date || ""),
-      periodontalStatus: String(data.periodontal_status || ""),
-      occlusionClassification: String(data.occlusion_classification || ""),
-      overjetMm: typeof data.overjet_mm === "number" ? data.overjet_mm : null,
-      overbiteMm:
-        typeof data.overbite_mm === "number" ? data.overbite_mm : null,
-      midlineDeviationMm:
-        typeof data.midline_deviation_mm === "number"
-          ? data.midline_deviation_mm
-          : null,
-      hasCrossbite: Boolean(data.has_crossbite),
-      applianceOrthodontic: Boolean(data.appliance_orthodontic),
-      applianceStayplate: Boolean(data.appliance_stayplate),
-      applianceOther: String(data.appliance_other || ""),
-      tmdClenching: Boolean(data.tmd_clenching),
-      tmdClicking: Boolean(data.tmd_clicking),
-      tmdTrismus: Boolean(data.tmd_trismus),
-      tmdMuscleSpasm: Boolean(data.tmd_muscle_spasm),
-      intraoralNotes: String(data.intraoral_notes || ""),
-      updatedAt: String(data.updated_at || data.created_at || ""),
-    };
-
-    setChartState(nextChart);
-    return nextChart.chartId;
-  };
-
   const isMissingHistoryTableError = (error: unknown) => {
     if (!error || typeof error !== "object") return false;
 
@@ -2323,70 +2249,48 @@ export default function OralChartTab({
     setIsSavingChart(true);
 
     try {
-      const chartId = await ensureChart();
+      const response = await fetch("/api/oral-chart", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          patientId,
+          chartId: chartState?.chartId || null,
+          examDate: chartForm.examDate,
+          periodontalStatus: chartForm.periodontalStatus,
+          occlusionClassification: chartForm.occlusionClassification,
+          overjetMm: chartForm.overjetMm,
+          overbiteMm: chartForm.overbiteMm,
+          midlineDeviationMm: chartForm.midlineDeviationMm,
+          hasCrossbite: chartForm.hasCrossbite,
+          applianceOrthodontic: chartForm.applianceOrthodontic,
+          applianceStayplate: chartForm.applianceStayplate,
+          applianceOther: chartForm.applianceOther,
+          tmdClenching: chartForm.tmdClenching,
+          tmdClicking: chartForm.tmdClicking,
+          tmdTrismus: chartForm.tmdTrismus,
+          tmdMuscleSpasm: chartForm.tmdMuscleSpasm,
+          intraoralNotes: chartForm.intraoralNotes,
+          notes: chartForm.notes,
+        }),
+      });
 
-      const payload = {
-        exam_date: toNullableText(chartForm.examDate),
-        periodontal_status: toNullableText(chartForm.periodontalStatus),
-        occlusion_classification: toNullableText(
-          chartForm.occlusionClassification,
-        ),
-        overjet_mm: parseNullableNumber(chartForm.overjetMm),
-        overbite_mm: parseNullableNumber(chartForm.overbiteMm),
-        midline_deviation_mm: parseNullableNumber(chartForm.midlineDeviationMm),
-        has_crossbite: chartForm.hasCrossbite,
-        appliance_orthodontic: chartForm.applianceOrthodontic,
-        appliance_stayplate: chartForm.applianceStayplate,
-        appliance_other: toNullableText(chartForm.applianceOther),
-        tmd_clenching: chartForm.tmdClenching,
-        tmd_clicking: chartForm.tmdClicking,
-        tmd_trismus: chartForm.tmdTrismus,
-        tmd_muscle_spasm: chartForm.tmdMuscleSpasm,
-        intraoral_notes: toNullableText(chartForm.intraoralNotes),
-        notes: toNullableText(chartForm.notes),
+      const result = (await response.json().catch(() => ({}))) as {
+        success?: boolean;
+        data?: OralChart;
+        error?: string;
       };
 
-      const { data, error } = await supabase
-        .from("oral_charts")
-        .update(payload)
-        .eq("chart_id", chartId)
-        .select("*")
-        .single();
-
-      if (error) {
-        throw new Error(error.message);
+      if (!response.ok || !result.success || !result.data) {
+        throw new Error(result.error || "Failed to save chart.");
       }
 
-      const nextChart: OralChart = {
-        chartId: String(data.chart_id || ""),
-        numberingSystem: String(data.numbering_sys || "fdi"),
-        notes: String(data.notes || ""),
-        examDate: String(data.exam_date || ""),
-        periodontalStatus: String(data.periodontal_status || ""),
-        occlusionClassification: String(data.occlusion_classification || ""),
-        overjetMm: typeof data.overjet_mm === "number" ? data.overjet_mm : null,
-        overbiteMm:
-          typeof data.overbite_mm === "number" ? data.overbite_mm : null,
-        midlineDeviationMm:
-          typeof data.midline_deviation_mm === "number"
-            ? data.midline_deviation_mm
-            : null,
-        hasCrossbite: Boolean(data.has_crossbite),
-        applianceOrthodontic: Boolean(data.appliance_orthodontic),
-        applianceStayplate: Boolean(data.appliance_stayplate),
-        applianceOther: String(data.appliance_other || ""),
-        tmdClenching: Boolean(data.tmd_clenching),
-        tmdClicking: Boolean(data.tmd_clicking),
-        tmdTrismus: Boolean(data.tmd_trismus),
-        tmdMuscleSpasm: Boolean(data.tmd_muscle_spasm),
-        intraoralNotes: String(data.intraoral_notes || ""),
-        updatedAt: String(data.updated_at || data.created_at || ""),
-      };
-
+      const nextChart = result.data;
       setChartState(nextChart);
 
       const historyResult = await appendHistoryEvent({
-        chartId,
+        chartId: nextChart.chartId,
         entityType: "chart",
         changeType: "update",
         previousData: chartState,
@@ -2394,7 +2298,7 @@ export default function OralChartTab({
       });
 
       if (historyResult.ok) {
-        void loadHistory(chartId);
+        void loadHistory(nextChart.chartId);
       }
 
       setIsChartModalOpen(false);
@@ -3054,6 +2958,14 @@ export default function OralChartTab({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div className="rounded-lg border border-slate-200 bg-white p-3">
             <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold">
+              Chart Ref
+            </p>
+            <p className="mt-1 text-sm font-medium text-slate-900">
+              {chartState.displayId || chartState.chartId || "-"}
+            </p>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-white p-3">
+            <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold">
               Exam Date
             </p>
             <p className="mt-1 text-sm font-medium text-slate-900">
@@ -3084,7 +2996,7 @@ export default function OralChartTab({
             </p>
             <p className="mt-1 text-sm font-medium text-slate-900">
               {chartState.occlusionClassification
-                ? prettify(chartState.occlusionClassification)
+                ? getOcclusionLabel(chartState.occlusionClassification)
                 : "-"}
             </p>
           </div>
@@ -3118,6 +3030,86 @@ export default function OralChartTab({
             </p>
             <p className="mt-1 text-sm font-medium text-slate-900">
               {chartState.hasCrossbite ? "Yes" : "No"}
+            </p>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-white p-3">
+            <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold">
+              Appliance: Orthodontic
+            </p>
+            <p className="mt-1 text-sm font-medium text-slate-900">
+              {chartState.applianceOrthodontic ? "Yes" : "No"}
+            </p>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-white p-3">
+            <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold">
+              Appliance: Stayplate
+            </p>
+            <p className="mt-1 text-sm font-medium text-slate-900">
+              {chartState.applianceStayplate ? "Yes" : "No"}
+            </p>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-white p-3">
+            <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold">
+              Appliance Other
+            </p>
+            <p className="mt-1 text-sm font-medium text-slate-900">
+              {chartState.applianceOther ? chartState.applianceOther : "-"}
+            </p>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-white p-3">
+            <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold">
+              TMD: Clenching
+            </p>
+            <p className="mt-1 text-sm font-medium text-slate-900">
+              {chartState.tmdClenching ? "Yes" : "No"}
+            </p>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-white p-3">
+            <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold">
+              TMD: Clicking
+            </p>
+            <p className="mt-1 text-sm font-medium text-slate-900">
+              {chartState.tmdClicking ? "Yes" : "No"}
+            </p>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-white p-3">
+            <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold">
+              TMD: Trismus
+            </p>
+            <p className="mt-1 text-sm font-medium text-slate-900">
+              {chartState.tmdTrismus ? "Yes" : "No"}
+            </p>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-white p-3">
+            <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold">
+              TMD: Muscle Spasm
+            </p>
+            <p className="mt-1 text-sm font-medium text-slate-900">
+              {chartState.tmdMuscleSpasm ? "Yes" : "No"}
+            </p>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-white p-3">
+            <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold">
+              Intraoral Notes
+            </p>
+            <p className="mt-1 text-sm font-medium text-slate-900">
+              {chartState.intraoralNotes ? chartState.intraoralNotes : "-"}
+            </p>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-white p-3">
+            <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold">
+              General Notes
+            </p>
+            <p className="mt-1 text-sm font-medium text-slate-900">
+              {chartState.notes ? chartState.notes : "-"}
+            </p>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-white p-3">
+            <p className="text-xs uppercase tracking-wide text-slate-500 font-semibold">
+              Updated At
+            </p>
+            <p className="mt-1 text-sm font-medium text-slate-900">
+              {formatDateTime(chartState.updatedAt)}
             </p>
           </div>
         </div>
@@ -3434,8 +3426,14 @@ export default function OralChartTab({
       </div>
 
       {isChartModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
-          <div className="w-full max-w-3xl rounded-xl bg-white shadow-xl border border-slate-200">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+          onClick={() => setIsChartModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-3xl rounded-xl bg-white shadow-xl border border-slate-200"
+            onClick={(event) => event.stopPropagation()}
+          >
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3">
               <h3 className="text-lg font-semibold text-slate-900">
                 Edit Oral Chart Details

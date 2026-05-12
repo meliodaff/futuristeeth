@@ -179,6 +179,7 @@ type TreatmentLoadResult = {
 
 type OralChartRecord = {
   chart_id?: string | null;
+  display_id?: string | null;
   patient_id?: string | null;
   numbering_sys?: string | null;
   notes?: string | null;
@@ -1144,6 +1145,7 @@ export default async function PatientProfileDetailsPage({
   const oralChartPayload = oralChart
     ? {
         chartId: String(oralChart.chart_id || ""),
+        displayId: normalizeMedicalValue(oralChart.display_id),
         numberingSystem: oralChart.numbering_sys || "fdi",
         notes: normalizeMedicalValue(oralChart.notes),
         examDate: oralChart.exam_date || "",
